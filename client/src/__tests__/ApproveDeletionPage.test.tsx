@@ -65,12 +65,17 @@ const PREVIEW = {
   claimedRecipe: 'Deleter Soup',
   contactEmail: 'reachme@example.com',
   deleteRecipes: true,
+  graceDays: 30,
+  tokenTtlDays: 30,
+  flagThreshold: 3,
+  suspensionDays: 30,
 };
 
 function mockPreviewSuccess(overrides?: {
   priorFlags?: number;
   priorRequests?: number;
   flagSuspended?: boolean;
+  preview?: Partial<typeof PREVIEW>;
 }) {
   mockedPost.mockImplementation((url: string) => {
     if (url === '/auth/deletion-request-preview') {
@@ -79,6 +84,7 @@ function mockPreviewSuccess(overrides?: {
           success: true,
           request: {
             ...PREVIEW,
+            ...(overrides?.preview ?? {}),
             ...(overrides?.priorFlags !== undefined
               ? { priorFlags: overrides.priorFlags }
               : {}),
@@ -255,6 +261,28 @@ describe('ApproveDeletionPage', () => {
     );
     expect(
       await screen.findByText(/suspended for 30 days/i)
+    ).toBeInTheDocument();
+  });
+
+  it('uses the live threshold and suspension length in the flagged outcome', async () => {
+    mockPreviewSuccess({
+      flagSuspended: true,
+      preview: { flagThreshold: 2, suspensionDays: 7 },
+    });
+    renderPage(`/approve-deletion?token=${TOKEN}`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Flag as abuse/i })
+    );
+    expect(
+      await screen.findByText(/flagged 2 times, so their account is now suspended for 7 days/i)
+    ).toBeInTheDocument();
+  });
+
+  it('uses the live grace in the hint, singular at 1 day', async () => {
+    mockPreviewSuccess({ preview: { graceDays: 1 } });
+    renderPage(`/approve-deletion?token=${TOKEN}`);
+    expect(
+      await screen.findByText(/deletes it 1 day later/i)
     ).toBeInTheDocument();
   });
 

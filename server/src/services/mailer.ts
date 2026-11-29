@@ -74,23 +74,40 @@ function formatDate(d: Date): string {
   });
 }
 
+/**
+ * The live deletion-policy day values, passed in by the caller (the
+ * controller reads the settings document). Emails must never hardcode a
+ * day count: the admin can change these in the app, and a stale "30
+ * days" in an email would be a false promise.
+ */
+export interface DeletionTiming {
+  tokenTtlDays: number;
+  graceDays: number;
+}
+
+/** "1 day" / "N days" — the singular matters once the values are editable. */
+function daysLabel(days: number): string {
+  return `${days} day${days === 1 ? '' : 's'}`;
+}
+
 /** Send a deletion-confirmation email with the confirm link. Throws on failure. */
 export async function sendDeletionConfirmEmail(
   to: string,
-  confirmUrl: string
+  confirmUrl: string,
+  timing: DeletionTiming
 ): Promise<void> {
   await sendEmail({
     to,
     subject: 'Confirm your MealMate account deletion',
     text:
       `You asked to delete your MealMate account.\n\n` +
-      `Confirm it here (the link works for 30 days):\n${confirmUrl}\n\n` +
-      `Once confirmed, your account will be deleted 30 days later. Signing in at any point before then cancels the deletion.\n\n` +
+      `Confirm it here (the link works for ${daysLabel(timing.tokenTtlDays)}):\n${confirmUrl}\n\n` +
+      `Once confirmed, your account will be deleted ${daysLabel(timing.graceDays)} later. Signing in at any point before then cancels the deletion.\n\n` +
       `If you did not ask for this, you can ignore this email — nothing will be deleted.`,
     html:
       `<p>You asked to delete your MealMate account.</p>` +
-      `<p><a href="${confirmUrl}">Confirm the deletion</a> (the link works for 30 days).</p>` +
-      `<p>Once confirmed, your account will be deleted 30 days later. Signing in at any point before then cancels the deletion.</p>` +
+      `<p><a href="${confirmUrl}">Confirm the deletion</a> (the link works for ${daysLabel(timing.tokenTtlDays)}).</p>` +
+      `<p>Once confirmed, your account will be deleted ${daysLabel(timing.graceDays)} later. Signing in at any point before then cancels the deletion.</p>` +
       `<p>If you did not ask for this, you can ignore this email — nothing will be deleted.</p>`,
   });
   logger.info({ to }, 'account deletion confirmation email sent');
@@ -136,7 +153,8 @@ export function requesterHistoryLine(details: DeletionReviewDetails): string {
 export async function sendDeletionReviewEmail(
   to: string,
   details: DeletionReviewDetails,
-  approveUrl: string
+  approveUrl: string,
+  timing: DeletionTiming
 ): Promise<void> {
   const recipeLines =
     details.recipeTitles.length > 0
@@ -160,8 +178,8 @@ export async function sendDeletionReviewEmail(
     `  Contact email: ${details.contactEmail}\n` +
     `  Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}\n\n` +
     `${historyLine}\n\n` +
-    `Review the request here — sign in as the MealMate admin account, then choose Approve, Disapprove, or Flag as abuse (the link works for 30 days):\n${approveUrl}\n\n` +
-    `If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or Flag as abuse if the request looks like a random or abusive one — or ignore this email and nothing happens.`;
+    `Review the request here — sign in as the MealMate admin account, then choose Approve, Disapprove, or Flag as abuse (the link works for ${daysLabel(timing.tokenTtlDays)}):\n${approveUrl}\n\n` +
+    `If you approve, the requester and the account owner are both emailed, and the account is deleted ${daysLabel(timing.graceDays)} later unless the owner signs in. If the claim does not match, choose Disapprove — or Flag as abuse if the request looks like a random or abusive one — or ignore this email and nothing happens.`;
   await sendEmail({
     to,
     subject: `Account deletion request to review: ${details.accountEmail}`,
@@ -183,8 +201,8 @@ export async function sendDeletionReviewEmail(
       `Contact email: ${details.contactEmail}<br/>` +
       `Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}</p>` +
       `<p>${historyLine}</p>` +
-      `<p><a href="${approveUrl}">Review the request here</a> — sign in as the MealMate admin account, then choose Approve, Disapprove, or Flag as abuse (the link works for 30 days).</p>` +
-      `<p>If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or Flag as abuse if the request looks like a random or abusive one — or ignore this email and nothing happens.</p>`,
+      `<p><a href="${approveUrl}">Review the request here</a> — sign in as the MealMate admin account, then choose Approve, Disapprove, or Flag as abuse (the link works for ${daysLabel(timing.tokenTtlDays)}).</p>` +
+      `<p>If you approve, the requester and the account owner are both emailed, and the account is deleted ${daysLabel(timing.graceDays)} later unless the owner signs in. If the claim does not match, choose Disapprove — or Flag as abuse if the request looks like a random or abusive one — or ignore this email and nothing happens.</p>`,
   });
   logger.info({ to }, 'account deletion review email sent');
 }
@@ -250,7 +268,8 @@ export async function sendDeletionApprovedToAccountOwner(
 export async function sendDeletionReportNoticeToVictim(
   to: string,
   accountName: string,
-  reportUrl: string
+  reportUrl: string,
+  timing: Pick<DeletionTiming, 'tokenTtlDays'>
 ): Promise<void> {
   const signInUrl = `${frontendBaseUrl()}/login`;
   await sendEmail({
@@ -259,12 +278,12 @@ export async function sendDeletionReportNoticeToVictim(
     text:
       `Hi ${accountName},\n\n` +
       `Someone who cannot sign in asked to delete your MealMate account.\n\n` +
-      `If this wasn't you, report it here (the link works for 30 days):\n${reportUrl}\n\n` +
+      `If this wasn't you, report it here (the link works for ${daysLabel(timing.tokenTtlDays)}):\n${reportUrl}\n\n` +
       `Reporting it cancels the request. Signing in to your MealMate account also cancels it:\n${signInUrl}`,
     html:
       `<p>Hi ${accountName},</p>` +
       `<p>Someone who cannot sign in asked to delete your MealMate account.</p>` +
-      `<p>If this wasn't you, <a href="${reportUrl}">report it here</a> (the link works for 30 days).</p>` +
+      `<p>If this wasn't you, <a href="${reportUrl}">report it here</a> (the link works for ${daysLabel(timing.tokenTtlDays)}).</p>` +
       `<p>Reporting it cancels the request. <a href="${signInUrl}">Signing in to your MealMate account</a> also cancels it.</p>`,
   });
   logger.info({ to }, 'account deletion report notice email sent to account owner');

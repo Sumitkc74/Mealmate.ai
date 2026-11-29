@@ -28,6 +28,11 @@ const ApproveDeletionPage = lazy(() =>
 const ReportDeletionPage = lazy(() =>
   import('@/pages/ReportDeletionPage').then((m) => ({ default: m.ReportDeletionPage }))
 );
+const AdminDeletionSettingsPage = lazy(() =>
+  import('@/pages/AdminDeletionSettingsPage').then((m) => ({
+    default: m.AdminDeletionSettingsPage,
+  }))
+);
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const RecipesPage = lazy(() => import('@/pages/RecipesPage').then((m) => ({ default: m.RecipesPage })));
 const RecipeDetailPage = lazy(() => import('@/pages/RecipeDetailPage').then((m) => ({ default: m.RecipeDetailPage })));
@@ -107,6 +112,14 @@ export default function App() {
 
           <Route element={<ProtectedRoute />}>
             <Route path="privacy/manage" element={<ProfilePrivacyPage />} />
+            {/* Admin-only. The page itself guards by role (signed-out goes
+                to sign in, a signed-in non-admin gets the admin-required
+                message), so the route sits behind ProtectedRoute rather
+                than a role-aware guard. */}
+            <Route
+              path="admin/settings"
+              element={<AdminDeletionSettingsPage />}
+            />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

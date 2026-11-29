@@ -150,6 +150,11 @@ export interface DeletionRequestPreview {
   priorFlags?: number;
   /** Deletion requests this contact email submitted before this one. */
   priorRequests?: number;
+  /** Live policy values, so the page never hardcodes a day count. */
+  graceDays: number;
+  tokenTtlDays: number;
+  flagThreshold: number;
+  suspensionDays: number;
 }
 
 export interface DeletionRequestPreviewResponse {
@@ -188,8 +193,11 @@ export function useRejectDeletion() {
 export interface FlagDeletionResponse {
   success: boolean;
   message: string;
-  /** True when this flag suspended the requester's account for 30 days. */
+  /** True when this flag suspended the requester's account. */
   suspended?: boolean;
+  /** Live policy values, for the suspension outcome text. */
+  flagThreshold?: number;
+  suspensionDays?: number;
 }
 
 /** Flag a deletion request as abuse from the owner's review page. */
@@ -234,8 +242,11 @@ export function useReportDeletionPreview() {
 export interface ReportDeletionResponse {
   success: boolean;
   message: string;
-  /** True when this report suspended the requester's account for 30 days. */
+  /** True when this report suspended the requester's account. */
   suspended?: boolean;
+  /** Live policy values, for the suspension outcome text. */
+  flagThreshold?: number;
+  suspensionDays?: number;
 }
 
 /** Report a deletion request as false from the victim's report page. */
@@ -248,6 +259,28 @@ export function useReportDeletion() {
       );
       return data;
     },
+  });
+}
+
+/** The day values the public deletion pages promise. Public — the
+ * numbers are already disclosed in the deletion emails. */
+export interface DeletionPolicy {
+  graceDays: number;
+  tokenTtlDays: number;
+}
+
+/** Read the public deletion-policy day values for the request page. */
+export function useDeletionPolicy() {
+  return useQuery({
+    queryKey: ['deletion-policy'],
+    queryFn: async (): Promise<DeletionPolicy> => {
+      const { data } = await api.get<{ policy: DeletionPolicy }>(
+        '/auth/deletion-policy'
+      );
+      return data.policy;
+    },
+    retry: false,
+    staleTime: 5 * 60_000,
   });
 }
 

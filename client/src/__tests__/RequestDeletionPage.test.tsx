@@ -15,6 +15,18 @@ vi.mock('@/lib/api', async () => {
 });
 
 const mockedPost = api.post as unknown as ReturnType<typeof vi.fn>;
+const mockedGet = api.get as unknown as ReturnType<typeof vi.fn>;
+
+function mockPolicySuccess(graceDays = 30) {
+  mockedGet.mockImplementation((url: string) => {
+    if (url === '/auth/deletion-policy') {
+      return Promise.resolve({
+        data: { policy: { graceDays, tokenTtlDays: 30 } },
+      });
+    }
+    throw new Error(`unexpected GET ${url}`);
+  });
+}
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -33,6 +45,20 @@ describe('RequestDeletionPage', () => {
     mockedPost.mockResolvedValue({
       data: { success: true, message: 'Request received.' },
     });
+    mockedGet.mockClear();
+    mockPolicySuccess();
+  });
+
+  it('shows the live grace in the intro', async () => {
+    renderPage();
+    expect(await screen.findByText(/deleted 30 days later/i)).toBeInTheDocument();
+    expect(mockedGet).toHaveBeenCalledWith('/auth/deletion-policy');
+  });
+
+  it('uses the singular in the intro when the grace is 1 day', async () => {
+    mockPolicySuccess(1);
+    renderPage();
+    expect(await screen.findByText(/deleted 1 day later/i)).toBeInTheDocument();
   });
 
   it('submits the request with Leave as the default recipe choice', async () => {

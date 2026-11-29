@@ -21,6 +21,12 @@ import { usePageMetadata } from '@/hooks/usePageMetadata';
  * The token is single-use, so the preview call fires exactly once: the ref
  * guard stops React StrictMode's dev double-invoke from consuming it twice.
  */
+/** "1 day" / "N days" — the day values are admin-editable, so the text
+ * must handle the singular. */
+function daysText(days: number): string {
+  return days === 1 ? '1 day' : `${days} days`;
+}
+
 export function ReportDeletionPage() {
   usePageMetadata({
     title: 'Report False Deletion Request | MealMate',
@@ -103,7 +109,7 @@ export function ReportDeletionPage() {
           >
             Thanks — this deletion request has been cancelled and reported.
             {suspended
-              ? ' The requester has been flagged 3 times, so their account is now suspended for 30 days.'
+              ? ` The requester has been flagged ${preview?.flagThreshold ?? 3} times, so their account is now suspended for ${daysText(preview?.suspensionDays ?? 30)}.`
               : ''}
           </p>
         ) : formError ? (

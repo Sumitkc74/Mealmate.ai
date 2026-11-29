@@ -28,11 +28,17 @@ import { useUpdateProfile } from '@/hooks/useProfile';
  * a button is clicked — visiting the link (including an email scanner
  * prefetching it) approves nothing, and a bogus request can be declined
  * — or flagged, so a repeat offender's own account gets suspended — on
- * the spot instead of sitting pending for 30 days.
+ * the spot instead of sitting pending through the grace period.
  *
  * The token is single-use, so the preview call fires exactly once: the ref
  * guard stops React StrictMode's dev double-invoke from consuming it twice.
  */
+/** "1 day" / "N days" — the day values are admin-editable, so the text
+ * must handle the singular. */
+function daysText(days: number): string {
+  return days === 1 ? '1 day' : `${days} days`;
+}
+
 export function ApproveDeletionPage() {
   usePageMetadata({
     title: 'Approve Account Deletion | MealMate',
@@ -211,7 +217,7 @@ export function ApproveDeletionPage() {
             Deletion request flagged as abuse. The account will not be
             deleted.
             {suspended
-              ? ' The requester has been flagged 3 times, so their account is now suspended for 30 days.'
+              ? ` The requester has been flagged ${preview?.flagThreshold ?? 3} times, so their account is now suspended for ${daysText(preview?.suspensionDays ?? 30)}.`
               : ''}
           </p>
         ) : adminRequired ? (
@@ -344,8 +350,9 @@ export function ApproveDeletionPage() {
               <div className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-canvas-soft px-3 py-2 text-sm text-ink-soft">
                 <p className="flex-1">
                   Approve only if the claim matches the account — approving
-                  deletes it 30 days later unless the owner signs in. Flag
-                  it instead if the request looks abusive.
+                  deletes it {daysText(preview.graceDays)} later unless the
+                  owner signs in. Flag it instead if the request looks
+                  abusive.
                 </p>
                 <button
                   type="button"

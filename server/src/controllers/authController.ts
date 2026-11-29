@@ -1,6 +1,5 @@
 import type { Request, Response } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
-import { env } from '../config/env';
 import { User } from '../models/User';
 import type { UserDocument } from '../models/User';
 import { MealPlan } from '../models/MealPlan';
@@ -16,6 +15,7 @@ import {
   suspendRequesterForAbuse,
   isContactBlockedFromRequests,
 } from '../services/accountDeletion';
+import { DAY_MS, getDeletionSettings } from '../services/deletionSettings';
 import { AppError } from '../utils/AppError';
 import { logger } from '../config/logger';
 import { signAccessToken } from '../utils/jwt';
@@ -273,20 +273,14 @@ export const deleteAccount = asyncHandler(async (req: Request, res: Response) =>
   });
 });
 
-/** How long a deletion confirmation / approval link stays valid. */
-const DELETION_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-
-/** How long after confirmation / approval the account is deleted. */
-const DELETION_GRACE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-
 /**
- * How long an account must be inactive (no sign-in) before it can be asked
- * for deletion through the locked-out request flow. From
- * DELETION_INACTIVITY_DAYS (default 30): the in-app Privacy delete is the
- * path for an active account — a request is for an abandoned one.
+ * The deletion-flow policy values (link validity, deletion delay,
+ * inactivity window, flag threshold, suspension length) live in the
+ * settings document the admin edits in the app — see
+ * services/deletionSettings. They are read at request time in the
+ * handlers below, never cached here, so a saved change applies at once.
+ * There is no hardcoded day count in this file anymore.
  */
-const DELETION_REQUEST_INACTIVITY_MS =
-  env.DELETION_INACTIVITY_DAYS * 24 * 60 * 60 * 1000;
 
 /**
  * Locked-out account deletion request. The in-app Privacy delete needs a
@@ -318,6 +312,7 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
     // A contact email that hit the abuse-flag threshold (or belongs to a
     // suspended account) may not submit new requests. The answer stays the
     // generic one, so the block is never revealed.
+    const settings = await getDeletionSettings();
     const contactBlocked = await isContactBlockedFromRequests(contactEmail);
     const user = await User.findOne({ email });
     // A deletion request is for an abandoned account: the account must
@@ -327,14 +322,14 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
     const lastActive = user?.lastSignInAt ?? user?.createdAt;
     const inactive =
       !!lastActive &&
-      lastActive.getTime() <= Date.now() - DELETION_REQUEST_INACTIVITY_MS;
+      lastActive.getTime() <= Date.now() - settings.inactivityDays * DAY_MS;
     if (user && !contactBlocked && inactive) {
       // A new request supersedes any earlier live one for this user.
       await cancelPendingDeletionsForUser(String(user._id));
 
       const token = randomBytes(32).toString('hex');
       const tokenHash = createHash('sha256').update(token).digest('hex');
-      const expires = new Date(Date.now() + DELETION_TOKEN_TTL_MS);
+      const expires = new Date(Date.now() + settings.tokenTtlDays * DAY_MS);
 
       if (cannotAccessEmail) {
         // The victim gets their own token, separate from the owner's
@@ -371,13 +366,14 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
               String(created._id)
             ),
           },
-          approveUrl
+          approveUrl,
+          settings
         );
         // The victim notice is a notification, not the request itself:
         // a failed send is logged, never an error for the requester.
         try {
           const reportUrl = `${frontendBaseUrl()}/report-deletion?token=${reportToken}`;
-          await sendDeletionReportNoticeToVictim(user.email, user.name, reportUrl);
+          await sendDeletionReportNoticeToVictim(user.email, user.name, reportUrl, settings);
         } catch (err) {
           logger.error({ err }, 'Deletion report notice email to account owner failed');
         }
@@ -393,7 +389,7 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
           confirmTokenExpires: expires,
         });
         const confirmUrl = `${frontendBaseUrl()}/confirm-deletion?token=${token}`;
-        await sendDeletionConfirmEmail(user.email, confirmUrl);
+        await sendDeletionConfirmEmail(user.email, confirmUrl, settings);
       }
     }
     // Always the same answer: never reveal whether the email is registered.
@@ -524,8 +520,8 @@ async function deletionLinkFailure(
 
 /**
  * Confirm a deletion request from the email-access path. The link click is
- * the verification, so this schedules the deletion: deleteAt is now +
- * 30 days. The token is single-use. Signing in before deleteAt cancels it.
+ * the verification, so this schedules the deletion: deleteAt is now + the
+ * grace period. The token is single-use. Signing in before deleteAt cancels it.
  */
 export const confirmDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
   async (req, res) => {
@@ -553,8 +549,9 @@ export const confirmDeletion = asyncHandler<unknown, unknown, DeletionTokenInput
       return;
     }
 
+    const settings = await getDeletionSettings();
     request.status = 'scheduled';
-    request.deleteAt = new Date(Date.now() + DELETION_GRACE_MS);
+    request.deleteAt = new Date(Date.now() + settings.graceDays * DAY_MS);
     request.confirmTokenHash = undefined;
     request.confirmTokenExpires = undefined;
     await request.save();
@@ -603,8 +600,9 @@ export const approveDeletion = asyncHandler<unknown, unknown, DeletionTokenInput
       return;
     }
 
+    const settings = await getDeletionSettings();
     request.status = 'scheduled';
-    request.deleteAt = new Date(Date.now() + DELETION_GRACE_MS);
+    request.deleteAt = new Date(Date.now() + settings.graceDays * DAY_MS);
     request.approveTokenHash = undefined;
     request.approveTokenExpires = undefined;
     request.reportTokenHash = undefined;
@@ -666,13 +664,16 @@ export const previewDeletionRequest = asyncHandler<unknown, unknown, DeletionTok
     }
     // How many times this requester has been flagged before, and how many
     // requests they have submitted before, so the owner can spot a repeat
-    // offender at a glance.
+    // offender at a glance. The live policy values ride along so the page
+    // never hardcodes a day count: the hint renders the grace period, and
+    // the flag outcome renders the threshold and suspension length.
     const details = await buildDeletionReviewDetails(user, {
       claimedName: request.claimedName,
       claimedRecipe: request.claimedRecipe,
       contactEmail: request.contactEmail,
       deleteRecipes: request.deleteRecipes,
     });
+    const settings = await getDeletionSettings();
     res.json({
       success: true,
       request: {
@@ -682,6 +683,10 @@ export const previewDeletionRequest = asyncHandler<unknown, unknown, DeletionTok
           request.contactEmail,
           String(request._id)
         ),
+        graceDays: settings.graceDays,
+        tokenTtlDays: settings.tokenTtlDays,
+        flagThreshold: settings.flagThreshold,
+        suspensionDays: settings.suspensionDays,
       },
     });
   }
@@ -741,11 +746,11 @@ export const rejectDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>
 /**
  * Flag a lost-email deletion request as abuse from the review page. The
  * request is closed (nothing is deleted) and the requester earns a strike:
- * at 3 strikes their own account is suspended for 30 days (see
- * accountDeletion.ts). The flag lives on the requester's account — a
- * suspended user sees the flag at sign-in, with how to report a wrong
- * flag. No email is sent for a flag: the owner is the one flagging, and
- * the requester is not tipped off.
+ * at the configured threshold their own account is suspended for the
+ * configured suspension length (see accountDeletion.ts). The flag lives
+ * on the requester's account — a suspended user sees the flag at sign-in,
+ * with how to report a wrong flag. No email is sent for a flag: the owner
+ * is the one flagging, and the requester is not tipped off.
  */
 export const flagDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
   async (req, res) => {
@@ -781,10 +786,15 @@ export const flagDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
     await request.save();
 
     const suspended = await suspendRequesterForAbuse(request.contactEmail);
+    // The live threshold / suspension length, so the page states the
+    // suspension in the admin's own numbers, not hardcoded ones.
+    const settings = await getDeletionSettings();
     res.json({
       success: true,
       message: 'Deletion request flagged as abuse. The account will not be deleted.',
       suspended,
+      flagThreshold: settings.flagThreshold,
+      suspensionDays: settings.suspensionDays,
     });
   }
 );
@@ -794,9 +804,10 @@ export const flagDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
  * notice email sent to the account's registered address. The victim is
  * the one reporting, so this is the mirror of the owner's Flag button:
  * the request is closed (nothing is deleted) and the requester earns a
- * strike — at 3 strikes their own account is suspended for 30 days (see
- * accountDeletion.ts). No email is sent for a report: the owner already
- * has the review email, and the requester is not tipped off.
+ * strike — at the configured threshold their own account is suspended
+ * for the configured suspension length (see accountDeletion.ts). No email
+ * is sent for a report: the owner already has the review email, and the
+ * requester is not tipped off.
  */
 export const reportDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
   async (req, res) => {
@@ -832,10 +843,13 @@ export const reportDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>
     await request.save();
 
     const suspended = await suspendRequesterForAbuse(request.contactEmail);
+    const settings = await getDeletionSettings();
     res.json({
       success: true,
       message: 'Thanks — this deletion request has been cancelled and reported.',
       suspended,
+      flagThreshold: settings.flagThreshold,
+      suspensionDays: settings.suspensionDays,
     });
   }
 );
@@ -873,6 +887,9 @@ export const previewReportDeletion = asyncHandler<unknown, unknown, DeletionToke
       contactEmail: request.contactEmail,
       deleteRecipes: request.deleteRecipes,
     });
+    // Same live policy values as the owner's preview: the report page's
+    // suspension outcome states them in the admin's own numbers too.
+    const settings = await getDeletionSettings();
     res.json({
       success: true,
       request: {
@@ -882,6 +899,10 @@ export const previewReportDeletion = asyncHandler<unknown, unknown, DeletionToke
           request.contactEmail,
           String(request._id)
         ),
+        graceDays: settings.graceDays,
+        tokenTtlDays: settings.tokenTtlDays,
+        flagThreshold: settings.flagThreshold,
+        suspensionDays: settings.suspensionDays,
       },
     });
   }

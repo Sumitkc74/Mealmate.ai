@@ -4,6 +4,7 @@ import { GroceryList } from '../models/GroceryList';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
 import { DeletionRequest } from '../models/DeletionRequest';
 import { logger } from '../config/logger';
+import { DAY_MS, getDeletionSettings } from './deletionSettings';
 
 /**
  * The database cleanup shared by the in-app delete (DELETE /api/auth/me)
@@ -38,10 +39,10 @@ const LIVE_STATUSES = ['pending-confirmation', 'pending-approval', 'scheduled'] 
 /**
  * Abuse-flag rules for the lost-email deletion flow. The owner flags a
  * request as abuse from the review page; strikes accrue to the requester
- * (the contact email on the request), never to the victim.
+ * (the contact email on the request), never to the victim. The threshold
+ * and suspension length are policy values the admin edits in the app
+ * (see services/deletionSettings) — there is no hardcoded number here.
  */
-export const ABUSE_FLAG_THRESHOLD = 3;
-export const ABUSE_SUSPENSION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 /**
  * How many abuse flags a contact email has earned. A flag counts only when
@@ -78,20 +79,21 @@ export async function countRequestsByContact(
 
 /**
  * After a flag, suspend the requester's own account once they hit the
- * threshold. The suspension lasts 30 days and lifts itself; bumping
- * tokenVersion kills any live sessions at the same time. Returns true when
- * an account was suspended. No account exists for an unregistered contact
- * email — that email is blocked from new requests instead (see
- * isContactBlockedFromRequests).
+ * threshold. The suspension lasts the configured suspension length and
+ * lifts itself; bumping tokenVersion kills any live sessions at the same
+ * time. Returns true when an account was suspended. No account exists for
+ * an unregistered contact email — that email is blocked from new requests
+ * instead (see isContactBlockedFromRequests).
  */
 export async function suspendRequesterForAbuse(
   contactEmail: string
 ): Promise<boolean> {
+  const settings = await getDeletionSettings();
   const flags = await countAbuseFlags(contactEmail);
-  if (flags < ABUSE_FLAG_THRESHOLD) return false;
+  if (flags < settings.flagThreshold) return false;
   const requester = await User.findOne({ email: contactEmail });
   if (!requester) return false;
-  requester.suspendedUntil = new Date(Date.now() + ABUSE_SUSPENSION_MS);
+  requester.suspendedUntil = new Date(Date.now() + settings.suspensionDays * DAY_MS);
   requester.tokenVersion = (requester.tokenVersion ?? 0) + 1;
   await requester.save();
   logger.info(
@@ -120,7 +122,8 @@ export async function isContactBlockedFromRequests(
       !!requester.suspendedUntil && requester.suspendedUntil.getTime() > Date.now()
     );
   }
-  return (await countAbuseFlags(contactEmail)) >= ABUSE_FLAG_THRESHOLD;
+  const settings = await getDeletionSettings();
+  return (await countAbuseFlags(contactEmail)) >= settings.flagThreshold;
 }
 
 /**

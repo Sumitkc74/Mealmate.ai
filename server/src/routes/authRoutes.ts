@@ -21,6 +21,7 @@ import {
 } from '../controllers/authController';
 import { validate } from '../middleware/validate';
 import { protect, requireRole } from '../middleware/authMiddleware';
+import { getDeletionPolicy } from '../controllers/deletionSettingsController';
 import { env } from '../config/env';
 import {
   registerSchema,
@@ -128,6 +129,10 @@ router.post(
   previewReportDeletion
 );
 router.post('/logout', logout);
+// The two day values the public deletion pages promise (request page
+// intro: "deleted N days later"). Public — the numbers are already
+// disclosed in the deletion emails, so there is nothing to protect here.
+router.get('/deletion-policy', getDeletionPolicy);
 router.get('/me', protect, me);
 router.patch('/me', protect, validate({ body: updateProfileSchema }), updateProfile);
 router.get('/me/export', protect, exportData);

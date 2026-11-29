@@ -35,15 +35,22 @@ const PREVIEW = {
   deleteRecipes: true,
   priorFlags: 0,
   priorRequests: 0,
+  graceDays: 30,
+  tokenTtlDays: 30,
+  flagThreshold: 3,
+  suspensionDays: 30,
 };
 
-function mockPreviewSuccess(overrides?: { reportSuspended?: boolean }) {
+function mockPreviewSuccess(overrides?: {
+  reportSuspended?: boolean;
+  preview?: Partial<typeof PREVIEW>;
+}) {
   mockedPost.mockImplementation((url: string) => {
     if (url === '/auth/deletion-report-preview') {
       return Promise.resolve({
         data: {
           success: true,
-          request: PREVIEW,
+          request: { ...PREVIEW, ...(overrides?.preview ?? {}) },
         },
       });
     }
@@ -126,6 +133,20 @@ describe('ReportDeletionPage', () => {
       await screen.findByRole('button', { name: /Report this request as false/i })
     );
     expect(await screen.findByText(/suspended for 30 days/i)).toBeInTheDocument();
+  });
+
+  it('uses the live threshold and suspension length in the reported outcome', async () => {
+    mockPreviewSuccess({
+      reportSuspended: true,
+      preview: { flagThreshold: 2, suspensionDays: 5 },
+    });
+    renderPage(`/report-deletion?token=${TOKEN}`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Report this request as false/i })
+    );
+    expect(
+      await screen.findByText(/flagged 2 times, so their account is now suspended for 5 days/i)
+    ).toBeInTheDocument();
   });
 
   it('shows the error when the preview fails', async () => {

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { useRequestDeletion } from '@/hooks/useAuth';
+import { useRequestDeletion, useDeletionPolicy } from '@/hooks/useAuth';
 import { extractErrorMessage } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 
@@ -18,8 +18,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * - Checked: the request goes to the owner's inbox with the account's real
  *   details, so the owner can judge the claim; the owner's Approve click
  *   schedules the deletion.
- * Either way the account is deleted 30 days later, unless the owner signs
- * in — signing in cancels it.
+ * Either way the account is deleted after the grace period, unless the
+ * owner signs in — signing in cancels it. The grace length is the live
+ * policy value, not a hardcoded number.
  */
 export function RequestDeletionPage() {
   usePageMetadata({
@@ -27,6 +28,12 @@ export function RequestDeletionPage() {
     description: 'Ask for your MealMate account to be deleted when you cannot sign in.',
   });
 
+  const policyQuery = useDeletionPolicy();
+  // The live grace length; the default wording holds while it loads.
+  const graceText =
+    policyQuery.data?.graceDays === 1
+      ? '1 day'
+      : `${policyQuery.data?.graceDays ?? 30} days`;
   const [email, setEmail] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [name, setName] = useState('');
@@ -84,8 +91,8 @@ export function RequestDeletionPage() {
         <p className="mt-2 text-sm text-ink-soft">
           Ask for your account to be deleted. If you can still open your
           sign-up inbox you&apos;ll get a confirmation link; if not, your
-          request goes to us for review. Either way the account is deleted
-          30 days later, unless you sign in — signing in cancels it.
+          request goes to us for review. Either way the account is deleted{' '}
+          {graceText} later, unless you sign in — signing in cancels it.
         </p>
 
         {sent ? (

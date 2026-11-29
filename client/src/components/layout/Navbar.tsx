@@ -13,6 +13,9 @@ const links = [
   { to: '/pantry', label: 'Pantry' },
 ];
 
+/** Admin-only nav entries — shown only while the admin account is signed in. */
+const adminLinks = [{ to: '/admin/settings', label: 'Deletion settings' }];
+
 export function Navbar() {
   const user = useAuthStore((s) => s.user);
   const isAuthed = useAuthStore((s) => Boolean(s.user));
@@ -89,7 +92,11 @@ export function Navbar() {
 
         {/* Desktop Navigation Links — all pages are public; only adding needs an account */}
         <ul className="hidden items-center gap-0.5 md:flex">
-          {[...publicLinks, ...links].map((l) => (
+          {[
+            ...publicLinks,
+            ...links,
+            ...(user?.role === 'admin' ? adminLinks : []),
+          ].map((l) => (
             <li key={l.to}>
               <NavLink
                 to={l.to}
@@ -153,7 +160,10 @@ export function Navbar() {
                 Signed in as <span className="font-medium text-ink">{user?.name ?? user?.email}</span>
               </div>
               <ul className="flex flex-col gap-1">
-                {links.map((l) => (
+                {[
+                  ...links,
+                  ...(user?.role === 'admin' ? adminLinks : []),
+                ].map((l) => (
                   <li key={l.to}>
                     <NavLink
                       to={l.to}

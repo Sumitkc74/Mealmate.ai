@@ -136,19 +136,37 @@ describe('mailer (Resend transport)', () => {
   });
 
   it('sendDeletionConfirmEmail posts the confirm link with the right subject', async () => {
-    await sendDeletionConfirmEmail('deleter@example.com', 'https://app.example.com/confirm-deletion?token=abc');
+    await sendDeletionConfirmEmail('deleter@example.com', 'https://app.example.com/confirm-deletion?token=abc', {
+      tokenTtlDays: 30,
+      graceDays: 30,
+    });
     const body = postedBody();
     expect(body.to).toBe('deleter@example.com');
     expect(body.subject).toBe('Confirm your MealMate account deletion');
     expect(body.text).toContain('https://app.example.com/confirm-deletion?token=abc');
     expect(body.html).toContain('https://app.example.com/confirm-deletion?token=abc');
+    expect(body.text).toContain('the link works for 30 days');
+    expect(body.text).toContain('will be deleted 30 days later');
+  });
+
+  it('sendDeletionConfirmEmail uses the live timing values, singular at 1 day', async () => {
+    await sendDeletionConfirmEmail('deleter@example.com', 'https://app.example.com/confirm-deletion?token=abc', {
+      tokenTtlDays: 1,
+      graceDays: 7,
+    });
+    const body = postedBody();
+    expect(body.text).toContain('the link works for 1 day');
+    expect(body.text).toContain('will be deleted 7 days later');
+    expect(body.html).toContain('the link works for 1 day');
+    expect(body.html).toContain('will be deleted 7 days later');
   });
 
   it('sendDeletionReviewEmail posts the real account details next to the claim', async () => {
     await sendDeletionReviewEmail(
       'owner@example.com',
       reviewDetails,
-      'https://app.example.com/approve-deletion?token=abc'
+      'https://app.example.com/approve-deletion?token=abc',
+      { tokenTtlDays: 30, graceDays: 30 }
     );
     const body = postedBody();
     expect(body.to).toBe('owner@example.com');
@@ -180,7 +198,8 @@ describe('mailer (Resend transport)', () => {
     await sendDeletionReviewEmail(
       'owner@example.com',
       { ...reviewDetails, priorFlags: 2, priorRequests: 3 },
-      'https://app.example.com/approve-deletion?token=abc'
+      'https://app.example.com/approve-deletion?token=abc',
+      { tokenTtlDays: 30, graceDays: 30 }
     );
     const body = postedBody();
     expect(body.text).toContain(
@@ -195,7 +214,8 @@ describe('mailer (Resend transport)', () => {
     await sendDeletionReviewEmail(
       'owner@example.com',
       { ...reviewDetails, priorFlags: 1, priorRequests: 1 },
-      'https://app.example.com/approve-deletion?token=abc'
+      'https://app.example.com/approve-deletion?token=abc',
+      { tokenTtlDays: 30, graceDays: 30 }
     );
     const body = postedBody();
     expect(body.text).toContain(
@@ -203,11 +223,26 @@ describe('mailer (Resend transport)', () => {
     );
   });
 
+  it('sendDeletionReviewEmail uses the live timing values', async () => {
+    await sendDeletionReviewEmail(
+      'owner@example.com',
+      reviewDetails,
+      'https://app.example.com/approve-deletion?token=abc',
+      { tokenTtlDays: 7, graceDays: 1 }
+    );
+    const body = postedBody();
+    expect(body.text).toContain('the link works for 7 days');
+    expect(body.text).toContain('the account is deleted 1 day later');
+    expect(body.html).toContain('the link works for 7 days');
+    expect(body.html).toContain('the account is deleted 1 day later');
+  });
+
   it('sendDeletionReportNoticeToVictim posts the report link and a sign-in link', async () => {
     await sendDeletionReportNoticeToVictim(
       'deleter@example.com',
       'Deleter',
-      'https://app.example.com/report-deletion?token=abc'
+      'https://app.example.com/report-deletion?token=abc',
+      { tokenTtlDays: 30 }
     );
     const body = postedBody();
     expect(body.to).toBe('deleter@example.com');
