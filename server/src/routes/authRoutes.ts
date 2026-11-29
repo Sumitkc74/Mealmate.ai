@@ -20,7 +20,7 @@ import {
   deleteAccount,
 } from '../controllers/authController';
 import { validate } from '../middleware/validate';
-import { protect } from '../middleware/authMiddleware';
+import { protect, requireRole } from '../middleware/authMiddleware';
 import { env } from '../config/env';
 import {
   registerSchema,
@@ -75,27 +75,41 @@ router.post(
   validate({ body: deletionTokenSchema }),
   confirmDeletion
 );
+// The owner's decision endpoints: the link token only identifies WHICH
+// request is being reviewed — deciding it requires the signed-in admin
+// account (mealmate.ai1@gmail.com, role 'admin'). Without the session the
+// link alone opens nothing, so a forwarded or leaked review email cannot
+// approve, decline, or flag a deletion on its own. The victim's report
+// link and the account owner's own confirm link stay public (below).
 router.post(
   '/approve-deletion',
   authLimiter,
+  protect,
+  requireRole('admin'),
   validate({ body: deletionTokenSchema }),
   approveDeletion
 );
 router.post(
   '/deletion-request-preview',
   authLimiter,
+  protect,
+  requireRole('admin'),
   validate({ body: deletionTokenSchema }),
   previewDeletionRequest
 );
 router.post(
   '/reject-deletion',
   authLimiter,
+  protect,
+  requireRole('admin'),
   validate({ body: deletionTokenSchema }),
   rejectDeletion
 );
 router.post(
   '/flag-deletion',
   authLimiter,
+  protect,
+  requireRole('admin'),
   validate({ body: deletionTokenSchema }),
   flagDeletion
 );

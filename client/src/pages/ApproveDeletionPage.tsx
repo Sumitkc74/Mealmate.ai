@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useApproveDeletion,
   useDeletionRequestPreview,
@@ -7,18 +7,26 @@ import {
   useRejectDeletion,
   type DeletionRequestPreview,
 } from '@/hooks/useAuth';
-import { extractErrorMessage, extractErrorRetryable } from '@/lib/api';
+import {
+  extractErrorMessage,
+  extractErrorRetryable,
+  extractErrorStatus,
+} from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 /**
  * Landing page for the review link in the owner's email (lost-email path).
- * The link only loads the request: the owner sees the account's real
- * details next to what the requester claimed, then picks Approve,
- * Disapprove, or Flag as abuse. Nothing is decided until a button is
- * clicked — visiting the link (including an email scanner prefetching it)
- * approves nothing, and a bogus request can be declined — or flagged, so
- * a repeat offender's own account gets suspended — on the spot instead of
- * sitting pending for 30 days.
+ * The link token only identifies WHICH request is being reviewed — the
+ * decision itself needs the signed-in admin account, so the link alone
+ * opens nothing: without a session the page sends the owner to sign in
+ * first (and back here after), and a signed-in non-admin gets told that
+ * deletion reviews need the admin account. Once loaded, the owner sees
+ * the account's real details next to what the requester claimed, then
+ * picks Approve, Disapprove, or Flag as abuse. Nothing is decided until
+ * a button is clicked — visiting the link (including an email scanner
+ * prefetching it) approves nothing, and a bogus request can be declined
+ * — or flagged, so a repeat offender's own account gets suspended — on
+ * the spot instead of sitting pending for 30 days.
  *
  * The token is single-use, so the preview call fires exactly once: the ref
  * guard stops React StrictMode's dev double-invoke from consuming it twice.
@@ -31,17 +39,40 @@ export function ApproveDeletionPage() {
 
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') ?? '';
+  const navigate = useNavigate();
+  const reviewUrl = `/approve-deletion?token=${token}`;
   const [preview, setPreview] = useState<DeletionRequestPreview | null>(null);
   const [outcome, setOutcome] = useState<'approved' | 'declined' | 'flagged' | null>(null);
   const [deleteAt, setDeleteAt] = useState<string | null>(null);
   const [suspended, setSuspended] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
+  const [adminRequired, setAdminRequired] = useState(false);
   const previewRequest = useDeletionRequestPreview();
   const approveDeletion = useApproveDeletion();
   const rejectDeletion = useRejectDeletion();
   const flagDeletion = useFlagDeletion();
   const loadedRef = useRef(false);
+
+  /**
+   * A 401 means no admin session: send the owner to sign in, then back
+   * here. A 403 means a signed-in non-admin: explain that deletion
+   * reviews need the admin account. Returns true when the error was an
+   * auth error (and is handled); anything else falls through to the
+   * generic link error.
+   */
+  function handleAuthError(err: unknown): boolean {
+    const status = extractErrorStatus(err);
+    if (status === 401) {
+      navigate(`/login?returnTo=${encodeURIComponent(reviewUrl)}`);
+      return true;
+    }
+    if (status === 403) {
+      setAdminRequired(true);
+      return true;
+    }
+    return false;
+  }
 
   useEffect(() => {
     if (!token || loadedRef.current) return;
@@ -52,6 +83,7 @@ export function ApproveDeletionPage() {
         setPreview(data.request);
       })
       .catch((err) => {
+        if (handleAuthError(err)) return;
         setFormError(
           extractErrorMessage(
             err,
@@ -75,6 +107,7 @@ export function ApproveDeletionPage() {
       setDeleteAt(data.deleteAt ?? null);
       setOutcome('approved');
     } catch (err) {
+      if (handleAuthError(err)) return;
       setFormError(
         extractErrorMessage(err, 'This review link is invalid or has expired.')
       );
@@ -87,6 +120,7 @@ export function ApproveDeletionPage() {
       await rejectDeletion.mutateAsync({ token });
       setOutcome('declined');
     } catch (err) {
+      if (handleAuthError(err)) return;
       setFormError(
         extractErrorMessage(err, 'This review link is invalid or has expired.')
       );
@@ -100,6 +134,7 @@ export function ApproveDeletionPage() {
       setSuspended(data.suspended ?? false);
       setOutcome('flagged');
     } catch (err) {
+      if (handleAuthError(err)) return;
       setFormError(
         extractErrorMessage(err, 'This review link is invalid or has expired.')
       );
@@ -159,6 +194,22 @@ export function ApproveDeletionPage() {
               ? ' The requester has been flagged 3 times, so their account is now suspended for 30 days.'
               : ''}
           </p>
+        ) : adminRequired ? (
+          <>
+            <div
+              role="alert"
+              className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+            >
+              You&apos;re signed in, but deletion reviews need the admin
+              account. Sign in as the admin account.
+            </div>
+            <Link
+              to={`/login?returnTo=${encodeURIComponent(reviewUrl)}`}
+              className="mt-4 block w-full rounded-xl bg-brand-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-brand-800"
+            >
+              Sign in as admin
+            </Link>
+          </>
         ) : formError ? (
           <>
             <div

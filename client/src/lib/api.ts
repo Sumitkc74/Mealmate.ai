@@ -112,3 +112,17 @@ export function extractErrorRetryable(err: unknown): boolean {
   }
   return false;
 }
+
+/**
+ * The HTTP status of a failed request, or null when there is none (a
+ * network failure, a plain Error). The review page uses it to tell a
+ * missing admin session (401 → go sign in) from a signed-in non-admin
+ * (403 → explain that deletion reviews need the admin account).
+ */
+export function extractErrorStatus(err: unknown): number | null {
+  if (axios.isAxiosError(err)) {
+    const status = err.response?.status;
+    return typeof status === 'number' ? status : null;
+  }
+  return null;
+}

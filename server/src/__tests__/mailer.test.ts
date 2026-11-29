@@ -163,6 +163,10 @@ describe('mailer (Resend transport)', () => {
     expect(body.text).toContain('Disapprove');
     expect(body.text).toContain('Flag as abuse');
     expect(body.text).not.toContain('approve it here');
+    // Deciding needs the signed-in admin account — the link alone opens
+    // nothing. Both the text and HTML versions say so.
+    expect(body.text).toContain('sign in as the MealMate admin account');
+    expect(body.html).toContain('sign in as the MealMate admin account');
     // The requester's history is always shown, even at zero.
     expect(body.text).toContain(
       'This requester has submitted 0 deletion requests before and has been flagged 0 times.'

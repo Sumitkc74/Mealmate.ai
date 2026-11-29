@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useLogin } from '@/hooks/useAuth';
@@ -25,7 +25,17 @@ export function LoginPage() {
   const login = useLogin();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as LocationState | null)?.from ?? '/recipes';
+  const [searchParams] = useSearchParams();
+  // A ?returnTo= path (e.g. from the deletion-review link) takes
+  // precedence over location.state. It must be a same-origin path — never
+  // an external URL — so a crafted link cannot bounce the user elsewhere.
+  const rawReturnTo = searchParams.get('returnTo');
+  const returnTo =
+    rawReturnTo && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//')
+      ? rawReturnTo
+      : null;
+  const from =
+    returnTo ?? (location.state as LocationState | null)?.from ?? '/recipes';
   const notice = (location.state as LocationState | null)?.message ?? null;
 
   async function handleSubmit(e: FormEvent) {

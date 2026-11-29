@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApproveDeletionPage } from '@/pages/ApproveDeletionPage';
@@ -13,11 +13,29 @@ vi.mock('@/lib/api', async () => {
   };
 });
 
+const mockNavigate = vi.hoisted(() => vi.fn());
+
+vi.mock('react-router-dom', async () => {
+  const actual =
+    await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+  return { ...actual, useNavigate: () => mockNavigate };
+});
+
 const mockedPost = api.post as unknown as ReturnType<typeof vi.fn>;
 
 // One constant for the link token, used in both the URL and the assertion,
 // so the two can never drift apart.
 const TOKEN = 'approve-test-token';
+const REVIEW_URL = `/approve-deletion?token=${TOKEN}`;
+const LOGIN_WITH_RETURN = `/login?returnTo=${encodeURIComponent(REVIEW_URL)}`;
+
+/** An axios-shaped error, so extractErrorStatus can read the status. */
+function axiosError(status: number, message: string) {
+  return {
+    isAxiosError: true,
+    response: { status, data: { message } },
+  };
+}
 
 const PREVIEW = {
   accountEmail: 'deleter@example.com',
@@ -107,6 +125,7 @@ describe('ApproveDeletionPage', () => {
     // preview call fires from a mount effect, and mockReset breaks
     // toHaveBeenCalledWith deep-equality on the recorded call.
     mockedPost.mockClear();
+    mockNavigate.mockClear();
   });
 
   it('loads the request details and shows both buttons without approving', async () => {
@@ -246,6 +265,72 @@ describe('ApproveDeletionPage', () => {
     renderPage(`/approve-deletion?token=${TOKEN}`);
     expect(
       await screen.findByText(/Request deletion again/i)
+    ).toBeInTheDocument();
+  });
+
+  it('sends a signed-out visitor to sign in, keeping the review link as returnTo', async () => {
+    mockedPost.mockRejectedValue(
+      axiosError(401, 'Missing or malformed Authorization header')
+    );
+    renderPage(REVIEW_URL);
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith(LOGIN_WITH_RETURN)
+    );
+    // A missing session is not a bad link: no link error is shown.
+    expect(screen.queryByText(/Invalid or expired/i)).not.toBeInTheDocument();
+  });
+
+  it('shows the admin-required message to a signed-in non-admin', async () => {
+    mockedPost.mockRejectedValue(axiosError(403, 'Insufficient role'));
+    renderPage(REVIEW_URL);
+    expect(
+      await screen.findByText(/deletion reviews need the admin account/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Sign in as admin/i })
+    ).toHaveAttribute('href', LOGIN_WITH_RETURN);
+    expect(
+      screen.queryByRole('button', { name: /Approve deletion/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it('sends the approver to sign in when the session dies between preview and approve', async () => {
+    mockedPost.mockImplementation((url: string) => {
+      if (url === '/auth/deletion-request-preview') {
+        return Promise.resolve({ data: { success: true, request: PREVIEW } });
+      }
+      if (url === '/auth/approve-deletion') {
+        return Promise.reject(
+          axiosError(401, 'Missing or malformed Authorization header')
+        );
+      }
+      throw new Error(`unexpected POST ${url}`);
+    });
+    renderPage(REVIEW_URL);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Approve deletion/i })
+    );
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith(LOGIN_WITH_RETURN)
+    );
+  });
+
+  it('shows the admin-required message when approve is forbidden', async () => {
+    mockedPost.mockImplementation((url: string) => {
+      if (url === '/auth/deletion-request-preview') {
+        return Promise.resolve({ data: { success: true, request: PREVIEW } });
+      }
+      if (url === '/auth/approve-deletion') {
+        return Promise.reject(axiosError(403, 'Insufficient role'));
+      }
+      throw new Error(`unexpected POST ${url}`);
+    });
+    renderPage(REVIEW_URL);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Approve deletion/i })
+    );
+    expect(
+      await screen.findByText(/deletion reviews need the admin account/i)
     ).toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { createApp } from '../app';
 import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
+import { tokenFromCookie } from '../test/auth';
 import { User } from '../models/User';
 import { DeletionRequest } from '../models/DeletionRequest';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
@@ -45,6 +46,24 @@ const mockedDeclinedMail = sendDeletionDeclinedToRequester as jest.Mock;
 const app = createApp();
 
 const user = { name: 'Deleter', email: 'deleter@example.com', password: 'longpass123' };
+// The owner's decision endpoints need the signed-in admin account.
+const admin = {
+  name: 'Admin',
+  email: 'admin@example.com',
+  password: 'adminpass123',
+  role: 'admin' as const,
+};
+
+/** Log in and return the session cookie (mealmate_token=...). */
+async function loginCookie(email: string, password: string): Promise<string> {
+  const res = await request(app).post('/api/auth/login').send({ email, password });
+  expect(res.status).toBe(200);
+  return `mealmate_token=${tokenFromCookie(res)}`;
+}
+
+async function adminCookie(): Promise<string> {
+  return loginCookie(admin.email, admin.password);
+}
 
 beforeAll(async () => {
   await connectInMemoryDB();
@@ -74,6 +93,7 @@ beforeEach(async () => {
     ...user,
     lastSignInAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000),
   });
+  await User.create(admin);
 });
 
 afterEach(async () => {
@@ -384,6 +404,14 @@ describe('POST /api/auth/confirm-deletion', () => {
 });
 
 describe('POST /api/auth/approve-deletion', () => {
+  // The owner's endpoints need the signed-in admin session:
+  // log in as admin once per test; every owner call below
+  // carries the cookie.
+  let cookie: string;
+  beforeEach(async () => {
+    cookie = await adminCookie();
+  });
+
   async function createPendingApproval(): Promise<string> {
     const dbUser = await User.findOne({ email: user.email });
     await DeletionRequest.create({
@@ -401,7 +429,7 @@ describe('POST /api/auth/approve-deletion', () => {
 
   it('approves with a valid token and sends the two emails', async () => {
     const token = await createPendingApproval();
-    const res = await request(app).post('/api/auth/approve-deletion').send({ token });
+    const res = await request(app).post('/api/auth/approve-deletion').set('Cookie', cookie).send({ token });
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/approved/i);
     const deleteAt = new Date(res.body.deleteAt as string).getTime();
@@ -428,8 +456,8 @@ describe('POST /api/auth/approve-deletion', () => {
 
   it('rejects reusing a token', async () => {
     const token = await createPendingApproval();
-    await request(app).post('/api/auth/approve-deletion').send({ token });
-    const again = await request(app).post('/api/auth/approve-deletion').send({ token });
+    await request(app).post('/api/auth/approve-deletion').set('Cookie', cookie).send({ token });
+    const again = await request(app).post('/api/auth/approve-deletion').set('Cookie', cookie).send({ token });
     expect(again.status).toBe(400);
     // The two emails go out once, on the first (valid) approval only.
     expect(mockedApprovedToRequester).toHaveBeenCalledTimes(1);
@@ -438,7 +466,7 @@ describe('POST /api/auth/approve-deletion', () => {
 
   it('rejects a bogus token', async () => {
     const res = await request(app)
-      .post('/api/auth/approve-deletion')
+      .post('/api/auth/approve-deletion').set('Cookie', cookie)
       .send({ token: 'deadbeef' });
     expect(res.status).toBe(400);
     expect(mockedApprovedToRequester).not.toHaveBeenCalled();
@@ -458,7 +486,7 @@ describe('POST /api/auth/approve-deletion', () => {
       approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     });
     const res = await request(app)
-      .post('/api/auth/approve-deletion')
+      .post('/api/auth/approve-deletion').set('Cookie', cookie)
       .send({ token: RAW_TOKEN });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/cancelled because the account owner signed in/i);
@@ -481,7 +509,7 @@ describe('POST /api/auth/approve-deletion', () => {
       approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     });
     const res = await request(app)
-      .post('/api/auth/approve-deletion')
+      .post('/api/auth/approve-deletion').set('Cookie', cookie)
       .send({ token: RAW_TOKEN });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/already approved/i);
@@ -503,7 +531,7 @@ describe('POST /api/auth/approve-deletion', () => {
       approveTokenExpires: new Date(Date.now() - 1000),
     });
     const res = await request(app)
-      .post('/api/auth/approve-deletion')
+      .post('/api/auth/approve-deletion').set('Cookie', cookie)
       .send({ token: RAW_TOKEN });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/has expired/i);
@@ -514,7 +542,7 @@ describe('POST /api/auth/approve-deletion', () => {
 
   it('a bogus token is retryable', async () => {
     const res = await request(app)
-      .post('/api/auth/approve-deletion')
+      .post('/api/auth/approve-deletion').set('Cookie', cookie)
       .send({ token: 'deadbeef' });
     expect(res.status).toBe(400);
     expect(res.body.details.retryable).toBe(true);
@@ -527,7 +555,7 @@ describe('POST /api/auth/approve-deletion', () => {
     // notifications: a failure is logged, never an error page.
     mockedApprovedToOwner.mockRejectedValueOnce(new Error('recipient rejected'));
     const token = await createPendingApproval();
-    const res = await request(app).post('/api/auth/approve-deletion').send({ token });
+    const res = await request(app).post('/api/auth/approve-deletion').set('Cookie', cookie).send({ token });
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/approved/i);
     const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
@@ -538,7 +566,7 @@ describe('POST /api/auth/approve-deletion', () => {
   it('still approves when the requester receipt email fails', async () => {
     mockedApprovedToRequester.mockRejectedValueOnce(new Error('recipient rejected'));
     const token = await createPendingApproval();
-    const res = await request(app).post('/api/auth/approve-deletion').send({ token });
+    const res = await request(app).post('/api/auth/approve-deletion').set('Cookie', cookie).send({ token });
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/approved/i);
     const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
@@ -548,6 +576,14 @@ describe('POST /api/auth/approve-deletion', () => {
 });
 
 describe('POST /api/auth/deletion-request-preview', () => {
+  // The owner's endpoints need the signed-in admin session:
+  // log in as admin once per test; every owner call below
+  // carries the cookie.
+  let cookie: string;
+  beforeEach(async () => {
+    cookie = await adminCookie();
+  });
+
   async function createPendingApproval(): Promise<string> {
     const dbUser = await User.findOne({ email: user.email });
     await Recipe.create({
@@ -576,7 +612,7 @@ describe('POST /api/auth/deletion-request-preview', () => {
   it('returns the account details and the claim, and decides nothing', async () => {
     const token = await createPendingApproval();
     const res = await request(app)
-      .post('/api/auth/deletion-request-preview')
+      .post('/api/auth/deletion-request-preview').set('Cookie', cookie)
       .send({ token });
     expect(res.status).toBe(200);
     expect(res.body.request.accountEmail).toBe(user.email);
@@ -601,7 +637,7 @@ describe('POST /api/auth/deletion-request-preview', () => {
 
   it('rejects a bogus token', async () => {
     const res = await request(app)
-      .post('/api/auth/deletion-request-preview')
+      .post('/api/auth/deletion-request-preview').set('Cookie', cookie)
       .send({ token: 'deadbeef' });
     expect(res.status).toBe(400);
     expect(res.body.details.retryable).toBe(true);
@@ -620,7 +656,7 @@ describe('POST /api/auth/deletion-request-preview', () => {
       approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     });
     const res = await request(app)
-      .post('/api/auth/deletion-request-preview')
+      .post('/api/auth/deletion-request-preview').set('Cookie', cookie)
       .send({ token: RAW_TOKEN });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/already approved/i);
@@ -639,7 +675,7 @@ describe('POST /api/auth/deletion-request-preview', () => {
     });
     const token = await createPendingApproval();
     const res = await request(app)
-      .post('/api/auth/deletion-request-preview')
+      .post('/api/auth/deletion-request-preview').set('Cookie', cookie)
       .send({ token });
     expect(res.status).toBe(200);
     expect(res.body.request.priorRequests).toBe(1);
@@ -658,7 +694,7 @@ describe('POST /api/auth/deletion-request-preview', () => {
       approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     });
     const res = await request(app)
-      .post('/api/auth/deletion-request-preview')
+      .post('/api/auth/deletion-request-preview').set('Cookie', cookie)
       .send({ token: RAW_TOKEN });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/declined/i);
@@ -667,6 +703,14 @@ describe('POST /api/auth/deletion-request-preview', () => {
 });
 
 describe('POST /api/auth/reject-deletion', () => {
+  // The owner's endpoints need the signed-in admin session:
+  // log in as admin once per test; every owner call below
+  // carries the cookie.
+  let cookie: string;
+  beforeEach(async () => {
+    cookie = await adminCookie();
+  });
+
   async function createPendingApproval(): Promise<string> {
     const dbUser = await User.findOne({ email: user.email });
     await DeletionRequest.create({
@@ -684,7 +728,7 @@ describe('POST /api/auth/reject-deletion', () => {
 
   it('declines with a valid token and emails the requester', async () => {
     const token = await createPendingApproval();
-    const res = await request(app).post('/api/auth/reject-deletion').send({ token });
+    const res = await request(app).post('/api/auth/reject-deletion').set('Cookie', cookie).send({ token });
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/declined/i);
     const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
@@ -701,7 +745,7 @@ describe('POST /api/auth/reject-deletion', () => {
   it('still declines when the decline email fails', async () => {
     mockedDeclinedMail.mockRejectedValueOnce(new Error('recipient rejected'));
     const token = await createPendingApproval();
-    const res = await request(app).post('/api/auth/reject-deletion').send({ token });
+    const res = await request(app).post('/api/auth/reject-deletion').set('Cookie', cookie).send({ token });
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/declined/i);
     const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
@@ -710,7 +754,7 @@ describe('POST /api/auth/reject-deletion', () => {
 
   it('rejects a bogus token', async () => {
     const res = await request(app)
-      .post('/api/auth/reject-deletion')
+      .post('/api/auth/reject-deletion').set('Cookie', cookie)
       .send({ token: 'deadbeef' });
     expect(res.status).toBe(400);
     expect(mockedDeclinedMail).not.toHaveBeenCalled();
@@ -718,8 +762,8 @@ describe('POST /api/auth/reject-deletion', () => {
 
   it('rejects reusing a token', async () => {
     const token = await createPendingApproval();
-    await request(app).post('/api/auth/reject-deletion').send({ token });
-    const again = await request(app).post('/api/auth/reject-deletion').send({ token });
+    await request(app).post('/api/auth/reject-deletion').set('Cookie', cookie).send({ token });
+    const again = await request(app).post('/api/auth/reject-deletion').set('Cookie', cookie).send({ token });
     expect(again.status).toBe(400);
     // The token is spent on decline (like approve), so a reuse finds
     // nothing — the decline email still went out exactly once.
@@ -729,8 +773,8 @@ describe('POST /api/auth/reject-deletion', () => {
 
   it('approve after a decline finds the spent token invalid', async () => {
     const token = await createPendingApproval();
-    await request(app).post('/api/auth/reject-deletion').send({ token });
-    const res = await request(app).post('/api/auth/approve-deletion').send({ token });
+    await request(app).post('/api/auth/reject-deletion').set('Cookie', cookie).send({ token });
+    const res = await request(app).post('/api/auth/approve-deletion').set('Cookie', cookie).send({ token });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/invalid or expired/i);
     expect(res.body.details.retryable).toBe(true);
@@ -738,6 +782,14 @@ describe('POST /api/auth/reject-deletion', () => {
 });
 
 describe('POST /api/auth/flag-deletion', () => {
+  // The owner's endpoints need the signed-in admin session:
+  // log in as admin once per test; every owner call below
+  // carries the cookie.
+  let cookie: string;
+  beforeEach(async () => {
+    cookie = await adminCookie();
+  });
+
   const abuser = { name: 'Abuser', email: 'abuser@example.com', password: 'longpass123' };
 
   /** A pending-approval request against the fixture user, from contactEmail. */
@@ -758,7 +810,7 @@ describe('POST /api/auth/flag-deletion', () => {
   }
 
   async function flag(token: string) {
-    return request(app).post('/api/auth/flag-deletion').send({ token });
+    return request(app).post('/api/auth/flag-deletion').set('Cookie', cookie).send({ token });
   }
 
   it('flags with a valid token: request closed, account untouched, no email', async () => {
@@ -860,7 +912,7 @@ describe('POST /api/auth/flag-deletion', () => {
     await flag(await createPendingApproval(abuser.email));
     const token = await createPendingApproval(abuser.email);
     const preview = await request(app)
-      .post('/api/auth/deletion-request-preview')
+      .post('/api/auth/deletion-request-preview').set('Cookie', cookie)
       .send({ token });
     expect(preview.status).toBe(200);
     expect(preview.body.request.priorFlags).toBe(1);
@@ -880,7 +932,7 @@ describe('POST /api/auth/flag-deletion', () => {
       approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     });
     const again = await request(app)
-      .post('/api/auth/deletion-request-preview')
+      .post('/api/auth/deletion-request-preview').set('Cookie', cookie)
       .send({ token: flaggedToken });
     expect(again.status).toBe(400);
     expect(again.body.message).toMatch(/flagged as abuse/i);
@@ -899,7 +951,63 @@ describe('POST /api/auth/flag-deletion', () => {
   });
 });
 
+describe('owner endpoints require an admin session', () => {
+  async function createPendingApproval(): Promise<string> {
+    const dbUser = await User.findOne({ email: user.email });
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      claimedRecipe: 'Deleter Soup',
+      deleteRecipes: false,
+      status: 'pending-approval',
+      approveTokenHash: hashToken(RAW_TOKEN),
+      approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    return RAW_TOKEN;
+  }
+
+  const ownerEndpoints = [
+    '/api/auth/deletion-request-preview',
+    '/api/auth/approve-deletion',
+    '/api/auth/reject-deletion',
+    '/api/auth/flag-deletion',
+  ] as const;
+
+  it.each(ownerEndpoints)('POST %s without a session returns 401', async (path) => {
+    const token = await createPendingApproval();
+    const res = await request(app).post(path).send({ token });
+    expect(res.status).toBe(401);
+  });
+
+  it.each(ownerEndpoints)(
+    'POST %s as a signed-in non-admin returns 403',
+    async (path) => {
+      // Log in as the regular fixture user first, then create the
+      // request — signing in cancels live requests, so the login must
+      // come first. The 403 fires in middleware, before the handler
+      // ever looks the token up.
+      const regularCookie = await loginCookie(user.email, user.password);
+      const token = await createPendingApproval();
+      const res = await request(app)
+        .post(path)
+        .set('Cookie', regularCookie)
+        .send({ token });
+      expect(res.status).toBe(403);
+      expect(res.body.message).toMatch(/insufficient role/i);
+    }
+  );
+});
+
 describe('POST /api/auth/report-deletion', () => {
+  // The owner's endpoints need the signed-in admin session:
+  // log in as admin once per test; every owner call below
+  // carries the cookie.
+  let cookie: string;
+  beforeEach(async () => {
+    cookie = await adminCookie();
+  });
+
   const abuser = { name: 'Abuser', email: 'abuser@example.com', password: 'longpass123' };
 
   /**
@@ -976,7 +1084,7 @@ describe('POST /api/auth/report-deletion', () => {
     // The approve token died with the request: the owner cannot approve it
     // now, and the spent token reads as invalid (same as after a decline).
     const approve = await request(app)
-      .post('/api/auth/approve-deletion')
+      .post('/api/auth/approve-deletion').set('Cookie', cookie)
       .send({ token: approveToken });
     expect(approve.status).toBe(400);
     expect(approve.body.message).toMatch(/invalid or expired/i);
@@ -987,7 +1095,7 @@ describe('POST /api/auth/report-deletion', () => {
     // Two owner flags first (same strike counting as a victim report).
     for (let i = 0; i < 2; i += 1) {
       const flag = await request(app)
-        .post('/api/auth/flag-deletion')
+        .post('/api/auth/flag-deletion').set('Cookie', cookie)
         .send({ token: await createPendingApproval(abuser.email) });
       expect(flag.status).toBe(200);
       expect(flag.body.suspended).toBe(false);

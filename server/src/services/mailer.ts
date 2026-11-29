@@ -160,7 +160,7 @@ export async function sendDeletionReviewEmail(
     `  Contact email: ${details.contactEmail}\n` +
     `  Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}\n\n` +
     `${historyLine}\n\n` +
-    `Review the request here and choose Approve, Disapprove, or Flag as abuse (the link works for 30 days):\n${approveUrl}\n\n` +
+    `Review the request here — sign in as the MealMate admin account, then choose Approve, Disapprove, or Flag as abuse (the link works for 30 days):\n${approveUrl}\n\n` +
     `If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or Flag as abuse if the request looks like a random or abusive one — or ignore this email and nothing happens.`;
   await sendEmail({
     to,
@@ -183,7 +183,7 @@ export async function sendDeletionReviewEmail(
       `Contact email: ${details.contactEmail}<br/>` +
       `Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}</p>` +
       `<p>${historyLine}</p>` +
-      `<p><a href="${approveUrl}">Review the request here</a> and choose Approve, Disapprove, or Flag as abuse (the link works for 30 days).</p>` +
+      `<p><a href="${approveUrl}">Review the request here</a> — sign in as the MealMate admin account, then choose Approve, Disapprove, or Flag as abuse (the link works for 30 days).</p>` +
       `<p>If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or Flag as abuse if the request looks like a random or abusive one — or ignore this email and nothing happens.</p>`,
   });
   logger.info({ to }, 'account deletion review email sent');
