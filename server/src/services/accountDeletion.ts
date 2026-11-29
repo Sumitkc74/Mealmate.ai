@@ -1,8 +1,9 @@
-import { User } from '../models/User';
+import { User, type UserDocument } from '../models/User';
 import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
 import { DeletionRequest } from '../models/DeletionRequest';
+import { AbuseUnblock } from '../models/AbuseUnblock';
 import { logger } from '../config/logger';
 import { DAY_MS, getDeletionSettings } from './deletionSettings';
 
@@ -45,11 +46,42 @@ const LIVE_STATUSES = ['pending-confirmation', 'pending-approval', 'scheduled'] 
  */
 
 /**
+ * When the admin last forgave a contact email's flags (suspension lifted
+ * or contact unblocked), or null when it was never forgiven. Flags raised
+ * at or before this time no longer count — see recordAbuseUnblock.
+ */
+export async function getAbuseUnblockedAt(
+  contactEmail: string
+): Promise<Date | null> {
+  const doc = await AbuseUnblock.findOne({ contactEmail }).lean();
+  return doc ? doc.unblockedAt : null;
+}
+
+/**
+ * Forgive a contact email's flags so far. The flagged requests stay as
+ * the audit trail — only the count restarts: countAbuseFlags ignores
+ * flags raised at or before this time, so a later new flag starts the
+ * count fresh instead of instantly re-blocking (or re-suspending).
+ */
+export async function recordAbuseUnblock(contactEmail: string): Promise<void> {
+  await AbuseUnblock.findOneAndUpdate(
+    { contactEmail },
+    { $set: { unblockedAt: new Date() } },
+    { upsert: true, new: true }
+  );
+}
+
+/**
  * How many abuse flags a contact email has earned. A flag counts only when
  * the requester is someone other than the victim: if the contact email is
  * the victim's own address, the flag is recorded (the request is still
  * killed) but it earns no strike — otherwise an attacker could get a victim
  * suspended by putting the victim's own address as the contact.
+ *
+ * Flags raised at or before the admin's latest unblock do not count (see
+ * recordAbuseUnblock). A flagged request's updatedAt is the flag time:
+ * flagging is terminal for the request — nothing after it changes the
+ * status — so updatedAt only moves when the flag is raised.
  */
 export async function countAbuseFlags(contactEmail: string): Promise<number> {
   const requester = await User.findOne({ email: contactEmail }).select('_id');
@@ -58,6 +90,8 @@ export async function countAbuseFlags(contactEmail: string): Promise<number> {
     status: 'flagged',
   };
   if (requester) query.user = { $ne: requester._id };
+  const unblockedAt = await getAbuseUnblockedAt(contactEmail);
+  if (unblockedAt) query.updatedAt = { $gt: unblockedAt };
   return DeletionRequest.countDocuments(query);
 }
 
@@ -124,6 +158,88 @@ export async function isContactBlockedFromRequests(
   }
   const settings = await getDeletionSettings();
   return (await countAbuseFlags(contactEmail)) >= settings.flagThreshold;
+}
+
+/** One suspended account, as the admin list shows it. */
+export interface SuspendedUserSummary {
+  id: string;
+  email: string;
+  name: string;
+  suspendedUntil: Date;
+  /** Live abuse-flag count (post-unblock — see countAbuseFlags). */
+  flagCount: number;
+}
+
+/**
+ * Accounts currently suspended, soonest to lift first. Active only:
+ * a suspension that already auto-lifted needs no admin action, so it is
+ * not listed.
+ */
+export async function listSuspendedUsers(): Promise<SuspendedUserSummary[]> {
+  const users = await User.find({ suspendedUntil: { $gt: new Date() } })
+    .select('+suspendedUntil')
+    .lean();
+  const out: SuspendedUserSummary[] = [];
+  for (const u of users) {
+    out.push({
+      id: String(u._id),
+      email: u.email,
+      name: u.name,
+      suspendedUntil: u.suspendedUntil as Date,
+      flagCount: await countAbuseFlags(u.email),
+    });
+  }
+  return out.sort(
+    (a, b) => a.suspendedUntil.getTime() - b.suspendedUntil.getTime()
+  );
+}
+
+/** One blocked unregistered contact, as the admin list shows it. */
+export interface BlockedContactSummary {
+  contactEmail: string;
+  /** Live abuse-flag count (post-unblock — see countAbuseFlags). */
+  flagCount: number;
+}
+
+/**
+ * Unregistered contact emails blocked from new deletion requests: their
+ * live flag count has hit the threshold and there is no account to
+ * suspend. Registered accounts are excluded — their case shows up under
+ * suspended users instead (or nowhere, if the suspension already lifted).
+ */
+export async function listBlockedContacts(): Promise<BlockedContactSummary[]> {
+  const settings = await getDeletionSettings();
+  const emails = await DeletionRequest.distinct('contactEmail', {
+    status: 'flagged',
+  });
+  const blocked: BlockedContactSummary[] = [];
+  for (const contactEmail of emails) {
+    const registered = await User.findOne({ email: contactEmail }).select('_id');
+    if (registered) continue;
+    const flagCount = await countAbuseFlags(contactEmail);
+    if (flagCount >= settings.flagThreshold) {
+      blocked.push({ contactEmail, flagCount });
+    }
+  }
+  return blocked.sort((a, b) => b.flagCount - a.flagCount);
+}
+
+/**
+ * Lift a suspension: clear suspendedUntil and forgive the strikes so far
+ * (recordAbuseUnblock). Forgiving is what makes the lift meaningful for
+ * the case it exists for — flags raised by mistake: without it, the
+ * account would sit one flag away from an instant re-suspension. The
+ * flagged requests stay as the audit trail; only the count restarts.
+ *
+ * No tokenVersion bump: the suspension already bumped it when it was
+ * applied, killing the live sessions, and sign-in was blocked while
+ * suspended — so no new tokens exist that would need killing. The user
+ * signs in fresh and gets a token with the current version.
+ */
+export async function liftSuspension(user: UserDocument): Promise<void> {
+  user.suspendedUntil = undefined;
+  await user.save();
+  await recordAbuseUnblock(user.email);
 }
 
 /**

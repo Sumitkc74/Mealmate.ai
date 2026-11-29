@@ -19,3 +19,10 @@ export const deletionSettingsSchema = z
   .refine((v) => Object.keys(v).length > 0, { message: 'No fields to update' });
 
 export type DeletionSettingsInput = z.infer<typeof deletionSettingsSchema>;
+
+/** One admin-targeted email (lift a suspension / unblock a contact). */
+export const adminEmailSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+});
+
+export type AdminEmailInput = z.infer<typeof adminEmailSchema>;

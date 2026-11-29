@@ -14,7 +14,10 @@ const links = [
 ];
 
 /** Admin-only nav entries — shown only while the admin account is signed in. */
-const adminLinks = [{ to: '/admin/settings', label: 'Deletion settings' }];
+const adminLinks = [
+  { to: '/admin/settings', label: 'Deletion settings' },
+  { to: '/admin/suspensions', label: 'Suspensions' },
+];
 
 export function Navbar() {
   const user = useAuthStore((s) => s.user);

@@ -220,6 +220,12 @@ export function AdminDeletionSettingsPage() {
             </Button>
           </form>
         )}
+        <Link
+          to="/admin/suspensions"
+          className="mt-6 block text-center text-sm font-medium text-brand-700 hover:text-brand-800"
+        >
+          Manage suspended accounts and blocked contacts →
+        </Link>
       </div>
     </div>
   );
