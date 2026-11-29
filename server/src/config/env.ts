@@ -14,6 +14,9 @@ const EnvSchema = z.object({
   // (local dev runs without it); production must set the same value on
   // both the server and the ai-service, or AI calls will 401.
   AI_SERVICE_KEY: z.string().optional(),
+  // Shared secret for the unattended backup download (X-Backup-Token).
+  // Optional: when unset, only an admin session can download a backup.
+  BACKUP_TOKEN: z.string().optional(),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   // Base URL of the frontend, used to build links sent in emails (e.g. the
   // password-reset link). Falls back to CORS_ORIGIN when unset.

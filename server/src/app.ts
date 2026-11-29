@@ -18,6 +18,7 @@ import mealPlanRoutes from './routes/mealPlanRoutes';
 import groceryRoutes from './routes/groceryRoutes';
 import nutritionRoutes from './routes/nutritionRoutes';
 import aiRoutes from './routes/aiRoutes';
+import adminRoutes from './routes/adminRoutes';
 
 export function createApp(): Express {
   const app = express();
@@ -102,6 +103,7 @@ export function createApp(): Express {
   app.use('/api/grocery', groceryRoutes);
   app.use('/api/nutrition', nutritionRoutes);
   app.use('/api/ai', aiRoutes);
+  app.use('/api/admin', adminRoutes);
 
   // 404 + error handler (always last)
   app.use(notFoundHandler);
