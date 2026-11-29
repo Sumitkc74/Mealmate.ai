@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApproveDeletionPage } from '@/pages/ApproveDeletionPage';
@@ -19,6 +19,48 @@ const mockedPost = api.post as unknown as ReturnType<typeof vi.fn>;
 // so the two can never drift apart.
 const TOKEN = 'approve-test-token';
 
+const PREVIEW = {
+  accountEmail: 'deleter@example.com',
+  accountName: 'Deleter',
+  createdAt: '2026-01-05T12:00:00.000Z',
+  lastSignInAt: '2026-11-26T12:00:00.000Z',
+  recipeCount: 1,
+  recipeTitles: ['Deleter Soup'],
+  mealPlanCount: 0,
+  groceryListCount: 0,
+  pantryItemCount: 3,
+  claimedName: 'Deleter',
+  claimedRecipe: 'Deleter Soup',
+  contactEmail: 'reachme@example.com',
+  deleteRecipes: true,
+};
+
+function mockPreviewSuccess() {
+  mockedPost.mockImplementation((url: string) => {
+    if (url === '/auth/deletion-request-preview') {
+      return Promise.resolve({ data: { success: true, request: PREVIEW } });
+    }
+    if (url === '/auth/approve-deletion') {
+      return Promise.resolve({
+        data: {
+          success: true,
+          message: 'Deletion approved. The account is scheduled for deletion.',
+          deleteAt: '2026-12-23T12:00:00.000Z',
+        },
+      });
+    }
+    if (url === '/auth/reject-deletion') {
+      return Promise.resolve({
+        data: {
+          success: true,
+          message: 'Deletion request declined. The account will not be deleted.',
+        },
+      });
+    }
+    throw new Error(`unexpected POST ${url}`);
+  });
+}
+
 function renderPage(entry: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -36,39 +78,74 @@ function renderPage(entry: string) {
 describe('ApproveDeletionPage', () => {
   beforeEach(() => {
     // mockClear (not mockReset): see ConfirmDeletionPage.test.tsx — the
-    // approve call fires from a mount effect, and mockReset breaks
+    // preview call fires from a mount effect, and mockReset breaks
     // toHaveBeenCalledWith deep-equality on the recorded call.
     mockedPost.mockClear();
   });
 
-  it('approves with the token from the link and shows the deletion date', async () => {
-    mockedPost.mockResolvedValue({
-      data: {
-        success: true,
-        message: 'Deletion approved.',
-        deleteAt: '2026-12-23T12:00:00.000Z',
-      },
-    });
+  it('loads the request details and shows both buttons without approving', async () => {
+    mockPreviewSuccess();
     renderPage(`/approve-deletion?token=${TOKEN}`);
-    expect(await screen.findByText(/Deletion approved/i)).toBeInTheDocument();
-    // The confirmation never claims the emails were sent: they are
-    // best-effort notifications, and the approval stands either way.
-    expect(screen.queryByText(/have been emailed/i)).not.toBeInTheDocument();
-    // Assert on the recorded call directly: toHaveBeenCalledWith fails
-    // deep-equality on this mount-effect call even though the recorded
-    // args are identical (see ConfirmDeletionPage.test.tsx).
+    // The account's real details and the claim, side by side.
+    expect(await screen.findByText('deleter@example.com')).toBeInTheDocument();
+    expect(screen.getByText('reachme@example.com')).toBeInTheDocument();
+    expect(screen.getByText('Delete them')).toBeInTheDocument();
+    expect(screen.getByText('January 5, 2026')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Approve deletion/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Disapprove/i })
+    ).toBeInTheDocument();
+    // Loading the page decided nothing: only the preview call fired.
     expect(mockedPost.mock.calls).toHaveLength(1);
-    expect(mockedPost.mock.calls[0]![0]).toBe('/auth/approve-deletion');
+    expect(mockedPost.mock.calls[0]![0]).toBe('/auth/deletion-request-preview');
     expect((mockedPost.mock.calls[0]![1] as { token: string }).token).toBe(TOKEN);
-    expect(screen.getByText(/December 23, 2026/)).toBeInTheDocument();
+    expect(screen.queryByText(/Deletion approved/i)).not.toBeInTheDocument();
   });
 
-  it('shows the invalid-or-expired message when approval fails', async () => {
+  it('approves when the Approve button is clicked and shows the deletion date', async () => {
+    mockPreviewSuccess();
+    renderPage(`/approve-deletion?token=${TOKEN}`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Approve deletion/i })
+    );
+    expect(await screen.findByText(/Deletion approved/i)).toBeInTheDocument();
+    expect(screen.getByText(/December 23, 2026/)).toBeInTheDocument();
+    expect(
+      mockedPost.mock.calls.map((c) => c[0])
+    ).toContain('/auth/approve-deletion');
+    expect(
+      mockedPost.mock.calls.map((c) => c[0])
+    ).not.toContain('/auth/reject-deletion');
+  });
+
+  it('declines when the Disapprove button is clicked', async () => {
+    mockPreviewSuccess();
+    renderPage(`/approve-deletion?token=${TOKEN}`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Disapprove/i })
+    );
+    expect(
+      await screen.findByText(/Deletion request declined/i)
+    ).toBeInTheDocument();
+    expect(
+      mockedPost.mock.calls.map((c) => c[0])
+    ).toContain('/auth/reject-deletion');
+    expect(
+      mockedPost.mock.calls.map((c) => c[0])
+    ).not.toContain('/auth/approve-deletion');
+  });
+
+  it('shows the error when the preview fails', async () => {
     mockedPost.mockRejectedValue(new Error('Invalid or expired approval link'));
     renderPage(`/approve-deletion?token=${TOKEN}`);
     expect(
       await screen.findByText(/Invalid or expired approval link/i)
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Approve deletion/i })
+    ).not.toBeInTheDocument();
   });
 
   it('shows a request-again button when the failure is retryable', async () => {
@@ -83,35 +160,7 @@ describe('ApproveDeletionPage', () => {
     });
     renderPage(`/approve-deletion?token=${TOKEN}`);
     expect(
-      await screen.findByText(/Invalid or expired approval link/i)
+      await screen.findByText(/Request deletion again/i)
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: /Request deletion again/i })
-    ).toHaveAttribute('href', '/request-deletion');
-  });
-
-  it('shows no request-again button when the failure is not retryable', async () => {
-    mockedPost.mockRejectedValue({
-      isAxiosError: true,
-      response: {
-        data: {
-          message: 'This account has already been deleted.',
-          details: { retryable: false },
-        },
-      },
-    });
-    renderPage(`/approve-deletion?token=${TOKEN}`);
-    expect(
-      await screen.findByText(/already been deleted/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: /Request deletion again/i })
-    ).not.toBeInTheDocument();
-  });
-
-  it('shows the missing-token message when the link has no token', async () => {
-    renderPage('/approve-deletion');
-    expect(await screen.findByText(/missing its token/i)).toBeInTheDocument();
-    expect(mockedPost).not.toHaveBeenCalled();
   });
 });

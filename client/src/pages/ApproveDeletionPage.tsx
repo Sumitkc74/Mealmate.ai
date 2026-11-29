@@ -1,48 +1,57 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useApproveDeletion } from '@/hooks/useAuth';
+import {
+  useApproveDeletion,
+  useDeletionRequestPreview,
+  useRejectDeletion,
+  type DeletionRequestPreview,
+} from '@/hooks/useAuth';
 import { extractErrorMessage, extractErrorRetryable } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 /**
- * Landing page for the Approve link in the owner's review email
- * (lost-email path). The owner's click approves the request and the
- * deletion is scheduled 30 days out. The receipt and warning emails are
- * notifications only: if one fails to send, the approval still stands and
- * this page still shows the confirmation — never an error.
+ * Landing page for the review link in the owner's email (lost-email path).
+ * The link only loads the request: the owner sees the account's real
+ * details next to what the requester claimed, then picks Approve or
+ * Disapprove. Nothing is decided until a button is clicked — visiting
+ * the link (including an email scanner prefetching it) approves nothing,
+ * and a bogus request can be declined on the spot instead of sitting
+ * pending for 30 days.
  *
- * The token is single-use, so the approve call fires exactly once: the ref
+ * The token is single-use, so the preview call fires exactly once: the ref
  * guard stops React StrictMode's dev double-invoke from consuming it twice.
  */
 export function ApproveDeletionPage() {
   usePageMetadata({
     title: 'Approve Account Deletion | MealMate',
-    description: 'Approve a MealMate account deletion request.',
+    description: 'Review a MealMate account deletion request.',
   });
 
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') ?? '';
-  const [done, setDone] = useState(false);
+  const [preview, setPreview] = useState<DeletionRequestPreview | null>(null);
+  const [outcome, setOutcome] = useState<'approved' | 'declined' | null>(null);
   const [deleteAt, setDeleteAt] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
+  const previewRequest = useDeletionRequestPreview();
   const approveDeletion = useApproveDeletion();
-  const submittedRef = useRef(false);
+  const rejectDeletion = useRejectDeletion();
+  const loadedRef = useRef(false);
 
   useEffect(() => {
-    if (!token || submittedRef.current) return;
-    submittedRef.current = true;
-    approveDeletion
+    if (!token || loadedRef.current) return;
+    loadedRef.current = true;
+    previewRequest
       .mutateAsync({ token })
       .then((data) => {
-        setDeleteAt(data.deleteAt ?? null);
-        setDone(true);
+        setPreview(data.request);
       })
       .catch((err) => {
         setFormError(
           extractErrorMessage(
             err,
-            'This approval link is invalid or has expired.'
+            'This review link is invalid or has expired.'
           )
         );
         setCanRetry(extractErrorRetryable(err));
@@ -50,12 +59,50 @@ export function ApproveDeletionPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
+  const busy =
+    previewRequest.isPending ||
+    approveDeletion.isPending ||
+    rejectDeletion.isPending;
+
+  async function handleApprove() {
+    try {
+      const data = await approveDeletion.mutateAsync({ token });
+      setDeleteAt(data.deleteAt ?? null);
+      setOutcome('approved');
+    } catch (err) {
+      setFormError(
+        extractErrorMessage(err, 'This review link is invalid or has expired.')
+      );
+      setCanRetry(extractErrorRetryable(err));
+    }
+  }
+
+  async function handleDisapprove() {
+    try {
+      await rejectDeletion.mutateAsync({ token });
+      setOutcome('declined');
+    } catch (err) {
+      setFormError(
+        extractErrorMessage(err, 'This review link is invalid or has expired.')
+      );
+      setCanRetry(extractErrorRetryable(err));
+    }
+  }
+
+  function formatDate(value: string): string {
+    return new Date(value).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  }
+
   return (
     <div className="mx-auto mt-10 w-full max-w-md">
       <div className="rounded-2xl border border-line bg-card p-8 shadow-soft">
         <p className="mm-eyebrow">Delete an account</p>
         <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink">
-          Approve <span className="italic text-brand-700">deletion</span>
+          Review <span className="italic text-brand-700">deletion request</span>
         </h1>
 
         {!token ? (
@@ -63,16 +110,25 @@ export function ApproveDeletionPage() {
             role="alert"
             className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
           >
-            This approval link is missing its token.
+            This review link is missing its token.
           </div>
-        ) : done ? (
+        ) : outcome === 'approved' ? (
           <p
             role="status"
             className="mt-6 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
           >
             Deletion approved.
-            {deleteAt ? ` The account will be deleted on ${new Date(deleteAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}` : ''}
+            {deleteAt
+              ? ` The account will be deleted on ${formatDate(deleteAt)}`
+              : ''}
             {' '}unless the owner signs in first.
+          </p>
+        ) : outcome === 'declined' ? (
+          <p
+            role="status"
+            className="mt-6 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
+          >
+            Deletion request declined. The account will not be deleted.
           </p>
         ) : formError ? (
           <>
@@ -91,8 +147,109 @@ export function ApproveDeletionPage() {
               </Link>
             )}
           </>
+        ) : !preview ? (
+          <p className="mt-6 text-sm text-ink-soft">Loading the request…</p>
         ) : (
-          <p className="mt-6 text-sm text-ink-soft">Approving the request…</p>
+          <>
+            <div className="mt-6 text-sm">
+              <h2 className="font-semibold text-ink">Account</h2>
+              <dl className="mt-2 space-y-1 text-ink-soft">
+                <div className="flex justify-between gap-4">
+                  <dt>Name</dt>
+                  <dd className="text-right text-ink">{preview.accountName}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Email</dt>
+                  <dd className="text-right text-ink">{preview.accountEmail}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Created</dt>
+                  <dd className="text-right text-ink">
+                    {formatDate(preview.createdAt)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Last sign-in</dt>
+                  <dd className="text-right text-ink">
+                    {preview.lastSignInAt
+                      ? formatDate(preview.lastSignInAt)
+                      : 'never'}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Recipes</dt>
+                  <dd className="text-right text-ink">
+                    {preview.recipeCount > 0
+                      ? `${preview.recipeCount} — ${preview.recipeTitles.join(', ')}`
+                      : '0'}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Meal plans</dt>
+                  <dd className="text-right text-ink">{preview.mealPlanCount}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Grocery lists</dt>
+                  <dd className="text-right text-ink">{preview.groceryListCount}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Pantry items</dt>
+                  <dd className="text-right text-ink">{preview.pantryItemCount}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="mt-6 text-sm">
+              <h2 className="font-semibold text-ink">
+                What the requester claimed
+              </h2>
+              <dl className="mt-2 space-y-1 text-ink-soft">
+                <div className="flex justify-between gap-4">
+                  <dt>Name</dt>
+                  <dd className="text-right text-ink">{preview.claimedName}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>A recipe they created</dt>
+                  <dd className="text-right text-ink">
+                    {preview.claimedRecipe ?? '(not given)'}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Contact email</dt>
+                  <dd className="text-right text-ink">{preview.contactEmail}</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Recipes on deletion</dt>
+                  <dd className="text-right text-ink">
+                    {preview.deleteRecipes
+                      ? 'Delete them'
+                      : 'Leave them as community recipes'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <p className="mt-6 text-sm text-ink-soft">
+              Approve only if the claim matches the account. Approving
+              deletes the account 30 days later unless the owner signs in.
+            </p>
+            <button
+              type="button"
+              onClick={handleApprove}
+              disabled={busy}
+              className="mt-4 block w-full rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+            >
+              Approve deletion
+            </button>
+            <button
+              type="button"
+              onClick={handleDisapprove}
+              disabled={busy}
+              className="mt-3 block w-full rounded-xl border border-line bg-card px-4 py-2.5 text-sm font-semibold text-ink hover:bg-canvas disabled:opacity-50"
+            >
+              Disapprove
+            </button>
+          </>
         )}
 
         <p className="mt-7 text-center text-sm text-ink-soft">

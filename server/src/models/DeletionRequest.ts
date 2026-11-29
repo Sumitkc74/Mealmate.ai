@@ -8,8 +8,8 @@ import mongoose, { Schema, Model, HydratedDocument, Types } from 'mongoose';
  * - Email-access path: the app emails a confirmation link to the registered
  *   address; clicking it moves the request to `scheduled`.
  * - Lost-email path: the request goes to the owner's inbox with the
- *   account's real details; the owner's Approve click moves it to
- *   `scheduled`.
+ *   account's real details; on the review page the owner Approves (moves
+ *   it to `scheduled`) or Disapproves (moves it to `rejected`).
  *
  * Once `scheduled`, `deleteAt` is set (approval/confirmation + 30 days) and
  * a server sweep deletes the account. Signing in at any point while a
@@ -21,6 +21,7 @@ export type DeletionRequestStatus =
   | 'pending-approval'
   | 'scheduled'
   | 'cancelled'
+  | 'rejected'
   | 'completed';
 
 export interface IDeletionRequest {
@@ -71,6 +72,7 @@ const DeletionRequestSchema = new Schema<IDeletionRequest, DeletionRequestModel>
         'pending-approval',
         'scheduled',
         'cancelled',
+        'rejected',
         'completed',
       ],
       default: 'pending-confirmation',

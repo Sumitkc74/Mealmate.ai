@@ -14,6 +14,7 @@ import {
   sendDeletionReviewEmail,
   sendDeletionApprovedToRequester,
   sendDeletionApprovedToAccountOwner,
+  sendDeletionDeclinedToRequester,
 } from '../services/mailer';
 
 jest.mock('../services/mailer', () => ({
@@ -23,6 +24,7 @@ jest.mock('../services/mailer', () => ({
   sendDeletionReviewEmail: jest.fn(),
   sendDeletionApprovedToRequester: jest.fn(),
   sendDeletionApprovedToAccountOwner: jest.fn(),
+  sendDeletionDeclinedToRequester: jest.fn(),
   frontendBaseUrl: jest.fn(() => 'http://localhost:3000'),
   ownerInbox: jest.fn(() => 'owner@example.com'),
 }));
@@ -32,6 +34,7 @@ const mockedConfirmMail = sendDeletionConfirmEmail as jest.Mock;
 const mockedReviewMail = sendDeletionReviewEmail as jest.Mock;
 const mockedApprovedToRequester = sendDeletionApprovedToRequester as jest.Mock;
 const mockedApprovedToOwner = sendDeletionApprovedToAccountOwner as jest.Mock;
+const mockedDeclinedMail = sendDeletionDeclinedToRequester as jest.Mock;
 
 const app = createApp();
 
@@ -48,11 +51,13 @@ beforeEach(async () => {
   mockedReviewMail.mockReset();
   mockedApprovedToRequester.mockReset();
   mockedApprovedToOwner.mockReset();
+  mockedDeclinedMail.mockReset();
   mockedIsMailConfigured.mockReturnValue(true);
   mockedConfirmMail.mockResolvedValue(undefined);
   mockedReviewMail.mockResolvedValue(undefined);
   mockedApprovedToRequester.mockResolvedValue(undefined);
   mockedApprovedToOwner.mockResolvedValue(undefined);
+  mockedDeclinedMail.mockResolvedValue(undefined);
   // Create the user directly (not via the API) so these tests do not spend
   // the auth rate-limit budget (20 requests / 15 min) on registrations.
   await User.create(user);
@@ -444,6 +449,173 @@ describe('POST /api/auth/approve-deletion', () => {
     const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
     expect(stored!.status).toBe('scheduled');
     expect(mockedApprovedToOwner).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('POST /api/auth/deletion-request-preview', () => {
+  async function createPendingApproval(): Promise<string> {
+    const dbUser = await User.findOne({ email: user.email });
+    await Recipe.create({
+      title: 'Deleter Soup',
+      ingredients: [{ name: 'water' }],
+      instructions: ['boil'],
+      prepTime: 5,
+      cookTime: 10,
+      servings: 1,
+      imageUrl: 'https://example.com/images/deleter-soup.jpg',
+      createdBy: dbUser!._id,
+    });
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      claimedRecipe: 'Deleter Soup',
+      deleteRecipes: true,
+      status: 'pending-approval',
+      approveTokenHash: hashToken(RAW_TOKEN),
+      approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    return RAW_TOKEN;
+  }
+
+  it('returns the account details and the claim, and decides nothing', async () => {
+    const token = await createPendingApproval();
+    const res = await request(app)
+      .post('/api/auth/deletion-request-preview')
+      .send({ token });
+    expect(res.status).toBe(200);
+    expect(res.body.request.accountEmail).toBe(user.email);
+    expect(res.body.request.accountName).toBe(user.name);
+    expect(res.body.request.recipeCount).toBe(1);
+    expect(res.body.request.recipeTitles).toEqual(['Deleter Soup']);
+    expect(res.body.request.claimedName).toBe(user.name);
+    expect(res.body.request.claimedRecipe).toBe('Deleter Soup');
+    expect(res.body.request.contactEmail).toBe('reachme@example.com');
+    expect(res.body.request.deleteRecipes).toBe(true);
+    // Preview only: the request is still pending, nothing was emailed.
+    const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
+    expect(stored!.status).toBe('pending-approval');
+    expect(mockedApprovedToRequester).not.toHaveBeenCalled();
+    expect(mockedApprovedToOwner).not.toHaveBeenCalled();
+    expect(mockedDeclinedMail).not.toHaveBeenCalled();
+  });
+
+  it('rejects a bogus token', async () => {
+    const res = await request(app)
+      .post('/api/auth/deletion-request-preview')
+      .send({ token: 'deadbeef' });
+    expect(res.status).toBe(400);
+    expect(res.body.details.retryable).toBe(true);
+  });
+
+  it('says an already-approved request was already approved', async () => {
+    const dbUser = await User.findOne({ email: user.email });
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      deleteRecipes: false,
+      status: 'scheduled',
+      deleteAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      approveTokenHash: hashToken(RAW_TOKEN),
+      approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    const res = await request(app)
+      .post('/api/auth/deletion-request-preview')
+      .send({ token: RAW_TOKEN });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/already approved/i);
+    expect(res.body.details.retryable).toBe(false);
+  });
+
+  it('says a declined request was declined', async () => {
+    const dbUser = await User.findOne({ email: user.email });
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      deleteRecipes: false,
+      status: 'rejected',
+      approveTokenHash: hashToken(RAW_TOKEN),
+      approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    const res = await request(app)
+      .post('/api/auth/deletion-request-preview')
+      .send({ token: RAW_TOKEN });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/declined/i);
+    expect(res.body.details.retryable).toBe(true);
+  });
+});
+
+describe('POST /api/auth/reject-deletion', () => {
+  async function createPendingApproval(): Promise<string> {
+    const dbUser = await User.findOne({ email: user.email });
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      claimedRecipe: 'Deleter Soup',
+      deleteRecipes: false,
+      status: 'pending-approval',
+      approveTokenHash: hashToken(RAW_TOKEN),
+      approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    return RAW_TOKEN;
+  }
+
+  it('declines with a valid token and emails the requester', async () => {
+    const token = await createPendingApproval();
+    const res = await request(app).post('/api/auth/reject-deletion').send({ token });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/declined/i);
+    const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
+    expect(stored!.status).toBe('rejected');
+    expect(stored!.deleteAt).toBeUndefined();
+    expect(mockedDeclinedMail).toHaveBeenCalledTimes(1);
+    expect(mockedDeclinedMail.mock.calls[0][0]).toBe('reachme@example.com');
+    expect(mockedApprovedToRequester).not.toHaveBeenCalled();
+    expect(mockedApprovedToOwner).not.toHaveBeenCalled();
+    // The account itself is untouched.
+    expect(await User.findOne({ email: user.email })).not.toBeNull();
+  });
+
+  it('still declines when the decline email fails', async () => {
+    mockedDeclinedMail.mockRejectedValueOnce(new Error('recipient rejected'));
+    const token = await createPendingApproval();
+    const res = await request(app).post('/api/auth/reject-deletion').send({ token });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/declined/i);
+    const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
+    expect(stored!.status).toBe('rejected');
+  });
+
+  it('rejects a bogus token', async () => {
+    const res = await request(app)
+      .post('/api/auth/reject-deletion')
+      .send({ token: 'deadbeef' });
+    expect(res.status).toBe(400);
+    expect(mockedDeclinedMail).not.toHaveBeenCalled();
+  });
+
+  it('rejects reusing a token', async () => {
+    const token = await createPendingApproval();
+    await request(app).post('/api/auth/reject-deletion').send({ token });
+    const again = await request(app).post('/api/auth/reject-deletion').send({ token });
+    expect(again.status).toBe(400);
+    // The token is spent on decline (like approve), so a reuse finds
+    // nothing — the decline email still went out exactly once.
+    expect(again.body.message).toMatch(/invalid or expired/i);
+    expect(mockedDeclinedMail).toHaveBeenCalledTimes(1);
+  });
+
+  it('approve after a decline finds the spent token invalid', async () => {
+    const token = await createPendingApproval();
+    await request(app).post('/api/auth/reject-deletion').send({ token });
+    const res = await request(app).post('/api/auth/approve-deletion').send({ token });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/invalid or expired/i);
+    expect(res.body.details.retryable).toBe(true);
   });
 });
 

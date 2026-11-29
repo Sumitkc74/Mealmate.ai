@@ -9,6 +9,8 @@ import {
   requestDeletion,
   confirmDeletion,
   approveDeletion,
+  previewDeletionRequest,
+  rejectDeletion,
   me,
   updateProfile,
   exportData,
@@ -75,6 +77,18 @@ router.post(
   authLimiter,
   validate({ body: deletionTokenSchema }),
   approveDeletion
+);
+router.post(
+  '/deletion-request-preview',
+  authLimiter,
+  validate({ body: deletionTokenSchema }),
+  previewDeletionRequest
+);
+router.post(
+  '/reject-deletion',
+  authLimiter,
+  validate({ body: deletionTokenSchema }),
+  rejectDeletion
 );
 router.post('/logout', logout);
 router.get('/me', protect, me);

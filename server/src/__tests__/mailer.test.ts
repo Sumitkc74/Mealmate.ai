@@ -7,6 +7,7 @@ import {
   sendDeletionReviewEmail,
   sendDeletionApprovedToRequester,
   sendDeletionApprovedToAccountOwner,
+  sendDeletionDeclinedToRequester,
   type DeletionReviewDetails,
 } from '../services/mailer';
 
@@ -156,6 +157,10 @@ describe('mailer (Resend transport)', () => {
     expect(body.text).toContain('requester@example.com');
     expect(body.text).toContain('https://app.example.com/approve-deletion?token=abc');
     expect(body.html).toContain('https://app.example.com/approve-deletion?token=abc');
+    // The link leads to a review page with Approve/Disapprove buttons —
+    // it no longer approves on click.
+    expect(body.text).toContain('Disapprove');
+    expect(body.text).not.toContain('approve it here');
   });
 
   it('sendDeletionApprovedToRequester has no sign-in link', async () => {
@@ -181,6 +186,16 @@ describe('mailer (Resend transport)', () => {
     expect(body.text).toContain('December 23, 2026');
     expect(body.text).toContain('https://app.example.com/login');
     expect(body.html).toContain('https://app.example.com/login');
+  });
+
+  it('sendDeletionDeclinedToRequester says nothing will be deleted', async () => {
+    await sendDeletionDeclinedToRequester('requester@example.com');
+    const body = postedBody();
+    expect(body.to).toBe('requester@example.com');
+    expect(body.subject).toBe('Your MealMate account deletion request was declined');
+    expect(body.text).toContain('Nothing will be deleted');
+    expect(body.text).not.toContain('/login');
+    expect(body.html).not.toContain('/login');
   });
 
   it('throws on a non-2xx Resend response instead of pretending the mail went out', async () => {

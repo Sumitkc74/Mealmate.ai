@@ -143,8 +143,8 @@ export async function sendDeletionReviewEmail(
     `  A recipe they created: ${details.claimedRecipe ?? '(not given)'}\n` +
     `  Contact email: ${details.contactEmail}\n` +
     `  Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}\n\n` +
-    `If the claim matches the account, approve it here (the link works for 30 days):\n${approveUrl}\n\n` +
-    `Once approved, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, ignore this email — nothing happens.`;
+    `Review the request here and choose Approve or Disapprove (the link works for 30 days):\n${approveUrl}\n\n` +
+    `If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or ignore this email and nothing happens.`;
   await sendEmail({
     to,
     subject: `Account deletion request to review: ${details.accountEmail}`,
@@ -165,8 +165,8 @@ export async function sendDeletionReviewEmail(
       `A recipe they created: ${details.claimedRecipe ?? '(not given)'}<br/>` +
       `Contact email: ${details.contactEmail}<br/>` +
       `Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}</p>` +
-      `<p>If the claim matches the account, <a href="${approveUrl}">approve it here</a> (the link works for 30 days).</p>` +
-      `<p>Once approved, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, ignore this email — nothing happens.</p>`,
+      `<p><a href="${approveUrl}">Review the request here</a> and choose Approve or Disapprove (the link works for 30 days).</p>` +
+      `<p>If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or ignore this email and nothing happens.</p>`,
   });
   logger.info({ to }, 'account deletion review email sent');
 }
@@ -218,6 +218,24 @@ export async function sendDeletionApprovedToAccountOwner(
       `<p>Signing in at any point before then cancels the deletion.</p>`,
   });
   logger.info({ to }, 'account deletion approved email sent to account owner');
+}
+
+/**
+ * Tell the requester their deletion request was declined. NO sign-in link:
+ * the requester cannot sign in, and nothing will be deleted.
+ */
+export async function sendDeletionDeclinedToRequester(to: string): Promise<void> {
+  await sendEmail({
+    to,
+    subject: 'Your MealMate account deletion request was declined',
+    text:
+      `Your request to delete your MealMate account was declined.\n\n` +
+      `Nothing will be deleted. If you still need this account deleted, you can submit a new request.`,
+    html:
+      `<p>Your request to delete your MealMate account was declined.</p>` +
+      `<p>Nothing will be deleted. If you still need this account deleted, you can submit a new request.</p>`,
+  });
+  logger.info({ to }, 'account deletion declined email sent to requester');
 }
 
 /** Send a password-reset email with the reset link. Throws on failure. */

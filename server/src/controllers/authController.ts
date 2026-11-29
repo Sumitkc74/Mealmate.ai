@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import { User } from '../models/User';
+import type { UserDocument } from '../models/User';
 import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { Recipe } from '../models/Recipe';
@@ -23,6 +24,8 @@ import {
   sendDeletionReviewEmail,
   sendDeletionApprovedToRequester,
   sendDeletionApprovedToAccountOwner,
+  sendDeletionDeclinedToRequester,
+  type DeletionReviewDetails,
 } from '../services/mailer';
 import type {
   RegisterInput,
@@ -293,29 +296,15 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
           approveTokenHash: tokenHash,
           approveTokenExpires: expires,
         });
-        const [recipes, mealPlanCount, groceryListCount] = await Promise.all([
-          Recipe.find({ createdBy: user._id }).select('title').lean(),
-          MealPlan.countDocuments({ user: user._id }),
-          GroceryList.countDocuments({ user: user._id }),
-        ]);
         const approveUrl = `${frontendBaseUrl()}/approve-deletion?token=${token}`;
         await sendDeletionReviewEmail(
           ownerInbox(),
-          {
-            accountEmail: user.email,
-            accountName: user.name,
-            createdAt: user.createdAt,
-            lastSignInAt: user.lastSignInAt,
-            recipeCount: recipes.length,
-            recipeTitles: recipes.map((r) => r.title),
-            mealPlanCount,
-            groceryListCount,
-            pantryItemCount: user.pantry?.length ?? 0,
+          await buildDeletionReviewDetails(user, {
             claimedName: name,
             claimedRecipe: recipe || undefined,
             contactEmail,
             deleteRecipes,
-          },
+          }),
           approveUrl
         );
       } else {
@@ -343,12 +332,49 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
 );
 
 /**
+ * The account's real details next to what the requester claimed — the same
+ * shape the owner's review email carries. Shared by the review email
+ * (requestDeletion) and the review page (previewDeletionRequest).
+ */
+async function buildDeletionReviewDetails(
+  user: UserDocument,
+  claimed: {
+    claimedName: string;
+    claimedRecipe?: string;
+    contactEmail: string;
+    deleteRecipes: boolean;
+  }
+): Promise<DeletionReviewDetails> {
+  const [recipes, mealPlanCount, groceryListCount] = await Promise.all([
+    Recipe.find({ createdBy: user._id }).select('title').lean(),
+    MealPlan.countDocuments({ user: user._id }),
+    GroceryList.countDocuments({ user: user._id }),
+  ]);
+  return {
+    accountEmail: user.email,
+    accountName: user.name,
+    createdAt: user.createdAt,
+    lastSignInAt: user.lastSignInAt,
+    recipeCount: recipes.length,
+    recipeTitles: recipes.map((r) => r.title),
+    mealPlanCount,
+    groceryListCount,
+    pantryItemCount: user.pantry?.length ?? 0,
+    claimedName: claimed.claimedName,
+    claimedRecipe: claimed.claimedRecipe,
+    contactEmail: claimed.contactEmail,
+    deleteRecipes: claimed.deleteRecipes,
+  };
+}
+
+/**
  * When a deletion confirmation / approval link fails, say what actually
  * happened instead of a generic "invalid or expired". A link can fail
  * because the token is unknown, because it expired, because the request
- * was already approved/confirmed, or because the owner signed in and the
- * request was cancelled. The token is unguessable, so revealing the
- * request's state to whoever holds it is safe.
+ * was already approved/confirmed, because the owner declined it, or
+ * because the owner signed in and the request was cancelled. The token
+ * is unguessable, so revealing the request's state to whoever holds it
+ * is safe.
  *
  * `retryable` tells the frontend whether a "request again" button makes
  * sense: true when the user needs to submit a new request (unknown,
@@ -373,6 +399,13 @@ async function deletionLinkFailure(
     return {
       message:
         'This deletion request was cancelled because the account owner signed in. Submit a new request if the account should still be deleted.',
+      retryable: true,
+    };
+  }
+  if (request.status === 'rejected') {
+    return {
+      message:
+        'This deletion request was declined by the account owner. Submit a new request if the account should still be deleted.',
       retryable: true,
     };
   }
@@ -445,8 +478,9 @@ export const confirmDeletion = asyncHandler<unknown, unknown, DeletionTokenInput
 );
 
 /**
- * Approve a deletion request from the lost-email path (owner's click).
- * On approval the app sends two emails: one to the requesting (contact)
+ * Approve a deletion request from the lost-email path (owner's Approve
+ * button on the review page). On approval the app sends two emails: one
+ * to the requesting (contact)
  * email — no sign-in link, the requester cannot sign in, replying is how
  * they change their mind — and one to the registered email WITH a sign-in
  * link, so the real owner can sign in and cancel the deletion.
@@ -508,6 +542,94 @@ export const approveDeletion = asyncHandler<unknown, unknown, DeletionTokenInput
       // the message must stay true whether or not they were delivered.
       message: 'Deletion approved. The account is scheduled for deletion.',
       deleteAt: request.deleteAt.toISOString(),
+    });
+  }
+);
+
+/**
+ * Show the owner what a lost-email deletion request asks for, so the
+ * review page can display the details before any decision is made. The
+ * link no longer approves on load: nothing changes until the owner picks
+ * Approve or Disapprove.
+ */
+export const previewDeletionRequest = asyncHandler<unknown, unknown, DeletionTokenInput>(
+  async (req, res) => {
+    const { token } = req.body;
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const request = await DeletionRequest.findOne({
+      approveTokenHash: tokenHash,
+      approveTokenExpires: { $gt: new Date() },
+      status: 'pending-approval',
+    }).select('+approveTokenHash +approveTokenExpires');
+    if (!request) {
+      const failure = await deletionLinkFailure(tokenHash, 'approve');
+      throw AppError.badRequest(failure.message, { retryable: failure.retryable });
+    }
+    const user = await User.findById(request.user);
+    if (!user) {
+      // Already gone (e.g. deleted via the Privacy page): nothing to review.
+      request.status = 'completed';
+      await request.save();
+      const failure = await deletionLinkFailure(tokenHash, 'approve');
+      throw AppError.badRequest(failure.message, { retryable: failure.retryable });
+    }
+    res.json({
+      success: true,
+      request: await buildDeletionReviewDetails(user, {
+        claimedName: request.claimedName,
+        claimedRecipe: request.claimedRecipe,
+        contactEmail: request.contactEmail,
+        deleteRecipes: request.deleteRecipes,
+      }),
+    });
+  }
+);
+
+/**
+ * Decline a lost-email deletion request from the review page. The request
+ * is closed as `rejected`, the token is spent, and the requester is told
+ * nothing will be deleted. The decline email is best-effort, like the
+ * approval emails: a failed send is logged, never an error page.
+ */
+export const rejectDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
+  async (req, res) => {
+    const { token } = req.body;
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const request = await DeletionRequest.findOne({
+      approveTokenHash: tokenHash,
+      approveTokenExpires: { $gt: new Date() },
+      status: 'pending-approval',
+    }).select('+approveTokenHash +approveTokenExpires');
+    if (!request) {
+      const failure = await deletionLinkFailure(tokenHash, 'approve');
+      throw AppError.badRequest(failure.message, { retryable: failure.retryable });
+    }
+
+    const user = await User.findById(request.user);
+    if (!user) {
+      // Already gone (e.g. deleted via the Privacy page): nothing to do.
+      request.status = 'completed';
+      await request.save();
+      res.json({
+        success: true,
+        message: 'This account has already been deleted.',
+      });
+      return;
+    }
+
+    request.status = 'rejected';
+    request.approveTokenHash = undefined;
+    request.approveTokenExpires = undefined;
+    await request.save();
+
+    try {
+      await sendDeletionDeclinedToRequester(request.contactEmail);
+    } catch (err) {
+      logger.error({ err }, 'Decline email to requester failed');
+    }
+    res.json({
+      success: true,
+      message: 'Deletion request declined. The account will not be deleted.',
     });
   }
 );

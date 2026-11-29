@@ -131,6 +131,56 @@ export function useApproveDeletion() {
   });
 }
 
+/** Details of a lost-email deletion request, for the owner's review page. */
+export interface DeletionRequestPreview {
+  accountEmail: string;
+  accountName: string;
+  createdAt: string;
+  lastSignInAt?: string;
+  recipeCount: number;
+  recipeTitles: string[];
+  mealPlanCount: number;
+  groceryListCount: number;
+  pantryItemCount: number;
+  claimedName: string;
+  claimedRecipe?: string;
+  contactEmail: string;
+  deleteRecipes: boolean;
+}
+
+export interface DeletionRequestPreviewResponse {
+  success: boolean;
+  request: DeletionRequestPreview;
+}
+
+/** Load a deletion request's details for review — nothing is decided yet. */
+export function useDeletionRequestPreview() {
+  return useMutation({
+    mutationFn: async (
+      input: { token: string }
+    ): Promise<DeletionRequestPreviewResponse> => {
+      const { data } = await api.post<DeletionRequestPreviewResponse>(
+        '/auth/deletion-request-preview',
+        input
+      );
+      return data;
+    },
+  });
+}
+
+/** Decline a deletion request from the owner's review page. */
+export function useRejectDeletion() {
+  return useMutation({
+    mutationFn: async (input: { token: string }): Promise<DeletionTokenResponse> => {
+      const { data } = await api.post<DeletionTokenResponse>(
+        '/auth/reject-deletion',
+        input
+      );
+      return data;
+    },
+  });
+}
+
 export function useMe() {
   const setUser = useAuthStore((s) => s.setUser);
   return useQuery({
