@@ -114,6 +114,19 @@ export interface DeletionReviewDetails {
   deleteRecipes: boolean;
   /** Abuse flags this requester earned before (review page only). */
   priorFlags?: number;
+  /** Deletion requests this contact email submitted before this one. */
+  priorRequests?: number;
+}
+
+/** One line about the requester's history, shown in the review email and
+ * on the review page — always, even when both numbers are zero, so the
+ * owner can see at a glance that this requester has no history at all. */
+export function requesterHistoryLine(details: DeletionReviewDetails): string {
+  const requests = details.priorRequests ?? 0;
+  const flags = details.priorFlags ?? 0;
+  const requestWord = requests === 1 ? 'deletion request' : 'deletion requests';
+  const flagWord = flags === 1 ? 'once' : `${flags} times`;
+  return `This requester has submitted ${requests} ${requestWord} before and has been flagged ${flagWord}.`;
 }
 
 /**
@@ -129,6 +142,7 @@ export async function sendDeletionReviewEmail(
     details.recipeTitles.length > 0
       ? details.recipeTitles.map((t) => `  - ${t}`).join('\n')
       : '  (none)';
+  const historyLine = requesterHistoryLine(details);
   const text =
     `Someone who cannot sign in asked to delete a MealMate account.\n\n` +
     `ACCOUNT (as it actually is):\n` +
@@ -145,6 +159,7 @@ export async function sendDeletionReviewEmail(
     `  A recipe they created: ${details.claimedRecipe ?? '(not given)'}\n` +
     `  Contact email: ${details.contactEmail}\n` +
     `  Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}\n\n` +
+    `${historyLine}\n\n` +
     `Review the request here and choose Approve, Disapprove, or Flag as abuse (the link works for 30 days):\n${approveUrl}\n\n` +
     `If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or Flag as abuse if the request looks like a random or abusive one — or ignore this email and nothing happens.`;
   await sendEmail({
@@ -167,6 +182,7 @@ export async function sendDeletionReviewEmail(
       `A recipe they created: ${details.claimedRecipe ?? '(not given)'}<br/>` +
       `Contact email: ${details.contactEmail}<br/>` +
       `Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}</p>` +
+      `<p>${historyLine}</p>` +
       `<p><a href="${approveUrl}">Review the request here</a> and choose Approve, Disapprove, or Flag as abuse (the link works for 30 days).</p>` +
       `<p>If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or Flag as abuse if the request looks like a random or abusive one — or ignore this email and nothing happens.</p>`,
   });
@@ -221,6 +237,37 @@ export async function sendDeletionApprovedToAccountOwner(
       `<p>Signing in at any point before then cancels the deletion.</p>`,
   });
   logger.info({ to }, 'account deletion approved email sent to account owner');
+}
+
+/**
+ * Warn the account owner that someone asked to delete their account, with
+ * a link to report it as false. The report kills the request and strikes
+ * the requester, like the owner's Flag button — and signing in cancels
+ * the request anyway, so the owner is never stuck waiting on the report.
+ * Only sent for the lost-email path: on the email-access path the owner
+ * is the requester, and the confirmation email already covers it.
+ */
+export async function sendDeletionReportNoticeToVictim(
+  to: string,
+  accountName: string,
+  reportUrl: string
+): Promise<void> {
+  const signInUrl = `${frontendBaseUrl()}/login`;
+  await sendEmail({
+    to,
+    subject: 'Someone requested deletion of your MealMate account',
+    text:
+      `Hi ${accountName},\n\n` +
+      `Someone who cannot sign in asked to delete your MealMate account.\n\n` +
+      `If this wasn't you, report it here (the link works for 30 days):\n${reportUrl}\n\n` +
+      `Reporting it cancels the request. Signing in to your MealMate account also cancels it:\n${signInUrl}`,
+    html:
+      `<p>Hi ${accountName},</p>` +
+      `<p>Someone who cannot sign in asked to delete your MealMate account.</p>` +
+      `<p>If this wasn't you, <a href="${reportUrl}">report it here</a> (the link works for 30 days).</p>` +
+      `<p>Reporting it cancels the request. <a href="${signInUrl}">Signing in to your MealMate account</a> also cancels it.</p>`,
+  });
+  logger.info({ to }, 'account deletion report notice email sent to account owner');
 }
 
 /**

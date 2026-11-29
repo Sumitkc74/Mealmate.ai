@@ -11,7 +11,10 @@ import mongoose, { Schema, Model, HydratedDocument, Types } from 'mongoose';
  *   account's real details; on the review page the owner Approves (moves
  *   it to `scheduled`), Disapproves (moves it to `rejected`), or Flags it
  *   as abuse (moves it to `flagged` — nothing is deleted, and the
- *   requester earns a strike toward suspension).
+ *   requester earns a strike toward suspension). The account's registered
+ *   email also gets a notice with a report link, so the real owner can
+ *   report a false request themselves (also moves it to `flagged`, with
+ *   the same strike).
  *
  * Once `scheduled`, `deleteAt` is set (approval/confirmation + 30 days) and
  * a server sweep deletes the account. Signing in at any point while a
@@ -47,6 +50,15 @@ export interface IDeletionRequest {
   approveTokenHash?: string;
   /** Expiry of the approval token. */
   approveTokenExpires?: Date;
+  /**
+   * SHA-256 hash of the victim's report token (never the raw token). Sent
+   * to the account's registered email when a lost-email request is
+   * created, so the real owner can report a false request. Same 30-day
+   * TTL as the approval token.
+   */
+  reportTokenHash?: string;
+  /** Expiry of the report token. */
+  reportTokenExpiresAt?: Date;
   /** When the account is deleted (set when the request is scheduled). */
   deleteAt?: Date;
   createdAt: Date;
@@ -82,11 +94,13 @@ const DeletionRequestSchema = new Schema<IDeletionRequest, DeletionRequestModel>
       default: 'pending-confirmation',
     },
     // Token hashes + expiries. select:false so they are never returned by
-    // default; the confirm/approve handlers select them explicitly.
+    // default; the confirm/approve/report handlers select them explicitly.
     confirmTokenHash: { type: String, select: false },
     confirmTokenExpires: { type: Date, select: false },
     approveTokenHash: { type: String, select: false },
     approveTokenExpires: { type: Date, select: false },
+    reportTokenHash: { type: String, select: false },
+    reportTokenExpiresAt: { type: Date, select: false },
     deleteAt: { type: Date },
   },
   { timestamps: true }

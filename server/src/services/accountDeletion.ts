@@ -61,6 +61,22 @@ export async function countAbuseFlags(contactEmail: string): Promise<number> {
 }
 
 /**
+ * How many deletion requests a contact email has submitted before, not
+ * counting the request named by `excludeRequestId` (so a request never
+ * counts itself). Unlike flags, this counts every request — including
+ * ones that were approved, declined, or cancelled — so the owner can see
+ * whether this requester has asked before at all.
+ */
+export async function countRequestsByContact(
+  contactEmail: string,
+  excludeRequestId?: string
+): Promise<number> {
+  const query: Record<string, unknown> = { contactEmail };
+  if (excludeRequestId) query._id = { $ne: excludeRequestId };
+  return DeletionRequest.countDocuments(query);
+}
+
+/**
  * After a flag, suspend the requester's own account once they hit the
  * threshold. The suspension lasts 30 days and lifts itself; bumping
  * tokenVersion kills any live sessions at the same time. Returns true when

@@ -148,6 +148,8 @@ export interface DeletionRequestPreview {
   deleteRecipes: boolean;
   /** Abuse flags this requester earned before this request. */
   priorFlags?: number;
+  /** Deletion requests this contact email submitted before this one. */
+  priorRequests?: number;
 }
 
 export interface DeletionRequestPreviewResponse {
@@ -196,6 +198,52 @@ export function useFlagDeletion() {
     mutationFn: async (input: { token: string }): Promise<FlagDeletionResponse> => {
       const { data } = await api.post<FlagDeletionResponse>(
         '/auth/flag-deletion',
+        input
+      );
+      return data;
+    },
+  });
+}
+
+/** Details of a lost-email deletion request, for the victim's report page.
+ * Same shape as the owner's review — the victim sees their own account
+ * before deciding whether to report the request as false. */
+export type ReportDeletionPreview = DeletionRequestPreview;
+
+export interface ReportDeletionPreviewResponse {
+  success: boolean;
+  request: ReportDeletionPreview;
+}
+
+/** Load a deletion request's details for the victim's report page — nothing
+ * is decided yet. */
+export function useReportDeletionPreview() {
+  return useMutation({
+    mutationFn: async (
+      input: { token: string }
+    ): Promise<ReportDeletionPreviewResponse> => {
+      const { data } = await api.post<ReportDeletionPreviewResponse>(
+        '/auth/deletion-report-preview',
+        input
+      );
+      return data;
+    },
+  });
+}
+
+export interface ReportDeletionResponse {
+  success: boolean;
+  message: string;
+  /** True when this report suspended the requester's account for 30 days. */
+  suspended?: boolean;
+}
+
+/** Report a deletion request as false from the victim's report page. */
+export function useReportDeletion() {
+  return useMutation({
+    mutationFn: async (input: { token: string }): Promise<ReportDeletionResponse> => {
+      const { data } = await api.post<ReportDeletionResponse>(
+        '/auth/report-deletion',
         input
       );
       return data;

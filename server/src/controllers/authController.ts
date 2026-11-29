@@ -7,10 +7,12 @@ import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { Recipe } from '../models/Recipe';
 import { DeletionRequest } from '../models/DeletionRequest';
+import type { DeletionRequestDocument } from '../models/DeletionRequest';
 import {
   deleteUserAccount,
   cancelPendingDeletionsForUser,
   countAbuseFlags,
+  countRequestsByContact,
   suspendRequesterForAbuse,
   isContactBlockedFromRequests,
 } from '../services/accountDeletion';
@@ -26,6 +28,7 @@ import {
   ownerInbox,
   sendDeletionConfirmEmail,
   sendDeletionReviewEmail,
+  sendDeletionReportNoticeToVictim,
   sendDeletionApprovedToRequester,
   sendDeletionApprovedToAccountOwner,
   sendDeletionDeclinedToRequester,
@@ -331,7 +334,12 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
       const expires = new Date(Date.now() + DELETION_TOKEN_TTL_MS);
 
       if (cannotAccessEmail) {
-        await DeletionRequest.create({
+        // The victim gets their own token, separate from the owner's
+        // approve token: a report link that falls into the wrong hands
+        // must not double as an approve link, and vice versa.
+        const reportToken = randomBytes(32).toString('hex');
+        const reportTokenHash = createHash('sha256').update(reportToken).digest('hex');
+        const created = await DeletionRequest.create({
           user: user._id,
           contactEmail,
           claimedName: name,
@@ -340,18 +348,36 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
           status: 'pending-approval',
           approveTokenHash: tokenHash,
           approveTokenExpires: expires,
+          reportTokenHash,
+          reportTokenExpiresAt: expires,
         });
         const approveUrl = `${frontendBaseUrl()}/approve-deletion?token=${token}`;
+        const details = await buildDeletionReviewDetails(user, {
+          claimedName: name,
+          claimedRecipe: recipe || undefined,
+          contactEmail,
+          deleteRecipes,
+        });
         await sendDeletionReviewEmail(
           ownerInbox(),
-          await buildDeletionReviewDetails(user, {
-            claimedName: name,
-            claimedRecipe: recipe || undefined,
-            contactEmail,
-            deleteRecipes,
-          }),
+          {
+            ...details,
+            priorFlags: await countAbuseFlags(contactEmail),
+            priorRequests: await countRequestsByContact(
+              contactEmail,
+              String(created._id)
+            ),
+          },
           approveUrl
         );
+        // The victim notice is a notification, not the request itself:
+        // a failed send is logged, never an error for the requester.
+        try {
+          const reportUrl = `${frontendBaseUrl()}/report-deletion?token=${reportToken}`;
+          await sendDeletionReportNoticeToVictim(user.email, user.name, reportUrl);
+        } catch (err) {
+          logger.error({ err }, 'Deletion report notice email to account owner failed');
+        }
       } else {
         await DeletionRequest.create({
           user: user._id,
@@ -428,17 +454,28 @@ async function buildDeletionReviewDetails(
  */
 async function deletionLinkFailure(
   tokenHash: string,
-  kind: 'confirm' | 'approve'
+  kind: 'confirm' | 'approve' | 'report'
 ): Promise<{ message: string; retryable: boolean }> {
-  const label = kind === 'confirm' ? 'confirmation' : 'approval';
-  const request =
-    kind === 'confirm'
-      ? await DeletionRequest.findOne({ confirmTokenHash: tokenHash }).select(
-          '+confirmTokenHash +confirmTokenExpires'
-        )
-      : await DeletionRequest.findOne({ approveTokenHash: tokenHash }).select(
-          '+approveTokenHash +approveTokenExpires'
-        );
+  const label =
+    kind === 'confirm' ? 'confirmation' : kind === 'approve' ? 'approval' : 'report';
+  let request: DeletionRequestDocument | null;
+  let expires: Date | undefined;
+  if (kind === 'confirm') {
+    request = await DeletionRequest.findOne({ confirmTokenHash: tokenHash }).select(
+      '+confirmTokenHash +confirmTokenExpires'
+    );
+    expires = request?.confirmTokenExpires;
+  } else if (kind === 'approve') {
+    request = await DeletionRequest.findOne({ approveTokenHash: tokenHash }).select(
+      '+approveTokenHash +approveTokenExpires'
+    );
+    expires = request?.approveTokenExpires;
+  } else {
+    request = await DeletionRequest.findOne({ reportTokenHash: tokenHash }).select(
+      '+reportTokenHash +reportTokenExpiresAt'
+    );
+    expires = request?.reportTokenExpiresAt;
+  }
   if (!request) return { message: `Invalid or expired ${label} link`, retryable: true };
   if (request.status === 'cancelled') {
     return {
@@ -473,8 +510,6 @@ async function deletionLinkFailure(
   if (request.status === 'completed') {
     return { message: 'This account has already been deleted.', retryable: false };
   }
-  const expires =
-    kind === 'confirm' ? request.confirmTokenExpires : request.approveTokenExpires;
   if (expires && expires.getTime() <= Date.now()) {
     return {
       message: `This ${label} link has expired. Submit a new deletion request.`,
@@ -569,6 +604,8 @@ export const approveDeletion = asyncHandler<unknown, unknown, DeletionTokenInput
     request.deleteAt = new Date(Date.now() + DELETION_GRACE_MS);
     request.approveTokenHash = undefined;
     request.approveTokenExpires = undefined;
+    request.reportTokenHash = undefined;
+    request.reportTokenExpiresAt = undefined;
     await request.save();
 
     // The approval is already saved above: a failed notification email must
@@ -624,8 +661,9 @@ export const previewDeletionRequest = asyncHandler<unknown, unknown, DeletionTok
       const failure = await deletionLinkFailure(tokenHash, 'approve');
       throw AppError.badRequest(failure.message, { retryable: failure.retryable });
     }
-    // How many times this requester has been flagged before, so the owner
-    // can spot a repeat offender at a glance.
+    // How many times this requester has been flagged before, and how many
+    // requests they have submitted before, so the owner can spot a repeat
+    // offender at a glance.
     const details = await buildDeletionReviewDetails(user, {
       claimedName: request.claimedName,
       claimedRecipe: request.claimedRecipe,
@@ -637,6 +675,10 @@ export const previewDeletionRequest = asyncHandler<unknown, unknown, DeletionTok
       request: {
         ...details,
         priorFlags: await countAbuseFlags(request.contactEmail),
+        priorRequests: await countRequestsByContact(
+          request.contactEmail,
+          String(request._id)
+        ),
       },
     });
   }
@@ -677,6 +719,8 @@ export const rejectDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>
     request.status = 'rejected';
     request.approveTokenHash = undefined;
     request.approveTokenExpires = undefined;
+    request.reportTokenHash = undefined;
+    request.reportTokenExpiresAt = undefined;
     await request.save();
 
     try {
@@ -729,6 +773,8 @@ export const flagDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
     request.status = 'flagged';
     request.approveTokenHash = undefined;
     request.approveTokenExpires = undefined;
+    request.reportTokenHash = undefined;
+    request.reportTokenExpiresAt = undefined;
     await request.save();
 
     const suspended = await suspendRequesterForAbuse(request.contactEmail);
@@ -736,6 +782,104 @@ export const flagDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
       success: true,
       message: 'Deletion request flagged as abuse. The account will not be deleted.',
       suspended,
+    });
+  }
+);
+
+/**
+ * Report a lost-email deletion request as false, from the link in the
+ * notice email sent to the account's registered address. The victim is
+ * the one reporting, so this is the mirror of the owner's Flag button:
+ * the request is closed (nothing is deleted) and the requester earns a
+ * strike — at 3 strikes their own account is suspended for 30 days (see
+ * accountDeletion.ts). No email is sent for a report: the owner already
+ * has the review email, and the requester is not tipped off.
+ */
+export const reportDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
+  async (req, res) => {
+    const { token } = req.body;
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const request = await DeletionRequest.findOne({
+      reportTokenHash: tokenHash,
+      reportTokenExpiresAt: { $gt: new Date() },
+      status: 'pending-approval',
+    }).select('+reportTokenHash +reportTokenExpiresAt');
+    if (!request) {
+      const failure = await deletionLinkFailure(tokenHash, 'report');
+      throw AppError.badRequest(failure.message, { retryable: failure.retryable });
+    }
+
+    const user = await User.findById(request.user);
+    if (!user) {
+      // Already gone (e.g. deleted via the Privacy page): nothing to do.
+      request.status = 'completed';
+      await request.save();
+      res.json({
+        success: true,
+        message: 'This account has already been deleted.',
+      });
+      return;
+    }
+
+    request.status = 'flagged';
+    request.approveTokenHash = undefined;
+    request.approveTokenExpires = undefined;
+    request.reportTokenHash = undefined;
+    request.reportTokenExpiresAt = undefined;
+    await request.save();
+
+    const suspended = await suspendRequesterForAbuse(request.contactEmail);
+    res.json({
+      success: true,
+      message: 'Thanks — this deletion request has been cancelled and reported.',
+      suspended,
+    });
+  }
+);
+
+/**
+ * Show the victim what a lost-email deletion request asks for, so the
+ * report page can display the account before any decision is made. Same
+ * details shape as the owner's review page — nothing changes until the
+ * victim picks "Report this request as false".
+ */
+export const previewReportDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
+  async (req, res) => {
+    const { token } = req.body;
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const request = await DeletionRequest.findOne({
+      reportTokenHash: tokenHash,
+      reportTokenExpiresAt: { $gt: new Date() },
+      status: 'pending-approval',
+    }).select('+reportTokenHash +reportTokenExpiresAt');
+    if (!request) {
+      const failure = await deletionLinkFailure(tokenHash, 'report');
+      throw AppError.badRequest(failure.message, { retryable: failure.retryable });
+    }
+    const user = await User.findById(request.user);
+    if (!user) {
+      // Already gone (e.g. deleted via the Privacy page): nothing to review.
+      request.status = 'completed';
+      await request.save();
+      const failure = await deletionLinkFailure(tokenHash, 'report');
+      throw AppError.badRequest(failure.message, { retryable: failure.retryable });
+    }
+    const details = await buildDeletionReviewDetails(user, {
+      claimedName: request.claimedName,
+      claimedRecipe: request.claimedRecipe,
+      contactEmail: request.contactEmail,
+      deleteRecipes: request.deleteRecipes,
+    });
+    res.json({
+      success: true,
+      request: {
+        ...details,
+        priorFlags: await countAbuseFlags(request.contactEmail),
+        priorRequests: await countRequestsByContact(
+          request.contactEmail,
+          String(request._id)
+        ),
+      },
     });
   }
 );

@@ -5,6 +5,7 @@ import {
   sendPasswordResetEmail,
   sendDeletionConfirmEmail,
   sendDeletionReviewEmail,
+  sendDeletionReportNoticeToVictim,
   sendDeletionApprovedToRequester,
   sendDeletionApprovedToAccountOwner,
   sendDeletionDeclinedToRequester,
@@ -162,6 +163,56 @@ describe('mailer (Resend transport)', () => {
     expect(body.text).toContain('Disapprove');
     expect(body.text).toContain('Flag as abuse');
     expect(body.text).not.toContain('approve it here');
+    // The requester's history is always shown, even at zero.
+    expect(body.text).toContain(
+      'This requester has submitted 0 deletion requests before and has been flagged 0 times.'
+    );
+    expect(body.html).toContain(
+      'This requester has submitted 0 deletion requests before and has been flagged 0 times.'
+    );
+  });
+
+  it('sendDeletionReviewEmail shows the requester history with real counts', async () => {
+    await sendDeletionReviewEmail(
+      'owner@example.com',
+      { ...reviewDetails, priorFlags: 2, priorRequests: 3 },
+      'https://app.example.com/approve-deletion?token=abc'
+    );
+    const body = postedBody();
+    expect(body.text).toContain(
+      'This requester has submitted 3 deletion requests before and has been flagged 2 times.'
+    );
+    expect(body.html).toContain(
+      'This requester has submitted 3 deletion requests before and has been flagged 2 times.'
+    );
+  });
+
+  it('sendDeletionReviewEmail uses the singular for one request and one flag', async () => {
+    await sendDeletionReviewEmail(
+      'owner@example.com',
+      { ...reviewDetails, priorFlags: 1, priorRequests: 1 },
+      'https://app.example.com/approve-deletion?token=abc'
+    );
+    const body = postedBody();
+    expect(body.text).toContain(
+      'This requester has submitted 1 deletion request before and has been flagged once.'
+    );
+  });
+
+  it('sendDeletionReportNoticeToVictim posts the report link and a sign-in link', async () => {
+    await sendDeletionReportNoticeToVictim(
+      'deleter@example.com',
+      'Deleter',
+      'https://app.example.com/report-deletion?token=abc'
+    );
+    const body = postedBody();
+    expect(body.to).toBe('deleter@example.com');
+    expect(body.subject).toBe('Someone requested deletion of your MealMate account');
+    expect(body.text).toContain('https://app.example.com/report-deletion?token=abc');
+    expect(body.html).toContain('https://app.example.com/report-deletion?token=abc');
+    // Signing in cancels the request too: the sign-in link is included.
+    expect(body.text).toContain('http://localhost:3000/login');
+    expect(body.html).toContain('http://localhost:3000/login');
   });
 
   it('sendDeletionApprovedToRequester has no sign-in link', async () => {

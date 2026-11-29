@@ -258,15 +258,16 @@ export function ApproveDeletionPage() {
               </dl>
             </div>
 
-            {(preview.priorFlags ?? 0) > 0 && (
-              <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-                This requester has been flagged{' '}
-                {preview.priorFlags === 1
-                  ? 'once'
-                  : `${preview.priorFlags} times`}{' '}
-                before for deletion requests.
-              </p>
-            )}
+            <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+              This requester has submitted{' '}
+              {preview.priorRequests ?? 0} deletion request
+              {(preview.priorRequests ?? 0) === 1 ? '' : 's'} before and has
+              been flagged{' '}
+              {(preview.priorFlags ?? 0) === 1
+                ? 'once'
+                : `${preview.priorFlags ?? 0} times`}
+              .
+            </p>
 
             <p className="mt-6 text-sm text-ink-soft">
               Approve only if the claim matches the account. Approving

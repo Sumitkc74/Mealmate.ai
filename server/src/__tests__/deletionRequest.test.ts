@@ -15,6 +15,7 @@ import {
   isMailConfigured,
   sendDeletionConfirmEmail,
   sendDeletionReviewEmail,
+  sendDeletionReportNoticeToVictim,
   sendDeletionApprovedToRequester,
   sendDeletionApprovedToAccountOwner,
   sendDeletionDeclinedToRequester,
@@ -25,6 +26,7 @@ jest.mock('../services/mailer', () => ({
   sendPasswordResetEmail: jest.fn(),
   sendDeletionConfirmEmail: jest.fn(),
   sendDeletionReviewEmail: jest.fn(),
+  sendDeletionReportNoticeToVictim: jest.fn(),
   sendDeletionApprovedToRequester: jest.fn(),
   sendDeletionApprovedToAccountOwner: jest.fn(),
   sendDeletionDeclinedToRequester: jest.fn(),
@@ -35,6 +37,7 @@ jest.mock('../services/mailer', () => ({
 const mockedIsMailConfigured = isMailConfigured as jest.Mock;
 const mockedConfirmMail = sendDeletionConfirmEmail as jest.Mock;
 const mockedReviewMail = sendDeletionReviewEmail as jest.Mock;
+const mockedReportNoticeMail = sendDeletionReportNoticeToVictim as jest.Mock;
 const mockedApprovedToRequester = sendDeletionApprovedToRequester as jest.Mock;
 const mockedApprovedToOwner = sendDeletionApprovedToAccountOwner as jest.Mock;
 const mockedDeclinedMail = sendDeletionDeclinedToRequester as jest.Mock;
@@ -52,12 +55,14 @@ beforeEach(async () => {
   mockedIsMailConfigured.mockReset();
   mockedConfirmMail.mockReset();
   mockedReviewMail.mockReset();
+  mockedReportNoticeMail.mockReset();
   mockedApprovedToRequester.mockReset();
   mockedApprovedToOwner.mockReset();
   mockedDeclinedMail.mockReset();
   mockedIsMailConfigured.mockReturnValue(true);
   mockedConfirmMail.mockResolvedValue(undefined);
   mockedReviewMail.mockResolvedValue(undefined);
+  mockedReportNoticeMail.mockResolvedValue(undefined);
   mockedApprovedToRequester.mockResolvedValue(undefined);
   mockedApprovedToOwner.mockResolvedValue(undefined);
   mockedDeclinedMail.mockResolvedValue(undefined);
@@ -124,6 +129,8 @@ describe('POST /api/auth/request-deletion', () => {
     expect(mockedConfirmMail).toHaveBeenCalledTimes(1);
     expect(mockedConfirmMail.mock.calls[0][0]).toBe(user.email);
     expect(mockedReviewMail).not.toHaveBeenCalled();
+    // The email-access path is the owner themselves: no victim notice.
+    expect(mockedReportNoticeMail).not.toHaveBeenCalled();
 
     const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' }).select(
       '+confirmTokenHash +confirmTokenExpires'
@@ -183,13 +190,29 @@ describe('POST /api/auth/request-deletion', () => {
     expect(details.deleteRecipes).toBe(true);
     expect(approveUrl).toContain('/approve-deletion?token=');
     expect(tokenFromUrl(approveUrl)).toHaveLength(64);
+    // First request from this contact: no history to show yet.
+    expect(details.priorFlags).toBe(0);
+    expect(details.priorRequests).toBe(0);
+
+    // The victim (registered email) gets a notice with their own report
+    // link — a separate token from the owner's approve link.
+    expect(mockedReportNoticeMail).toHaveBeenCalledTimes(1);
+    const [noticeTo, noticeName, reportUrl] = mockedReportNoticeMail.mock
+      .calls[0] as [string, string, string];
+    expect(noticeTo).toBe(user.email);
+    expect(noticeName).toBe(user.name);
+    expect(reportUrl).toContain('/report-deletion?token=');
+    expect(tokenFromUrl(reportUrl)).toHaveLength(64);
+    expect(tokenFromUrl(reportUrl)).not.toBe(tokenFromUrl(approveUrl));
 
     const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' }).select(
-      '+approveTokenHash +approveTokenExpires'
+      '+approveTokenHash +approveTokenExpires +reportTokenHash +reportTokenExpiresAt'
     );
     expect(stored!.status).toBe('pending-approval');
     expect(stored!.deleteRecipes).toBe(true);
     expect(stored!.approveTokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(stored!.reportTokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(stored!.reportTokenExpiresAt?.getTime()).toBeGreaterThan(Date.now());
   });
 
   it('answers the same for an unknown email and sends nothing', async () => {
@@ -564,6 +587,10 @@ describe('POST /api/auth/deletion-request-preview', () => {
     expect(res.body.request.claimedRecipe).toBe('Deleter Soup');
     expect(res.body.request.contactEmail).toBe('reachme@example.com');
     expect(res.body.request.deleteRecipes).toBe(true);
+    // First request from this contact: both counts are zero, and the
+    // page shows the line anyway.
+    expect(res.body.request.priorFlags).toBe(0);
+    expect(res.body.request.priorRequests).toBe(0);
     // Preview only: the request is still pending, nothing was emailed.
     const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
     expect(stored!.status).toBe('pending-approval');
@@ -598,6 +625,25 @@ describe('POST /api/auth/deletion-request-preview', () => {
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/already approved/i);
     expect(res.body.details.retryable).toBe(false);
+  });
+
+  it('preview counts earlier requests from the same contact', async () => {
+    const dbUser = await User.findOne({ email: user.email });
+    // An earlier request from the same contact (any status counts).
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      deleteRecipes: false,
+      status: 'cancelled',
+    });
+    const token = await createPendingApproval();
+    const res = await request(app)
+      .post('/api/auth/deletion-request-preview')
+      .send({ token });
+    expect(res.status).toBe(200);
+    expect(res.body.request.priorRequests).toBe(1);
+    expect(res.body.request.priorFlags).toBe(0);
   });
 
   it('says a declined request was declined', async () => {
@@ -850,6 +896,228 @@ describe('POST /api/auth/flag-deletion', () => {
     const reuse = await flag(token);
     expect(reuse.status).toBe(400);
     expect(reuse.body.message).toMatch(/invalid or expired/i);
+  });
+});
+
+describe('POST /api/auth/report-deletion', () => {
+  const abuser = { name: 'Abuser', email: 'abuser@example.com', password: 'longpass123' };
+
+  /**
+   * A pending-approval request against the fixture user, from contactEmail,
+   * with both an approve token and a separate report token (distinct raw
+   * values, like the controller generates).
+   */
+  async function createPendingApprovalWithReport(
+    contactEmail: string
+  ): Promise<{ approveToken: string; reportToken: string }> {
+    const dbUser = await User.findOne({ email: user.email });
+    const approveToken = randomBytes(32).toString('hex');
+    const reportToken = randomBytes(32).toString('hex');
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail,
+      claimedName: user.name,
+      claimedRecipe: 'Deleter Soup',
+      deleteRecipes: false,
+      status: 'pending-approval',
+      approveTokenHash: hashToken(approveToken),
+      approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      reportTokenHash: hashToken(reportToken),
+      reportTokenExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    return { approveToken, reportToken };
+  }
+
+  /** A pending-approval request with only an approve token (flag helper). */
+  async function createPendingApproval(contactEmail: string): Promise<string> {
+    const dbUser = await User.findOne({ email: user.email });
+    const rawToken = randomBytes(32).toString('hex');
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail,
+      claimedName: user.name,
+      claimedRecipe: 'Deleter Soup',
+      deleteRecipes: false,
+      status: 'pending-approval',
+      approveTokenHash: hashToken(rawToken),
+      approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    return rawToken;
+  }
+
+  async function report(token: string) {
+    return request(app).post('/api/auth/report-deletion').send({ token });
+  }
+
+  it('reports with a valid token: request flagged, both tokens spent, no email', async () => {
+    await User.create(abuser);
+    const { approveToken, reportToken } =
+      await createPendingApprovalWithReport(abuser.email);
+    const res = await report(reportToken);
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/cancelled and reported/i);
+    expect(res.body.suspended).toBe(false);
+    const stored = await DeletionRequest.findOne({
+      contactEmail: abuser.email,
+    }).select(
+      '+approveTokenHash +approveTokenExpires +reportTokenHash +reportTokenExpiresAt'
+    );
+    expect(stored!.status).toBe('flagged');
+    expect(stored!.approveTokenHash).toBeUndefined();
+    expect(stored!.approveTokenExpires).toBeUndefined();
+    expect(stored!.reportTokenHash).toBeUndefined();
+    expect(stored!.reportTokenExpiresAt).toBeUndefined();
+    // The account itself is untouched, and nobody was emailed.
+    expect(await User.findOne({ email: user.email })).not.toBeNull();
+    expect(mockedApprovedToRequester).not.toHaveBeenCalled();
+    expect(mockedApprovedToOwner).not.toHaveBeenCalled();
+    expect(mockedDeclinedMail).not.toHaveBeenCalled();
+    expect(mockedReviewMail).not.toHaveBeenCalled();
+    // The approve token died with the request: the owner cannot approve it
+    // now, and the spent token reads as invalid (same as after a decline).
+    const approve = await request(app)
+      .post('/api/auth/approve-deletion')
+      .send({ token: approveToken });
+    expect(approve.status).toBe(400);
+    expect(approve.body.message).toMatch(/invalid or expired/i);
+  });
+
+  it('suspends the requester at 3 flags, like an owner flag', async () => {
+    await User.create(abuser);
+    // Two owner flags first (same strike counting as a victim report).
+    for (let i = 0; i < 2; i += 1) {
+      const flag = await request(app)
+        .post('/api/auth/flag-deletion')
+        .send({ token: await createPendingApproval(abuser.email) });
+      expect(flag.status).toBe(200);
+      expect(flag.body.suspended).toBe(false);
+    }
+    const { reportToken } = await createPendingApprovalWithReport(abuser.email);
+    const third = await report(reportToken);
+    expect(third.status).toBe(200);
+    expect(third.body.suspended).toBe(true);
+    const after = await User.findOne({ email: abuser.email }).select('+suspendedUntil');
+    expect(after!.suspendedUntil!.getTime()).toBeGreaterThan(Date.now());
+    expect(after!.tokenVersion).toBe(1);
+
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: abuser.email, password: abuser.password });
+    expect(login.status).toBe(401);
+    expect(login.body.message).toMatch(/suspended until/i);
+  });
+
+  it('rejects a bogus token and a reused token', async () => {
+    const bogus = await report('deadbeef');
+    expect(bogus.status).toBe(400);
+    expect(bogus.body.message).toMatch(/Invalid or expired report link/i);
+    await User.create(abuser);
+    const { reportToken } = await createPendingApprovalWithReport(abuser.email);
+    expect((await report(reportToken)).status).toBe(200);
+    const reuse = await report(reportToken);
+    expect(reuse.status).toBe(400);
+    expect(reuse.body.message).toMatch(/invalid or expired/i);
+  });
+
+  it('rejects an expired report token', async () => {
+    const dbUser = await User.findOne({ email: user.email });
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      deleteRecipes: false,
+      status: 'pending-approval',
+      reportTokenHash: hashToken(RAW_TOKEN),
+      reportTokenExpiresAt: new Date(Date.now() - 1000),
+    });
+    const res = await report(RAW_TOKEN);
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/report link has expired/i);
+    expect(res.body.details.retryable).toBe(true);
+  });
+
+  it('an approve token is not a report token', async () => {
+    const { approveToken } = await createPendingApprovalWithReport('reachme@example.com');
+    const res = await report(approveToken);
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/Invalid or expired report link/i);
+  });
+
+  it('says a cancelled request was cancelled by sign-in', async () => {
+    const dbUser = await User.findOne({ email: user.email });
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      deleteRecipes: false,
+      status: 'cancelled',
+      reportTokenHash: hashToken(RAW_TOKEN),
+      reportTokenExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    const res = await report(RAW_TOKEN);
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/cancelled because the account owner signed in/i);
+    expect(res.body.details.retryable).toBe(true);
+  });
+});
+
+describe('POST /api/auth/deletion-report-preview', () => {
+  it('returns the account details and the requester history, and decides nothing', async () => {
+    const dbUser = await User.findOne({ email: user.email });
+    const reportToken = randomBytes(32).toString('hex');
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      claimedRecipe: 'Deleter Soup',
+      deleteRecipes: false,
+      status: 'pending-approval',
+      reportTokenHash: hashToken(reportToken),
+      reportTokenExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    const res = await request(app)
+      .post('/api/auth/deletion-report-preview')
+      .send({ token: reportToken });
+    expect(res.status).toBe(200);
+    expect(res.body.request.accountEmail).toBe(user.email);
+    expect(res.body.request.accountName).toBe(user.name);
+    expect(res.body.request.contactEmail).toBe('reachme@example.com');
+    expect(res.body.request.priorFlags).toBe(0);
+    expect(res.body.request.priorRequests).toBe(0);
+    // Preview only: the request is still pending, nothing was emailed.
+    const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
+    expect(stored!.status).toBe('pending-approval');
+    expect(mockedApprovedToRequester).not.toHaveBeenCalled();
+    expect(mockedApprovedToOwner).not.toHaveBeenCalled();
+    expect(mockedDeclinedMail).not.toHaveBeenCalled();
+  });
+
+  it('rejects a bogus token', async () => {
+    const res = await request(app)
+      .post('/api/auth/deletion-report-preview')
+      .send({ token: 'deadbeef' });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/Invalid or expired report link/i);
+    expect(res.body.details.retryable).toBe(true);
+  });
+
+  it('an approve token is not a report-preview token', async () => {
+    const dbUser = await User.findOne({ email: user.email });
+    const approveToken = randomBytes(32).toString('hex');
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      deleteRecipes: false,
+      status: 'pending-approval',
+      approveTokenHash: hashToken(approveToken),
+      approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    const res = await request(app)
+      .post('/api/auth/deletion-report-preview')
+      .send({ token: approveToken });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/Invalid or expired report link/i);
   });
 });
 

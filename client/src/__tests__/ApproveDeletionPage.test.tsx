@@ -37,6 +37,7 @@ const PREVIEW = {
 
 function mockPreviewSuccess(overrides?: {
   priorFlags?: number;
+  priorRequests?: number;
   flagSuspended?: boolean;
 }) {
   mockedPost.mockImplementation((url: string) => {
@@ -48,6 +49,9 @@ function mockPreviewSuccess(overrides?: {
             ...PREVIEW,
             ...(overrides?.priorFlags !== undefined
               ? { priorFlags: overrides.priorFlags }
+              : {}),
+            ...(overrides?.priorRequests !== undefined
+              ? { priorRequests: overrides.priorRequests }
               : {}),
           },
         },
@@ -187,11 +191,23 @@ describe('ApproveDeletionPage', () => {
     ).not.toContain('/auth/reject-deletion');
   });
 
-  it('shows the prior-flags note when the requester was flagged before', async () => {
-    mockPreviewSuccess({ priorFlags: 2 });
+  it('always shows the requester history line, even with no history', async () => {
+    mockPreviewSuccess();
     renderPage(`/approve-deletion?token=${TOKEN}`);
     expect(
-      await screen.findByText(/flagged 2 times before/i)
+      await screen.findByText(
+        /submitted 0 deletion requests before and has been flagged 0 times/i
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('shows the prior-requests and prior-flags counts when the requester has history', async () => {
+    mockPreviewSuccess({ priorFlags: 2, priorRequests: 3 });
+    renderPage(`/approve-deletion?token=${TOKEN}`);
+    expect(
+      await screen.findByText(
+        /submitted 3 deletion requests before and has been flagged 2 times/i
+      )
     ).toBeInTheDocument();
   });
 

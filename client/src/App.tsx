@@ -25,6 +25,9 @@ const ConfirmDeletionPage = lazy(() =>
 const ApproveDeletionPage = lazy(() =>
   import('@/pages/ApproveDeletionPage').then((m) => ({ default: m.ApproveDeletionPage }))
 );
+const ReportDeletionPage = lazy(() =>
+  import('@/pages/ReportDeletionPage').then((m) => ({ default: m.ReportDeletionPage }))
+);
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const RecipesPage = lazy(() => import('@/pages/RecipesPage').then((m) => ({ default: m.RecipesPage })));
 const RecipeDetailPage = lazy(() => import('@/pages/RecipeDetailPage').then((m) => ({ default: m.RecipeDetailPage })));
@@ -85,12 +88,14 @@ export default function App() {
           <Route path="grocery/:id" element={<GroceryDetailPage />} />
           <Route path="nutrition" element={<NutritionPage />} />
 
-          {/* Deletion confirm/approve landing pages are plain public routes
-              (not PublicOnlyRoute): the confirm link is clicked by a user
-              who cannot sign in, and the approve link by the owner, who may
-              be signed in — neither must redirect away. */}
+          {/* Deletion confirm/approve/report landing pages are plain public
+              routes (not PublicOnlyRoute): the confirm link is clicked by a
+              user who cannot sign in, the approve link by the owner, and
+              the report link by the account owner — any of them may be
+              signed in, so none must redirect away. */}
           <Route path="confirm-deletion" element={<ConfirmDeletionPage />} />
           <Route path="approve-deletion" element={<ApproveDeletionPage />} />
+          <Route path="report-deletion" element={<ReportDeletionPage />} />
 
           <Route element={<PublicOnlyRoute />}>
             <Route path="login" element={<LoginPage />} />

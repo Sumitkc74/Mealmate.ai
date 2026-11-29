@@ -12,6 +12,8 @@ import {
   previewDeletionRequest,
   rejectDeletion,
   flagDeletion,
+  reportDeletion,
+  previewReportDeletion,
   me,
   updateProfile,
   exportData,
@@ -96,6 +98,20 @@ router.post(
   authLimiter,
   validate({ body: deletionTokenSchema }),
   flagDeletion
+);
+// The victim's report link: same token shape and limiter as the other
+// deletion links, but a separate token from the owner's approve link.
+router.post(
+  '/report-deletion',
+  authLimiter,
+  validate({ body: deletionTokenSchema }),
+  reportDeletion
+);
+router.post(
+  '/deletion-report-preview',
+  authLimiter,
+  validate({ body: deletionTokenSchema }),
+  previewReportDeletion
 );
 router.post('/logout', logout);
 router.get('/me', protect, me);
