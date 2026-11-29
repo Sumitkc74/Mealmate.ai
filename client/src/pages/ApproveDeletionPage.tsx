@@ -6,9 +6,10 @@ import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 /**
  * Landing page for the Approve link in the owner's review email
- * (lost-email path). The owner's click approves the request: the requester
- * and the account owner are both emailed, and the deletion is scheduled
- * 30 days out.
+ * (lost-email path). The owner's click approves the request and the
+ * deletion is scheduled 30 days out. The receipt and warning emails are
+ * notifications only: if one fails to send, the approval still stands and
+ * this page still shows the confirmation — never an error.
  *
  * The token is single-use, so the approve call fires exactly once: the ref
  * guard stops React StrictMode's dev double-invoke from consuming it twice.
@@ -69,9 +70,8 @@ export function ApproveDeletionPage() {
             role="status"
             className="mt-6 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
           >
-            Deletion approved. The requester and the account owner have been
-            emailed
-            {deleteAt ? `, and the account will be deleted on ${new Date(deleteAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}` : ''}
+            Deletion approved.
+            {deleteAt ? ` The account will be deleted on ${new Date(deleteAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}` : ''}
             {' '}unless the owner signs in first.
           </p>
         ) : formError ? (

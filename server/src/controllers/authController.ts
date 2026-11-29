@@ -10,6 +10,7 @@ import {
   cancelPendingDeletionsForUser,
 } from '../services/accountDeletion';
 import { AppError } from '../utils/AppError';
+import { logger } from '../config/logger';
 import { signAccessToken } from '../utils/jwt';
 import { setAuthCookie, clearAuthCookie } from '../utils/authCookie';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -485,16 +486,27 @@ export const approveDeletion = asyncHandler<unknown, unknown, DeletionTokenInput
     request.approveTokenExpires = undefined;
     await request.save();
 
-    await sendDeletionApprovedToRequester(request.contactEmail, request.deleteAt);
-    await sendDeletionApprovedToAccountOwner(
-      user.email,
-      request.deleteAt,
-      `${frontendBaseUrl()}/login`
-    );
+    // The approval is already saved above: a failed notification email must
+    // never turn it into an error page for the owner. Log and continue.
+    try {
+      await sendDeletionApprovedToRequester(request.contactEmail, request.deleteAt);
+    } catch (err) {
+      logger.error({ err }, 'Approval receipt email to requester failed');
+    }
+    try {
+      await sendDeletionApprovedToAccountOwner(
+        user.email,
+        request.deleteAt,
+        `${frontendBaseUrl()}/login`
+      );
+    } catch (err) {
+      logger.error({ err }, 'Approval warning email to account owner failed');
+    }
     res.json({
       success: true,
-      message:
-        'Deletion approved. The requester and the account owner have been emailed.',
+      // No email claim here: the notifications above are best-effort, and
+      // the message must stay true whether or not they were delivered.
+      message: 'Deletion approved. The account is scheduled for deletion.',
       deleteAt: request.deleteAt.toISOString(),
     });
   }

@@ -51,6 +51,9 @@ describe('ApproveDeletionPage', () => {
     });
     renderPage(`/approve-deletion?token=${TOKEN}`);
     expect(await screen.findByText(/Deletion approved/i)).toBeInTheDocument();
+    // The confirmation never claims the emails were sent: they are
+    // best-effort notifications, and the approval stands either way.
+    expect(screen.queryByText(/have been emailed/i)).not.toBeInTheDocument();
     // Assert on the recorded call directly: toHaveBeenCalledWith fails
     // deep-equality on this mount-effect call even though the recorded
     // args are identical (see ConfirmDeletionPage.test.tsx).

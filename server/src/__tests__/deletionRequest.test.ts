@@ -419,6 +419,32 @@ describe('POST /api/auth/approve-deletion', () => {
     expect(res.status).toBe(400);
     expect(res.body.details.retryable).toBe(true);
   });
+
+  it('still approves when the account-owner warning email fails', async () => {
+    // Live case (Nov 28): the approval was saved, then the warning email
+    // to a fake @example.com address was rejected and the owner saw a 500
+    // for an approval that had already succeeded. The emails are
+    // notifications: a failure is logged, never an error page.
+    mockedApprovedToOwner.mockRejectedValueOnce(new Error('recipient rejected'));
+    const token = await createPendingApproval();
+    const res = await request(app).post('/api/auth/approve-deletion').send({ token });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/approved/i);
+    const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
+    expect(stored!.status).toBe('scheduled');
+    expect(mockedApprovedToRequester).toHaveBeenCalledTimes(1);
+  });
+
+  it('still approves when the requester receipt email fails', async () => {
+    mockedApprovedToRequester.mockRejectedValueOnce(new Error('recipient rejected'));
+    const token = await createPendingApproval();
+    const res = await request(app).post('/api/auth/approve-deletion').send({ token });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/approved/i);
+    const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
+    expect(stored!.status).toBe('scheduled');
+    expect(mockedApprovedToOwner).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('sign-in cancels pending deletions', () => {
