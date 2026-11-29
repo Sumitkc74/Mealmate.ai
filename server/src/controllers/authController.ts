@@ -170,7 +170,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
     const user = await User.findById(req.user.sub);
     if (!user) throw AppError.notFound('User not found');
 
-    const { name, pantry, cookingHistory, dietaryPreferences, allergies, marketingOptIn, dietaryConsent } = req.body;
+    const { name, pantry, cookingHistory, dietaryPreferences, allergies, marketingOptIn, dietaryConsent, deletionReviewHintDismissed } = req.body;
     if (name !== undefined) user.name = name;
     if (pantry !== undefined) {
       user.pantry = pantry.map((p) => ({
@@ -197,6 +197,9 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
     if (marketingOptIn !== undefined) user.marketingOptIn = marketingOptIn;
     if (dietaryConsent !== undefined) {
       user.dietaryConsentAt = dietaryConsent ? new Date() : undefined;
+    }
+    if (deletionReviewHintDismissed !== undefined) {
+      user.deletionReviewHintDismissed = deletionReviewHintDismissed;
     }
     await user.save();
 

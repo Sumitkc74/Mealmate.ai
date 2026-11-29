@@ -13,6 +13,8 @@ import {
   extractErrorStatus,
 } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { useAuthStore } from '@/stores/authStore';
+import { useUpdateProfile } from '@/hooks/useProfile';
 
 /**
  * Landing page for the review link in the owner's email (lost-email path).
@@ -53,6 +55,24 @@ export function ApproveDeletionPage() {
   const rejectDeletion = useRejectDeletion();
   const flagDeletion = useFlagDeletion();
   const loadedRef = useRef(false);
+
+  // First-time hint: shown until the signed-in admin dismisses it. The
+  // dismissal is stored on the user (PATCH /auth/me), so it stays hidden
+  // on every browser and device afterwards. A missing flag (older
+  // sessions) counts as not dismissed. The local state hides the hint
+  // immediately on click; a failed PATCH brings it back.
+  const user = useAuthStore((s) => s.user);
+  const updateProfile = useUpdateProfile();
+  const [hintDismissed, setHintDismissed] = useState(false);
+  const showHint = !user?.deletionReviewHintDismissed && !hintDismissed;
+
+  function handleDismissHint() {
+    setHintDismissed(true);
+    updateProfile.mutate(
+      { deletionReviewHintDismissed: true },
+      { onError: () => setHintDismissed(false) }
+    );
+  }
 
   /**
    * A 401 means no admin session: send the owner to sign in, then back
@@ -320,12 +340,24 @@ export function ApproveDeletionPage() {
               .
             </p>
 
-            <p className="mt-6 text-sm text-ink-soft">
-              Approve only if the claim matches the account. Approving
-              deletes the account 30 days later unless the owner signs in.
-              If the request looks like a random or abusive one from someone
-              you don&apos;t know, flag it instead.
-            </p>
+            {showHint && (
+              <div className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-canvas-soft px-3 py-2 text-sm text-ink-soft">
+                <p className="flex-1">
+                  Approve only if the claim matches the account — approving
+                  deletes it 30 days later unless the owner signs in. Flag
+                  it instead if the request looks abusive.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleDismissHint}
+                  aria-label="Dismiss hint"
+                  className="shrink-0 rounded-md px-1 text-base font-semibold leading-none text-ink-soft hover:text-ink"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={handleApprove}

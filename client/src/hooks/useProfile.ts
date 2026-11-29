@@ -9,6 +9,7 @@ interface UpdateProfileInput {
   cookingHistory?: CookingHistoryEntry[];
   dietaryPreferences?: string[];
   allergies?: string[];
+  deletionReviewHintDismissed?: boolean;
 }
 
 export function useUpdateProfile() {

@@ -20,6 +20,9 @@ export interface User {
   cookingHistory?: CookingHistoryEntry[];
   dietaryPreferences: string[];
   allergies: string[];
+  /** True once the admin has dismissed the first-time hint on the
+   * deletion-request review page. Absent/false for older sessions. */
+  deletionReviewHintDismissed?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

@@ -54,6 +54,12 @@ export interface IUser {
   /** Last successful sign-in (set on login and register). Shown in the
    * deletion-request review email so the owner can judge a request. */
   lastSignInAt?: Date;
+  /**
+   * Whether the admin has dismissed the first-time hint on the
+   * deletion-request review page. Stored on the user (not in the browser)
+   * so it stays dismissed on every browser and device.
+   */
+  deletionReviewHintDismissed?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -139,6 +145,7 @@ const UserSchema = new Schema<IUser, UserModel, IUserMethods>(
     // lockUntil; the login handler selects it explicitly.
     suspendedUntil: { type: Date, select: false },
     lastSignInAt: { type: Date },
+    deletionReviewHintDismissed: { type: Boolean, default: false },
   },
   {
     timestamps: true,

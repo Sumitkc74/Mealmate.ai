@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApproveDeletionPage } from '@/pages/ApproveDeletionPage';
 import { api } from '@/lib/api';
+import { useAuthStore } from '@/stores/authStore';
 
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
@@ -22,6 +23,19 @@ vi.mock('react-router-dom', async () => {
 });
 
 const mockedPost = api.post as unknown as ReturnType<typeof vi.fn>;
+const mockedPatch = api.patch as unknown as ReturnType<typeof vi.fn>;
+
+/** The signed-in admin reviewing the request. */
+const ADMIN_USER = {
+  id: 'admin1',
+  name: 'MealMate',
+  email: 'admin@example.com',
+  role: 'admin' as const,
+  pantry: [],
+  dietaryPreferences: [],
+  allergies: [],
+  deletionReviewHintDismissed: false,
+};
 
 // One constant for the link token, used in both the URL and the assertion,
 // so the two can never drift apart.
@@ -125,7 +139,10 @@ describe('ApproveDeletionPage', () => {
     // preview call fires from a mount effect, and mockReset breaks
     // toHaveBeenCalledWith deep-equality on the recorded call.
     mockedPost.mockClear();
+    mockedPatch.mockClear();
     mockNavigate.mockClear();
+    // The admin is signed in and has never dismissed the hint.
+    useAuthStore.setState({ user: { ...ADMIN_USER } });
   });
 
   it('loads the request details and shows both buttons without approving', async () => {
@@ -332,5 +349,47 @@ describe('ApproveDeletionPage', () => {
     expect(
       await screen.findByText(/deletion reviews need the admin account/i)
     ).toBeInTheDocument();
+  });
+
+  it('shows the first-time hint to an admin who has not dismissed it', async () => {
+    mockPreviewSuccess();
+    renderPage(REVIEW_URL);
+    expect(
+      await screen.findByText(/Approve only if the claim matches/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Dismiss hint/i })
+    ).toBeInTheDocument();
+  });
+
+  it('hides the hint when the admin has already dismissed it', async () => {
+    useAuthStore.setState({
+      user: { ...ADMIN_USER, deletionReviewHintDismissed: true },
+    });
+    mockPreviewSuccess();
+    renderPage(REVIEW_URL);
+    await screen.findByText('deleter@example.com');
+    expect(
+      screen.queryByText(/Approve only if the claim matches/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it('dismissing the hint hides it and saves the dismissal on the profile', async () => {
+    mockedPatch.mockResolvedValue({
+      data: { user: { ...ADMIN_USER, deletionReviewHintDismissed: true } },
+    });
+    mockPreviewSuccess();
+    renderPage(REVIEW_URL);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Dismiss hint/i })
+    );
+    expect(
+      screen.queryByText(/Approve only if the claim matches/i)
+    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockedPatch).toHaveBeenCalledWith('/auth/me', {
+        deletionReviewHintDismissed: true,
+      })
+    );
   });
 });
