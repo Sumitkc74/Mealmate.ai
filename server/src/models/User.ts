@@ -45,6 +45,12 @@ export interface IUser {
   failedLoginAttempts: number;
   /** Account locked until this time after too many failed logins. */
   lockUntil?: Date;
+  /**
+   * Account suspended until this time for abuse-flagged deletion requests
+   * (see accountDeletion.ts). While set and in the future, sign-in is
+   * blocked. Shown to the account owner at sign-in, with how to dispute it.
+   */
+  suspendedUntil?: Date;
   /** Last successful sign-in (set on login and register). Shown in the
    * deletion-request review email so the owner can judge a request. */
   lastSignInAt?: Date;
@@ -129,6 +135,9 @@ const UserSchema = new Schema<IUser, UserModel, IUserMethods>(
     // never returned; the login handler selects them explicitly.
     failedLoginAttempts: { type: Number, default: 0, select: false },
     lockUntil: { type: Date, select: false },
+    // Abuse suspension (see accountDeletion.ts). select:false like
+    // lockUntil; the login handler selects it explicitly.
+    suspendedUntil: { type: Date, select: false },
     lastSignInAt: { type: Date },
   },
   {

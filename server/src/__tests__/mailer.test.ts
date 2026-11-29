@@ -157,9 +157,10 @@ describe('mailer (Resend transport)', () => {
     expect(body.text).toContain('requester@example.com');
     expect(body.text).toContain('https://app.example.com/approve-deletion?token=abc');
     expect(body.html).toContain('https://app.example.com/approve-deletion?token=abc');
-    // The link leads to a review page with Approve/Disapprove buttons —
+    // The link leads to a review page with Approve/Disapprove/Flag buttons —
     // it no longer approves on click.
     expect(body.text).toContain('Disapprove');
+    expect(body.text).toContain('Flag as abuse');
     expect(body.text).not.toContain('approve it here');
   });
 
@@ -172,6 +173,11 @@ describe('mailer (Resend transport)', () => {
     expect(body.text).toContain('December 23, 2026');
     expect(body.text).not.toContain('/login');
     expect(body.html).not.toContain('/login');
+    // The cancel path is signing in — a reply does nothing, so the email
+    // must not promise that replying cancels the deletion.
+    expect(body.text).toContain('sign in to your MealMate account');
+    expect(body.text).not.toContain('reply to this email');
+    expect(body.html).not.toContain('reply to this email');
   });
 
   it('sendDeletionApprovedToAccountOwner includes the sign-in link', async () => {

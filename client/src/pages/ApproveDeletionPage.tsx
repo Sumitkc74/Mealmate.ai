@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   useApproveDeletion,
   useDeletionRequestPreview,
+  useFlagDeletion,
   useRejectDeletion,
   type DeletionRequestPreview,
 } from '@/hooks/useAuth';
@@ -12,11 +13,12 @@ import { usePageMetadata } from '@/hooks/usePageMetadata';
 /**
  * Landing page for the review link in the owner's email (lost-email path).
  * The link only loads the request: the owner sees the account's real
- * details next to what the requester claimed, then picks Approve or
- * Disapprove. Nothing is decided until a button is clicked — visiting
- * the link (including an email scanner prefetching it) approves nothing,
- * and a bogus request can be declined on the spot instead of sitting
- * pending for 30 days.
+ * details next to what the requester claimed, then picks Approve,
+ * Disapprove, or Flag as abuse. Nothing is decided until a button is
+ * clicked — visiting the link (including an email scanner prefetching it)
+ * approves nothing, and a bogus request can be declined — or flagged, so
+ * a repeat offender's own account gets suspended — on the spot instead of
+ * sitting pending for 30 days.
  *
  * The token is single-use, so the preview call fires exactly once: the ref
  * guard stops React StrictMode's dev double-invoke from consuming it twice.
@@ -30,13 +32,15 @@ export function ApproveDeletionPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') ?? '';
   const [preview, setPreview] = useState<DeletionRequestPreview | null>(null);
-  const [outcome, setOutcome] = useState<'approved' | 'declined' | null>(null);
+  const [outcome, setOutcome] = useState<'approved' | 'declined' | 'flagged' | null>(null);
   const [deleteAt, setDeleteAt] = useState<string | null>(null);
+  const [suspended, setSuspended] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
   const previewRequest = useDeletionRequestPreview();
   const approveDeletion = useApproveDeletion();
   const rejectDeletion = useRejectDeletion();
+  const flagDeletion = useFlagDeletion();
   const loadedRef = useRef(false);
 
   useEffect(() => {
@@ -62,7 +66,8 @@ export function ApproveDeletionPage() {
   const busy =
     previewRequest.isPending ||
     approveDeletion.isPending ||
-    rejectDeletion.isPending;
+    rejectDeletion.isPending ||
+    flagDeletion.isPending;
 
   async function handleApprove() {
     try {
@@ -81,6 +86,19 @@ export function ApproveDeletionPage() {
     try {
       await rejectDeletion.mutateAsync({ token });
       setOutcome('declined');
+    } catch (err) {
+      setFormError(
+        extractErrorMessage(err, 'This review link is invalid or has expired.')
+      );
+      setCanRetry(extractErrorRetryable(err));
+    }
+  }
+
+  async function handleFlag() {
+    try {
+      const data = await flagDeletion.mutateAsync({ token });
+      setSuspended(data.suspended ?? false);
+      setOutcome('flagged');
     } catch (err) {
       setFormError(
         extractErrorMessage(err, 'This review link is invalid or has expired.')
@@ -129,6 +147,17 @@ export function ApproveDeletionPage() {
             className="mt-6 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
           >
             Deletion request declined. The account will not be deleted.
+          </p>
+        ) : outcome === 'flagged' ? (
+          <p
+            role="status"
+            className="mt-6 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
+          >
+            Deletion request flagged as abuse. The account will not be
+            deleted.
+            {suspended
+              ? ' The requester has been flagged 3 times, so their account is now suspended for 30 days.'
+              : ''}
           </p>
         ) : formError ? (
           <>
@@ -229,9 +258,21 @@ export function ApproveDeletionPage() {
               </dl>
             </div>
 
+            {(preview.priorFlags ?? 0) > 0 && (
+              <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                This requester has been flagged{' '}
+                {preview.priorFlags === 1
+                  ? 'once'
+                  : `${preview.priorFlags} times`}{' '}
+                before for deletion requests.
+              </p>
+            )}
+
             <p className="mt-6 text-sm text-ink-soft">
               Approve only if the claim matches the account. Approving
               deletes the account 30 days later unless the owner signs in.
+              If the request looks like a random or abusive one from someone
+              you don&apos;t know, flag it instead.
             </p>
             <button
               type="button"
@@ -248,6 +289,14 @@ export function ApproveDeletionPage() {
               className="mt-3 block w-full rounded-xl border border-line bg-card px-4 py-2.5 text-sm font-semibold text-ink hover:bg-canvas disabled:opacity-50"
             >
               Disapprove
+            </button>
+            <button
+              type="button"
+              onClick={handleFlag}
+              disabled={busy}
+              className="mt-3 block w-full rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50"
+            >
+              Flag as abuse
             </button>
           </>
         )}

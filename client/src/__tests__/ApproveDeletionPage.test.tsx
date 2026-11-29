@@ -35,10 +35,23 @@ const PREVIEW = {
   deleteRecipes: true,
 };
 
-function mockPreviewSuccess() {
+function mockPreviewSuccess(overrides?: {
+  priorFlags?: number;
+  flagSuspended?: boolean;
+}) {
   mockedPost.mockImplementation((url: string) => {
     if (url === '/auth/deletion-request-preview') {
-      return Promise.resolve({ data: { success: true, request: PREVIEW } });
+      return Promise.resolve({
+        data: {
+          success: true,
+          request: {
+            ...PREVIEW,
+            ...(overrides?.priorFlags !== undefined
+              ? { priorFlags: overrides.priorFlags }
+              : {}),
+          },
+        },
+      });
     }
     if (url === '/auth/approve-deletion') {
       return Promise.resolve({
@@ -54,6 +67,15 @@ function mockPreviewSuccess() {
         data: {
           success: true,
           message: 'Deletion request declined. The account will not be deleted.',
+        },
+      });
+    }
+    if (url === '/auth/flag-deletion') {
+      return Promise.resolve({
+        data: {
+          success: true,
+          message: 'Deletion request flagged as abuse. The account will not be deleted.',
+          suspended: overrides?.flagSuspended ?? false,
         },
       });
     }
@@ -135,6 +157,53 @@ describe('ApproveDeletionPage', () => {
     expect(
       mockedPost.mock.calls.map((c) => c[0])
     ).not.toContain('/auth/approve-deletion');
+  });
+
+  it('shows the Flag as abuse button alongside Approve and Disapprove', async () => {
+    mockPreviewSuccess();
+    renderPage(`/approve-deletion?token=${TOKEN}`);
+    expect(
+      await screen.findByRole('button', { name: /Flag as abuse/i })
+    ).toBeInTheDocument();
+  });
+
+  it('flags when the Flag button is clicked and shows the flagged outcome', async () => {
+    mockPreviewSuccess();
+    renderPage(`/approve-deletion?token=${TOKEN}`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Flag as abuse/i })
+    );
+    expect(
+      await screen.findByText(/Deletion request flagged as abuse/i)
+    ).toBeInTheDocument();
+    expect(
+      mockedPost.mock.calls.map((c) => c[0])
+    ).toContain('/auth/flag-deletion');
+    expect(
+      mockedPost.mock.calls.map((c) => c[0])
+    ).not.toContain('/auth/approve-deletion');
+    expect(
+      mockedPost.mock.calls.map((c) => c[0])
+    ).not.toContain('/auth/reject-deletion');
+  });
+
+  it('shows the prior-flags note when the requester was flagged before', async () => {
+    mockPreviewSuccess({ priorFlags: 2 });
+    renderPage(`/approve-deletion?token=${TOKEN}`);
+    expect(
+      await screen.findByText(/flagged 2 times before/i)
+    ).toBeInTheDocument();
+  });
+
+  it('says the requester is suspended when the flag suspends them', async () => {
+    mockPreviewSuccess({ flagSuspended: true });
+    renderPage(`/approve-deletion?token=${TOKEN}`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Flag as abuse/i })
+    );
+    expect(
+      await screen.findByText(/suspended for 30 days/i)
+    ).toBeInTheDocument();
   });
 
   it('shows the error when the preview fails', async () => {

@@ -112,6 +112,8 @@ export interface DeletionReviewDetails {
   claimedRecipe?: string;
   contactEmail: string;
   deleteRecipes: boolean;
+  /** Abuse flags this requester earned before (review page only). */
+  priorFlags?: number;
 }
 
 /**
@@ -143,8 +145,8 @@ export async function sendDeletionReviewEmail(
     `  A recipe they created: ${details.claimedRecipe ?? '(not given)'}\n` +
     `  Contact email: ${details.contactEmail}\n` +
     `  Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}\n\n` +
-    `Review the request here and choose Approve or Disapprove (the link works for 30 days):\n${approveUrl}\n\n` +
-    `If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or ignore this email and nothing happens.`;
+    `Review the request here and choose Approve, Disapprove, or Flag as abuse (the link works for 30 days):\n${approveUrl}\n\n` +
+    `If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or Flag as abuse if the request looks like a random or abusive one — or ignore this email and nothing happens.`;
   await sendEmail({
     to,
     subject: `Account deletion request to review: ${details.accountEmail}`,
@@ -165,8 +167,8 @@ export async function sendDeletionReviewEmail(
       `A recipe they created: ${details.claimedRecipe ?? '(not given)'}<br/>` +
       `Contact email: ${details.contactEmail}<br/>` +
       `Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}</p>` +
-      `<p><a href="${approveUrl}">Review the request here</a> and choose Approve or Disapprove (the link works for 30 days).</p>` +
-      `<p>If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or ignore this email and nothing happens.</p>`,
+      `<p><a href="${approveUrl}">Review the request here</a> and choose Approve, Disapprove, or Flag as abuse (the link works for 30 days).</p>` +
+      `<p>If you approve, the requester and the account owner are both emailed, and the account is deleted 30 days later unless the owner signs in. If the claim does not match, choose Disapprove — or Flag as abuse if the request looks like a random or abusive one — or ignore this email and nothing happens.</p>`,
   });
   logger.info({ to }, 'account deletion review email sent');
 }
@@ -174,7 +176,8 @@ export async function sendDeletionReviewEmail(
 /**
  * Tell the requester their deletion was approved. NO sign-in link: the
  * requester cannot sign in (no password), so a link would be useless.
- * Replying to this email is how they change their mind.
+ * Cancelling is by signing in to the account — a reply to this email
+ * does nothing (no inbox reads replies), so the text must not promise it.
  */
 export async function sendDeletionApprovedToRequester(
   to: string,
@@ -186,11 +189,11 @@ export async function sendDeletionApprovedToRequester(
     text:
       `Your request to delete your MealMate account was approved.\n\n` +
       `The account will be deleted on ${formatDate(deleteAt)}.\n\n` +
-      `If you change your mind, reply to this email and the deletion will be cancelled.`,
+      `If you change your mind, sign in to your MealMate account and the deletion will be cancelled.`,
     html:
       `<p>Your request to delete your MealMate account was approved.</p>` +
       `<p>The account will be deleted on ${formatDate(deleteAt)}.</p>` +
-      `<p>If you change your mind, reply to this email and the deletion will be cancelled.</p>`,
+      `<p>If you change your mind, sign in to your MealMate account and the deletion will be cancelled.</p>`,
   });
   logger.info({ to }, 'account deletion approved email sent to requester');
 }

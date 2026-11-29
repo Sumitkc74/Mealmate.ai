@@ -146,6 +146,8 @@ export interface DeletionRequestPreview {
   claimedRecipe?: string;
   contactEmail: string;
   deleteRecipes: boolean;
+  /** Abuse flags this requester earned before this request. */
+  priorFlags?: number;
 }
 
 export interface DeletionRequestPreviewResponse {
@@ -174,6 +176,26 @@ export function useRejectDeletion() {
     mutationFn: async (input: { token: string }): Promise<DeletionTokenResponse> => {
       const { data } = await api.post<DeletionTokenResponse>(
         '/auth/reject-deletion',
+        input
+      );
+      return data;
+    },
+  });
+}
+
+export interface FlagDeletionResponse {
+  success: boolean;
+  message: string;
+  /** True when this flag suspended the requester's account for 30 days. */
+  suspended?: boolean;
+}
+
+/** Flag a deletion request as abuse from the owner's review page. */
+export function useFlagDeletion() {
+  return useMutation({
+    mutationFn: async (input: { token: string }): Promise<FlagDeletionResponse> => {
+      const { data } = await api.post<FlagDeletionResponse>(
+        '/auth/flag-deletion',
         input
       );
       return data;

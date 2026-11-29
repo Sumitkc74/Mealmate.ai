@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
+import { env } from '../config/env';
 import { User } from '../models/User';
 import type { UserDocument } from '../models/User';
 import { MealPlan } from '../models/MealPlan';
@@ -9,6 +10,9 @@ import { DeletionRequest } from '../models/DeletionRequest';
 import {
   deleteUserAccount,
   cancelPendingDeletionsForUser,
+  countAbuseFlags,
+  suspendRequesterForAbuse,
+  isContactBlockedFromRequests,
 } from '../services/accountDeletion';
 import { AppError } from '../utils/AppError';
 import { logger } from '../config/logger';
@@ -78,7 +82,9 @@ const LOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res) => {
   const { email, password } = req.body;
 
-  const user = await User.findOne({ email }).select('+password +failedLoginAttempts +lockUntil');
+  const user = await User.findOne({ email }).select(
+    '+password +failedLoginAttempts +lockUntil +suspendedUntil'
+  );
   if (!user) {
     // Same generic message as a wrong password: never reveal whether the
     // email is registered.
@@ -102,6 +108,21 @@ export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res)
     }
     await user.save();
     throw AppError.unauthorized('Invalid email or password');
+  }
+
+  // Abuse suspension: checked only after the password proves the caller
+  // owns the account, so the suspension is never revealed to a stranger.
+  // The flag is shown ON the account, with how to dispute it — the owner
+  // can report a wrong flag by emailing the owner inbox.
+  if (user.suspendedUntil && user.suspendedUntil.getTime() > Date.now()) {
+    const until = user.suspendedUntil.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+    throw AppError.unauthorized(
+      `Your account is suspended until ${until} because it was flagged for abuse in account deletion requests. If this is a mistake, email ${ownerInbox()} to report it.`
+    );
   }
 
   // Successful login clears any failed-attempt count and lock, and records
@@ -253,6 +274,15 @@ const DELETION_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const DELETION_GRACE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 /**
+ * How long an account must be inactive (no sign-in) before it can be asked
+ * for deletion through the locked-out request flow. From
+ * DELETION_INACTIVITY_DAYS (default 30): the in-app Privacy delete is the
+ * path for an active account — a request is for an abandoned one.
+ */
+const DELETION_REQUEST_INACTIVITY_MS =
+  env.DELETION_INACTIVITY_DAYS * 24 * 60 * 60 * 1000;
+
+/**
  * Locked-out account deletion request. The in-app Privacy delete needs a
  * session, so a user who cannot sign in uses this flow instead.
  *
@@ -264,7 +294,10 @@ const DELETION_GRACE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
  *   Approve click schedules the deletion.
  *
  * The response is always the same generic message, whether or not an
- * account exists for the email — never reveal that.
+ * account exists for the email — never reveal that. The same generic
+ * answer covers a refused request (blocked contact, or an account that
+ * has been active too recently): silence, not an error, so nothing about
+ * the account leaks.
  */
 export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInput>(
   async (req, res) => {
@@ -276,8 +309,20 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
 
     const { email, contactEmail, name, recipe, deleteRecipes, cannotAccessEmail } =
       req.body;
+    // A contact email that hit the abuse-flag threshold (or belongs to a
+    // suspended account) may not submit new requests. The answer stays the
+    // generic one, so the block is never revealed.
+    const contactBlocked = await isContactBlockedFromRequests(contactEmail);
     const user = await User.findOne({ email });
-    if (user) {
+    // A deletion request is for an abandoned account: the account must
+    // have been inactive (no sign-in) for the inactivity window. An
+    // active account's owner signs in and uses the in-app Privacy delete
+    // instead. No last sign-in on record falls back to the creation date.
+    const lastActive = user?.lastSignInAt ?? user?.createdAt;
+    const inactive =
+      !!lastActive &&
+      lastActive.getTime() <= Date.now() - DELETION_REQUEST_INACTIVITY_MS;
+    if (user && !contactBlocked && inactive) {
       // A new request supersedes any earlier live one for this user.
       await cancelPendingDeletionsForUser(String(user._id));
 
@@ -409,6 +454,13 @@ async function deletionLinkFailure(
       retryable: true,
     };
   }
+  if (request.status === 'flagged') {
+    return {
+      message:
+        'This deletion request was flagged as abuse by the account owner. Submit a new request if the account should still be deleted.',
+      retryable: true,
+    };
+  }
   if (request.status === 'scheduled') {
     const when = request.deleteAt
       ? ` on ${request.deleteAt.toISOString().slice(0, 10)}`
@@ -480,10 +532,9 @@ export const confirmDeletion = asyncHandler<unknown, unknown, DeletionTokenInput
 /**
  * Approve a deletion request from the lost-email path (owner's Approve
  * button on the review page). On approval the app sends two emails: one
- * to the requesting (contact)
- * email — no sign-in link, the requester cannot sign in, replying is how
- * they change their mind — and one to the registered email WITH a sign-in
- * link, so the real owner can sign in and cancel the deletion.
+ * to the requesting (contact) email — no sign-in link, the requester
+ * cannot sign in — and one to the registered email WITH a sign-in link,
+ * so the real owner can sign in and cancel the deletion.
  */
 export const approveDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
   async (req, res) => {
@@ -573,14 +624,20 @@ export const previewDeletionRequest = asyncHandler<unknown, unknown, DeletionTok
       const failure = await deletionLinkFailure(tokenHash, 'approve');
       throw AppError.badRequest(failure.message, { retryable: failure.retryable });
     }
+    // How many times this requester has been flagged before, so the owner
+    // can spot a repeat offender at a glance.
+    const details = await buildDeletionReviewDetails(user, {
+      claimedName: request.claimedName,
+      claimedRecipe: request.claimedRecipe,
+      contactEmail: request.contactEmail,
+      deleteRecipes: request.deleteRecipes,
+    });
     res.json({
       success: true,
-      request: await buildDeletionReviewDetails(user, {
-        claimedName: request.claimedName,
-        claimedRecipe: request.claimedRecipe,
-        contactEmail: request.contactEmail,
-        deleteRecipes: request.deleteRecipes,
-      }),
+      request: {
+        ...details,
+        priorFlags: await countAbuseFlags(request.contactEmail),
+      },
     });
   }
 );
@@ -630,6 +687,55 @@ export const rejectDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>
     res.json({
       success: true,
       message: 'Deletion request declined. The account will not be deleted.',
+    });
+  }
+);
+
+/**
+ * Flag a lost-email deletion request as abuse from the review page. The
+ * request is closed (nothing is deleted) and the requester earns a strike:
+ * at 3 strikes their own account is suspended for 30 days (see
+ * accountDeletion.ts). The flag lives on the requester's account — a
+ * suspended user sees the flag at sign-in, with how to report a wrong
+ * flag. No email is sent for a flag: the owner is the one flagging, and
+ * the requester is not tipped off.
+ */
+export const flagDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
+  async (req, res) => {
+    const { token } = req.body;
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const request = await DeletionRequest.findOne({
+      approveTokenHash: tokenHash,
+      approveTokenExpires: { $gt: new Date() },
+      status: 'pending-approval',
+    }).select('+approveTokenHash +approveTokenExpires');
+    if (!request) {
+      const failure = await deletionLinkFailure(tokenHash, 'approve');
+      throw AppError.badRequest(failure.message, { retryable: failure.retryable });
+    }
+
+    const user = await User.findById(request.user);
+    if (!user) {
+      // Already gone (e.g. deleted via the Privacy page): nothing to do.
+      request.status = 'completed';
+      await request.save();
+      res.json({
+        success: true,
+        message: 'This account has already been deleted.',
+      });
+      return;
+    }
+
+    request.status = 'flagged';
+    request.approveTokenHash = undefined;
+    request.approveTokenExpires = undefined;
+    await request.save();
+
+    const suspended = await suspendRequesterForAbuse(request.contactEmail);
+    res.json({
+      success: true,
+      message: 'Deletion request flagged as abuse. The account will not be deleted.',
+      suspended,
     });
   }
 );

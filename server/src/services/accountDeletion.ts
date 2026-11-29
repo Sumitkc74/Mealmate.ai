@@ -36,6 +36,78 @@ export async function deleteUserAccount(
 const LIVE_STATUSES = ['pending-confirmation', 'pending-approval', 'scheduled'] as const;
 
 /**
+ * Abuse-flag rules for the lost-email deletion flow. The owner flags a
+ * request as abuse from the review page; strikes accrue to the requester
+ * (the contact email on the request), never to the victim.
+ */
+export const ABUSE_FLAG_THRESHOLD = 3;
+export const ABUSE_SUSPENSION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+/**
+ * How many abuse flags a contact email has earned. A flag counts only when
+ * the requester is someone other than the victim: if the contact email is
+ * the victim's own address, the flag is recorded (the request is still
+ * killed) but it earns no strike — otherwise an attacker could get a victim
+ * suspended by putting the victim's own address as the contact.
+ */
+export async function countAbuseFlags(contactEmail: string): Promise<number> {
+  const requester = await User.findOne({ email: contactEmail }).select('_id');
+  const query: Record<string, unknown> = {
+    contactEmail,
+    status: 'flagged',
+  };
+  if (requester) query.user = { $ne: requester._id };
+  return DeletionRequest.countDocuments(query);
+}
+
+/**
+ * After a flag, suspend the requester's own account once they hit the
+ * threshold. The suspension lasts 30 days and lifts itself; bumping
+ * tokenVersion kills any live sessions at the same time. Returns true when
+ * an account was suspended. No account exists for an unregistered contact
+ * email — that email is blocked from new requests instead (see
+ * isContactBlockedFromRequests).
+ */
+export async function suspendRequesterForAbuse(
+  contactEmail: string
+): Promise<boolean> {
+  const flags = await countAbuseFlags(contactEmail);
+  if (flags < ABUSE_FLAG_THRESHOLD) return false;
+  const requester = await User.findOne({ email: contactEmail });
+  if (!requester) return false;
+  requester.suspendedUntil = new Date(Date.now() + ABUSE_SUSPENSION_MS);
+  requester.tokenVersion = (requester.tokenVersion ?? 0) + 1;
+  await requester.save();
+  logger.info(
+    { email: contactEmail, flags },
+    'Account suspended for abuse-flagged deletion requests'
+  );
+  return true;
+}
+
+/**
+ * Whether a contact email may submit a new deletion request. Blocked when
+ * the email belongs to a currently suspended account, or when it is not a
+ * registered account at all and has already hit the flag threshold (there
+ * is no account to suspend, so the email itself is the block). A blocked
+ * request still gets the generic "request received" answer — the block is
+ * never revealed.
+ */
+export async function isContactBlockedFromRequests(
+  contactEmail: string
+): Promise<boolean> {
+  const requester = await User.findOne({ email: contactEmail }).select(
+    '+suspendedUntil'
+  );
+  if (requester) {
+    return (
+      !!requester.suspendedUntil && requester.suspendedUntil.getTime() > Date.now()
+    );
+  }
+  return (await countAbuseFlags(contactEmail)) >= ABUSE_FLAG_THRESHOLD;
+}
+
+/**
  * A sign-in cancels any live deletion request for that user: the user is
  * back, so the scheduled deletion (and any unconfirmed or unapproved
  * request) is moot. The in-app Privacy page is the way to delete instead.

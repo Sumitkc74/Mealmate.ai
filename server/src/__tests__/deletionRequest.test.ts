@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { createApp } from '../app';
 import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
@@ -7,7 +7,10 @@ import { DeletionRequest } from '../models/DeletionRequest';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
 import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
-import { processPendingDeletions } from '../services/accountDeletion';
+import {
+  processPendingDeletions,
+  countAbuseFlags,
+} from '../services/accountDeletion';
 import {
   isMailConfigured,
   sendDeletionConfirmEmail,
@@ -60,7 +63,12 @@ beforeEach(async () => {
   mockedDeclinedMail.mockResolvedValue(undefined);
   // Create the user directly (not via the API) so these tests do not spend
   // the auth rate-limit budget (20 requests / 15 min) on registrations.
-  await User.create(user);
+  // Last sign-in 31 days ago: the deletion-request flow only accepts
+  // accounts inactive for 30+ days, and this fixture is the request target.
+  await User.create({
+    ...user,
+    lastSignInAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000),
+  });
 });
 
 afterEach(async () => {
@@ -205,6 +213,70 @@ describe('POST /api/auth/request-deletion', () => {
       .post('/api/auth/request-deletion')
       .send({ email: 'bad', contactEmail: 'also-bad', name: 'X' });
     expect(res.status).toBe(400);
+  });
+
+  it('refuses a recently active account, with the same generic answer', async () => {
+    // The fixture user is inactive (31 days). Make a second user who
+    // signed in an hour ago: their request is silently dropped.
+    await User.create({
+      name: 'Active',
+      email: 'active@example.com',
+      password: 'longpass123',
+      lastSignInAt: new Date(Date.now() - 60 * 60 * 1000),
+    });
+    const res = await request(app)
+      .post('/api/auth/request-deletion')
+      .send({
+        email: 'active@example.com',
+        contactEmail: 'reachme@example.com',
+        name: 'Active',
+        cannotAccessEmail: false,
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/request received/i);
+    expect(mockedConfirmMail).not.toHaveBeenCalled();
+    expect(mockedReviewMail).not.toHaveBeenCalled();
+    expect(await DeletionRequest.countDocuments()).toBe(0);
+  });
+
+  it('falls back to the creation date when no sign-in is on record', async () => {
+    // No lastSignInAt: created just now, so still active — refused.
+    await User.create({
+      name: 'Fresh',
+      email: 'fresh@example.com',
+      password: 'longpass123',
+    });
+    const refused = await request(app)
+      .post('/api/auth/request-deletion')
+      .send({
+        email: 'fresh@example.com',
+        contactEmail: 'reachme@example.com',
+        name: 'Fresh',
+        cannotAccessEmail: false,
+      });
+    expect(refused.status).toBe(200);
+    expect(await DeletionRequest.countDocuments()).toBe(0);
+
+    // No lastSignInAt either, but created 31 days ago (explicit createdAt
+    // at create time — Mongoose guards createdAt against later updates):
+    // the fallback now says inactive, so the request goes through.
+    await User.create({
+      name: 'Old',
+      email: 'old@example.com',
+      password: 'longpass123',
+      createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000),
+    });
+    const allowed = await request(app)
+      .post('/api/auth/request-deletion')
+      .send({
+        email: 'old@example.com',
+        contactEmail: 'reachme@example.com',
+        name: 'Old',
+        cannotAccessEmail: false,
+      });
+    expect(allowed.status).toBe(200);
+    expect(await DeletionRequest.countDocuments()).toBe(1);
+    expect(mockedConfirmMail).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -616,6 +688,168 @@ describe('POST /api/auth/reject-deletion', () => {
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/invalid or expired/i);
     expect(res.body.details.retryable).toBe(true);
+  });
+});
+
+describe('POST /api/auth/flag-deletion', () => {
+  const abuser = { name: 'Abuser', email: 'abuser@example.com', password: 'longpass123' };
+
+  /** A pending-approval request against the fixture user, from contactEmail. */
+  async function createPendingApproval(contactEmail: string): Promise<string> {
+    const dbUser = await User.findOne({ email: user.email });
+    const rawToken = randomBytes(32).toString('hex');
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail,
+      claimedName: user.name,
+      claimedRecipe: 'Deleter Soup',
+      deleteRecipes: false,
+      status: 'pending-approval',
+      approveTokenHash: hashToken(rawToken),
+      approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    return rawToken;
+  }
+
+  async function flag(token: string) {
+    return request(app).post('/api/auth/flag-deletion').send({ token });
+  }
+
+  it('flags with a valid token: request closed, account untouched, no email', async () => {
+    await User.create(abuser);
+    const token = await createPendingApproval(abuser.email);
+    const res = await flag(token);
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/flagged as abuse/i);
+    expect(res.body.suspended).toBe(false);
+    const stored = await DeletionRequest.findOne({ contactEmail: abuser.email });
+    expect(stored!.status).toBe('flagged');
+    expect(stored!.approveTokenHash).toBeUndefined();
+    // The account itself is untouched, and nobody was emailed.
+    expect(await User.findOne({ email: user.email })).not.toBeNull();
+    expect(mockedApprovedToRequester).not.toHaveBeenCalled();
+    expect(mockedApprovedToOwner).not.toHaveBeenCalled();
+    expect(mockedDeclinedMail).not.toHaveBeenCalled();
+  });
+
+  it('does not count a flag when the contact email is the victim’s own', async () => {
+    const token = await createPendingApproval(user.email);
+    const res = await flag(token);
+    expect(res.status).toBe(200);
+    // The request is still killed, but it earns no strike — otherwise an
+    // attacker could get a victim suspended by using the victim's own
+    // address as the contact.
+    const stored = await DeletionRequest.findOne({ contactEmail: user.email });
+    expect(stored!.status).toBe('flagged');
+    expect(await countAbuseFlags(user.email)).toBe(0);
+  });
+
+  it('suspends the requester at 3 flags and blocks their sign-in', async () => {
+    await User.create(abuser);
+    for (let i = 0; i < 2; i += 1) {
+      const res = await flag(await createPendingApproval(abuser.email));
+      expect(res.status).toBe(200);
+      expect(res.body.suspended).toBe(false);
+    }
+    // Two flags: still fine.
+    const before = await User.findOne({ email: abuser.email }).select('+suspendedUntil');
+    expect(before!.suspendedUntil).toBeUndefined();
+    expect(before!.tokenVersion).toBe(0);
+
+    const third = await flag(await createPendingApproval(abuser.email));
+    expect(third.status).toBe(200);
+    expect(third.body.suspended).toBe(true);
+    const after = await User.findOne({ email: abuser.email }).select('+suspendedUntil');
+    expect(after!.suspendedUntil!.getTime()).toBeGreaterThan(Date.now());
+    expect(after!.suspendedUntil!.getTime()).toBeLessThanOrEqual(
+      Date.now() + 30 * 24 * 60 * 60 * 1000 + 60 * 1000
+    );
+    // Sessions killed at the same time.
+    expect(after!.tokenVersion).toBe(1);
+
+    // The flag shows on the account at sign-in, with how to dispute it.
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: abuser.email, password: abuser.password });
+    expect(login.status).toBe(401);
+    expect(login.body.message).toMatch(/suspended until/i);
+    expect(login.body.message).toMatch(/flagged for abuse/i);
+    expect(login.body.message).toMatch(/owner@example.com/);
+  });
+
+  it('lets a suspended-then-expired account sign in again', async () => {
+    await User.create({
+      ...abuser,
+      suspendedUntil: new Date(Date.now() - 1000),
+    });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: abuser.email, password: abuser.password });
+    expect(login.status).toBe(200);
+  });
+
+  it('blocks new requests from an unregistered contact email at 3 flags', async () => {
+    const stranger = 'stranger@example.com';
+    for (let i = 0; i < 3; i += 1) {
+      expect((await flag(await createPendingApproval(stranger))).status).toBe(200);
+    }
+    expect(await countAbuseFlags(stranger)).toBe(3);
+    const before = await DeletionRequest.countDocuments();
+    const res = await request(app)
+      .post('/api/auth/request-deletion')
+      .send({
+        email: user.email,
+        contactEmail: stranger,
+        name: user.name,
+        cannotAccessEmail: true,
+      });
+    // Same generic answer as always — the block is never revealed.
+    expect(res.status).toBe(200);
+    expect(await DeletionRequest.countDocuments()).toBe(before);
+    expect(mockedReviewMail).not.toHaveBeenCalled();
+  });
+
+  it('preview shows prior flags and a flagged request says so', async () => {
+    await User.create(abuser);
+    await flag(await createPendingApproval(abuser.email));
+    const token = await createPendingApproval(abuser.email);
+    const preview = await request(app)
+      .post('/api/auth/deletion-request-preview')
+      .send({ token });
+    expect(preview.status).toBe(200);
+    expect(preview.body.request.priorFlags).toBe(1);
+
+    // A flagged request's token is spent, so the flagged message is
+    // reached via a request that still carries its token (same pattern as
+    // the declined/scheduled preview tests).
+    const dbUser = await User.findOne({ email: user.email });
+    const flaggedToken = randomBytes(32).toString('hex');
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: abuser.email,
+      claimedName: user.name,
+      deleteRecipes: false,
+      status: 'flagged',
+      approveTokenHash: hashToken(flaggedToken),
+      approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    const again = await request(app)
+      .post('/api/auth/deletion-request-preview')
+      .send({ token: flaggedToken });
+    expect(again.status).toBe(400);
+    expect(again.body.message).toMatch(/flagged as abuse/i);
+    expect(again.body.details.retryable).toBe(true);
+  });
+
+  it('rejects a bogus token and a reused token', async () => {
+    const bogus = await flag('deadbeef');
+    expect(bogus.status).toBe(400);
+    await User.create(abuser);
+    const token = await createPendingApproval(abuser.email);
+    expect((await flag(token)).status).toBe(200);
+    const reuse = await flag(token);
+    expect(reuse.status).toBe(400);
+    expect(reuse.body.message).toMatch(/invalid or expired/i);
   });
 });
 

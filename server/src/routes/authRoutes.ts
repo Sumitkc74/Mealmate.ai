@@ -11,6 +11,7 @@ import {
   approveDeletion,
   previewDeletionRequest,
   rejectDeletion,
+  flagDeletion,
   me,
   updateProfile,
   exportData,
@@ -89,6 +90,12 @@ router.post(
   authLimiter,
   validate({ body: deletionTokenSchema }),
   rejectDeletion
+);
+router.post(
+  '/flag-deletion',
+  authLimiter,
+  validate({ body: deletionTokenSchema }),
+  flagDeletion
 );
 router.post('/logout', logout);
 router.get('/me', protect, me);
