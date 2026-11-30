@@ -15,6 +15,10 @@ import {
   resendDeletionReviewHandler,
 } from '../controllers/deletionRequestAdminController';
 import {
+  getLinkCheckReportHandler,
+  runLinkCheckHandler,
+} from '../controllers/linkCheckAdminController';
+import {
   adminEmailSchema,
   adminRequestIdSchema,
   deletionRequestsQuerySchema,
@@ -78,5 +82,12 @@ router.post(
   validate({ body: adminRequestIdSchema }),
   resendDeletionReviewHandler
 );
+
+// Link health (admin session only). The daily in-process check stores
+// its report; the page reads it here, and "Check now" triggers a fresh
+// run in the background (the run takes ~30-60s, so the endpoint does
+// not wait for it).
+router.get('/link-check', protect, requireRole('admin'), getLinkCheckReportHandler);
+router.post('/link-check/run', protect, requireRole('admin'), runLinkCheckHandler);
 
 export default router;

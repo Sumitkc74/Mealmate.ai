@@ -3,7 +3,11 @@ import path from 'node:path';
 import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
 import { Recipe } from '../models/Recipe';
 import { IMAGE_CACHE_DIR } from '../services/imageCache';
-import { repairLegacyRecipeImages } from '../services/imageRepair';
+import {
+  repairLegacyRecipeImages,
+  normalizePollinationsImageUrls,
+  stripPollinationsQuery,
+} from '../services/imageRepair';
 
 const MISSING_FILE = '7cef9ed1c496220b74550505.jpg';
 const PRESENT_FILE = '8811a666951d6c570a709838.jpg';
@@ -79,8 +83,11 @@ describe('repairLegacyRecipeImages', () => {
     expect(result).toEqual({ checked: 3, repaired: 1, skipped: 2 });
 
     const fixed = await Recipe.findById(missing._id).lean();
-    expect(fixed?.imageUrl).toContain('https://image.pollinations.ai/prompt/Lemon%20Garlic%20Salmon');
-    expect(fixed?.imageUrl).toContain('width=600&height=400&nologo=true&seed=');
+    // Bare prompt URL now — no query params (the param form flakily 402s
+    // on Pollinations' anonymous endpoint).
+    expect(fixed?.imageUrl).toBe(
+      'https://image.pollinations.ai/prompt/Lemon%20Garlic%20Salmon%2C%20american%20cuisine%2C%20salmon%2C%20food%20photography%2C%20professional%20plating%2C%20top%20down%2C%20natural%20light'
+    );
     expect(fixed?.imageSource).toBe('pollinations');
 
     expect((await Recipe.findById(present._id).lean())?.imageUrl).toBe(
@@ -97,5 +104,123 @@ describe('repairLegacyRecipeImages', () => {
     // prefix, so a second run repairs nothing.
     const again = await repairLegacyRecipeImages();
     expect(again).toEqual({ checked: 2, repaired: 0, skipped: 2 });
+  });
+});
+
+describe('stripPollinationsQuery', () => {
+  it('strips the query string off a Pollinations URL and leaves the rest alone', () => {
+    expect(
+      stripPollinationsQuery(
+        'https://image.pollinations.ai/prompt/Good%20Soup?width=600&height=400&nologo=true&seed=123'
+      )
+    ).toBe('https://image.pollinations.ai/prompt/Good%20Soup');
+    expect(stripPollinationsQuery('https://image.pollinations.ai/prompt/Good%20Soup')).toBe(
+      'https://image.pollinations.ai/prompt/Good%20Soup'
+    );
+    expect(stripPollinationsQuery('https://example.com/x.jpg?foo=1')).toBe(
+      'https://example.com/x.jpg?foo=1'
+    );
+    expect(stripPollinationsQuery('not a url')).toBe('not a url');
+  });
+});
+
+describe('normalizePollinationsImageUrls', () => {
+  beforeAll(async () => {
+    await connectInMemoryDB();
+  });
+
+  afterEach(async () => {
+    await clearDB();
+    jest.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    await disconnectInMemoryDB();
+  });
+
+  async function makeRecipe(title: string, imageUrl: string) {
+    return Recipe.create({
+      title,
+      ingredients: [{ name: 'water', quantity: 500, unit: 'ml' }],
+      instructions: ['Boil.'],
+      prepTime: 5,
+      cookTime: 10,
+      servings: 2,
+      imageUrl,
+      source: 'ai-generated',
+    });
+  }
+
+  function mockHeads() {
+    // The bare form loads for Good Soup, 402s for Bad Soup, and throws
+    // for Flaky Soup — everything else loads. Records how fetch was
+    // called so the test can prove the check uses GET (HEAD is not proof:
+    // Pollinations answers HEAD 200 for images whose GET 402s).
+    const calls: { url: string; method: string | undefined }[] = [];
+    const spy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      calls.push({ url, method: init?.method });
+      if (url.includes('Flaky%20Soup')) throw new Error('network down');
+      if (url.includes('Bad%20Soup')) return { ok: false, status: 402 } as Response;
+      return { ok: true, status: 200 } as Response;
+    });
+    return { spy, calls };
+  }
+
+  it('rewrites param URLs whose bare form loads and leaves the rest alone', async () => {
+    const good = await makeRecipe(
+      'Good Soup',
+      'https://image.pollinations.ai/prompt/Good%20Soup?width=600&height=400&nologo=true&seed=123'
+    );
+    const bad = await makeRecipe(
+      'Bad Soup',
+      'https://image.pollinations.ai/prompt/Bad%20Soup?width=600&height=400&nologo=true&seed=456'
+    );
+    const flaky = await makeRecipe(
+      'Flaky Soup',
+      'https://image.pollinations.ai/prompt/Flaky%20Soup?width=600&height=400&nologo=true&seed=789'
+    );
+    const bare = await makeRecipe(
+      'Bare Soup',
+      'https://image.pollinations.ai/prompt/Bare%20Soup'
+    );
+    const other = await makeRecipe('Other Soup', 'https://example.com/soup.jpg?foo=1');
+
+    const { spy: fetchSpy, calls } = mockHeads();
+    const result = await normalizePollinationsImageUrls();
+    fetchSpy.mockRestore();
+    expect(result).toEqual({ checked: 3, normalized: 1, stillBroken: 2 });
+    // The check fetches with GET (default method) — never HEAD.
+    expect(calls).toHaveLength(3);
+    for (const call of calls) {
+      expect(call.method).toBeUndefined();
+      expect(call.url).not.toContain('?');
+    }
+
+    expect((await Recipe.findById(good._id).lean())?.imageUrl).toBe(
+      'https://image.pollinations.ai/prompt/Good%20Soup'
+    );
+    expect((await Recipe.findById(good._id).lean())?.imageSource).toBe('pollinations');
+    // Bare form did not load (or the check threw): original left alone.
+    expect((await Recipe.findById(bad._id).lean())?.imageUrl).toContain('seed=456');
+    expect((await Recipe.findById(flaky._id).lean())?.imageUrl).toContain('seed=789');
+    expect((await Recipe.findById(bare._id).lean())?.imageUrl).toBe(
+      'https://image.pollinations.ai/prompt/Bare%20Soup'
+    );
+    expect((await Recipe.findById(other._id).lean())?.imageUrl).toBe(
+      'https://example.com/soup.jpg?foo=1'
+    );
+  });
+
+  it('is a no-op on a second run once every param URL is normalized', async () => {
+    await makeRecipe(
+      'Good Soup',
+      'https://image.pollinations.ai/prompt/Good%20Soup?width=600&height=400&nologo=true&seed=123'
+    );
+    const { spy: fetchSpy } = mockHeads();
+    await normalizePollinationsImageUrls();
+    const again = await normalizePollinationsImageUrls();
+    fetchSpy.mockRestore();
+    expect(again).toEqual({ checked: 0, normalized: 0, stillBroken: 0 });
   });
 });

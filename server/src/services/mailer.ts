@@ -307,6 +307,50 @@ export async function sendDeletionDeclinedToRequester(to: string): Promise<void>
   logger.info({ to }, 'account deletion declined email sent to requester');
 }
 
+/** One newly broken link/image for the link-check alert email. */
+export interface LinkCheckBreakage {
+  label: string;
+  url: string;
+  status: number | 'error';
+}
+
+/**
+ * Tell the owner the daily link check found something newly broken.
+ * Best-effort from the caller's side: this throws on failure, and the
+ * caller catches it so a failed alert never fails the check run.
+ */
+export async function sendLinkCheckAlert(
+  to: string,
+  broken: LinkCheckBreakage[]
+): Promise<void> {
+  const lines = broken
+    .map(
+      (item) =>
+        `  - ${item.label}: ${item.url} (${item.status === 'error' ? 'failed to load' : `HTTP ${item.status}`})`
+    )
+    .join('\n');
+  const reviewUrl = `${frontendBaseUrl()}/admin/link-health`;
+  await sendEmail({
+    to,
+    subject: 'MealMate: broken link/image found',
+    text:
+      `The MealMate link check found ${broken.length === 1 ? 'a broken link or image' : `${broken.length} broken links or images`}:\n\n${lines}\n\n` +
+      `See the full report on the link-health page:\n${reviewUrl}\n\n` +
+      `Items that stay broken are not emailed again — only newly broken ones are.`,
+    html:
+      `<p>The MealMate link check found ${broken.length === 1 ? 'a broken link or image' : `${broken.length} broken links or images`}:</p>` +
+      `<ul>${broken
+        .map(
+          (item) =>
+            `<li>${item.label}: <a href="${item.url}">${item.url}</a> (${item.status === 'error' ? 'failed to load' : `HTTP ${item.status}`})</li>`
+        )
+        .join('')}</ul>` +
+      `<p><a href="${reviewUrl}">See the full report on the link-health page</a>.</p>` +
+      `<p>Items that stay broken are not emailed again — only newly broken ones are.</p>`,
+  });
+  logger.info({ to, count: broken.length }, 'link check alert email sent');
+}
+
 /** Send a password-reset email with the reset link. Throws on failure. */
 export async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<void> {
   await sendEmail({

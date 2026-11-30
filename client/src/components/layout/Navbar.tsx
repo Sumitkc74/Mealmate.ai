@@ -18,6 +18,7 @@ const adminLinks = [
   { to: '/admin/settings', label: 'Deletion settings' },
   { to: '/admin/suspensions', label: 'Suspensions' },
   { to: '/admin/deletion-requests', label: 'Deletion requests' },
+  { to: '/admin/link-health', label: 'Link health' },
 ];
 
 export function Navbar() {

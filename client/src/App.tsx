@@ -43,6 +43,11 @@ const AdminDeletionRequestsPage = lazy(() =>
     default: m.AdminDeletionRequestsPage,
   }))
 );
+const AdminLinkHealthPage = lazy(() =>
+  import('@/pages/AdminLinkHealthPage').then((m) => ({
+    default: m.AdminLinkHealthPage,
+  }))
+);
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const RecipesPage = lazy(() => import('@/pages/RecipesPage').then((m) => ({ default: m.RecipesPage })));
 const RecipeDetailPage = lazy(() => import('@/pages/RecipeDetailPage').then((m) => ({ default: m.RecipeDetailPage })));
@@ -137,6 +142,10 @@ export default function App() {
             <Route
               path="admin/deletion-requests"
               element={<AdminDeletionRequestsPage />}
+            />
+            <Route
+              path="admin/link-health"
+              element={<AdminLinkHealthPage />}
             />
           </Route>
 

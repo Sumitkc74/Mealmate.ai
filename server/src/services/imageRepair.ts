@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { Recipe } from '../models/Recipe';
@@ -23,10 +22,23 @@ import { logger } from '../config/logger';
  * idempotent: after it, the URL no longer matches the legacy prefix, so
  * re-runs are no-ops. It never touches a recipe whose cached file still
  * exists, and never touches an already-remote URL.
+ *
+ * A second pass (normalizePollinationsImageUrls, run after the server
+ * starts listening so it never blocks startup) strips query strings off
+ * stored Pollinations URLs: the bare prompt URL
+ * `https://image.pollinations.ai/prompt/<prompt>` is the form proven to
+ * load, while the `?width=…&height=…&nologo=…&seed=…` form flakily
+ * answers 402 on Pollinations' anonymous endpoint. A URL is only
+ * rewritten after the bare form is verified to load (GET, 10s timeout —
+ * HEAD is not proof: Pollinations answers HEAD 200 even for images whose
+ * GET 402s); if it does not, the original is left alone and logged as
+ * still-broken. Also idempotent: a bare URL has nothing to strip.
  */
 
 const LEGACY_PREFIX = '/static/recipe-images/';
 const LEGACY_FILENAME = /^[0-9a-f]{24}\.(jpg|png|webp|gif)$/;
+const POLLINATIONS_HOST = 'image.pollinations.ai';
+const CHECK_TIMEOUT_MS = 10_000;
 
 /** Pollinations URL in the same shape the AI service builds (see ai-service/app/recipe_gen.py). */
 export function pollinationsUrlFor(
@@ -40,12 +52,10 @@ export function pollinationsUrlFor(
   if (first) descriptors.push(first.trim());
   descriptors.push('food photography, professional plating, top down, natural light');
   const prompt = descriptors.join(', ');
-  const encoded = encodeURIComponent(prompt);
-  // Deterministic seed from the full prompt so re-runs build the same URL.
-  const seed =
-    Math.abs(parseInt(createHash('sha1').update(prompt.toLowerCase()).digest('hex').slice(0, 8), 16)) %
-    100_000;
-  return `https://image.pollinations.ai/prompt/${encoded}?width=600&height=400&nologo=true&seed=${seed}`;
+  // Bare prompt URL, no query params: this is the form proven to load on
+  // Pollinations' anonymous endpoint. The watermark returns with it;
+  // reliability beats the watermark.
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}`;
 }
 
 export async function repairLegacyRecipeImages(): Promise<{
@@ -94,4 +104,90 @@ export async function repairLegacyRecipeImages(): Promise<{
     repaired += 1;
   }
   return { checked: docs.length, repaired, skipped };
+}
+
+/**
+ * Strip the query string off a Pollinations image URL. Non-Pollinations
+ * URLs, bare Pollinations URLs, and unparseable values pass through
+ * unchanged.
+ */
+export function stripPollinationsQuery(imageUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(imageUrl);
+  } catch {
+    return imageUrl;
+  }
+  if (parsed.hostname.toLowerCase() !== POLLINATIONS_HOST) return imageUrl;
+  if (!parsed.search) return imageUrl;
+  parsed.search = '';
+  return parsed.toString();
+}
+
+async function urlLoads(url: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
+  try {
+    // GET, not HEAD: Pollinations answers HEAD 200 even for images whose
+    // GET 402s (HEAD never triggers generation), so only GET proves the
+    // image loads. The body is cancelled once the status is known, so no
+    // image bytes are downloaded.
+    const resp = await fetch(url, { signal: controller.signal });
+    const ok = resp.ok;
+    await resp.body?.cancel().catch(() => undefined);
+    return ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Second repair pass: normalize stored Pollinations URLs to the bare
+ * prompt form. For each recipe whose imageUrl is a Pollinations URL with
+ * a query string, HEAD the bare form; rewrite only when it loads (2xx).
+ * A bare form that does not load leaves the original alone and is logged
+ * as still-broken. Runs after the server starts listening (see server.ts)
+ * so network checks never block startup. Idempotent: a bare URL has
+ * nothing to strip, so re-runs are no-ops.
+ */
+export async function normalizePollinationsImageUrls(): Promise<{
+  checked: number;
+  normalized: number;
+  stillBroken: number;
+}> {
+  const docs = await Recipe.find({
+    imageUrl: { $regex: '^https://image\\.pollinations\\.ai/prompt/.*\\?' },
+  })
+    .select('_id title imageUrl')
+    .lean();
+  let normalized = 0;
+  let stillBroken = 0;
+  await Promise.allSettled(
+    docs.map(async (doc) => {
+      const imageUrl = doc.imageUrl;
+      if (!imageUrl) return;
+      const bare = stripPollinationsQuery(imageUrl);
+      if (bare === imageUrl) return;
+      if (await urlLoads(bare)) {
+        await Recipe.updateOne(
+          { _id: doc._id },
+          { $set: { imageUrl: bare, imageSource: deriveImageSource(bare) } }
+        );
+        logger.info(
+          { id: doc._id, title: doc.title, before: imageUrl, after: bare },
+          'imageRepair: normalized Pollinations image URL to bare form'
+        );
+        normalized += 1;
+      } else {
+        logger.warn(
+          { id: doc._id, title: doc.title, imageUrl, bare },
+          'imageRepair: bare Pollinations URL does not load, leaving original'
+        );
+        stillBroken += 1;
+      }
+    })
+  );
+  return { checked: docs.length, normalized, stillBroken };
 }

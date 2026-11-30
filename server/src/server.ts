@@ -6,7 +6,8 @@ import { connectDB, disconnectDB } from './config/db';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { initRealtime } from './services/realtime';
-import { repairLegacyRecipeImages } from './services/imageRepair';
+import { repairLegacyRecipeImages, normalizePollinationsImageUrls } from './services/imageRepair';
+import { runLinkCheck, LINK_CHECK_INTERVAL_MS } from './services/linkCheck';
 
 async function bootstrap() {
   await connectDB();
@@ -25,6 +26,24 @@ async function bootstrap() {
   const server = app.listen(env.PORT, () => {
     logger.info(`🚀 MealMate server listening on http://localhost:${env.PORT} [${env.NODE_ENV}]`);
   });
+
+  // Strip query strings off stored Pollinations image URLs (the bare
+  // prompt URL is the form proven to load). Runs after the server starts
+  // listening so its network checks never block startup; never crashes
+  // boot, and a no-op when every stored URL is already bare.
+  void normalizePollinationsImageUrls()
+    .then((result) => logger.info(result, 'Pollinations image URL normalization done'))
+    .catch((err) => logger.error({ err }, 'Pollinations image URL normalization failed'));
+
+  // Internal broken links/images check: every recipe image, site page,
+  // and attributions link, once shortly after startup and then daily.
+  // Runs after listen so it never blocks startup; the run itself never
+  // throws (failures are broken items / a logged error), and it only
+  // fires while the server is awake — the free tier sleeps overnight,
+  // which is accepted. Unref'd so it never keeps the process alive.
+  void runLinkCheck()
+    .then((result) => logger.info(result, 'Link check done'))
+    .catch((err) => logger.error({ err }, 'Link check failed'));
 
   initRealtime(server);
 
@@ -52,6 +71,15 @@ async function bootstrap() {
           logger.error({ err }, 'Pending account deletion sweep failed')
         ),
       10 * 60 * 1000
+    ).unref();
+    // Daily link check (see above). Same pattern: unref'd, skipped in
+    // tests, and the run itself never throws.
+    setInterval(
+      () =>
+        void runLinkCheck().catch((err) =>
+          logger.error({ err }, 'Scheduled link check failed')
+        ),
+      LINK_CHECK_INTERVAL_MS
     ).unref();
   }
 
