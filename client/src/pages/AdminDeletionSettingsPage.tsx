@@ -226,6 +226,12 @@ export function AdminDeletionSettingsPage() {
         >
           Manage suspended accounts and blocked contacts →
         </Link>
+        <Link
+          to="/admin/deletion-requests"
+          className="mt-2 block text-center text-sm font-medium text-brand-700 hover:text-brand-800"
+        >
+          See all deletion requests →
+        </Link>
       </div>
     </div>
   );

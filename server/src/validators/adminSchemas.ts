@@ -26,3 +26,30 @@ export const adminEmailSchema = z.object({
 });
 
 export type AdminEmailInput = z.infer<typeof adminEmailSchema>;
+
+/** The seven deletion-request statuses (see the DeletionRequest model). */
+export const deletionRequestStatuses = [
+  'pending-confirmation',
+  'pending-approval',
+  'scheduled',
+  'cancelled',
+  'rejected',
+  'flagged',
+  'completed',
+] as const;
+
+/** Optional ?status= filter for the admin deletion-requests list. */
+export const deletionRequestsQuerySchema = z.object({
+  status: z.enum(deletionRequestStatuses).optional(),
+});
+
+export type DeletionRequestsQueryInput = z.infer<
+  typeof deletionRequestsQuerySchema
+>;
+
+/** One deletion request, by id (re-send the review email). */
+export const adminRequestIdSchema = z.object({
+  requestId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid request id'),
+});
+
+export type AdminRequestIdInput = z.infer<typeof adminRequestIdSchema>;

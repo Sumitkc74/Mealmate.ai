@@ -406,7 +406,7 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
  * shape the owner's review email carries. Shared by the review email
  * (requestDeletion) and the review page (previewDeletionRequest).
  */
-async function buildDeletionReviewDetails(
+export async function buildDeletionReviewDetails(
   user: UserDocument,
   claimed: {
     claimedName: string;

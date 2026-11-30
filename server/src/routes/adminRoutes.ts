@@ -11,7 +11,13 @@ import {
   unblockContactHandler,
 } from '../controllers/suspensionAdminController';
 import {
+  getDeletionRequests,
+  resendDeletionReviewHandler,
+} from '../controllers/deletionRequestAdminController';
+import {
   adminEmailSchema,
+  adminRequestIdSchema,
+  deletionRequestsQuerySchema,
   deletionSettingsSchema,
 } from '../validators/adminSchemas';
 import { protect, requireRole } from '../middleware/authMiddleware';
@@ -53,6 +59,24 @@ router.post(
   requireRole('admin'),
   validate({ body: adminEmailSchema }),
   unblockContactHandler
+);
+
+// Deletion-request list (admin session only). Until this existed the only
+// way to see a request was the review email; re-send covers a missed or
+// lost one (it rotates the approve token — the raw token is never stored).
+router.get(
+  '/deletion-requests',
+  protect,
+  requireRole('admin'),
+  validate({ query: deletionRequestsQuerySchema }),
+  getDeletionRequests
+);
+router.post(
+  '/resend-review',
+  protect,
+  requireRole('admin'),
+  validate({ body: adminRequestIdSchema }),
+  resendDeletionReviewHandler
 );
 
 export default router;
