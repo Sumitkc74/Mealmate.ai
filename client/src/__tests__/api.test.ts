@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { AxiosAdapter } from 'axios';
-import { api } from '@/lib/api';
+import { api, resolveImageUrl } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import type { User } from '@/types';
 
@@ -78,5 +78,37 @@ describe('api 401 interceptor', () => {
       api.get('/auth/me', { adapter: unauthorizedAdapter('/auth/me', 'get') })
     ).rejects.toBeDefined();
     expect(useAuthStore.getState().user).toBeNull();
+  });
+});
+
+describe('resolveImageUrl', () => {
+  it('routes Pollinations images through the server image proxy', () => {
+    const url = 'https://image.pollinations.ai/prompt/a%20bowl%20of%20soup';
+    const resolved = resolveImageUrl(url);
+    expect(resolved).toContain('/api/recipes/image?src=');
+    expect(resolved).toContain(encodeURIComponent(url));
+    expect(resolved?.startsWith(window.location.origin)).toBe(true);
+  });
+
+  it('routes Wikimedia images through the server image proxy', () => {
+    const url = 'https://upload.wikimedia.org/wikipedia/commons/1/2/dish.jpg';
+    expect(resolveImageUrl(url)).toContain('/api/recipes/image?src=');
+  });
+
+  it('passes other https URLs through unchanged', () => {
+    const url = 'https://example.com/images/soup.jpg';
+    expect(resolveImageUrl(url)).toBe(url);
+  });
+
+  it('resolves legacy server-relative paths against the API origin', () => {
+    expect(resolveImageUrl('/static/recipe-images/abc123.jpg')).toBe(
+      `${window.location.origin}/static/recipe-images/abc123.jpg`
+    );
+  });
+
+  it('passes data: URLs through unchanged and returns undefined for empty input', () => {
+    expect(resolveImageUrl('data:image/png;base64,abc')).toBe('data:image/png;base64,abc');
+    expect(resolveImageUrl(undefined)).toBeUndefined();
+    expect(resolveImageUrl(null)).toBeUndefined();
   });
 });

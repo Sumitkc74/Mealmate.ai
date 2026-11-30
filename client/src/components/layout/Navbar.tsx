@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useLogout } from '@/hooks/useAuth';
@@ -27,22 +27,43 @@ export function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
+  const adminMenuRef = useRef<HTMLLIElement>(null);
+  const isAdmin = user?.role === 'admin';
+  const onAdminRoute = location.pathname.startsWith('/admin');
 
-  // Close mobile menu whenever location changes
+  // Close menus whenever location changes
   useEffect(() => {
     setMobileMenuOpen(false);
+    setAdminMenuOpen(false);
   }, [location.pathname]);
 
-  // Close mobile menu on Escape key press
+  // Close the admin dropdown on Escape key press
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && mobileMenuOpen) {
-        setMobileMenuOpen(false);
+      if (e.key === 'Escape') {
+        if (mobileMenuOpen) setMobileMenuOpen(false);
+        if (adminMenuOpen) setAdminMenuOpen(false);
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileMenuOpen]);
+  }, [mobileMenuOpen, adminMenuOpen]);
+
+  // Close the admin dropdown when clicking outside it
+  useEffect(() => {
+    if (!adminMenuOpen) return;
+    function handlePointerDown(e: MouseEvent) {
+      if (
+        adminMenuRef.current &&
+        !adminMenuRef.current.contains(e.target as Node)
+      ) {
+        setAdminMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [adminMenuOpen]);
 
   async function handleLogout() {
     setMobileMenuOpen(false);
@@ -96,11 +117,7 @@ export function Navbar() {
 
         {/* Desktop Navigation Links — all pages are public; only adding needs an account */}
         <ul className="hidden items-center gap-0.5 md:flex">
-          {[
-            ...publicLinks,
-            ...links,
-            ...(user?.role === 'admin' ? adminLinks : []),
-          ].map((l) => (
+          {[...publicLinks, ...links].map((l) => (
             <li key={l.to}>
               <NavLink
                 to={l.to}
@@ -117,6 +134,58 @@ export function Navbar() {
               </NavLink>
             </li>
           ))}
+          {isAdmin && (
+            <li className="relative" ref={adminMenuRef}>
+              <button
+                type="button"
+                onClick={() => setAdminMenuOpen((open) => !open)}
+                aria-expanded={adminMenuOpen}
+                aria-haspopup="true"
+                className={cn(
+                  'inline-flex min-h-[44px] items-center gap-1 rounded-full px-3.5 py-2 text-sm font-medium transition-colors',
+                  onAdminRoute || adminMenuOpen
+                    ? 'bg-brand-50 text-brand-800'
+                    : 'text-ink-soft hover:bg-canvas-soft hover:text-ink'
+                )}
+              >
+                Admin
+                <svg
+                  aria-hidden
+                  className={cn(
+                    'h-3.5 w-3.5 transition-transform',
+                    adminMenuOpen && 'rotate-180'
+                  )}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+              {adminMenuOpen && (
+                <ul className="absolute right-0 z-40 mt-2 w-56 rounded-xl border border-line bg-card p-1.5 shadow-soft">
+                  {adminLinks.map((l) => (
+                    <li key={l.to}>
+                      <NavLink
+                        to={l.to}
+                        className={({ isActive }) =>
+                          cn(
+                            'flex min-h-[44px] w-full items-center rounded-md px-3.5 py-2 text-sm font-medium transition-colors',
+                            isActive
+                              ? 'bg-brand-50 font-semibold text-brand-800'
+                              : 'text-ink-soft hover:bg-canvas-soft hover:text-ink'
+                          )
+                        }
+                      >
+                        {l.label}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )}
         </ul>
 
         {/* Desktop Auth Controls */}
@@ -164,10 +233,7 @@ export function Navbar() {
                 Signed in as <span className="font-medium text-ink">{user?.name ?? user?.email}</span>
               </div>
               <ul className="flex flex-col gap-1">
-                {[
-                  ...links,
-                  ...(user?.role === 'admin' ? adminLinks : []),
-                ].map((l) => (
+                {links.map((l) => (
                   <li key={l.to}>
                     <NavLink
                       to={l.to}
@@ -186,6 +252,33 @@ export function Navbar() {
                   </li>
                 ))}
               </ul>
+              {isAdmin && (
+                <div className="border-t border-line pt-3">
+                  <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-mute">
+                    Admin
+                  </p>
+                  <ul className="flex flex-col gap-1">
+                    {adminLinks.map((l) => (
+                      <li key={l.to}>
+                        <NavLink
+                          to={l.to}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={({ isActive }) =>
+                            cn(
+                              'flex min-h-[44px] w-full items-center rounded-md px-3.5 py-2 text-sm font-medium transition-colors',
+                              isActive
+                                ? 'bg-brand-50 text-brand-800 font-semibold'
+                                : 'text-ink-soft hover:bg-canvas-soft hover:text-ink'
+                            )
+                          }
+                        >
+                          {l.label}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="border-t border-line pt-2">
                 <button
                   type="button"

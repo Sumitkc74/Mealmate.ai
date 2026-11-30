@@ -254,7 +254,11 @@ describe('PlannerPage', () => {
       await screen.findAllByTestId(/^slot-/);
       const slot = screen.getByTestId('slot-Monday-breakfast');
       await user.click(within(slot).getByRole('button', { name: '+ Add' }));
-      const pickBtn = await screen.findByRole('button', { name: title });
+      // Scope to the picker dialog: the recipe drawer also has a button
+      // named after the recipe (the details popup), so a page-wide query
+      // would match two buttons.
+      const picker = screen.getByRole('dialog', { name: /pick a recipe/i });
+      const pickBtn = await within(picker).findByRole('button', { name: title });
       await user.click(pickBtn);
       return user;
     }
@@ -306,6 +310,94 @@ describe('PlannerPage', () => {
         );
       });
       expect(screen.queryByRole('dialog', { name: /allergy warning/i })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('planner layout and recipe details', () => {
+    const weekIso = toIsoDate(startOfWeekMondayUTC());
+    const emptyPlan = {
+      id: 'p1',
+      user: 'u1',
+      weekStartDate: weekIso,
+      days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(
+        (day) => ({ day })
+      ),
+    };
+    const tomatoSoup = {
+      id: 'r9',
+      title: 'Tomato Soup',
+      slug: 'tomato-soup',
+      description: 'A warm classic.',
+      ingredients: [{ name: 'tomatoes', quantity: 4, unit: 'pcs' }],
+      instructions: ['Chop the tomatoes.', 'Simmer for 20 minutes.'],
+      prepTime: 10,
+      cookTime: 20,
+      servings: 4,
+      tags: [],
+      difficulty: 'easy',
+    };
+
+    function mockLayoutGets() {
+      get.mockImplementation((url: string) => {
+        if (url === '/mealplans') return Promise.resolve({ data: { items: [emptyPlan] } });
+        if (url.startsWith('/mealplans/')) return Promise.resolve({ data: { plan: emptyPlan } });
+        if (url === '/recipes') {
+          return Promise.resolve({
+            data: { items: [tomatoSoup], total: 1, pages: 1, page: 1, limit: 25 },
+          });
+        }
+        return Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 25 } });
+      });
+    }
+
+    it('shows the week date on top of the calendar, above the day grid', async () => {
+      mockLayoutGets();
+      renderPlanner();
+      const heading = await screen.findByRole('heading', { name: /week of/i });
+      // The slots render once the plan loads — wait for them first.
+      await screen.findAllByTestId(/^slot-/);
+      const firstSlot = screen.getByTestId('slot-Monday-breakfast');
+      // The date heading comes before the calendar grid in the document.
+      expect(
+        heading.compareDocumentPosition(firstSlot) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      // The week navigation lives with the date, not in the page header.
+      expect(
+        screen.getByRole('button', { name: /previous week/i })
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /next week/i })).toBeInTheDocument();
+    });
+
+    it('keeps the recipe list scrollable', async () => {
+      mockLayoutGets();
+      renderPlanner();
+      const list = await screen.findByTestId('recipe-library-list');
+      expect(list).toHaveClass('overflow-y-auto');
+      expect(list).toHaveClass('max-h-[480px]');
+    });
+
+    it('opens a recipe in a details popup when clicked, and closes it', async () => {
+      mockLayoutGets();
+      const user = userEvent.setup();
+      renderPlanner();
+      const viewBtn = await screen.findByRole('button', {
+        name: /View details for Tomato Soup/i,
+      });
+      await user.click(viewBtn);
+      const dialog = await screen.findByRole('dialog', {
+        name: /Recipe details: Tomato Soup/i,
+      });
+      expect(dialog).toHaveTextContent('Chop the tomatoes.');
+      expect(dialog).toHaveTextContent('4 pcs tomatoes');
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Close recipe details' })
+      );
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('dialog', { name: /Recipe details: Tomato Soup/i })
+        ).not.toBeInTheDocument();
+      });
     });
   });
 
@@ -370,7 +462,9 @@ describe('PlannerPage', () => {
       await screen.findAllByTestId(/^slot-/);
       const slot = screen.getByTestId('slot-Monday-breakfast');
       await user.click(within(slot).getByRole('button', { name: '+ Add' }));
-      const pickBtn = await screen.findByRole('button', { name: title });
+      // Scope to the picker dialog — see pickRecipeFromSlot above.
+      const picker = screen.getByRole('dialog', { name: /pick a recipe/i });
+      const pickBtn = await within(picker).findByRole('button', { name: title });
       await user.click(pickBtn);
       return user;
     }

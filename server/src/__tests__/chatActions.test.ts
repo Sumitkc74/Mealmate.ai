@@ -79,6 +79,9 @@ describe('chatActions', () => {
 
     expect(saved).not.toBeNull();
     expect(saved?.title).toBe('Hamburger');
+    // The stored imageUrl is the remote URL, not a local cache path: the
+    // server disk is only a cache, never persistent storage.
+    expect(saved?.imageUrl).toBe('https://example.com/images/turkey-burger.jpg');
   });
 
   describe('allergy screening on add_to_plan', () => {

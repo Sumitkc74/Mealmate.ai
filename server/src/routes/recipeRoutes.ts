@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   listRecipes,
   getRecipe,
+  getRecipeImage,
   createRecipe,
   bulkCreateRecipes,
   updateRecipe,
@@ -29,6 +30,9 @@ import {
 const router = Router();
 
 router.get('/', validate({ query: listRecipesQuerySchema }), listRecipes);
+// The image proxy must come before `/:id` or "image" would be read as a
+// recipe id/slug.
+router.get('/image', getRecipeImage);
 router.post('/verify', protect, aiCostLimiter, validate({ body: verifyRecipeSchema }), verifyRecipeController);
 router.post(
   '/estimate-nutrition',

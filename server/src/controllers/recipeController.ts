@@ -8,6 +8,7 @@ import { User } from '../models/User';
 import { generateRecipeWithRetry, saveGeneratedRecipe } from '../services/chatActions';
 import { verifyRecipe, assertRecipeSafe, estimateNutrition, applyVerificationTag } from '../services/recipeVerifier';
 import { deriveImageSource } from '../utils/imageSource';
+import { findCachedImagePath, isAllowedImageUrl } from '../services/imageCache';
 import type { VerifyRecipeResponse } from '../services/aiClient';
 import type {
   CreateRecipeInput,
@@ -66,6 +67,39 @@ export const getRecipe = asyncHandler<{ id: string }>(async (req, res) => {
   const recipe = await Recipe.findById(req.params.id);
   if (!recipe) throw AppError.notFound('Recipe not found');
   res.json({ success: true, recipe });
+});
+
+/**
+ * Public recipe-image endpoint: `GET /api/recipes/image?src=<remote URL>`.
+ *
+ * The server disk is only an image cache, never persistent storage, so a
+ * stored imageUrl is always the remote URL. This endpoint is the speed
+ * layer: if the remote image is cached on disk, serve the fast local
+ * copy; if the cache is gone (a deploy wipes the disk), 302-redirect to
+ * the remote original instead of failing. The redirect carries
+ * `no-store` so a later cache hit is never shadowed by a cached
+ * redirect. Cached files are content-addressed by URL hash, so they are
+ * immutable and safe to cache long-term.
+ *
+ * `src` must be an http(s) URL on an allow-listed image host
+ * (Pollinations / Wikimedia) — anything else is a 400, so the endpoint
+ * cannot be used as an open redirect or SSRF proxy.
+ */
+export const getRecipeImage = asyncHandler(async (req, res) => {
+  const src = (req.query as { src?: unknown }).src;
+  if (typeof src !== 'string' || !src.trim()) {
+    throw AppError.badRequest('src query parameter is required');
+  }
+  if (!isAllowedImageUrl(src)) {
+    throw AppError.badRequest('src must be an http(s) URL on an allowed image host');
+  }
+  const cached = await findCachedImagePath(src);
+  if (cached) {
+    res.sendFile(cached, { maxAge: '30d', immutable: true });
+    return;
+  }
+  res.set('Cache-Control', 'no-store');
+  res.redirect(302, src);
 });
 
 export const createRecipe = asyncHandler<unknown, unknown, CreateRecipeInput>(
@@ -260,7 +294,8 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
 
     Object.assign(recipe, req.body);
     // Re-derive the image source when the image changed; a new remote URL
-    // carries its origin, a cached local path keeps the previous value.
+    // carries its origin. (Legacy `/static/...` values can no longer be
+    // written — the validator only accepts https URLs.)
     if (req.body.imageUrl !== undefined) {
       recipe.imageSource = deriveImageSource(req.body.imageUrl) ?? recipe.imageSource;
     }

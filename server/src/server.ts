@@ -6,9 +6,20 @@ import { connectDB, disconnectDB } from './config/db';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { initRealtime } from './services/realtime';
+import { repairLegacyRecipeImages } from './services/imageRepair';
 
 async function bootstrap() {
   await connectDB();
+
+  // Repair recipes whose image points at a file on the server disk that a
+  // deploy wiped: the disk is only a cache, so a missing file means the
+  // stored URL dangles. Rewrites to a remote Pollinations URL in MongoDB
+  // (the persistent store). Never crashes boot; a no-op when nothing is
+  // legacy or every cached file is still on disk.
+  await repairLegacyRecipeImages()
+    .then((result) => logger.info(result, 'Legacy recipe image repair done'))
+    .catch((err) => logger.error({ err }, 'Legacy recipe image repair failed'));
+
   const app = createApp();
 
   const server = app.listen(env.PORT, () => {

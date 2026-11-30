@@ -5,10 +5,11 @@
  * falls back to Pollinations.AI-generated images; users may also paste
  * their own image URLs. Wikimedia photos are CC-licensed and require
  * attribution, so the source is recorded on the recipe at write time
- * (before the image cache rewrites the URL to a local path) and shown
- * with the photo. A cached `/static/recipe-images/...` URL no longer
- * carries its origin, so it reports nothing here — the client falls back
- * to a generic cached-image note for those.
+ * and shown with the photo. Stored image URLs are always remote now,
+ * so the origin is always derivable; a legacy cached `/static/...` URL
+ * (from before the cache-only change) no longer carries its origin, so
+ * it reports nothing here — the client falls back to a generic
+ * cached-image note for those.
  */
 export type ImageSource = 'wikimedia' | 'pollinations' | 'user';
 

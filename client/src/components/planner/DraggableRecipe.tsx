@@ -6,9 +6,11 @@ import { cn } from '@/lib/cn';
 
 interface DraggableRecipeProps {
   recipe: Recipe;
+  /** Open the recipe-details popup (clicking the title). Dragging is unaffected. */
+  onView?: (recipe: Recipe) => void;
 }
 
-export function DraggableRecipe({ recipe }: DraggableRecipeProps) {
+export function DraggableRecipe({ recipe, onView }: DraggableRecipeProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [{ isDragging }, drag] = useDrag<RecipeDragItem, unknown, { isDragging: boolean }>(() => ({
     type: DRAG_TYPE_RECIPE,
@@ -27,7 +29,14 @@ export function DraggableRecipe({ recipe }: DraggableRecipeProps) {
         isDragging && 'opacity-40'
       )}
     >
-      <div className="font-medium text-gray-900 line-clamp-1">{recipe.title}</div>
+      <button
+        type="button"
+        onClick={() => onView?.(recipe)}
+        aria-label={`View details for ${recipe.title}`}
+        className="block w-full truncate text-left font-medium text-gray-900 hover:text-brand-700 hover:underline"
+      >
+        {recipe.title}
+      </button>
       <div className="mt-0.5 text-xs font-mono text-text-muted">
         {total} min · {recipe.servings} serv
       </div>

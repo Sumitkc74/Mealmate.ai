@@ -22,7 +22,7 @@ import { GroceryList } from '../models/GroceryList';
 import { aggregateGroceryItems, collectRecipesFromPlan } from '../utils/groceryAggregator';
 import { findAllergyConflict } from '../utils/allergens';
 import { broadcastMealPlan } from './realtime';
-import { cacheOrPassthrough } from './imageCache';
+import { cacheRemoteImage } from './imageCache';
 import { deriveImageSource } from '../utils/imageSource';
 import { generateRecipe, type GeneratedRecipe } from './aiClient';
 import { logger } from '../config/logger';
@@ -386,12 +386,19 @@ export async function saveGeneratedRecipe(
     const existing = await Recipe.findOne({ slug });
     if (existing) return existing as IRecipe & { _id: Types.ObjectId };
 
-    // Derive the image source from the ORIGINAL url before caching
-    // rewrites it to a local path (which carries no origin).
+    // Derive the image source from the remote URL; the stored value keeps
+    // its origin (unlike the old local-path rewrite, which carried none).
     const imageSource = deriveImageSource(gen.image_url ?? null);
-    const imageUrl = await cacheOrPassthrough(gen.image_url ?? null);
+    // Store the REMOTE url: the server disk is only a cache, never
+    // persistent storage — a deploy wipes it, so a stored local path
+    // would dangle. Warm the cache in the background so first loads stay
+    // fast; the recipe must not wait on it.
+    const imageUrl = gen.image_url ?? null;
+    if (imageUrl) {
+      void cacheRemoteImage(imageUrl).catch(() => undefined);
+    }
     // Recipes without images are not accepted: if no image could be
-    // produced or cached, the generate fails instead of saving imageless.
+    // produced, the generate fails instead of saving imageless.
     if (!imageUrl) return null;
     const doc = await Recipe.create({
       title: gen.title.trim().slice(0, 200),

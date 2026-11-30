@@ -1,5 +1,5 @@
 /**
- * Server-side image cache.
+ * Server-side image cache — a speed layer ONLY, never persistent storage.
  *
  * The AI service generates recipe images via Wikipedia (real photos) and
  * Pollinations.AI (text-to-image fallback). Both work, but in practice:
@@ -14,10 +14,16 @@
  * (the user sees a blank green card with the title text overlaid). That's
  * a poor UX.
  *
- * This module fetches each remote image once, stores it on disk under
- * `server/static/recipe-images/<sha1>.<ext>`, and returns a stable local
- * URL like `/static/recipe-images/<sha1>.jpg`. The server serves that
- * directory as static assets (see `app.ts`).
+ * This module fetches a remote image once and stores it on disk under
+ * `server/static/recipe-images/<sha1>.<ext>`, so the image proxy
+ * (`GET /api/recipes/image`) can serve the fast local copy when it is
+ * there and redirect to the remote original when it is not.
+ *
+ * The disk is ONLY a cache: the stored `imageUrl` on a recipe is ALWAYS
+ * the remote URL, and MongoDB is the only persistent store. Render's
+ * free tier wipes the disk on every deploy — that must never break an
+ * image, because the proxy falls back to the remote URL on a cache miss
+ * and the repair job rewrites any legacy local path left in the DB.
  *
  * Cached files are content-addressed by URL hash so re-running the cache
  * on the same URL is a no-op.
@@ -33,6 +39,21 @@ const ALLOWED_HOSTS = new Set([
   'en.wikipedia.org',
   'commons.wikimedia.org',
 ]);
+
+/** Hosts the image cache (and the image proxy) will fetch from. */
+export const ALLOWED_IMAGE_HOSTS: ReadonlySet<string> = ALLOWED_HOSTS;
+
+/** True when `url` is an http(s) URL on an allow-listed image host. */
+export function isAllowedImageUrl(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+  return ALLOWED_HOSTS.has(parsed.hostname);
+}
 
 const ALLOWED_CONTENT_TYPES = new Set([
   'image/jpeg',
@@ -71,18 +92,26 @@ async function ensureDir(): Promise<void> {
   await fs.mkdir(IMAGE_DIR, { recursive: true });
 }
 
+/** Disk path a remote image would be cached at, for a given extension. */
+export function cacheFilePathForUrl(remoteUrl: string, ext: string): string | null {
+  if (!isAllowedImageUrl(remoteUrl)) return null;
+  const hash = createHash('sha1').update(remoteUrl).digest('hex').slice(0, 24);
+  return path.join(IMAGE_DIR, `${hash}${ext}`);
+}
+
 /**
- * Already-cached URLs share their hash so we can detect a hit without an
- * HTTP round-trip. Returns the local public URL if the file exists, else
- * null.
+ * Absolute disk path of the cached file for a remote URL, if it exists
+ * and is non-empty. Returns null on a cache miss — callers must fall back
+ * to the remote URL, never treat the miss as an error.
  */
-async function findCached(hash: string): Promise<string | null> {
+export async function findCachedImagePath(remoteUrl: string): Promise<string | null> {
   for (const ext of ['.jpg', '.png', '.webp', '.gif']) {
-    const file = path.join(IMAGE_DIR, hash + ext);
+    const file = cacheFilePathForUrl(remoteUrl, ext);
+    if (!file) return null;
     try {
       const stat = await fs.stat(file);
       if (stat.isFile() && stat.size > 0) {
-        return `${PUBLIC_PREFIX}/${hash}${ext}`;
+        return file;
       }
     } catch {
       /* not found, continue */
@@ -92,12 +121,14 @@ async function findCached(hash: string): Promise<string | null> {
 }
 
 /**
- * Download a remote image and store it locally.
+ * Download a remote image and store it locally (cache warm-up).
  *
  * Returns the public local URL on success, or `null` if the URL is not on
  * the allow-list, the response isn't a valid image, or the download fails.
- * In all failure cases the original remote URL can still be used by the
- * caller as a fallback.
+ *
+ * The return value is a cache address, NOT a value to persist: the stored
+ * `imageUrl` on a recipe is always the remote URL. Callers that only want
+ * the cache warm should fire-and-forget this and discard the result.
  *
  * Already-cached URLs short-circuit immediately.
  */
@@ -106,23 +137,16 @@ export async function cacheRemoteImage(remoteUrl: string): Promise<string | null
   // Already a local path? Nothing to do.
   if (remoteUrl.startsWith('/static/') || remoteUrl.startsWith('/')) return remoteUrl;
 
-  let parsed: URL;
-  try {
-    parsed = new URL(remoteUrl);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
-  if (!ALLOWED_HOSTS.has(parsed.hostname)) {
-    logger.debug({ host: parsed.hostname }, 'imageCache: host not in allow-list, skipping');
+  if (!isAllowedImageUrl(remoteUrl)) {
+    logger.debug({ url: remoteUrl }, 'imageCache: host not in allow-list, skipping');
     return null;
   }
 
   const hash = createHash('sha1').update(remoteUrl).digest('hex').slice(0, 24);
 
   await ensureDir();
-  const hit = await findCached(hash);
-  if (hit) return hit;
+  const hit = await findCachedImagePath(remoteUrl);
+  if (hit) return `${PUBLIC_PREFIX}/${path.basename(hit)}`;
 
   // Fetch with a hard timeout so a slow upstream doesn't stall the API call
   // that triggered the cache (e.g. POST /recipes/generate).
@@ -192,18 +216,6 @@ export async function cacheRemoteImage(remoteUrl: string): Promise<string | null
   } finally {
     clearTimeout(timer);
   }
-}
-
-/**
- * Convenience helper: returns the cached URL if caching succeeds, else
- * falls back to the original remote URL. Use this when persisting a
- * recipe — the stored `imageUrl` will be a fast local path on success
- * and still functional (just slower) on failure.
- */
-export async function cacheOrPassthrough(remoteUrl: string | null | undefined): Promise<string | null> {
-  if (!remoteUrl) return null;
-  const cached = await cacheRemoteImage(remoteUrl);
-  return cached ?? remoteUrl;
 }
 
 export const IMAGE_CACHE_DIR = IMAGE_DIR;

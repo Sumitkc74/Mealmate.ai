@@ -19,23 +19,24 @@ const nutritionSchema = z
   .optional();
 
 /**
- * A user-supplied image URL. Accepts only https absolute URLs and
- * server-relative paths (the image cache serves `/static/recipe-images/...`).
- * Rejects `javascript:` / `data:` / `http:` — zod's `.url()` accepts
- * `javascript:` URLs, which would be a stored-XSS vector the moment an
- * image URL is ever rendered as a link, and a tracking-pixel / IP-logging
- * vector for every viewer while it is an <img>.
+ * A user-supplied image URL. Accepts only https absolute URLs.
+ * Server-relative paths are rejected: the server disk is only an image
+ * cache, never persistent storage, so a stored `/static/...` path would
+ * dangle the next time a deploy wipes the disk. Rejects `javascript:` /
+ * `data:` / `http:` — zod's `.url()` accepts `javascript:` URLs, which
+ * would be a stored-XSS vector the moment an image URL is ever rendered
+ * as a link, and a tracking-pixel / IP-logging vector for every viewer
+ * while it is an <img>.
  */
 const imageUrlSchema = z.string().refine(
   (v) => {
-    if (v.startsWith('/')) return !v.startsWith('//');
     try {
       return new URL(v).protocol === 'https:';
     } catch {
       return false;
     }
   },
-  { message: 'imageUrl must be an https URL or a server-relative path' }
+  { message: 'imageUrl must be an https URL' }
 );
 
 export const createRecipeSchema = z.object({

@@ -92,6 +92,14 @@ describe('Recipe routes', () => {
     expect(res.status).toBe(400);
   });
 
+  it('rejects a server-relative imageUrl: the disk is only a cache, never persistent storage', async () => {
+    const res = await request(app)
+      .post('/api/recipes')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...baseRecipe, title: 'Cached Dish', imageUrl: '/static/recipe-images/abc123.jpg' });
+    expect(res.status).toBe(400);
+  });
+
   it('returns 404 (not 400) for a slug URL', async () => {
     const res = await request(app).get('/api/recipes/pho-mqa0sdys');
     expect(res.status).toBe(404);

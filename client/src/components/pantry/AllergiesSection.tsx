@@ -106,19 +106,23 @@ export function AllergiesSection({
         </div>
       </div>
 
-      {/* Inline Custom Input */}
+      {/* Inline Custom Input — full-width and the same slight rounding
+          as the option chips above, so the whole placeholder (examples
+          included) stays visible instead of clipping. */}
       <form onSubmit={handleCustomSubmit} className="mt-5 pt-3 border-t border-line flex gap-2">
-        <Input
-          aria-label="Custom food allergy"
-          placeholder="Add custom allergy (e.g. strawberries, kiwi, nightshades)..."
-          value={customInput}
-          onChange={(e) => setCustomInput(e.target.value)}
-          className="bg-card text-xs h-8.5 focus:border-terracotta"
-        />
+        <div className="min-w-0 flex-1">
+          <Input
+            aria-label="Custom food allergy"
+            placeholder="Add custom allergy (e.g. strawberries, kiwi, nightshades)..."
+            value={customInput}
+            onChange={(e) => setCustomInput(e.target.value)}
+            className="w-full rounded bg-card text-sm focus:border-terracotta"
+          />
+        </div>
         <Button
           type="submit"
           loading={isUpdating}
-          className="h-8.5 px-3 text-xs shrink-0 bg-ink hover:bg-terracotta text-canvas"
+          className="h-11 px-3 text-xs shrink-0 bg-ink hover:bg-terracotta text-canvas"
         >
           + Add Allergy
         </Button>

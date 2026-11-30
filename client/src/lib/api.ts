@@ -20,17 +20,52 @@ export function getApiBaseUrl(): string {
 }
 
 /**
- * Resolve a recipe image URL for display. Absolute URLs (remote photos,
- * generated images) pass through unchanged. Server-relative paths such as
- * `/static/recipe-images/<hash>.jpg` are hosted by the API server, so they
- * must be resolved against the API origin — used verbatim they would hit
- * the Vercel origin instead, which answers with the SPA HTML and the image
- * silently fails to load. In production the API origin is the page origin
- * itself (the /static rewrite proxies to Render); in dev it is VITE_API_URL.
+ * Hosts whose images may be served through the server's image proxy
+ * (`GET /api/recipes/image?src=...`). Must match the server's
+ * `ALLOWED_IMAGE_HOSTS` (server/src/services/imageCache.ts): the proxy
+ * rejects anything else with a 400, so only these hosts go through it.
+ * Any other https URL passes through unchanged.
+ */
+const IMAGE_PROXY_HOSTS = new Set([
+  'image.pollinations.ai',
+  'upload.wikimedia.org',
+  'en.wikipedia.org',
+  'commons.wikimedia.org',
+]);
+
+/**
+ * Resolve a recipe image URL for display.
+ *
+ * The stored imageUrl is always a remote URL now (the server disk is
+ * only an image cache, never persistent storage). Remote images on a
+ * proxy host resolve through the server's image endpoint, which serves
+ * the fast cached copy when it is on disk and 302-redirects to the
+ * remote original when the cache was wiped by a deploy — so a deploy
+ * can never break an image. Other https URLs pass through unchanged.
+ * Server-relative paths such as `/static/recipe-images/<hash>.jpg`
+ * (legacy rows, before the cache-only change) are hosted by the API
+ * server, so they must be resolved against the API origin — used
+ * verbatim they would hit the Vercel origin instead, which answers
+ * with the SPA HTML and the image silently fails to load. In production
+ * the API origin is the page origin itself (the /static rewrite proxies
+ * to Render); in dev it is VITE_API_URL.
  */
 export function resolveImageUrl(url?: string | null): string | undefined {
   if (!url) return undefined;
-  if (/^(https?:|data:|blob:)/i.test(url)) return url;
+  if (/^(data:|blob:)/i.test(url)) return url;
+  if (/^https?:/i.test(url)) {
+    try {
+      const host = new URL(url).hostname.toLowerCase();
+      if (IMAGE_PROXY_HOSTS.has(host)) {
+        const api = new URL(getApiBaseUrl(), window.location.origin);
+        const base = `${api.origin}${api.pathname.replace(/\/$/, '')}`;
+        return `${base}/recipes/image?src=${encodeURIComponent(url)}`;
+      }
+    } catch {
+      /* unparseable URL: fall through and return it unchanged */
+    }
+    return url;
+  }
   if (url.startsWith('/')) {
     try {
       return new URL(getApiBaseUrl(), window.location.origin).origin + url;

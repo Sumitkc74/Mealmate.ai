@@ -306,39 +306,11 @@ export function PlannerPage() {
   return (
     <DndProvider backend={HTML5Backend}>
       <div className="space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Meal Planner</h1>
-            <p className="text-sm text-gray-600">
-              Drag recipes onto a slot, or click <span className="font-medium">+ Add</span>.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setWeekStart((w) => addDays(w, -7))}
-            >
-              ←
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setWeekStart(startOfWeekMondayUTC())}
-            >
-              Today
-            </Button>
-            <span className="px-2 text-sm font-medium text-gray-700">
-              {formatWeekRange(weekStart)}
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setWeekStart((w) => addDays(w, 7))}
-            >
-              →
-            </Button>
-          </div>
+        <header>
+          <h1 className="text-3xl font-bold text-gray-900">Meal Planner</h1>
+          <p className="text-sm text-gray-600">
+            Drag recipes onto a slot, or click <span className="font-medium">+ Add</span>.
+          </p>
         </header>
 
         {!isAuthed && (
@@ -376,6 +348,39 @@ export function PlannerPage() {
 
         <div className="grid gap-4 lg:grid-cols-[1fr,260px]">
           <div className="rounded-lg border border-line bg-card p-4">
+            {/* The week date sits on top of the calendar, next to the week
+                navigation — its heading lines up with the recipe library
+                heading in the drawer beside it. */}
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+                Week of {formatWeekRange(weekStart)}
+              </h2>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label="Previous week"
+                  onClick={() => setWeekStart((w) => addDays(w, -7))}
+                >
+                  ←
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setWeekStart(startOfWeekMondayUTC())}
+                >
+                  Today
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label="Next week"
+                  onClick={() => setWeekStart((w) => addDays(w, 7))}
+                >
+                  →
+                </Button>
+              </div>
+            </div>
             {loadingPlans || loadingPlan ? (
               <div className="grid grid-cols-[80px,repeat(7,1fr)] gap-2">
                 {Array.from({ length: 8 * 4 }).map((_, i) => (

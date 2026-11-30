@@ -4,10 +4,13 @@ import { useGuestStore } from '@/stores/guestStore';
 import { useDebounce } from '@/hooks/useDebounce';
 import { Input } from '@/components/ui/Input';
 import { DraggableRecipe } from './DraggableRecipe';
+import { RecipeDetailModal } from './RecipeDetailModal';
 import { Skeleton } from '@/components/ui/Skeleton';
+import type { Recipe } from '@/types';
 
 export function RecipeDrawer() {
   const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<Recipe | null>(null);
   const debounced = useDebounce(search, 300);
   const { data, isLoading } = useRecipes({ q: debounced || undefined, limit: 25, page: 1 });
 
@@ -41,7 +44,10 @@ export function RecipeDrawer() {
         />
       </div>
 
-      <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
+      <div
+        data-testid="recipe-library-list"
+        className="mt-3 max-h-[480px] flex-1 space-y-2 overflow-y-auto pr-1"
+      >
         {isLoading ? (
           Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)
         ) : !hasAny ? (
@@ -56,12 +62,16 @@ export function RecipeDrawer() {
               </p>
             )}
             {matchingGuests.map((r) => (
-              <DraggableRecipe key={r.id} recipe={r} />
+              <DraggableRecipe key={r.id} recipe={r} onView={setSelected} />
             ))}
-            {data?.items.map((r) => <DraggableRecipe key={r.id} recipe={r} />)}
+            {data?.items.map((r) => (
+              <DraggableRecipe key={r.id} recipe={r} onView={setSelected} />
+            ))}
           </>
         )}
       </div>
+
+      <RecipeDetailModal recipe={selected} onClose={() => setSelected(null)} />
     </aside>
   );
 }

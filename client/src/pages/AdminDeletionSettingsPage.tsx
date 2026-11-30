@@ -178,7 +178,7 @@ export function AdminDeletionSettingsPage() {
   }
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-md">
+    <div className="mx-auto mt-10 w-full max-w-2xl">
       <div className="rounded-2xl border border-line bg-card p-8 shadow-soft">
         <p className="mm-eyebrow">Admin</p>
         <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink">
@@ -200,7 +200,11 @@ export function AdminDeletionSettingsPage() {
             Could not load the settings. Please try again.
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4" noValidate>
+          <form
+            onSubmit={handleSubmit}
+            className="mt-7 grid gap-4 sm:grid-cols-2"
+            noValidate
+          >
             {FIELDS.map((f) => (
               <Input
                 key={f.key}
@@ -220,7 +224,7 @@ export function AdminDeletionSettingsPage() {
             {formError && (
               <div
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 sm:col-span-2"
               >
                 {formError}
               </div>
@@ -228,7 +232,7 @@ export function AdminDeletionSettingsPage() {
             {saved && (
               <p
                 role="status"
-                className="rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
+                className="rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800 sm:col-span-2"
               >
                 Settings saved.
               </p>
@@ -237,7 +241,7 @@ export function AdminDeletionSettingsPage() {
             <Button
               type="submit"
               loading={updateSettings.isPending}
-              className="w-full"
+              className="w-full sm:col-span-2"
             >
               Save settings
             </Button>

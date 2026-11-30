@@ -121,13 +121,84 @@ describe('AdminDeletionRequestsPage', () => {
       await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i)
     ).toBeInTheDocument();
     expect(screen.getAllByText('victim@example.com')).toHaveLength(2);
-    expect(screen.getByText('Account deleted')).toBeInTheDocument();
-    expect(screen.getByText(/Flagged · requested Nov 28, 2026 · 2 flags/i)).toBeInTheDocument();
     expect(screen.getByText(/Deletes Dec 29, 2026/i)).toBeInTheDocument();
     expect(
       screen.getAllByText(/Requested by Victim \(requester@example.com\)/i)
     ).toHaveLength(2);
+    // Completed requests (here: the flagged one) start collapsed.
+    expect(
+      screen.queryByText(/Flagged · requested Nov 28, 2026 · 2 flags/i)
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Completed \(1\)/i })
+    );
+    expect(screen.getByText('Account deleted')).toBeInTheDocument();
+    expect(screen.getByText(/Flagged · requested Nov 28, 2026 · 2 flags/i)).toBeInTheDocument();
     expect(mockedGet).toHaveBeenCalledWith('/admin/deletion-requests');
+  });
+
+  it('keeps the completed section collapsed until expanded', async () => {
+    renderPage();
+    await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i);
+    const toggle = screen.getByRole('button', { name: /Completed \(1\)/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByText(/Flagged · requested Nov 28, 2026/i)
+    ).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      await screen.findByText(/Flagged · requested Nov 28, 2026 · 2 flags/i)
+    ).toBeInTheDocument();
+  });
+
+  it('searches by account email, contact email and claimed name', async () => {
+    renderPage();
+    await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i);
+    // By contact email: only the flagged request's requester matches.
+    // A search also opens the completed section, so the match is visible.
+    fireEvent.change(screen.getByLabelText(/Search/i), {
+      target: { value: 'ghost@example.com' },
+    });
+    expect(
+      await screen.findByText(/Flagged · requested Nov 28, 2026 · 2 flags/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Pending review · requested Nov 29, 2026/i)
+    ).not.toBeInTheDocument();
+    // By claimed name: both Victim rows come back.
+    fireEvent.change(screen.getByLabelText(/Search/i), {
+      target: { value: 'victim' },
+    });
+    expect(
+      await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('victim@example.com')).toHaveLength(2);
+    // Nothing matches: both sections say so.
+    fireEvent.change(screen.getByLabelText(/Search/i), {
+      target: { value: 'nobody-here' },
+    });
+    expect(
+      await screen.findByText(/No active requests match your search/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/No completed requests match your search/i)
+    ).toBeInTheDocument();
+  });
+
+  it('search combines with the status filter', async () => {
+    renderPage();
+    await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i);
+    fireEvent.change(screen.getByLabelText(/Status/i), {
+      target: { value: 'scheduled' },
+    });
+    await screen.findByText(/Scheduled · requested Nov 27, 2026/i);
+    fireEvent.change(screen.getByLabelText(/Search/i), {
+      target: { value: 'ghost' },
+    });
+    expect(
+      await screen.findByText(/No active requests match your search/i)
+    ).toBeInTheDocument();
   });
 
   it('filters by status', async () => {

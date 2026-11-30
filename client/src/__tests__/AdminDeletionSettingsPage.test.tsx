@@ -128,6 +128,18 @@ describe('AdminDeletionSettingsPage', () => {
     expect(mockedPatch).not.toHaveBeenCalled();
   });
 
+  it('lays the five inputs out in a two-column grid', async () => {
+    mockGetSuccess();
+    renderPage();
+    const saveBtn = await screen.findByRole('button', { name: /Save settings/i });
+    const form = saveBtn.closest('form');
+    expect(form).toHaveClass('grid');
+    expect(form).toHaveClass('sm:grid-cols-2');
+    // All five inputs are still reachable by label.
+    expect(screen.getByLabelText(/Link valid for/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Inactivity required/i)).toBeInTheDocument();
+  });
+
   it('shows the server error when saving fails', async () => {
     mockGetSuccess();
     mockedPatch.mockRejectedValue({
