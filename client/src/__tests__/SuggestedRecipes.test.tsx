@@ -80,11 +80,35 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
 
     expect(await screen.findByText('Garlic Butter Spaghetti')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /suggested for you/i })).toBeInTheDocument();
-    expect(screen.getByText('Present in database')).toBeInTheDocument();
+    expect(screen.getByText(/garlic, pasta/i)).toBeInTheDocument();
     expect(screen.getByText('95%')).toBeInTheDocument();
-    expect(screen.getByText(/Matches garlic & pasta from your pantry/i)).toBeInTheDocument();
-    expect(screen.getByText(/Not happy with these existing recipe suggestions\?/i)).toBeInTheDocument();
+    expect(screen.getByText(/Not finding what you want\?/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /suggest new recipes with ai/i })).toBeInTheDocument();
+  });
+
+  it('shows 3 suggestions by default and reveals the rest with Show all', async () => {
+    const results = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map((t, i) => ({
+      recipe_id: `r${i}`,
+      title: `Dish ${t}`,
+      score: 0.9 - i * 0.01,
+      matched_ingredients: [],
+      reason: '',
+    }));
+    mockedPost.mockResolvedValueOnce({
+      data: { success: true, count: 6, strategy: 'hybrid', results },
+    });
+
+    renderWithClient(<SuggestedRecipes />);
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('Dish One')).toBeInTheDocument();
+    expect(screen.getByText('Dish Three')).toBeInTheDocument();
+    expect(screen.queryByText('Dish Four')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /show all 6 suggestions/i }));
+    expect(screen.getByText('Dish Four')).toBeInTheDocument();
+    expect(screen.getByText('Dish Six')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /show fewer/i }));
+    expect(screen.queryByText('Dish Four')).not.toBeInTheDocument();
   });
 
   it('allows the user to switch to AI generated option mode and explore dishes not in system', async () => {
@@ -246,7 +270,6 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     renderWithClient(<HomePage />);
 
     expect(await screen.findByText('Herb Garlic Bread')).toBeInTheDocument();
-    expect(screen.getByText('Present in database')).toBeInTheDocument();
-    expect(screen.getByText(/Not happy with these existing recipe suggestions\?/i)).toBeInTheDocument();
+    expect(screen.getByText(/Not finding what you want\?/i)).toBeInTheDocument();
   });
 });

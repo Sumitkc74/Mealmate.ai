@@ -17,8 +17,7 @@ export function NotFoundPage() {
         Page Not Found
       </h1>
       <p className="mt-3 text-sm text-ink-soft leading-relaxed max-w-md mx-auto">
-        The link you followed may be broken or the page may have been moved. Return to the
-        kitchen dashboard or jump directly to one of our tools below.
+        The link you followed may be broken or the page may have been moved.
       </p>
 
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">

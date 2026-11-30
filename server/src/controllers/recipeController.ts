@@ -1,7 +1,13 @@
 import { syncRecipesToRag } from '../services/ragSync';
 import type { FilterQuery, SortOrder } from 'mongoose';
 import { Types } from 'mongoose';
-import { Recipe, COMMUNITY_OWNER_ID, type IRecipe } from '../models/Recipe';
+import { Recipe, COMMUNITY_OWNER_ID, slugifyRecipeTitle, type IRecipe } from '../models/Recipe';
+import { RecipeSuggestion } from '../models/RecipeSuggestion';
+import {
+  findDuplicateRecipe,
+  findSimilarRecipes,
+  type ExistingRecipeRef,
+} from '../services/recipeDuplicates';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import { User } from '../models/User';
@@ -105,6 +111,41 @@ export const getRecipeImage = asyncHandler(async (req, res) => {
 export const createRecipe = asyncHandler<unknown, unknown, CreateRecipeInput>(
   async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
+
+    // Duplicate check runs BEFORE verification: a duplicate must not burn
+    // an AI verification call, and it never becomes a second public
+    // recipe — the submission is held as a suggestion for the admin,
+    // who may apply it onto the existing recipe.
+    const duplicate = await findDuplicateRecipe(req.body.title);
+    if (duplicate) {
+      const suggestion = await RecipeSuggestion.create({
+        title: req.body.title,
+        description: req.body.description,
+        ingredients: req.body.ingredients,
+        instructions: req.body.instructions,
+        cuisine: req.body.cuisine,
+        tags: req.body.tags ?? [],
+        prepTime: req.body.prepTime,
+        cookTime: req.body.cookTime,
+        servings: req.body.servings,
+        nutrition: req.body.nutrition,
+        imageUrl: req.body.imageUrl,
+        imageSource: deriveImageSource(req.body.imageUrl),
+        difficulty: req.body.difficulty ?? 'medium',
+        targetRecipeId: duplicate._id,
+        suggestedBy: req.user.sub,
+        status: 'pending',
+      });
+      res.status(200).json({
+        success: true,
+        duplicate: true,
+        suggestionId: String(suggestion._id),
+        existingRecipe: duplicate,
+      });
+      return;
+    }
+
+    const warnings = await findSimilarRecipes(req.body.title);
     const verification = await assertRecipeSafe(req.body);
     const recipe = await Recipe.create({
       ...req.body,
@@ -114,7 +155,7 @@ export const createRecipe = asyncHandler<unknown, unknown, CreateRecipeInput>(
       aiReviewPending: verification.aiUnavailable === true,
       createdBy: req.user.sub,
     });
-    res.status(201).json({ success: true, recipe });
+    res.status(201).json({ success: true, recipe, warnings });
   }
 );
 
@@ -126,16 +167,46 @@ export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipe
       throw AppError.badRequest('No recipes provided for bulk import');
     }
 
-    const verifications: VerifyRecipeResponse[] = [];
+    // Duplicates are skipped per item and reported — a duplicate must
+    // never abort the batch and lose the other items. Bulk imports do
+    // NOT create suggestions; that path is for single manual creates.
+    // The duplicate check runs before verification so a skipped item
+    // does not burn an AI verification call. Verification still runs
+    // for every kept item before any create, so a failing check aborts
+    // the import before anything is written (as before).
+    const skipped: Array<{
+      title: string;
+      reason: string;
+      existingRecipe: ExistingRecipeRef | null;
+    }> = [];
+    const seenSlugs = new Map<string, string>();
+    const kept: Array<{ recipe: BulkCreateRecipeInput['recipes'][number]; verification: VerifyRecipeResponse }> = [];
     for (const r of recipes) {
-      verifications.push(await assertRecipeSafe(r));
+      const bare = slugifyRecipeTitle(r.title);
+      const duplicate = await findDuplicateRecipe(r.title);
+      if (duplicate) {
+        skipped.push({
+          title: r.title,
+          reason: 'A recipe with this title already exists.',
+          existingRecipe: duplicate,
+        });
+        continue;
+      }
+      const earlierTitle = bare ? seenSlugs.get(bare) : undefined;
+      if (earlierTitle) {
+        skipped.push({
+          title: r.title,
+          reason: `Duplicate of "${earlierTitle}" in this import.`,
+          existingRecipe: null,
+        });
+        continue;
+      }
+      if (bare) seenSlugs.set(bare, r.title);
+      kept.push({ recipe: r, verification: await assertRecipeSafe(r) });
     }
 
     const createdRecipes = [];
-    let i = 0;
-    for (const r of recipes) {
-      const verification = verifications[i];
-      i++;
+    for (const { recipe: r, verification } of kept) {
       const doc = await Recipe.create({
         ...r,
         imageSource: deriveImageSource(r.imageUrl),
@@ -151,6 +222,7 @@ export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipe
       success: true,
       count: createdRecipes.length,
       recipes: createdRecipes,
+      skipped,
     });
   }
 );
@@ -275,6 +347,20 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
     const isOwner = recipe.createdBy && String(recipe.createdBy) === req.user.sub;
     if (!isCommunity && !isOwner && req.user.role !== 'admin') {
       throw AppError.forbidden('You may only edit your own recipes');
+    }
+
+    // Editing a recipe to a title that already belongs to another recipe
+    // stays blocked (unlike create, which becomes a suggestion): the
+    // edit would silently merge two recipes. Checked before verification
+    // so a doomed edit does not burn an AI call.
+    if (req.body.title !== undefined) {
+      const collision = await findDuplicateRecipe(req.body.title, String(recipe._id));
+      if (collision) {
+        throw AppError.conflict(
+          `A recipe with this title already exists: ${collision.title}.`,
+          { existingRecipe: collision }
+        );
+      }
     }
 
     const candidate = {

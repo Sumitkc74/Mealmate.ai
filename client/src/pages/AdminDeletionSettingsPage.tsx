@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { Alert } from '@/components/ui/Alert';
 import {
   useDeletionSettings,
   useUpdateDeletionSettings,
@@ -11,6 +12,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { extractErrorMessage, extractErrorStatus } from '@/lib/api';
 import { downloadBackupFile } from '@/lib/backupDownload';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { DismissibleHint } from '@/components/ui/DismissibleHint';
 
 /** One editable value: label, explanation, and the server's bounds. */
 const FIELDS: Array<{
@@ -51,7 +53,7 @@ const FIELDS: Array<{
   {
     key: 'inactivityDays',
     label: 'Inactivity required (days)',
-    hint: 'An account must be inactive this long before it can be asked for deletion. 0 turns the rule off (for testing). Once saved here, the DELETION_INACTIVITY_DAYS value in Render no longer applies.',
+    hint: 'An account must be inactive this long before it can be asked for deletion. 0 turns the rule off (for testing).',
     min: 0,
     max: 365,
   },
@@ -104,13 +106,10 @@ export function AdminDeletionSettingsPage() {
           <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink">
             Deletion <span className="italic text-brand-700">settings</span>
           </h1>
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             You&apos;re signed in, but deletion settings need the admin
             account. Sign in as the admin account.
-          </div>
+          </Alert>
           <Link
             to="/login?returnTo=%2Fadmin%2Fsettings"
             className="mt-4 block w-full rounded-xl bg-brand-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-brand-800"
@@ -185,20 +184,19 @@ export function AdminDeletionSettingsPage() {
           Deletion <span className="italic text-brand-700">settings</span>
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          The deletion-flow policy values. Changes apply to new requests
-          right away; accounts already scheduled for deletion keep the date
-          they were given.
+          The deletion-flow policy values.
         </p>
+        <DismissibleHint hintKey="deletion-settings-intro" className="mt-3">
+          Changes apply to new requests right away; accounts already
+          scheduled for deletion keep the date they were given.
+        </DismissibleHint>
 
         {settingsQuery.isPending || !values ? (
           <p className="mt-6 text-sm text-ink-soft">Loading settings…</p>
         ) : settingsQuery.isError ? (
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             Could not load the settings. Please try again.
-          </div>
+          </Alert>
         ) : (
           <form
             onSubmit={handleSubmit}
@@ -222,20 +220,14 @@ export function AdminDeletionSettingsPage() {
             ))}
 
             {formError && (
-              <div
-                role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 sm:col-span-2"
-              >
+                            <Alert variant="error" className="sm:col-span-2">
                 {formError}
-              </div>
+              </Alert>
             )}
             {saved && (
-              <p
-                role="status"
-                className="rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800 sm:col-span-2"
-              >
+                            <Alert variant="success" className="sm:col-span-2">
                 Settings saved.
-              </p>
+              </Alert>
             )}
 
             <Button
@@ -253,26 +245,22 @@ export function AdminDeletionSettingsPage() {
             Backup
           </h2>
           <p className="mt-1 text-sm text-ink-soft">
-            Download a full copy of the database as JSON, right now. Keep it
-            somewhere safe — it contains password hashes. The weekly
-            encrypted backup still runs on its own schedule.
+            Download a full copy of the database as JSON.
           </p>
+          <DismissibleHint hintKey="deletion-settings-backup" className="mt-3">
+            Keep it somewhere safe — it contains password hashes. The weekly
+            encrypted backup still runs on its own schedule.
+          </DismissibleHint>
 
           {downloadError && (
-            <div
-              role="alert"
-              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-            >
+                        <Alert variant="error" className="mt-4">
               {downloadError}
-            </div>
+            </Alert>
           )}
           {downloadedName && (
-            <p
-              role="status"
-              className="mt-4 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
-            >
+                        <Alert variant="success" className="mt-4">
               Downloaded {downloadedName}.
-            </p>
+            </Alert>
           )}
 
           <Button

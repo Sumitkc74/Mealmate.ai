@@ -60,6 +60,12 @@ export interface IUser {
    * so it stays dismissed on every browser and device.
    */
   deletionReviewHintDismissed?: boolean;
+  /**
+   * Keys of first-time hints the user has dismissed (see
+   * client/src/hooks/useDismissibleHint.ts). One entry per hint; a key
+   * present here means that hint never shows again for this account.
+   */
+  dismissedHints?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -146,6 +152,7 @@ const UserSchema = new Schema<IUser, UserModel, IUserMethods>(
     suspendedUntil: { type: Date, select: false },
     lastSignInAt: { type: Date },
     deletionReviewHintDismissed: { type: Boolean, default: false },
+    dismissedHints: { type: [String], default: [] },
   },
   {
     timestamps: true,

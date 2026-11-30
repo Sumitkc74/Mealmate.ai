@@ -60,7 +60,7 @@ export interface IRecipeVirtuals {
 export type RecipeDocument = HydratedDocument<IRecipe, Record<string, never>, IRecipeVirtuals>;
 export type RecipeModel = Model<IRecipe, Record<string, never>, Record<string, never>, IRecipeVirtuals>;
 
-const IngredientSchema = new Schema<IRecipeIngredient>(
+export const IngredientSchema = new Schema<IRecipeIngredient>(
   {
     name: { type: String, required: true, trim: true, lowercase: true, maxlength: 100 },
     quantity: { type: Number, min: 0 },
@@ -69,7 +69,7 @@ const IngredientSchema = new Schema<IRecipeIngredient>(
   { _id: false }
 );
 
-const NutritionSchema = new Schema<INutrition>(
+export const NutritionSchema = new Schema<INutrition>(
   {
     calories: { type: Number, min: 0 },
     protein: { type: Number, min: 0 },
@@ -82,13 +82,25 @@ const NutritionSchema = new Schema<INutrition>(
   { _id: false }
 );
 
-function slugify(text: string): string {
+/**
+ * The slug base derived from a title. The stored slug is NOT this value:
+ * the pre-validate hook appends a timestamp (`slugify(title)-<base36>`),
+ * and AI-generated recipes store this value bare — so a duplicate check
+ * can never compare against the stored slug directly. Recompute from
+ * the title instead, with this exact function, so the check agrees with
+ * how the slug was derived.
+ */
+export function slugifyRecipeTitle(text: string): string {
   return text
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 120);
+}
+
+function slugify(text: string): string {
+  return slugifyRecipeTitle(text);
 }
 
 const RecipeSchema = new Schema<IRecipe, RecipeModel, Record<string, never>, Record<string, never>, IRecipeVirtuals>(

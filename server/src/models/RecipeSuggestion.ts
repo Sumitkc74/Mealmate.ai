@@ -1,0 +1,111 @@
+import mongoose, { Schema, Model, HydratedDocument, Types } from 'mongoose';
+import {
+  IngredientSchema,
+  NutritionSchema,
+  type IRecipeIngredient,
+  type INutrition,
+} from './Recipe';
+
+/**
+ * A duplicate recipe submission, held for the admin instead of becoming
+ * a second public recipe.
+ *
+ * When a signed-in user submits a recipe whose title already exists,
+ * createRecipe does NOT create a recipe: it stores the full submitted
+ * payload here (targetRecipeId points at the existing recipe) and
+ * returns the suggestion. The admin reviews it at
+ * /admin/recipe-suggestions and either applies it — copying the
+ * content fields onto the existing recipe, keeping its title, slug,
+ * _id and createdBy — or discards it. Either decision is terminal.
+ *
+ * Bulk imports never create suggestions: a duplicate in an import is
+ * skipped and reported instead (see bulkCreateRecipes).
+ */
+export type RecipeSuggestionStatus = 'pending' | 'applied' | 'discarded';
+
+export interface IRecipeSuggestion {
+  /** The existing recipe this submission duplicates. */
+  targetRecipeId: Types.ObjectId;
+  /** Who submitted the duplicate version. */
+  suggestedBy: Types.ObjectId;
+  status: RecipeSuggestionStatus;
+  /** The submitted recipe, exactly as the user sent it. */
+  title: string;
+  description?: string;
+  ingredients: IRecipeIngredient[];
+  instructions: string[];
+  cuisine?: string;
+  tags: string[];
+  prepTime: number;
+  cookTime: number;
+  servings: number;
+  nutrition?: INutrition;
+  imageUrl?: string;
+  imageSource?: 'wikimedia' | 'pollinations' | 'user';
+  difficulty: 'easy' | 'medium' | 'hard';
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type RecipeSuggestionDocument = HydratedDocument<IRecipeSuggestion>;
+export type RecipeSuggestionModel = Model<IRecipeSuggestion>;
+
+const RecipeSuggestionSchema = new Schema<IRecipeSuggestion>(
+  {
+    targetRecipeId: { type: Schema.Types.ObjectId, ref: 'Recipe', required: true, index: true },
+    suggestedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    status: {
+      type: String,
+      enum: ['pending', 'applied', 'discarded'],
+      default: 'pending',
+      index: true,
+    },
+    title: { type: String, required: true, trim: true, minlength: 2, maxlength: 200 },
+    description: { type: String, trim: true, maxlength: 2000 },
+    ingredients: {
+      type: [IngredientSchema],
+      validate: {
+        validator: (arr: IRecipeIngredient[]) => arr.length > 0,
+        message: 'Recipe must have at least one ingredient',
+      },
+    },
+    instructions: {
+      type: [String],
+      validate: {
+        validator: (arr: string[]) => arr.length > 0,
+        message: 'Recipe must have at least one instruction',
+      },
+    },
+    cuisine: { type: String, trim: true, lowercase: true, maxlength: 50 },
+    tags: { type: [String], default: [] },
+    prepTime: { type: Number, required: true, min: 0, max: 1440 },
+    cookTime: { type: Number, required: true, min: 0, max: 1440 },
+    servings: { type: Number, required: true, min: 1, max: 100 },
+    nutrition: { type: NutritionSchema, default: () => ({}) },
+    imageUrl: { type: String, trim: true },
+    imageSource: { type: String, enum: ['wikimedia', 'pollinations', 'user'] },
+    difficulty: { type: String, enum: ['easy', 'medium', 'hard'], default: 'medium' },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      virtuals: true,
+      transform: (_doc, ret: Record<string, unknown>) => {
+        ret.id = ret._id;
+        delete ret._id;
+        delete ret.__v;
+        return ret;
+      },
+    },
+    toObject: { virtuals: true },
+  }
+);
+
+export const RecipeSuggestion =
+  (mongoose.models.RecipeSuggestion as RecipeSuggestionModel) ||
+  mongoose.model<IRecipeSuggestion, RecipeSuggestionModel>(
+    'RecipeSuggestion',
+    RecipeSuggestionSchema
+  );
+
+export default RecipeSuggestion;

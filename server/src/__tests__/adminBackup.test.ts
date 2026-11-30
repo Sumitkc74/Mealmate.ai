@@ -108,8 +108,9 @@ describe('GET /api/admin/backup', () => {
     expect(res.body.exportedAt).toBeDefined();
     // The whole database: the original five plus the admin state that
     // used to be missing (settings + unblocks). The link-check report
-    // collection exists too (created at app startup) — empty here, but
-    // still exported, which is the point: nothing is a hardcoded list.
+    // and recipe-suggestion collections exist too (created at app
+    // startup) — empty here, but still exported, which is the point:
+    // nothing is a hardcoded list.
     expect(res.body.counts).toEqual({
       users: 3,
       recipes: 1,
@@ -119,6 +120,7 @@ describe('GET /api/admin/backup', () => {
       deletionsettings: 1,
       abuseunblocks: 1,
       linkcheckreports: 0,
+      recipesuggestions: 0,
     });
     expect(Object.keys(res.body.collections).sort()).toEqual([
       'abuseunblocks',
@@ -128,6 +130,7 @@ describe('GET /api/admin/backup', () => {
       'linkcheckreports',
       'mealplans',
       'recipes',
+      'recipesuggestions',
       'users',
     ]);
     expect(res.body.collections.recipes[0].title).toBe('Backup Test Soup');

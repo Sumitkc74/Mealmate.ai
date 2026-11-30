@@ -53,3 +53,28 @@ export const adminRequestIdSchema = z.object({
 });
 
 export type AdminRequestIdInput = z.infer<typeof adminRequestIdSchema>;
+
+/** The three recipe-suggestion statuses (see the RecipeSuggestion model). */
+export const recipeSuggestionStatuses = [
+  'pending',
+  'applied',
+  'discarded',
+] as const;
+
+/** Optional ?status= filter for the admin recipe-suggestions list. */
+export const recipeSuggestionsQuerySchema = z.object({
+  status: z.enum(recipeSuggestionStatuses).optional(),
+});
+
+export type RecipeSuggestionsQueryInput = z.infer<
+  typeof recipeSuggestionsQuerySchema
+>;
+
+/** One recipe suggestion, by :id in the URL (apply / discard). */
+export const recipeSuggestionIdParamSchema = z.object({
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid suggestion id'),
+});
+
+export type RecipeSuggestionIdParamInput = z.infer<
+  typeof recipeSuggestionIdParamSchema
+>;

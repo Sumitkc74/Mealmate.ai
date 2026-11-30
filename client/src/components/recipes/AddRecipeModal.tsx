@@ -205,8 +205,17 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
         return;
       }
       const saved = await create.mutateAsync(payload);
+      // An AI draft can duplicate a title already in the library too:
+      // the server holds it as an admin suggestion instead of saving a
+      // second copy, so stay in the modal and say so.
+      if (saved.duplicate) {
+        setError(
+          'A recipe with this title already exists — your version was sent to the admin as a suggestion.'
+        );
+        return;
+      }
       onClose();
-      navigate(`/recipes/${saved.id}`);
+      navigate(`/recipes/${saved.recipe.id}`);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to save recipe to library'));
     }

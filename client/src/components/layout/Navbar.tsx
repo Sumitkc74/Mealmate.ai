@@ -19,6 +19,7 @@ const adminLinks = [
   { to: '/admin/suspensions', label: 'Suspensions' },
   { to: '/admin/deletion-requests', label: 'Deletion requests' },
   { to: '/admin/link-health', label: 'Link health' },
+  { to: '/admin/recipe-suggestions', label: 'Recipe suggestions' },
 ];
 
 export function Navbar() {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
+import { Alert } from '@/components/ui/Alert';
 import {
   useBlockedContacts,
   useLiftSuspension,
@@ -64,13 +65,10 @@ export function AdminSuspensionsPage() {
           <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink">
             Suspensions
           </h1>
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             You&apos;re signed in, but suspension management needs the admin
             account. Sign in as the admin account.
-          </div>
+          </Alert>
           <Link
             to="/login?returnTo=%2Fadmin%2Fsuspensions"
             className="mt-4 block w-full rounded-xl bg-brand-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-brand-800"
@@ -117,39 +115,27 @@ export function AdminSuspensionsPage() {
           Suspensions
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          Accounts suspended for abuse-flagged deletion requests, and
-          unregistered contacts blocked from new requests. Lifting a
-          suspension or unblocking a contact forgives the flags so far — the
-          flagged requests stay on record, but a later new flag starts the
-          count fresh.
+          Lifting a suspension or unblocking a contact forgives its flags
+          so far — a new flag starts the count fresh.
         </p>
 
         {loading ? (
           <p className="mt-6 text-sm text-ink-soft">Loading…</p>
         ) : loadError ? (
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             Could not load suspensions. Please try again.
-          </div>
+          </Alert>
         ) : (
           <>
             {notice && (
-              <p
-                role="status"
-                className="mt-6 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
-              >
+                            <Alert variant="success" className="mt-6">
                 {notice}
-              </p>
+              </Alert>
             )}
             {actionError && (
-              <div
-                role="alert"
-                className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-              >
+                            <Alert variant="error" className="mt-6">
                 {actionError}
-              </div>
+              </Alert>
             )}
 
             <h2 className="mt-8 text-lg font-semibold text-ink">

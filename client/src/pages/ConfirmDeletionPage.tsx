@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useConfirmDeletion } from '@/hooks/useAuth';
 import { extractErrorMessage, extractErrorRetryable } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { Alert } from '@/components/ui/Alert';
 
 /**
  * Landing page for the deletion-confirmation link emailed to the registered
@@ -57,28 +58,19 @@ export function ConfirmDeletionPage() {
         </h1>
 
         {!token ? (
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             This confirmation link is missing its token. Request a new one below.
-          </div>
+          </Alert>
         ) : done ? (
-          <p
-            role="status"
-            className="mt-6 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
-          >
+                    <Alert variant="success" className="mt-6">
             Your account deletion is scheduled
             {deleteAt ? ` for ${new Date(deleteAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}` : ''}
             . Signing in at any point before then cancels it.
-          </p>
+          </Alert>
         ) : formError ? (
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             {formError}
-          </div>
+          </Alert>
         ) : (
           <p className="mt-6 text-sm text-ink-soft">Confirming your request…</p>
         )}

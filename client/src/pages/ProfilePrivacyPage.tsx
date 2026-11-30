@@ -3,7 +3,9 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { api, extractErrorMessage } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
+import { Alert } from '@/components/ui/Alert';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { DismissibleHint } from '@/components/ui/DismissibleHint';
 
 export function ProfilePrivacyPage() {
   usePageMetadata({
@@ -94,15 +96,15 @@ export function ProfilePrivacyPage() {
       </header>
 
       {feedbackMessage && (
-        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+                <Alert variant="success">
           {feedbackMessage}
-        </div>
+        </Alert>
       )}
 
       {errorMessage && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+                <Alert variant="error">
           {errorMessage}
-        </div>
+        </Alert>
       )}
 
       {/* ──────── What & Why Data is Collected ──────── */}
@@ -148,8 +150,13 @@ export function ProfilePrivacyPage() {
         <div className="space-y-1">
           <h2 className="font-serif text-xl font-semibold text-ink">Download Your Data Archive (Data Portability)</h2>
           <p className="text-xs text-ink-soft leading-relaxed">
-            Under GDPR Article 20 and CCPA, you have the right to receive all personal data you provided to us in a structured, commonly used, and machine-readable JSON format.
+            Download everything MealMate stores about you as a JSON file.
           </p>
+          <DismissibleHint hintKey="profile-data-export" className="mt-2">
+            Under GDPR Article 20 and CCPA, you have the right to receive
+            all personal data you provided to us in a structured, commonly
+            used, and machine-readable JSON format.
+          </DismissibleHint>
         </div>
         <div>
           <Button
@@ -169,8 +176,13 @@ export function ProfilePrivacyPage() {
         <div className="space-y-1">
           <h2 className="font-serif text-xl font-semibold text-red-950">Delete Account &amp; Personal Data (Right to be Forgotten)</h2>
           <p className="text-xs text-red-900/80 leading-relaxed">
-            Permanently delete your user profile, authentication credentials, dietary and allergy data, pantry logs, and meal plans. Your recipes stay in the shared library as community recipes unless you choose to delete them too. This action is irreversible.
+            Permanently deletes your profile, credentials, pantry, and meal
+            plans. This action is irreversible.
           </p>
+          <DismissibleHint hintKey="profile-delete-account" className="mt-2">
+            Your recipes stay in the shared library as community recipes
+            unless you choose to delete them too.
+          </DismissibleHint>
         </div>
         <div>
           <button

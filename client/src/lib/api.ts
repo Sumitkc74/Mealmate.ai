@@ -161,3 +161,17 @@ export function extractErrorStatus(err: unknown): number | null {
   }
   return null;
 }
+
+/**
+ * The `details` object of a failed request, or null when there is none.
+ * The server attaches machine-readable extras here — e.g. a 409 from
+ * editing a recipe carries `details.existingRecipe`, so the form can
+ * link to the recipe the title collides with.
+ */
+export function extractErrorDetails<T>(err: unknown): T | null {
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data as { details?: T } | undefined;
+    return data?.details ?? null;
+  }
+  return null;
+}

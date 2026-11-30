@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
+import { Alert } from '@/components/ui/Alert';
 import {
   DELETION_REQUEST_STATUSES,
   useDeletionRequests,
@@ -11,6 +12,7 @@ import {
 import { useAuthStore } from '@/stores/authStore';
 import { extractErrorMessage } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { DismissibleHint } from '@/components/ui/DismissibleHint';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
@@ -37,6 +39,17 @@ const STATUS_LABELS: Record<string, string> = {
 function statusLabel(status: string): string {
   return STATUS_LABELS[status] ?? status;
 }
+
+/** Pill colors, one per status, so the state reads at a glance. */
+const STATUS_PILL: Record<string, string> = {
+  'pending-confirmation': 'border-amber-200 bg-amber-50 text-amber-800',
+  'pending-approval': 'border-blue-200 bg-blue-50 text-blue-800',
+  scheduled: 'border-rose-200 bg-rose-50 text-rose-800',
+  flagged: 'border-red-200 bg-red-50 text-red-800',
+  completed: 'border-green-200 bg-green-50 text-green-800',
+  cancelled: 'border-line bg-canvas text-ink-soft',
+  rejected: 'border-line bg-canvas text-ink-soft',
+};
 
 /** Requests that still need someone's attention. */
 const ACTIVE_STATUSES = ['pending-confirmation', 'pending-approval', 'scheduled'];
@@ -105,13 +118,10 @@ export function AdminDeletionRequestsPage() {
           <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink">
             Deletion requests
           </h1>
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             You&apos;re signed in, but the deletion-request list needs the
             admin account. Sign in as the admin account.
-          </div>
+          </Alert>
           <Link
             to="/login?returnTo=%2Fadmin%2Fdeletion-requests"
             className="mt-4 block w-full rounded-xl bg-brand-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-brand-800"
@@ -176,11 +186,13 @@ export function AdminDeletionRequestsPage() {
           Deletion requests
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          Every account-deletion request, newest first. Decisions are still
-          made on the review page from the email link — this list is for
-          seeing what is outstanding, re-sending a review email that was
-          missed or lost, and cancelling a scheduled deletion.
+          Every account-deletion request, newest first.
         </p>
+        <DismissibleHint hintKey="deletion-requests-intro" className="mt-3">
+          Decisions are still made on the review page from the email link —
+          this list is for seeing what is outstanding, re-sending a review
+          email that was missed or lost, and cancelling a scheduled deletion.
+        </DismissibleHint>
 
         <div className="mt-6 flex flex-col gap-4 sm:flex-row">
           <div className="flex-1">
@@ -225,29 +237,20 @@ export function AdminDeletionRequestsPage() {
         {requestsQuery.isPending ? (
           <p className="mt-6 text-sm text-ink-soft">Loading…</p>
         ) : requestsQuery.isError ? (
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             Could not load deletion requests. Please try again.
-          </div>
+          </Alert>
         ) : (
           <>
             {notice && (
-              <p
-                role="status"
-                className="mt-6 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
-              >
+                            <Alert variant="success" className="mt-6">
                 {notice}
-              </p>
+              </Alert>
             )}
             {actionError && (
-              <div
-                role="alert"
-                className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-              >
+                            <Alert variant="error" className="mt-6">
                 {actionError}
-              </div>
+              </Alert>
             )}
 
             {requests.length === 0 ? (
@@ -380,102 +383,129 @@ function RequestGroup({
       {items.length === 0 ? (
         <p className="mt-3 text-sm text-ink-soft">{emptyText}</p>
       ) : (
-        <ul className="mt-3 flex flex-col gap-3">
+        <ul className="mt-3 flex flex-col gap-4">
           {items.map((item) => (
             <li
               key={item.id}
-              className="rounded-xl border border-line bg-canvas-soft px-4 py-3"
+              className="rounded-xl border border-line bg-canvas-soft px-4 py-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-ink">
-                    {item.accountDeleted ? 'Account deleted' : item.accountEmail}
-                  </p>
-                  <p className="mt-0.5 text-sm text-ink-soft">
-                    {statusLabel(item.status)} · requested{' '}
-                    {formatDate(item.createdAt)} · {flagLabel(item.flagCount)}
-                  </p>
-                  <p className="mt-0.5 text-sm text-ink-soft">
-                    Requested by {item.claimedName} ({item.contactEmail})
-                  </p>
-                  {item.deleteAt && (
-                    <p className="mt-0.5 text-sm text-ink-soft">
-                      Deletes {formatDate(item.deleteAt)}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-ink">
+                  {item.accountDeleted ? 'Account deleted' : item.accountEmail}
+                </p>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                    STATUS_PILL[item.status] ??
+                    'border-line bg-canvas text-ink-soft'
+                  }`}
+                >
+                  {statusLabel(item.status)}
+                </span>
+              </div>
+
+              <dl className="mt-3 space-y-1.5 text-sm">
+                <div className="flex gap-3">
+                  <dt className="w-24 shrink-0 text-ink-soft">Requested</dt>
+                  <dd className="text-ink">{formatDate(item.createdAt)}</dd>
+                </div>
+                <div className="flex gap-3">
+                  <dt className="w-24 shrink-0 text-ink-soft">Requested by</dt>
+                  <dd className="text-ink">{item.claimedName}</dd>
+                </div>
+                <div className="flex gap-3">
+                  <dt className="w-24 shrink-0 text-ink-soft">Contact</dt>
+                  <dd className="break-all text-ink">{item.contactEmail}</dd>
+                </div>
+                <div className="flex gap-3">
+                  <dt className="w-24 shrink-0 text-ink-soft">Flags</dt>
+                  <dd className="text-ink">{flagLabel(item.flagCount)}</dd>
+                </div>
+                {item.deleteAt && (
+                  <div className="flex gap-3">
+                    <dt className="w-24 shrink-0 text-ink-soft">Deletes on</dt>
+                    <dd className="text-ink">{formatDate(item.deleteAt)}</dd>
+                  </div>
+                )}
+              </dl>
+
+              {(item.status === 'pending-approval' ||
+                item.status === 'scheduled') && (
+                <div className="mt-4 border-t border-line pt-3">
+                  {confirmingResend === item.id && (
+                    <p className="text-sm text-ink-soft">
+                      Re-send the review email for{' '}
+                      {item.accountEmail ?? 'this request'}? A new review link
+                      is generated, and the old one stops working.
                     </p>
                   )}
+                  {confirmingCancel === item.id && (
+                    <p className="text-sm text-ink-soft">
+                      Cancel the scheduled deletion for{' '}
+                      {item.accountEmail ?? 'this request'}? The account will
+                      not be deleted.
+                    </p>
+                  )}
+                  <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+                    {item.status === 'pending-approval' &&
+                      (confirmingResend === item.id ? (
+                        <>
+                          <Button
+                            size="sm"
+                            loading={resendPending}
+                            onClick={() =>
+                              onConfirmResend(item.id, item.accountEmail)
+                            }
+                          >
+                            Confirm re-send
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={onCancelResend}
+                          >
+                            Cancel
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => onAskResend(item.id)}
+                        >
+                          Resend review email
+                        </Button>
+                      ))}
+                    {item.status === 'scheduled' &&
+                      (confirmingCancel === item.id ? (
+                        <>
+                          <Button
+                            size="sm"
+                            loading={cancelPending}
+                            onClick={() =>
+                              onConfirmCancel(item.id, item.accountEmail)
+                            }
+                          >
+                            Confirm cancel
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={onCancelCancel}
+                          >
+                            Keep deletion
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => onAskCancel(item.id)}
+                        >
+                          Cancel deletion
+                        </Button>
+                      ))}
+                  </div>
                 </div>
-                {item.status === 'pending-approval' &&
-                  (confirmingResend === item.id ? (
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        loading={resendPending}
-                        onClick={() =>
-                          onConfirmResend(item.id, item.accountEmail)
-                        }
-                      >
-                        Confirm re-send
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={onCancelResend}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => onAskResend(item.id)}
-                    >
-                      Resend review email
-                    </Button>
-                  ))}
-                {item.status === 'scheduled' &&
-                  (confirmingCancel === item.id ? (
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        loading={cancelPending}
-                        onClick={() =>
-                          onConfirmCancel(item.id, item.accountEmail)
-                        }
-                      >
-                        Confirm cancel
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={onCancelCancel}
-                      >
-                        Keep deletion
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => onAskCancel(item.id)}
-                    >
-                      Cancel deletion
-                    </Button>
-                  ))}
-              </div>
-              {confirmingResend === item.id && (
-                <p className="mt-2 text-sm text-ink-soft">
-                  Re-send the review email for{' '}
-                  {item.accountEmail ?? 'this request'}? A new review link is
-                  generated, and the old one stops working.
-                </p>
-              )}
-              {confirmingCancel === item.id && (
-                <p className="mt-2 text-sm text-ink-soft">
-                  Cancel the scheduled deletion for{' '}
-                  {item.accountEmail ?? 'this request'}? The account will not
-                  be deleted.
-                </p>
               )}
             </li>
           ))}

@@ -28,8 +28,8 @@ export class AppError extends Error {
   static notFound(message = 'Not found') {
     return new AppError(message, 404);
   }
-  static conflict(message = 'Conflict') {
-    return new AppError(message, 409);
+  static conflict(message = 'Conflict', details?: unknown) {
+    return new AppError(message, 409, details);
   }
   static badGateway(message = 'Bad gateway') {
     return new AppError(message, 502);

@@ -15,6 +15,7 @@ import {
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { useAuthStore } from '@/stores/authStore';
 import { useUpdateProfile } from '@/hooks/useProfile';
+import { Alert } from '@/components/ui/Alert';
 
 /**
  * Landing page for the review link in the owner's email (lost-email path).
@@ -185,50 +186,35 @@ export function ApproveDeletionPage() {
         </h1>
 
         {!token ? (
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             This review link is missing its token.
-          </div>
+          </Alert>
         ) : outcome === 'approved' ? (
-          <p
-            role="status"
-            className="mt-6 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
-          >
+                    <Alert variant="success" className="mt-6">
             Deletion approved.
             {deleteAt
               ? ` The account will be deleted on ${formatDate(deleteAt)}`
               : ''}
             {' '}unless the owner signs in first.
-          </p>
+          </Alert>
         ) : outcome === 'declined' ? (
-          <p
-            role="status"
-            className="mt-6 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
-          >
+                    <Alert variant="success" className="mt-6">
             Deletion request declined. The account will not be deleted.
-          </p>
+          </Alert>
         ) : outcome === 'flagged' ? (
-          <p
-            role="status"
-            className="mt-6 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
-          >
+                    <Alert variant="success" className="mt-6">
             Deletion request flagged as abuse. The account will not be
             deleted.
             {suspended
               ? ` The requester has been flagged ${preview?.flagThreshold ?? 3} times, so their account is now suspended for ${daysText(preview?.suspensionDays ?? 30)}.`
               : ''}
-          </p>
+          </Alert>
         ) : adminRequired ? (
           <>
-            <div
-              role="alert"
-              className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-            >
+                        <Alert variant="error" className="mt-6">
               You&apos;re signed in, but deletion reviews need the admin
               account. Sign in as the admin account.
-            </div>
+            </Alert>
             <Link
               to={`/login?returnTo=${encodeURIComponent(reviewUrl)}`}
               className="mt-4 block w-full rounded-xl bg-brand-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-brand-800"
@@ -238,12 +224,9 @@ export function ApproveDeletionPage() {
           </>
         ) : formError ? (
           <>
-            <div
-              role="alert"
-              className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-            >
+                        <Alert variant="error" className="mt-6">
               {formError}
-            </div>
+            </Alert>
             {canRetry && (
               <Link
                 to="/request-deletion"

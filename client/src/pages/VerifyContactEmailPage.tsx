@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useVerifyContactEmail } from '@/hooks/useAuth';
 import { extractErrorMessage } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { Alert } from '@/components/ui/Alert';
 
 /**
  * Landing page for the contact-verification link emailed with every
@@ -51,27 +52,18 @@ export function VerifyContactEmailPage() {
         </h1>
 
         {!token ? (
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             This verification link is missing its token. Submit a new
             deletion request to get a fresh one.
-          </div>
+          </Alert>
         ) : done ? (
-          <p
-            role="status"
-            className="mt-6 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
-          >
+                    <Alert variant="success" className="mt-6">
             Contact email verified.
-          </p>
+          </Alert>
         ) : formError ? (
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             {formError}
-          </div>
+          </Alert>
         ) : (
           <p className="mt-6 text-sm text-ink-soft">Verifying your email…</p>
         )}

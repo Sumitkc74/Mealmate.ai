@@ -72,9 +72,23 @@ export interface RecipeInput {
 export function useCreateRecipe() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: RecipeInput): Promise<Recipe> => {
-      const { data } = await api.post<{ recipe: Recipe }>('/recipes', input);
-      return normalize(data.recipe);
+    mutationFn: async (input: RecipeInput): Promise<CreateRecipeResult> => {
+      const { data } = await api.post<CreateRecipeResponse>('/recipes', input);
+      // An exact duplicate never becomes a second recipe: the server
+      // holds it as a suggestion for the admin and returns the existing
+      // recipe instead, so the form can point at it.
+      if (data.duplicate) {
+        return {
+          duplicate: true,
+          suggestionId: data.suggestionId as string,
+          existingRecipe: data.existingRecipe as ExistingRecipeRef,
+        };
+      }
+      return {
+        duplicate: false,
+        recipe: normalize(data.recipe as Recipe),
+        warnings: data.warnings ?? [],
+      };
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['recipes'] });
@@ -82,10 +96,45 @@ export function useCreateRecipe() {
   });
 }
 
+/** The public identity of an existing recipe, for links and messages. */
+export interface ExistingRecipeRef {
+  _id: string;
+  title: string;
+  slug: string;
+}
+
+interface CreateRecipeResponse {
+  duplicate?: boolean;
+  suggestionId?: string;
+  existingRecipe?: ExistingRecipeRef;
+  recipe?: Recipe;
+  warnings?: ExistingRecipeRef[];
+}
+
+/** A create either saves a recipe (possibly with near-match warnings)
+ * or holds an exact duplicate as an admin suggestion. */
+export type CreateRecipeResult =
+  | {
+      duplicate: true;
+      suggestionId: string;
+      existingRecipe: ExistingRecipeRef;
+    }
+  | {
+      duplicate: false;
+      recipe: Recipe;
+      warnings: ExistingRecipeRef[];
+    };
+
 export interface BulkCreateRecipesResult {
   success: true;
   count: number;
   recipes: Recipe[];
+  /** Exact duplicates in the batch, skipped — the batch still imported the rest. */
+  skipped?: Array<{
+    title: string;
+    reason: string;
+    existingRecipe: ExistingRecipeRef | null;
+  }>;
 }
 
 export function useBulkCreateRecipes() {

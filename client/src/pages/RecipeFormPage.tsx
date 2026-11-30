@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Alert } from '@/components/ui/Alert';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, isGuestId } from '@/stores/guestStore';
 import {
@@ -10,12 +11,17 @@ import {
   useUpdateRecipe,
   useVerifyRecipe,
   useEstimateNutrition,
+  type ExistingRecipeRef,
   type RecipeInput,
   type VerifyRecipeResponse,
 } from '@/hooks/useRecipes';
 import { RecipeImportModal } from '@/components/recipes/RecipeImportModal';
 import { RecipeVerificationModal } from '@/components/recipes/RecipeVerificationModal';
-import { extractErrorMessage } from '@/lib/api';
+import {
+  extractErrorDetails,
+  extractErrorMessage,
+  extractErrorStatus,
+} from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import type { Difficulty } from '@/types';
 
@@ -112,6 +118,20 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
 
   const [form, setForm] = useState<FormState>(initialState);
   const [error, setError] = useState<string | null>(null);
+  // A duplicate create (info) or a 409 on edit (error), both with a link
+  // to the existing recipe the title collides with.
+  const [existingRecipeNotice, setExistingRecipeNotice] = useState<{
+    variant: 'info' | 'error';
+    message: string;
+    existingRecipe: ExistingRecipeRef;
+  } | null>(null);
+  // A successful save whose title is close to recipes already in the
+  // library — shown instead of navigating away, with a link to the
+  // saved recipe.
+  const [saveNotice, setSaveNotice] = useState<{
+    recipeId: string;
+    warnings: ExistingRecipeRef[];
+  } | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isVerificationModalOpen, setIsVerificationModalOpen] = useState(false);
   const [verificationResult, setVerificationResult] = useState<VerifyRecipeResponse | null>(null);
@@ -251,10 +271,41 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
         const recipe = await update.mutateAsync(payload);
         navigate(`/recipes/${recipe.id}`);
       } else {
-        const recipe = await create.mutateAsync(payload);
-        navigate(`/recipes/${recipe.id}`);
+        const result = await create.mutateAsync(payload);
+        if (result.duplicate) {
+          setExistingRecipeNotice({
+            variant: 'info',
+            message:
+              'A recipe with this title already exists — your version was sent to the admin as a suggestion.',
+            existingRecipe: result.existingRecipe,
+          });
+          return;
+        }
+        if (result.warnings.length > 0) {
+          setSaveNotice({
+            recipeId: result.recipe.id,
+            warnings: result.warnings,
+          });
+          return;
+        }
+        navigate(`/recipes/${result.recipe.id}`);
       }
     } catch (err) {
+      // Editing to a title another recipe already has is a 409, with
+      // the existing recipe in the details so the form can link to it.
+      if (extractErrorStatus(err) === 409) {
+        const details = extractErrorDetails<{
+          existingRecipe?: ExistingRecipeRef;
+        }>(err);
+        if (details?.existingRecipe) {
+          setExistingRecipeNotice({
+            variant: 'error',
+            message: extractErrorMessage(err, 'Could not save recipe'),
+            existingRecipe: details.existingRecipe,
+          });
+          return;
+        }
+      }
       setError(extractErrorMessage(err, 'Could not save recipe'));
     }
   }
@@ -295,6 +346,8 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       return;
     }
     setError(null);
+    setExistingRecipeNotice(null);
+    setSaveNotice(null);
     const payload = buildPayload();
     if (!payload) return;
     setPendingPayload(payload);
@@ -344,6 +397,8 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setExistingRecipeNotice(null);
+    setSaveNotice(null);
 
     const payload = buildPayload();
     if (!payload) return;
@@ -392,6 +447,40 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
           {isEdit ? 'Edit recipe' : 'New recipe'}
         </h1>
       </div>
+
+      {existingRecipeNotice && (
+        <Alert variant={existingRecipeNotice.variant}>
+          <span>
+            {existingRecipeNotice.message}{' '}
+            <Link
+              to={`/recipes/${existingRecipeNotice.existingRecipe._id}`}
+              className="font-semibold underline"
+            >
+              View {existingRecipeNotice.existingRecipe.title}
+            </Link>
+          </span>
+        </Alert>
+      )}
+
+      {saveNotice && (
+        <Alert variant="info">
+          <span>
+            Your recipe was saved. Similar recipes already exist:{' '}
+            {saveNotice.warnings.map((w, i) => (
+              <span key={w._id}>
+                {i > 0 && ', '}
+                <Link to={`/recipes/${w._id}`} className="font-semibold underline">
+                  {w.title}
+                </Link>
+              </span>
+            ))}
+            {' — '}
+            <Link to={`/recipes/${saveNotice.recipeId}`} className="font-semibold underline">
+              View your recipe
+            </Link>
+          </span>
+        </Alert>
+      )}
 
       {!isEdit && isAuthed && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-line bg-card p-4 text-sm text-ink shadow-xs">

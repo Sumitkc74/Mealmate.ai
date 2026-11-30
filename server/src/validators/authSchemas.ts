@@ -106,6 +106,7 @@ export const updateProfileSchema = z
     marketingOptIn: z.boolean().optional(),
     dietaryConsent: z.boolean().optional(),
     deletionReviewHintDismissed: z.boolean().optional(),
+    dismissedHints: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'No fields to update' });
 

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Alert } from '@/components/ui/Alert';
 import { useLogin } from '@/hooks/useAuth';
 import { extractErrorMessage } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
@@ -81,9 +82,9 @@ export function LoginPage() {
         </p>
 
         {notice && (
-          <p role="status" className="mt-4 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800">
+                    <Alert variant="info" className="mt-4">
             {notice}
-          </p>
+          </Alert>
         )}
 
         <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4" noValidate>
@@ -116,9 +117,9 @@ export function LoginPage() {
           </div>
 
           {formError && (
-            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                        <Alert variant="error">
               {formError}
-            </div>
+            </Alert>
           )}
 
           <Button type="submit" loading={login.isPending} className="w-full">

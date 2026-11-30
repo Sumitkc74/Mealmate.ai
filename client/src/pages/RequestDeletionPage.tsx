@@ -2,9 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Alert } from '@/components/ui/Alert';
 import { useRequestDeletion, useDeletionPolicy } from '@/hooks/useAuth';
 import { extractErrorMessage } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { DismissibleHint } from '@/components/ui/DismissibleHint';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -89,21 +91,21 @@ export function RequestDeletionPage() {
           Can&apos;t <span className="italic text-brand-700">sign in?</span>
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          Ask for your account to be deleted. If you can still open your
-          sign-up inbox you&apos;ll get a confirmation link; if not, your
-          request goes to us for review. Either way the account is deleted{' '}
-          {graceText} later, unless you sign in — signing in cancels it.
+          Ask for your account to be deleted.
         </p>
+        <DismissibleHint hintKey="request-deletion-intro" className="mt-3">
+          If you can still open your sign-up inbox you&apos;ll get a
+          confirmation link; if not, your request goes to us for review.
+          Either way the account is deleted {graceText} later, unless you
+          sign in — signing in cancels it.
+        </DismissibleHint>
 
         {sent ? (
-          <p
-            role="status"
-            className="mt-6 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
-          >
+                    <Alert variant="info" className="mt-6">
             Request received. If an account exists for that email, check your
             inbox for next steps — if you cannot access that inbox, your
             request has been sent for review instead.
-          </p>
+          </Alert>
         ) : (
           <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4" noValidate>
             <Input
@@ -203,12 +205,9 @@ export function RequestDeletionPage() {
             </label>
 
             {formError && (
-              <div
-                role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-              >
+                            <Alert variant="error">
                 {formError}
-              </div>
+              </Alert>
             )}
 
             <Button type="submit" loading={requestDeletion.isPending} className="w-full">

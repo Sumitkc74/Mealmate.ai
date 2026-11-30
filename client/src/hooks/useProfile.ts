@@ -10,6 +10,7 @@ interface UpdateProfileInput {
   dietaryPreferences?: string[];
   allergies?: string[];
   deletionReviewHintDismissed?: boolean;
+  dismissedHints?: string[];
 }
 
 export function useUpdateProfile() {

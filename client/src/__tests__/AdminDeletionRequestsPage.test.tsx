@@ -115,69 +115,58 @@ describe('AdminDeletionRequestsPage', () => {
     useAuthStore.setState({ user: { ...ADMIN_USER } });
   });
 
-  it('renders rows with status, dates and flag counts', async () => {
+  it('renders rows with status pills and labeled detail rows', async () => {
     renderPage();
     expect(
       await screen.findByRole('heading', { name: /Deletion requests/i })
     ).toBeInTheDocument();
     // The account email appears in two rows — wait for the data first,
     // then count both.
-    expect(
-      await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Nov 29, 2026')).toBeInTheDocument();
+    // Status pill (the filter select holds the same label, so two match).
+    expect(screen.getAllByText('Pending review')).toHaveLength(2);
+    expect(screen.getAllByText('Requested')).toHaveLength(2);
+    expect(screen.getAllByText('0 flags')).toHaveLength(2);
     expect(screen.getAllByText('victim@example.com')).toHaveLength(2);
-    expect(screen.getByText(/Deletes Dec 29, 2026/i)).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/Requested by Victim \(requester@example.com\)/i)
-    ).toHaveLength(2);
+    expect(screen.getByText('Dec 29, 2026')).toBeInTheDocument();
+    expect(screen.getAllByText('requester@example.com')).toHaveLength(2);
     // Completed requests (here: the flagged one) start collapsed.
-    expect(
-      screen.queryByText(/Flagged · requested Nov 28, 2026 · 2 flags/i)
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('ghost@example.com')).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: /Completed \(1\)/i })
     );
     expect(screen.getByText('Account deleted')).toBeInTheDocument();
-    expect(screen.getByText(/Flagged · requested Nov 28, 2026 · 2 flags/i)).toBeInTheDocument();
+    expect(screen.getByText('Nov 28, 2026')).toBeInTheDocument();
+    expect(screen.getByText('2 flags')).toBeInTheDocument();
     expect(mockedGet).toHaveBeenCalledWith('/admin/deletion-requests');
   });
 
   it('keeps the completed section collapsed until expanded', async () => {
     renderPage();
-    await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i);
+    await screen.findByText('Nov 29, 2026');
     const toggle = screen.getByRole('button', { name: /Completed \(1\)/i });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(
-      screen.queryByText(/Flagged · requested Nov 28, 2026/i)
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('ghost@example.com')).not.toBeInTheDocument();
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(
-      await screen.findByText(/Flagged · requested Nov 28, 2026 · 2 flags/i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Nov 28, 2026')).toBeInTheDocument();
   });
 
   it('searches by account email, contact email and claimed name', async () => {
     renderPage();
-    await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i);
+    await screen.findByText('Nov 29, 2026');
     // By contact email: only the flagged request's requester matches.
     // A search also opens the completed section, so the match is visible.
     fireEvent.change(screen.getByLabelText(/Search/i), {
       target: { value: 'ghost@example.com' },
     });
-    expect(
-      await screen.findByText(/Flagged · requested Nov 28, 2026 · 2 flags/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Pending review · requested Nov 29, 2026/i)
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText('ghost@example.com')).toBeInTheDocument();
+    expect(screen.queryByText('victim@example.com')).not.toBeInTheDocument();
     // By claimed name: both Victim rows come back.
     fireEvent.change(screen.getByLabelText(/Search/i), {
       target: { value: 'victim' },
     });
-    expect(
-      await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Nov 29, 2026')).toBeInTheDocument();
     expect(screen.getAllByText('victim@example.com')).toHaveLength(2);
     // Nothing matches: both sections say so.
     fireEvent.change(screen.getByLabelText(/Search/i), {
@@ -193,11 +182,11 @@ describe('AdminDeletionRequestsPage', () => {
 
   it('search combines with the status filter', async () => {
     renderPage();
-    await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i);
+    await screen.findByText('Nov 29, 2026');
     fireEvent.change(screen.getByLabelText(/Status/i), {
       target: { value: 'scheduled' },
     });
-    await screen.findByText(/Scheduled · requested Nov 27, 2026/i);
+    await screen.findByText('Nov 27, 2026');
     fireEvent.change(screen.getByLabelText(/Search/i), {
       target: { value: 'ghost' },
     });
@@ -208,7 +197,7 @@ describe('AdminDeletionRequestsPage', () => {
 
   it('filters by status', async () => {
     renderPage();
-    await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i);
+    await screen.findByText('Nov 29, 2026');
     fireEvent.change(screen.getByLabelText(/Status/i), {
       target: { value: 'scheduled' },
     });
@@ -217,12 +206,8 @@ describe('AdminDeletionRequestsPage', () => {
         '/admin/deletion-requests?status=scheduled'
       )
     );
-    expect(
-      await screen.findByText(/Scheduled · requested Nov 27, 2026/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Pending review · requested Nov 29, 2026/i)
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText('Nov 27, 2026')).toBeInTheDocument();
+    expect(screen.queryByText('Nov 29, 2026')).not.toBeInTheDocument();
   });
 
   it('shows the empty state when there are no requests', async () => {
@@ -235,7 +220,7 @@ describe('AdminDeletionRequestsPage', () => {
 
   it('shows the filtered empty state when no request has that status', async () => {
     renderPage();
-    await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i);
+    await screen.findByText('Nov 29, 2026');
     fireEvent.change(screen.getByLabelText(/Status/i), {
       target: { value: 'completed' },
     });
@@ -246,7 +231,7 @@ describe('AdminDeletionRequestsPage', () => {
 
   it('re-sends the review email only after the confirm step, then shows a notice', async () => {
     renderPage();
-    await screen.findByText(/Pending review · requested Nov 29, 2026 · 0 flags/i);
+    await screen.findByText('Nov 29, 2026');
     fireEvent.click(
       screen.getByRole('button', { name: /Resend review email/i })
     );
@@ -268,7 +253,7 @@ describe('AdminDeletionRequestsPage', () => {
 
   it('cancels a scheduled deletion only after the confirm step, then shows a notice', async () => {
     renderPage();
-    await screen.findByText(/Scheduled · requested Nov 27, 2026 · 0 flags/i);
+    await screen.findByText('Nov 27, 2026');
     fireEvent.click(screen.getByRole('button', { name: /Cancel deletion/i }));
     // The confirm step appears first; nothing is sent yet.
     expect(

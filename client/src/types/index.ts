@@ -23,6 +23,9 @@ export interface User {
   /** True once the admin has dismissed the first-time hint on the
    * deletion-request review page. Absent/false for older sessions. */
   deletionReviewHintDismissed?: boolean;
+  /** Keys of first-time hints dismissed on this account (see
+   * useDismissibleHint). Absent for older sessions. */
+  dismissedHints?: string[];
   createdAt?: string;
   updatedAt?: string;
 }

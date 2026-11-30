@@ -1,8 +1,11 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RecipeFormPage } from '@/pages/RecipeFormPage';
+import { useAuthStore } from '@/stores/authStore';
+import { api } from '@/lib/api';
 
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
@@ -11,6 +14,35 @@ vi.mock('@/lib/api', async () => {
     api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   };
 });
+
+const mockedPost = vi.mocked(api.post);
+const mockedGet = vi.mocked(api.get);
+const mockedPatch = vi.mocked(api.patch);
+
+const SIGNED_IN_USER = {
+  id: 'u1',
+  name: 'Chef Test',
+  email: 'chef@test.com',
+  role: 'user' as const,
+  pantry: [],
+  dietaryPreferences: [],
+  allergies: [],
+};
+
+const verifyResponse = {
+  data: {
+    success: true,
+    is_valid: true,
+    score: 90,
+    verdict: 'verified',
+    summary: 'Looks good.',
+    issues: [],
+    detected_allergens: [],
+    suggestions: [],
+  },
+};
+
+const EXISTING_MOMO = { _id: 'momo1', title: 'Momo', slug: 'momo-xyz' };
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -21,6 +53,16 @@ function renderPage() {
       </MemoryRouter>
     </QueryClientProvider>
   );
+}
+
+/** Fill the required fields and submit, then confirm in the verification modal. */
+async function submitNewRecipe(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText('Title'), 'Momo');
+  await user.type(screen.getByLabelText('Ingredient 1 name'), 'flour');
+  await user.type(screen.getByLabelText('Step 1'), 'Mix and steam');
+  await user.type(screen.getByLabelText('Image URL'), 'https://example.com/momo.jpg');
+  await user.click(screen.getByRole('button', { name: /create recipe/i }));
+  await user.click(await screen.findByRole('button', { name: /confirm & publish/i }));
 }
 
 describe('RecipeFormPage', () => {
@@ -47,5 +89,144 @@ describe('RecipeFormPage', () => {
   it('requires an image URL — recipes without images are not accepted', () => {
     renderPage();
     expect(screen.getByLabelText('Image URL')).toBeRequired();
+  });
+});
+
+describe('RecipeFormPage duplicate handling (signed in)', () => {
+  beforeEach(() => {
+    mockedPost.mockReset();
+    mockedGet.mockReset();
+    mockedPatch.mockReset();
+    useAuthStore.setState({ user: SIGNED_IN_USER });
+    mockedPost.mockImplementation(async (url: string) => {
+      if (url === '/recipes/verify') return verifyResponse;
+      throw new Error(`unexpected POST ${url}`);
+    });
+  });
+
+  afterEach(() => {
+    useAuthStore.setState({ user: null });
+  });
+
+  it('shows the suggestion note with a link when the title already exists', async () => {
+    mockedPost.mockImplementation(async (url: string) => {
+      if (url === '/recipes/verify') return verifyResponse;
+      if (url === '/recipes') {
+        return {
+          data: {
+            success: true,
+            duplicate: true,
+            suggestionId: 'sugg1',
+            existingRecipe: EXISTING_MOMO,
+          },
+        };
+      }
+      throw new Error(`unexpected POST ${url}`);
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await submitNewRecipe(user);
+
+    expect(
+      await screen.findByText(
+        /a recipe with this title already exists — your version was sent to the admin as a suggestion/i
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View Momo' })).toHaveAttribute(
+      'href',
+      '/recipes/momo1'
+    );
+    // Still on the form — no navigation to a new recipe.
+    expect(
+      screen.getByRole('heading', { name: 'New recipe' })
+    ).toBeInTheDocument();
+  });
+
+  it('shows the near-match warning with links after a save with warnings', async () => {
+    mockedPost.mockImplementation(async (url: string) => {
+      if (url === '/recipes/verify') return verifyResponse;
+      if (url === '/recipes') {
+        return {
+          data: {
+            success: true,
+            recipe: { id: 'new1', title: 'Momo Soup' },
+            warnings: [EXISTING_MOMO],
+          },
+        };
+      }
+      throw new Error(`unexpected POST ${url}`);
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await submitNewRecipe(user);
+
+    expect(
+      await screen.findByText(/similar recipes already exist/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Momo' })).toHaveAttribute(
+      'href',
+      '/recipes/momo1'
+    );
+    expect(screen.getByRole('link', { name: 'View your recipe' })).toHaveAttribute(
+      'href',
+      '/recipes/new1'
+    );
+  });
+
+  it('shows the 409 message with a link when an edit collides with another recipe', async () => {
+    const existingRecipe = {
+      id: 'r1',
+      title: 'Thukpa',
+      description: '',
+      cuisine: '',
+      tags: [],
+      difficulty: 'medium',
+      prepTime: 10,
+      cookTime: 20,
+      servings: 2,
+      imageUrl: 'https://example.com/thukpa.jpg',
+      ingredients: [{ name: 'noodles', quantity: 200, unit: 'g' }],
+      instructions: ['Boil'],
+      nutrition: {},
+    };
+    mockedGet.mockResolvedValue({ data: { recipe: existingRecipe } });
+    mockedPatch.mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          message: 'A recipe with this title already exists: Momo.',
+          details: { existingRecipe: EXISTING_MOMO },
+        },
+      },
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter
+          initialEntries={['/recipes/r1/edit']}
+          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        >
+          <Routes>
+            <Route path="/recipes/:id/edit" element={<RecipeFormPage mode="edit" />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const user = userEvent.setup();
+
+    await screen.findByDisplayValue('Thukpa');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await user.click(await screen.findByRole('button', { name: /confirm & publish/i }));
+
+    expect(
+      await screen.findByText('A recipe with this title already exists: Momo.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View Momo' })).toHaveAttribute(
+      'href',
+      '/recipes/momo1'
+    );
+    await waitFor(() => expect(mockedPatch).toHaveBeenCalled());
   });
 });

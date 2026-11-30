@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Alert } from '@/components/ui/Alert';
 import { useRegister } from '@/hooks/useAuth';
 import { extractErrorMessage } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
@@ -197,9 +198,9 @@ export function RegisterPage() {
           </div>
 
           {formError && (
-            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                        <Alert variant="error">
               {formError}
-            </div>
+            </Alert>
           )}
 
           <Button type="submit" loading={register.isPending} className="w-full">

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { SuggestedRecipes } from '@/components/recipes/SuggestedRecipes';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { DismissibleHint } from '@/components/ui/DismissibleHint';
 
 interface InteractiveRecipe {
   id: string;
@@ -79,10 +80,13 @@ export function HomePage() {
           Plan smarter with real kitchen constraints.
         </h1>
         <p className="mt-5 max-w-2xl text-base leading-relaxed text-text-muted md:text-lg">
-          MealMate resolves weekly meal schedules directly against your refrigerator inventory,
-          dietary preferences, and caloric targets. No generic recipe feeds, no artificial
-          ingredient waste.
+          Weekly meals planned against your pantry, diet, and calories.
         </p>
+        <DismissibleHint hintKey="home-hero" className="mt-4 max-w-2xl">
+          MealMate resolves weekly meal schedules directly against your
+          refrigerator inventory, dietary preferences, and caloric targets.
+          No generic recipe feeds, no artificial ingredient waste.
+        </DismissibleHint>
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
           {isAuthed ? (
@@ -148,8 +152,7 @@ export function HomePage() {
             </h2>
           </div>
           <p className="text-xs text-text-muted max-w-sm">
-            Toggle ingredients you currently have on hand. The solver recalculates match
-            ratios and missing grocery items live.
+            Toggle what you have on hand — matches and groceries update live.
           </p>
         </div>
 
@@ -259,11 +262,16 @@ export function HomePage() {
               Multi-Objective Weekly Constraint Solver
             </h3>
             <p className="text-xs leading-relaxed text-text-muted">
-              Rather than scattering random recipes across days, the engine optimizes across
-              shared perishable ingredients. If Monday's dinner requires fresh cilantro and
-              Greek yogurt, Tuesday and Wednesday meals are weighted to consume the remaining
-              portions before expiration.
+              Plans share perishable ingredients across days so nothing goes
+              to waste.
             </p>
+            <DismissibleHint hintKey="home-planner">
+              Rather than scattering random recipes across days, the engine
+              optimizes across shared perishable ingredients. If Monday&apos;s
+              dinner requires fresh cilantro and Greek yogurt, Tuesday and
+              Wednesday meals are weighted to consume the remaining portions
+              before expiration.
+            </DismissibleHint>
             <ul className="text-xs text-text-muted space-y-1.5 pt-2 border-t border-line font-mono">
               <li>- Balances macronutrient quotas across all seven days</li>
               <li>- Minimizes estimated carbon output per serving</li>
@@ -279,10 +287,16 @@ export function HomePage() {
               Normalized Aisle Deduplication
             </h3>
             <p className="text-xs leading-relaxed text-text-muted">
-              Recipe ingredients are converted to standard metric and imperial units, aggregated
-              across meals, and cross-referenced with your live pantry. Ingredients already on your
-              shelf are suppressed, and the remainder is structured into store aisles for efficient shopping.
+              Ingredients are aggregated across meals, minus what&apos;s
+              already in your pantry.
             </p>
+            <DismissibleHint hintKey="home-grocery">
+              Recipe ingredients are converted to standard metric and
+              imperial units, aggregated across meals, and cross-referenced
+              with your live pantry. Ingredients already on your shelf are
+              suppressed, and the remainder is structured into store aisles
+              for efficient shopping.
+            </DismissibleHint>
             <ul className="text-xs text-text-muted space-y-1.5 pt-2 border-t border-line font-mono">
               <li>- Automated unit aggregation (grams, ounces, milliliters)</li>
               <li>- Pantry shelf subtraction prior to checklist generation</li>

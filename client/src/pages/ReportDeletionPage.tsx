@@ -7,6 +7,8 @@ import {
 } from '@/hooks/useAuth';
 import { extractErrorMessage, extractErrorRetryable } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { Alert } from '@/components/ui/Alert';
+import { DismissibleHint } from '@/components/ui/DismissibleHint';
 
 /**
  * Landing page for the report link in the notice email sent to the
@@ -96,30 +98,21 @@ export function ReportDeletionPage() {
         </h1>
 
         {!token ? (
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
+                    <Alert variant="error" className="mt-6">
             This report link is missing its token.
-          </div>
+          </Alert>
         ) : outcome === 'reported' ? (
-          <p
-            role="status"
-            className="mt-6 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
-          >
+                    <Alert variant="success" className="mt-6">
             Thanks — this deletion request has been cancelled and reported.
             {suspended
               ? ` The requester has been flagged ${preview?.flagThreshold ?? 3} times, so their account is now suspended for ${daysText(preview?.suspensionDays ?? 30)}.`
               : ''}
-          </p>
+          </Alert>
         ) : formError ? (
           <>
-            <div
-              role="alert"
-              className="mt-6 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-            >
+                        <Alert variant="error" className="mt-6">
               {formError}
-            </div>
+            </Alert>
             {canRetry && (
               <Link
                 to="/request-deletion"
@@ -155,9 +148,12 @@ export function ReportDeletionPage() {
 
             <p className="mt-6 text-sm text-ink-soft">
               Someone asked to delete this account. If that wasn&apos;t you,
-              report it — reporting cancels the request. Signing in to your
-              account cancels it too.
+              report it.
             </p>
+            <DismissibleHint hintKey="report-deletion-intro" className="mt-3">
+              Reporting cancels the request. Signing in to your account
+              cancels it too.
+            </DismissibleHint>
             <button
               type="button"
               onClick={handleReport}

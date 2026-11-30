@@ -20,10 +20,17 @@ import {
   runLinkCheckHandler,
 } from '../controllers/linkCheckAdminController';
 import {
+  applyRecipeSuggestionHandler,
+  discardRecipeSuggestionHandler,
+  getRecipeSuggestions,
+} from '../controllers/recipeSuggestionAdminController';
+import {
   adminEmailSchema,
   adminRequestIdSchema,
   deletionRequestsQuerySchema,
   deletionSettingsSchema,
+  recipeSuggestionIdParamSchema,
+  recipeSuggestionsQuerySchema,
 } from '../validators/adminSchemas';
 import { protect, requireRole } from '../middleware/authMiddleware';
 import { validate } from '../middleware/validate';
@@ -100,5 +107,30 @@ router.post(
 // not wait for it).
 router.get('/link-check', protect, requireRole('admin'), getLinkCheckReportHandler);
 router.post('/link-check/run', protect, requireRole('admin'), runLinkCheckHandler);
+
+// Recipe suggestions (admin session only). A duplicate submission never
+// becomes a second public recipe — it lands here, and the admin applies
+// its content onto the existing recipe or discards it.
+router.get(
+  '/recipe-suggestions',
+  protect,
+  requireRole('admin'),
+  validate({ query: recipeSuggestionsQuerySchema }),
+  getRecipeSuggestions
+);
+router.post(
+  '/recipe-suggestions/:id/apply',
+  protect,
+  requireRole('admin'),
+  validate({ params: recipeSuggestionIdParamSchema }),
+  applyRecipeSuggestionHandler
+);
+router.post(
+  '/recipe-suggestions/:id/discard',
+  protect,
+  requireRole('admin'),
+  validate({ params: recipeSuggestionIdParamSchema }),
+  discardRecipeSuggestionHandler
+);
 
 export default router;

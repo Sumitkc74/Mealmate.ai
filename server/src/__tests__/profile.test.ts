@@ -85,6 +85,31 @@ describe('PATCH /api/auth/me', () => {
     expect(me.body.user.deletionReviewHintDismissed).toBe(false);
   });
 
+  it('stores dismissed hint keys on the profile', async () => {
+    const token = await registerUser();
+    const res = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ dismissedHints: ['deletion-requests-intro'] });
+    expect(res.status).toBe(200);
+    expect(res.body.user.dismissedHints).toEqual(['deletion-requests-intro']);
+    // GET /me returns them too, so dismissals survive across browsers.
+    const me = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+    expect(me.status).toBe(200);
+    expect(me.body.user.dismissedHints).toEqual(['deletion-requests-intro']);
+  });
+
+  it('returns dismissed hints as an empty list by default', async () => {
+    const token = await registerUser();
+    const me = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+    expect(me.status).toBe(200);
+    expect(me.body.user.dismissedHints).toEqual([]);
+  });
+
   it('requires authentication', async () => {
     const res = await request(app).patch('/api/auth/me').send({ name: 'New name' });
     expect(res.status).toBe(401);

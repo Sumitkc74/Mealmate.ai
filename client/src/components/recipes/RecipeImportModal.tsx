@@ -87,7 +87,12 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
 
     try {
       const res = await bulkCreate.mutateAsync(validRecipes);
-      setSuccessMessage(`Successfully imported ${res.count} recipes to your library!`);
+      setSuccessMessage(
+        `Successfully imported ${res.count} recipes to your library!` +
+          (res.skipped?.length
+            ? ` ${res.skipped.length} skipped — already in the library.`
+            : '')
+      );
       setTimeout(() => {
         onSuccess?.();
         handleReset();
