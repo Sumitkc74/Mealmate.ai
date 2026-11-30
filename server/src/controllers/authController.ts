@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
+import { Types } from 'mongoose';
 import { User } from '../models/User';
 import type { UserDocument } from '../models/User';
 import { MealPlan } from '../models/MealPlan';
@@ -379,6 +380,7 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
           const reportTokenHash = createHash('sha256').update(reportToken).digest('hex');
           const created = await DeletionRequest.create({
             user: user._id,
+            requesterId: req.user ? new Types.ObjectId(req.user.sub) : undefined,
             contactEmail,
             claimedName: name,
             claimedRecipe: recipe || undefined,
@@ -397,6 +399,9 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
             claimedRecipe: recipe || undefined,
             contactEmail,
             deleteRecipes,
+            requesterId: created.requesterId
+              ? String(created.requesterId)
+              : undefined,
           });
           // A failed review send is logged, never an error for the
           // requester: the request is created either way, and an error
@@ -430,6 +435,7 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
         } else {
           await DeletionRequest.create({
             user: user._id,
+            requesterId: req.user ? new Types.ObjectId(req.user.sub) : undefined,
             contactEmail,
             claimedName: name,
             claimedRecipe: recipe || undefined,
@@ -509,12 +515,16 @@ export async function buildDeletionReviewDetails(
     claimedRecipe?: string;
     contactEmail: string;
     deleteRecipes: boolean;
+    requesterId?: string;
   }
 ): Promise<DeletionReviewDetails> {
-  const [recipes, mealPlanCount, groceryListCount] = await Promise.all([
+  const [recipes, mealPlanCount, groceryListCount, requester] = await Promise.all([
     Recipe.find({ createdBy: user._id }).select('title').lean(),
     MealPlan.countDocuments({ user: user._id }),
     GroceryList.countDocuments({ user: user._id }),
+    claimed.requesterId
+      ? User.findById(claimed.requesterId).select('email').lean()
+      : Promise.resolve(null),
   ]);
   return {
     accountEmail: user.email,
@@ -530,6 +540,8 @@ export async function buildDeletionReviewDetails(
     claimedRecipe: claimed.claimedRecipe,
     contactEmail: claimed.contactEmail,
     deleteRecipes: claimed.deleteRecipes,
+    requesterId: claimed.requesterId,
+    requesterEmail: requester?.email,
   };
 }
 
@@ -768,6 +780,7 @@ export const previewDeletionRequest = asyncHandler<unknown, unknown, DeletionTok
       claimedRecipe: request.claimedRecipe,
       contactEmail: request.contactEmail,
       deleteRecipes: request.deleteRecipes,
+      requesterId: request.requesterId ? String(request.requesterId) : undefined,
     });
     const settings = await getDeletionSettings();
     res.json({
@@ -875,6 +888,17 @@ export const flagDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>(
       return;
     }
 
+    // A strike attaches only to a requester who proved they control the
+    // contact email. Flagging an unverified contact would let anyone get
+    // a stranger suspended by naming their address — so the request
+    // cannot be flagged at all until it is verified; the admin's path
+    // for it is Disapprove, which closes it without a strike.
+    if (!request.contactEmailVerified) {
+      throw AppError.badRequest(
+        "This request's contact email hasn't been verified, so it can't be flagged as abuse. Disapprove it instead."
+      );
+    }
+
     request.status = 'flagged';
     request.approveTokenHash = undefined;
     request.approveTokenExpires = undefined;
@@ -932,6 +956,26 @@ export const reportDeletion = asyncHandler<unknown, unknown, DeletionTokenInput>
       return;
     }
 
+    // The victim is protected either way — nothing is deleted — but a
+    // strike attaches only to a verified contact. An unverified contact
+    // may be anyone, so the request is declined, not flagged: no strike,
+    // no suspension check, and the tokens are spent like a decline.
+    if (!request.contactEmailVerified) {
+      request.status = 'rejected';
+      request.approveTokenHash = undefined;
+      request.approveTokenExpires = undefined;
+      request.reportTokenHash = undefined;
+      request.reportTokenExpiresAt = undefined;
+      await request.save();
+      res.json({
+        success: true,
+        message:
+          'Thanks — this deletion request has been cancelled. The contact email was never verified, so the request was declined instead of flagged as abuse.',
+        suspended: false,
+      });
+      return;
+    }
+
     request.status = 'flagged';
     request.approveTokenHash = undefined;
     request.approveTokenExpires = undefined;
@@ -983,6 +1027,7 @@ export const previewReportDeletion = asyncHandler<unknown, unknown, DeletionToke
       claimedRecipe: request.claimedRecipe,
       contactEmail: request.contactEmail,
       deleteRecipes: request.deleteRecipes,
+      requesterId: request.requesterId ? String(request.requesterId) : undefined,
     });
     // Same live policy values as the owner's preview: the report page's
     // suspension outcome states them in the admin's own numbers too.

@@ -27,11 +27,12 @@ export const adminEmailSchema = z.object({
 
 export type AdminEmailInput = z.infer<typeof adminEmailSchema>;
 
-/** The seven deletion-request statuses (see the DeletionRequest model). */
+/** The eight deletion-request statuses (see the DeletionRequest model). */
 export const deletionRequestStatuses = [
   'pending-confirmation',
   'pending-approval',
   'scheduled',
+  'deleting',
   'cancelled',
   'rejected',
   'flagged',

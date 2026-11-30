@@ -52,6 +52,11 @@ export function ApproveDeletionPage() {
   const reviewUrl = `/approve-deletion?token=${token}`;
   const [preview, setPreview] = useState<DeletionRequestPreview | null>(null);
   const [outcome, setOutcome] = useState<'approved' | 'declined' | 'flagged' | null>(null);
+  // The outcome copy comes from the server, not hardcoded here: a flag on
+  // an unverified contact is refused, and a victim report on one is
+  // declined rather than flagged, so the words must match what the server
+  // actually did.
+  const [outcomeMessage, setOutcomeMessage] = useState<string | null>(null);
   const [deleteAt, setDeleteAt] = useState<string | null>(null);
   const [suspended, setSuspended] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -159,6 +164,7 @@ export function ApproveDeletionPage() {
     try {
       const data = await flagDeletion.mutateAsync({ token });
       setSuspended(data.suspended ?? false);
+      setOutcomeMessage(data.message);
       setOutcome('flagged');
     } catch (err) {
       if (handleAuthError(err)) return;
@@ -203,8 +209,8 @@ export function ApproveDeletionPage() {
           </Alert>
         ) : outcome === 'flagged' ? (
                     <Alert variant="success" className="mt-6">
-            Deletion request flagged as abuse. The account will not be
-            deleted.
+            {outcomeMessage ??
+              'Deletion request flagged as abuse. The account will not be deleted.'}
             {suspended
               ? ` The requester has been flagged ${preview?.flagThreshold ?? 3} times, so their account is now suspended for ${daysText(preview?.suspensionDays ?? 30)}.`
               : ''}
@@ -307,6 +313,12 @@ export function ApproveDeletionPage() {
                   <dt>Contact email</dt>
                   <dd className="text-right text-ink">{preview.contactEmail}</dd>
                 </div>
+                {preview.requesterEmail && (
+                  <div className="flex justify-between gap-4">
+                    <dt>Submitted by</dt>
+                    <dd className="text-right text-ink">{preview.requesterEmail}</dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-4">
                   <dt>Contact email verified</dt>
                   <dd className="text-right text-ink">

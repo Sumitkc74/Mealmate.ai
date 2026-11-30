@@ -78,6 +78,7 @@ export const resendDeletionReviewHandler = asyncHandler<
     claimedRecipe: request.claimedRecipe,
     contactEmail: request.contactEmail,
     deleteRecipes: request.deleteRecipes,
+    requesterId: request.requesterId ? String(request.requesterId) : undefined,
   });
   await sendDeletionReviewEmail(
     ownerInbox(),

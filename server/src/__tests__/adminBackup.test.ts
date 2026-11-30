@@ -105,6 +105,7 @@ describe('GET /api/admin/backup', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-disposition']).toMatch(/mealmate-backup-.*\.json/);
     expect(res.body.success).toBe(true);
+    expect(res.body.formatVersion).toBe(1);
     expect(res.body.exportedAt).toBeDefined();
     // The whole database: the original five plus the admin state that
     // used to be missing (settings + unblocks). The link-check report

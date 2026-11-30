@@ -2,7 +2,7 @@ import { User, type UserDocument } from '../models/User';
 import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
-import { DeletionRequest } from '../models/DeletionRequest';
+import { DeletionRequest, type DeletionRequestDocument } from '../models/DeletionRequest';
 import { AbuseUnblock } from '../models/AbuseUnblock';
 import { logger } from '../config/logger';
 import { DAY_MS, getDeletionSettings } from './deletionSettings';
@@ -258,6 +258,10 @@ export async function liftSuspension(user: UserDocument): Promise<void> {
  * cancels everything (true). A new public request must never displace an
  * approved deletion (false): an unverified submission cancelling a
  * scheduled deletion would let anyone undo an approved deletion.
+ *
+ * A `deleting` request is never cancelled here: the sweep has already
+ * claimed it, and the claim is the point of no return — only a
+ * cancellation that succeeded before the claim is honored.
  */
 export async function cancelPendingDeletionsForUser(
   userId: string,
@@ -274,21 +278,85 @@ export async function cancelPendingDeletionsForUser(
 }
 
 /**
+ * The deletion worker can be paused — a backup restore pauses it while
+ * it imports and reconciles, so the sweep cannot delete an account out
+ * from under the restore. The 10-minute interval in server.ts keeps
+ * firing while paused; processPendingDeletions just returns immediately.
+ * Module-level on purpose: the worker is process-wide, not per-request.
+ */
+let deletionWorkerPaused = false;
+
+export function pauseDeletionWorker(): void {
+  deletionWorkerPaused = true;
+}
+
+export function resumeDeletionWorker(): void {
+  deletionWorkerPaused = false;
+}
+
+export function isDeletionWorkerPaused(): boolean {
+  return deletionWorkerPaused;
+}
+
+/** A claim older than this is stale — its run crashed mid-delete. */
+const STALE_CLAIM_MS = 10 * 60 * 1000;
+
+/**
  * Delete every account whose scheduled deletion date has passed. Called by
  * the server's 10-minute interval (see server.ts). A request whose user is
  * already gone (e.g. deleted via the Privacy page) is just marked
  * completed. One bad request never blocks the rest.
+ *
+ * Each due request is claimed atomically first (status `scheduled` ->
+ * `deleting`, with `claimedAt`): the claim is the point of no return, so
+ * a sign-in cancellation that lands after the claim is ignored — only a
+ * cancellation that succeeded before the claim is honored. A claim whose
+ * run crashed is reclaimed here when it goes stale (claimedAt older than
+ * 10 minutes), so a crashed run cannot strand a request.
  */
 export async function processPendingDeletions(): Promise<{
   checked: number;
   deleted: number;
 }> {
+  if (deletionWorkerPaused) return { checked: 0, deleted: 0 };
+  const now = new Date();
+  const claimed: DeletionRequestDocument[] = [];
+  // Claim due scheduled requests, one atomic update each: a concurrent
+  // cancellation (sign-in) flips the status first, so the claim returns
+  // null and the request is skipped.
   const due = await DeletionRequest.find({
     status: 'scheduled',
-    deleteAt: { $lte: new Date() },
-  });
+    deleteAt: { $lte: now },
+  }).select('_id');
+  for (const { _id } of due) {
+    const doc = await DeletionRequest.findOneAndUpdate(
+      { _id, status: 'scheduled', deleteAt: { $lte: now } },
+      { $set: { status: 'deleting', claimedAt: now } },
+      { new: true }
+    );
+    if (doc) claimed.push(doc);
+  }
+  // Re-claim stale claims: a run that crashed after claiming left the
+  // request in `deleting` with an old claimedAt. Refreshing claimedAt
+  // re-runs the claim update, so two sweeps cannot process it twice.
+  const stale = await DeletionRequest.find({
+    status: 'deleting',
+    claimedAt: { $lt: new Date(now.getTime() - STALE_CLAIM_MS) },
+  }).select('_id');
+  for (const { _id } of stale) {
+    const doc = await DeletionRequest.findOneAndUpdate(
+      {
+        _id,
+        status: 'deleting',
+        claimedAt: { $lt: new Date(now.getTime() - STALE_CLAIM_MS) },
+      },
+      { $set: { claimedAt: now } },
+      { new: true }
+    );
+    if (doc) claimed.push(doc);
+  }
   let deleted = 0;
-  for (const request of due) {
+  for (const request of claimed) {
     try {
       const user = await User.findById(request.user);
       if (user) {
@@ -304,5 +372,5 @@ export async function processPendingDeletions(): Promise<{
       );
     }
   }
-  return { checked: due.length, deleted };
+  return { checked: claimed.length, deleted };
 }

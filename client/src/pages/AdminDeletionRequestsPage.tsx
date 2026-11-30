@@ -30,6 +30,7 @@ const STATUS_LABELS: Record<string, string> = {
   'pending-confirmation': 'Pending confirmation',
   'pending-approval': 'Pending review',
   scheduled: 'Scheduled',
+  deleting: 'Deleting',
   cancelled: 'Cancelled',
   rejected: 'Disapproved',
   flagged: 'Flagged',
@@ -45,6 +46,7 @@ const STATUS_PILL: Record<string, string> = {
   'pending-confirmation': 'border-amber-200 bg-amber-50 text-amber-800',
   'pending-approval': 'border-blue-200 bg-blue-50 text-blue-800',
   scheduled: 'border-rose-200 bg-rose-50 text-rose-800',
+  deleting: 'border-purple-200 bg-purple-50 text-purple-800',
   flagged: 'border-red-200 bg-red-50 text-red-800',
   completed: 'border-green-200 bg-green-50 text-green-800',
   cancelled: 'border-line bg-canvas text-ink-soft',
@@ -52,7 +54,12 @@ const STATUS_PILL: Record<string, string> = {
 };
 
 /** Requests that still need someone's attention. */
-const ACTIVE_STATUSES = ['pending-confirmation', 'pending-approval', 'scheduled'];
+const ACTIVE_STATUSES = [
+  'pending-confirmation',
+  'pending-approval',
+  'scheduled',
+  'deleting',
+];
 /** Requests whose story is over — kept out of the way until asked for. */
 const COMPLETED_STATUSES = ['completed', 'cancelled', 'rejected', 'flagged'];
 
@@ -416,6 +423,12 @@ function RequestGroup({
                   <dt className="w-24 shrink-0 text-ink-soft">Contact</dt>
                   <dd className="break-all text-ink">{item.contactEmail}</dd>
                 </div>
+                {item.requesterEmail && (
+                  <div className="flex gap-3">
+                    <dt className="w-24 shrink-0 text-ink-soft">Submitted by</dt>
+                    <dd className="break-all text-ink">{item.requesterEmail}</dd>
+                  </div>
+                )}
                 <div className="flex gap-3">
                   <dt className="w-24 shrink-0 text-ink-soft">Flags</dt>
                   <dd className="text-ink">{flagLabel(item.flagCount)}</dd>

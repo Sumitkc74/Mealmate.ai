@@ -161,6 +161,13 @@ export interface DeletionRequestPreview {
   /** Whether the requester proved they control the contact email. */
   contactEmailVerified?: boolean;
   deleteRecipes: boolean;
+  /**
+   * The signed-in account that submitted the request, when the form was
+   * submitted with a session — and its email. Both absent for signed-out
+   * submissions.
+   */
+  requesterId?: string;
+  requesterEmail?: string;
   /** Abuse flags this requester earned before this request. */
   priorFlags?: number;
   /** Deletion requests this contact email submitted before this one. */

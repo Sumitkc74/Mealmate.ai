@@ -21,7 +21,7 @@ import {
   deleteAccount,
 } from '../controllers/authController';
 import { validate } from '../middleware/validate';
-import { protect, requireRole } from '../middleware/authMiddleware';
+import { protect, optionalProtect, requireRole } from '../middleware/authMiddleware';
 import { getDeletionPolicy } from '../controllers/deletionSettingsController';
 import { env } from '../config/env';
 import {
@@ -65,9 +65,13 @@ router.post(
 // Locked-out deletion requests are public and unauthenticated, so they use
 // the same tight auth limiter as the other auth endpoints (and the same
 // generic, non-enumerating responses) to deter inbox spam and probing.
+// optionalProtect only: a signed-in requester is recorded on the request
+// (requesterId), but a missing or invalid token must never reject the
+// form — the requester may have lost access to everything.
 router.post(
   '/request-deletion',
   authLimiter,
+  optionalProtect,
   validate({ body: requestDeletionSchema }),
   requestDeletion
 );

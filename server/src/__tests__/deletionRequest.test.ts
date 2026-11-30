@@ -261,6 +261,43 @@ describe('POST /api/auth/request-deletion', () => {
     expect(stored!.contactVerifyTokenExpires?.getTime()).toBeGreaterThan(Date.now());
   });
 
+  it('records the signed-in requester on the request', async () => {
+    const requester = await User.create({
+      name: 'Requester',
+      email: 'requester@example.com',
+      password: 'longpass123',
+    });
+    const cookie = await loginCookie(requester.email, 'longpass123');
+    const res = await request(app)
+      .post('/api/auth/request-deletion')
+      .set('Cookie', cookie)
+      .send({
+        email: user.email,
+        contactEmail: 'reachme@example.com',
+        name: user.name,
+        cannotAccessEmail: true,
+      });
+    expect(res.status).toBe(200);
+    const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
+    expect(stored).not.toBeNull();
+    expect(String(stored!.requesterId)).toBe(String(requester._id));
+  });
+
+  it('records no requester for a signed-out submission', async () => {
+    const res = await request(app)
+      .post('/api/auth/request-deletion')
+      .send({
+        email: user.email,
+        contactEmail: 'reachme@example.com',
+        name: user.name,
+        cannotAccessEmail: true,
+      });
+    expect(res.status).toBe(200);
+    const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
+    expect(stored).not.toBeNull();
+    expect(stored!.requesterId).toBeUndefined();
+  });
+
   it('answers the same for an unknown email and sends nothing', async () => {
     const res = await request(app)
       .post('/api/auth/request-deletion')
@@ -1005,7 +1042,7 @@ describe('POST /api/auth/flag-deletion', () => {
 
   it('flags with a valid token: request closed, account untouched, no email', async () => {
     await User.create(abuser);
-    const token = await createPendingApproval(abuser.email);
+    const token = await createPendingApproval(abuser.email, true);
     const res = await flag(token);
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/flagged as abuse/i);
@@ -1020,8 +1057,29 @@ describe('POST /api/auth/flag-deletion', () => {
     expect(mockedDeclinedMail).not.toHaveBeenCalled();
   });
 
+  it('refuses to flag an unverified contact: request stays live', async () => {
+    await User.create(abuser);
+    const token = await createPendingApproval(abuser.email);
+    const res = await flag(token);
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/hasn't been verified/i);
+    expect(res.body.message).toMatch(/Disapprove/i);
+    // The request is untouched — still awaiting review, tokens intact —
+    // so the admin can Disapprove it instead.
+    const stored = await DeletionRequest.findOne({ contactEmail: abuser.email }).select(
+      '+approveTokenHash +approveTokenExpires'
+    );
+    expect(stored!.status).toBe('pending-approval');
+    expect(stored!.approveTokenHash).toBeDefined();
+    expect(await countAbuseFlags(abuser.email)).toBe(0);
+    // No suspension, sign-in works.
+    const after = await User.findOne({ email: abuser.email }).select('+suspendedUntil');
+    expect(after!.suspendedUntil).toBeUndefined();
+    expect(after!.tokenVersion).toBe(0);
+  });
+
   it('does not count a flag when the contact email is the victim’s own', async () => {
-    const token = await createPendingApproval(user.email);
+    const token = await createPendingApproval(user.email, true);
     const res = await flag(token);
     expect(res.status).toBe(200);
     // The request is still killed, but it earns no strike — otherwise an
@@ -1030,24 +1088,6 @@ describe('POST /api/auth/flag-deletion', () => {
     const stored = await DeletionRequest.findOne({ contactEmail: user.email });
     expect(stored!.status).toBe('flagged');
     expect(await countAbuseFlags(user.email)).toBe(0);
-  });
-
-  it('does not suspend at 3 flags when the contact email is unverified', async () => {
-    await User.create(abuser);
-    for (let i = 0; i < 3; i += 1) {
-      const res = await flag(await createPendingApproval(abuser.email));
-      expect(res.status).toBe(200);
-      expect(res.body.suspended).toBe(false);
-    }
-    // Three flags, none verified: no strike, no suspension, sign-in works.
-    expect(await countAbuseFlags(abuser.email)).toBe(0);
-    const after = await User.findOne({ email: abuser.email }).select('+suspendedUntil');
-    expect(after!.suspendedUntil).toBeUndefined();
-    expect(after!.tokenVersion).toBe(0);
-    const login = await request(app)
-      .post('/api/auth/login')
-      .send({ email: abuser.email, password: abuser.password });
-    expect(login.status).toBe(200);
   });
 
   it('suspends the requester at 3 flags and blocks their sign-in', async () => {
@@ -1151,7 +1191,7 @@ describe('POST /api/auth/flag-deletion', () => {
     const bogus = await flag('deadbeef');
     expect(bogus.status).toBe(400);
     await User.create(abuser);
-    const token = await createPendingApproval(abuser.email);
+    const token = await createPendingApproval(abuser.email, true);
     expect((await flag(token)).status).toBe(200);
     const reuse = await flag(token);
     expect(reuse.status).toBe(400);
@@ -1274,7 +1314,7 @@ describe('POST /api/auth/report-deletion', () => {
   it('reports with a valid token: request flagged, both tokens spent, no email', async () => {
     await User.create(abuser);
     const { approveToken, reportToken } =
-      await createPendingApprovalWithReport(abuser.email);
+      await createPendingApprovalWithReport(abuser.email, true);
     const res = await report(reportToken);
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/cancelled and reported/i);
@@ -1329,12 +1369,36 @@ describe('POST /api/auth/report-deletion', () => {
     expect(login.body.message).toMatch(/suspended until/i);
   });
 
+  it('declines instead of flagging when the contact is unverified — no strike even at 3 reports', async () => {
+    await User.create(abuser);
+    for (let i = 0; i < 3; i += 1) {
+      const { reportToken } = await createPendingApprovalWithReport(abuser.email);
+      const res = await report(reportToken);
+      expect(res.status).toBe(200);
+      expect(res.body.message).toMatch(/declined instead of flagged as abuse/i);
+      expect(res.body.suspended).toBe(false);
+      const stored = await DeletionRequest.findOne({ contactEmail: abuser.email });
+      expect(stored!.status).toBe('rejected');
+    }
+    // Three reports, none verified: no strike, no suspension, sign-in works.
+    expect(await countAbuseFlags(abuser.email)).toBe(0);
+    const after = await User.findOne({ email: abuser.email }).select('+suspendedUntil');
+    expect(after!.suspendedUntil).toBeUndefined();
+    expect(after!.tokenVersion).toBe(0);
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: abuser.email, password: abuser.password });
+    expect(login.status).toBe(200);
+    // The account itself is untouched.
+    expect(await User.findOne({ email: user.email })).not.toBeNull();
+  });
+
   it('rejects a bogus token and a reused token', async () => {
     const bogus = await report('deadbeef');
     expect(bogus.status).toBe(400);
     expect(bogus.body.message).toMatch(/Invalid or expired report link/i);
     await User.create(abuser);
-    const { reportToken } = await createPendingApprovalWithReport(abuser.email);
+    const { reportToken } = await createPendingApprovalWithReport(abuser.email, true);
     expect((await report(reportToken)).status).toBe(200);
     const reuse = await report(reportToken);
     expect(reuse.status).toBe(400);
@@ -1547,5 +1611,73 @@ describe('processPendingDeletions sweep', () => {
 
   it('is a no-op when nothing is due', async () => {
     expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0 });
+  });
+
+  it('does not delete a scheduled request cancelled by sign-in before the sweep', async () => {
+    const past = new Date(Date.now() - 1000);
+    const { userId } = await seedUser('cancelme@example.com', false, past);
+    // The owner signs in before the sweep runs: the scheduled deletion
+    // is cancelled, so the sweep must leave the account alone.
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'cancelme@example.com', password: 'longpass123' });
+    expect(login.status).toBe(200);
+    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0 });
+    expect(await User.findById(userId)).not.toBeNull();
+    expect((await DeletionRequest.findOne({ user: userId }))!.status).toBe(
+      'cancelled'
+    );
+  });
+
+  it('does not cancel an already-claimed request, and the sweep still deletes it', async () => {
+    const past = new Date(Date.now() - 1000);
+    const { userId } = await seedUser('claimed@example.com', true, past);
+    // Simulate a sweep that already claimed this request: status
+    // 'deleting' with a fresh claimedAt.
+    await DeletionRequest.updateOne(
+      { user: userId },
+      { $set: { status: 'deleting', claimedAt: new Date() } }
+    );
+    // The owner signs in after the claim: too late — the claim is the
+    // point of no return, so the request is NOT cancelled.
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'claimed@example.com', password: 'longpass123' });
+    expect(login.status).toBe(200);
+    expect((await DeletionRequest.findOne({ user: userId }))!.status).toBe(
+      'deleting'
+    );
+    // A fresh claim is still being worked on, so this sweep leaves it.
+    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0 });
+    expect(await User.findById(userId)).not.toBeNull();
+    // Once the claim goes stale, the next sweep reclaims and finishes it.
+    await DeletionRequest.updateOne(
+      { user: userId },
+      { $set: { claimedAt: new Date(Date.now() - 11 * 60 * 1000) } }
+    );
+    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1 });
+    expect(await User.findById(userId)).toBeNull();
+    expect((await DeletionRequest.findOne({ user: userId }))!.status).toBe(
+      'completed'
+    );
+  });
+
+  it('reclaims a stale deleting claim and processes it', async () => {
+    const past = new Date(Date.now() - 1000);
+    const { userId } = await seedUser('stale@example.com', true, past);
+    // A run that crashed after claiming: 'deleting' with an 11-minute-old
+    // claimedAt.
+    const staleAt = new Date(Date.now() - 11 * 60 * 1000);
+    await DeletionRequest.updateOne(
+      { user: userId },
+      { $set: { status: 'deleting', claimedAt: staleAt } }
+    );
+    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1 });
+    expect(await User.findById(userId)).toBeNull();
+    const done = await DeletionRequest.findOne({ user: userId });
+    expect(done!.status).toBe('completed');
+    // The reclaim refreshed claimedAt — the sweep did not just process
+    // the old claim as-is.
+    expect(done!.claimedAt!.getTime()).toBeGreaterThan(Date.now() - 60 * 1000);
   });
 });

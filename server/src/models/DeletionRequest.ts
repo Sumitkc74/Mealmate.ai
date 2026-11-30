@@ -24,14 +24,23 @@ import mongoose, { Schema, Model, HydratedDocument, Types } from 'mongoose';
  * as the contact on abusive requests.
  *
  * Once `scheduled`, `deleteAt` is set (approval/confirmation + 30 days) and
- * a server sweep deletes the account. Signing in at any point while a
- * request is live cancels it — the in-app Privacy page is the way to
- * delete instead.
+ * a server sweep deletes the account. The sweep first claims a due request
+ * atomically (`deleting` + `claimedAt`) so a sign-in cancellation that lands
+ * after the claim does not undo a deletion already in flight — only a
+ * cancellation that succeeded before the claim is honored. Signing in at
+ * any point while a request is live cancels it — the in-app Privacy page
+ * is the way to delete instead.
+ *
+ * `requesterId` records the signed-in account that submitted the request,
+ * when the form was submitted with a session (the form itself stays
+ * public). A signed-out submission records none — the contact email is
+ * the only attribution then, and only once it is verified.
  */
 export type DeletionRequestStatus =
   | 'pending-confirmation'
   | 'pending-approval'
   | 'scheduled'
+  | 'deleting'
   | 'cancelled'
   | 'rejected'
   | 'flagged'
@@ -40,6 +49,11 @@ export type DeletionRequestStatus =
 export interface IDeletionRequest {
   /** The account to delete. */
   user: Types.ObjectId;
+  /**
+   * The signed-in account that submitted the request, when the form was
+   * submitted with a session. Absent for signed-out submissions.
+   */
+  requesterId?: Types.ObjectId;
   /** Where to reach the requester (may differ from the registered email). */
   contactEmail: string;
   /**
@@ -78,6 +92,12 @@ export interface IDeletionRequest {
   reportTokenExpiresAt?: Date;
   /** When the account is deleted (set when the request is scheduled). */
   deleteAt?: Date;
+  /**
+   * When the sweep claimed the request for deletion (status `deleting`).
+   * A claim older than 10 minutes is stale — a crashed run's claim — and
+   * the next sweep re-claims it instead of stranding the request.
+   */
+  claimedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -88,6 +108,7 @@ export type DeletionRequestModel = Model<IDeletionRequest>;
 const DeletionRequestSchema = new Schema<IDeletionRequest, DeletionRequestModel>(
   {
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    requesterId: { type: Schema.Types.ObjectId, ref: 'User' },
     contactEmail: {
       type: String,
       required: true,
@@ -106,6 +127,7 @@ const DeletionRequestSchema = new Schema<IDeletionRequest, DeletionRequestModel>
         'pending-confirmation',
         'pending-approval',
         'scheduled',
+        'deleting',
         'cancelled',
         'rejected',
         'flagged',
@@ -122,6 +144,7 @@ const DeletionRequestSchema = new Schema<IDeletionRequest, DeletionRequestModel>
     reportTokenHash: { type: String, select: false },
     reportTokenExpiresAt: { type: Date, select: false },
     deleteAt: { type: Date },
+    claimedAt: { type: Date },
   },
   { timestamps: true }
 );

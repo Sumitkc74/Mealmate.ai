@@ -57,6 +57,9 @@ export const downloadBackup = asyncHandler(async (_req: Request, res: Response) 
   res.setHeader('Content-Disposition', `attachment; filename="mealmate-backup-${date}.json"`);
   res.json({
     success: true,
+    // Export format version: a restore must refuse a file whose shape it
+    // does not understand, instead of importing it blindly.
+    formatVersion: 1,
     exportedAt: new Date().toISOString(),
     counts,
     collections,

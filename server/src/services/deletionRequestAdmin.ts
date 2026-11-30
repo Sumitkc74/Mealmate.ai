@@ -17,6 +17,13 @@ export interface DeletionRequestSummary {
   deleteAt: string | null;
   /** Live abuse-flag count for the contact (post-unblock — see countAbuseFlags). */
   flagCount: number;
+  /**
+   * The signed-in account that submitted the request, when the form was
+   * submitted with a session — and its email. Both null for signed-out
+   * submissions.
+   */
+  requesterId: string | null;
+  requesterEmail: string | null;
 }
 
 /**
@@ -36,6 +43,15 @@ export async function listDeletionRequests(
     .select('email')
     .lean();
   const emailById = new Map(users.map((u) => [String(u._id), u.email]));
+  const requesterIds = [
+    ...new Set(requests.map((r) => (r.requesterId ? String(r.requesterId) : ''))),
+  ].filter(Boolean);
+  const requesters = await User.find({ _id: { $in: requesterIds } })
+    .select('email')
+    .lean();
+  const requesterEmailById = new Map(
+    requesters.map((u) => [String(u._id), u.email])
+  );
   const flagCounts = new Map<string, number>();
   for (const contact of new Set(requests.map((r) => r.contactEmail))) {
     flagCounts.set(contact, await countAbuseFlags(contact));
@@ -51,5 +67,9 @@ export async function listDeletionRequests(
     updatedAt: r.updatedAt.toISOString(),
     deleteAt: r.deleteAt ? r.deleteAt.toISOString() : null,
     flagCount: flagCounts.get(r.contactEmail) ?? 0,
+    requesterId: r.requesterId ? String(r.requesterId) : null,
+    requesterEmail: r.requesterId
+      ? (requesterEmailById.get(String(r.requesterId)) ?? null)
+      : null,
   }));
 }

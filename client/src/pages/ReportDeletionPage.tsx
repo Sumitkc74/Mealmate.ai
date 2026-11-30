@@ -39,6 +39,10 @@ export function ReportDeletionPage() {
   const token = searchParams.get('token') ?? '';
   const [preview, setPreview] = useState<ReportDeletionPreview | null>(null);
   const [outcome, setOutcome] = useState<'reported' | null>(null);
+  // The outcome copy comes from the server, not hardcoded here: a report
+  // on an unverified contact is declined rather than flagged, so the
+  // words must match what the server actually did.
+  const [outcomeMessage, setOutcomeMessage] = useState<string | null>(null);
   const [suspended, setSuspended] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
@@ -72,6 +76,7 @@ export function ReportDeletionPage() {
     try {
       const data = await reportDeletion.mutateAsync({ token });
       setSuspended(data.suspended ?? false);
+      setOutcomeMessage(data.message);
       setOutcome('reported');
     } catch (err) {
       setFormError(
@@ -103,7 +108,8 @@ export function ReportDeletionPage() {
           </Alert>
         ) : outcome === 'reported' ? (
                     <Alert variant="success" className="mt-6">
-            Thanks — this deletion request has been cancelled and reported.
+            {outcomeMessage ??
+              'Thanks — this deletion request has been cancelled and reported.'}
             {suspended
               ? ` The requester has been flagged ${preview?.flagThreshold ?? 3} times, so their account is now suspended for ${daysText(preview?.suspensionDays ?? 30)}.`
               : ''}

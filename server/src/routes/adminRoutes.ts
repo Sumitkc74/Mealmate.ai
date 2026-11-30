@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { downloadBackup } from '../controllers/adminController';
+import { restoreBackupHandler } from '../controllers/restoreAdminController';
 import {
   getDeletionSettingsHandler,
   updateDeletionSettings,
@@ -41,6 +42,11 @@ const router = Router();
 // Full-database backup download. Owner-only: admin session or the
 // X-Backup-Token shared secret (see backupAuth).
 router.get('/backup', backupAuth, downloadBackup);
+
+// Restore a backup file (admin session only — no token fallback: the
+// backup token is for the unattended script, not for importing data).
+// The body is the backup JSON; the service validates it first.
+router.post('/restore', protect, requireRole('admin'), restoreBackupHandler);
 
 // Deletion-flow policy values (admin session only — no token fallback:
 // the backup token is for the unattended script, not for policy changes).

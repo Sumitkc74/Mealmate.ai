@@ -17,13 +17,21 @@ export interface DeletionRequestItem {
   deleteAt: string | null;
   /** Live abuse-flag count for the contact (see the server). */
   flagCount: number;
+  /**
+   * The signed-in account that submitted the request, when the form was
+   * submitted with a session — and its email. Both null for signed-out
+   * submissions.
+   */
+  requesterId: string | null;
+  requesterEmail: string | null;
 }
 
-/** The seven request statuses, plus "all" for the unfiltered list. */
+/** The eight request statuses, plus "all" for the unfiltered list. */
 export const DELETION_REQUEST_STATUSES = [
   'pending-confirmation',
   'pending-approval',
   'scheduled',
+  'deleting',
   'cancelled',
   'rejected',
   'flagged',
