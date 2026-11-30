@@ -498,35 +498,45 @@ describe('POST /api/auth/verify-contact-email', () => {
     return rawToken;
   }
 
-  async function verify(token: string) {
-    return request(app).post('/api/auth/verify-contact-email').send({ token });
+  async function verify(token: string, cookie?: string) {
+    const req = request(app).post('/api/auth/verify-contact-email');
+    if (cookie) req.set('Cookie', cookie);
+    return req.send({ token });
   }
 
-  it('marks a valid contact email verified and spends the token', async () => {
+  it('marks a valid contact email verified and keeps the token hash', async () => {
     const token = await makeVerifiableRequest();
     const res = await verify(token);
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/verified/i);
+    expect(res.body.details).toEqual({
+      accountEmail: user.email,
+      contactEmail: 'reachme@example.com',
+      status: 'pending-confirmation',
+      nextStep: 'The account owner still needs to confirm the request from their email.',
+    });
     const stored = await DeletionRequest.findOne({
       contactEmail: 'reachme@example.com',
     }).select('+contactVerifyTokenHash +contactVerifyTokenExpires');
     expect(stored!.contactEmailVerified).toBe(true);
-    expect(stored!.contactVerifyTokenHash).toBeUndefined();
+    // The hash is kept so a repeat click can answer "already used";
+    // only the expiry is cleared, and the verified flag blocks reuse.
+    expect(stored!.contactVerifyTokenHash).toMatch(/^[0-9a-f]{64}$/);
     expect(stored!.contactVerifyTokenExpires).toBeUndefined();
   });
 
-  it('rejects reusing a token', async () => {
+  it('rejects reusing a token as already used', async () => {
     const token = await makeVerifiableRequest();
     expect((await verify(token)).status).toBe(200);
     const reuse = await verify(token);
     expect(reuse.status).toBe(400);
-    expect(reuse.body.message).toMatch(/invalid or expired/i);
+    expect(reuse.body.message).toMatch(/already been used/i);
   });
 
   it('rejects a bogus token', async () => {
     const res = await verify('deadbeef');
     expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/invalid or expired/i);
+    expect(res.body.message).toMatch(/invalid verification link/i);
   });
 
   it('rejects an expired token', async () => {
@@ -542,7 +552,37 @@ describe('POST /api/auth/verify-contact-email', () => {
     });
     const res = await verify(RAW_TOKEN);
     expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/invalid or expired/i);
+    expect(res.body.message).toMatch(/expired/i);
+  });
+
+  it('refuses a signed-in non-admin without consuming the token', async () => {
+    const token = await makeVerifiableRequest();
+    const cookie = await loginCookie(user.email, user.password);
+    const refused = await verify(token, cookie);
+    expect(refused.status).toBe(409);
+    expect(refused.body.message).toMatch(/sign out/i);
+    // The 409 happened before any token lookup, so the same token
+    // still verifies fine once the caller is a guest.
+    const res = await verify(token);
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/verified/i);
+  });
+
+  it('lets a signed-in admin verify', async () => {
+    const token = await makeVerifiableRequest();
+    const cookie = await adminCookie();
+    const res = await verify(token, cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/verified/i);
+  });
+
+  it('returns a null account email when the account is gone', async () => {
+    const token = await makeVerifiableRequest();
+    await User.deleteOne({ email: user.email });
+    const res = await verify(token);
+    expect(res.status).toBe(200);
+    expect(res.body.details.accountEmail).toBeNull();
+    expect(res.body.details.contactEmail).toBe('reachme@example.com');
   });
 });
 

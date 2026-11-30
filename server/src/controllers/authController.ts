@@ -478,28 +478,74 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
 );
 
 /**
+ * What the requester sees next after their contact email is verified.
+ * The request itself is unchanged by verifying — this is only the
+ * explanation shown on the verification page.
+ */
+function verifyNextStep(status: string): string {
+  if (status === 'pending-approval') {
+    return 'This request is waiting for an admin to review it.';
+  }
+  if (status === 'pending-confirmation') {
+    return 'The account owner still needs to confirm the request from their email.';
+  }
+  return 'This request is no longer active.';
+}
+
+/**
  * Verify the contact email on a deletion request. The requester proves
  * they control the address by clicking the link sent to it — only then
  * can a flag on the request count as a strike toward suspension (see
- * accountDeletion.ts). The token is single-use: verifying clears it.
+ * accountDeletion.ts).
+ *
+ * The link is usable signed out or as the admin. A signed-in non-admin
+ * is refused (409) before any token lookup, so the refusal can never
+ * consume the token — the same token still verifies afterwards. The
+ * token hash is kept after verifying (only the expiry is cleared): a
+ * repeat click then answers "already used" instead of "invalid", and
+ * reuse is still impossible because the verified flag blocks it.
  * No resend in this round; the requester submits a new request instead.
  */
 export const verifyContactEmail = asyncHandler<unknown, unknown, DeletionTokenInput>(
   async (req, res) => {
+    if (req.user && req.user.role !== 'admin') {
+      throw AppError.conflict(
+        'You are signed in. Sign out and open this link again to verify the contact email.'
+      );
+    }
     const { token } = req.body;
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const request = await DeletionRequest.findOne({
       contactVerifyTokenHash: tokenHash,
-      contactVerifyTokenExpires: { $gt: new Date() },
     }).select('+contactVerifyTokenHash +contactVerifyTokenExpires');
     if (!request) {
-      throw AppError.badRequest('Invalid or expired verification link.');
+      throw AppError.badRequest('Invalid verification link.');
+    }
+    if (request.contactEmailVerified) {
+      throw AppError.badRequest('This verification link has already been used.');
+    }
+    if (
+      !request.contactVerifyTokenExpires ||
+      request.contactVerifyTokenExpires.getTime() <= Date.now()
+    ) {
+      throw AppError.badRequest('This verification link has expired.');
     }
     request.contactEmailVerified = true;
-    request.contactVerifyTokenHash = undefined;
     request.contactVerifyTokenExpires = undefined;
     await request.save();
-    res.json({ success: true, message: 'Contact email verified.' });
+    const account = request.user
+      ? await User.findById(request.user).select('email').lean()
+      : null;
+    res.json({
+      success: true,
+      message: 'Contact email verified.',
+      details: {
+        accountEmail: account ? account.email : null,
+        contactEmail: request.contactEmail,
+        status: request.status,
+        nextStep: verifyNextStep(request.status),
+      },
+    });
   }
 );
 

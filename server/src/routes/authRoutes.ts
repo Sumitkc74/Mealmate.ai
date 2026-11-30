@@ -83,11 +83,14 @@ router.post(
 );
 // The contact-email verification link sent with every deletion request:
 // the requester proves they control the contact address, so a flag on
-// the request can count as a strike. Public, same limiter and token
-// shape as the other deletion links.
+// the request can count as a strike. Public link, same limiter and token
+// shape as the other deletion links — but a signed-in non-admin session
+// is refused (409, see verifyContactEmail), so the link is only usable
+// signed out or as the admin.
 router.post(
   '/verify-contact-email',
   authLimiter,
+  optionalProtect,
   validate({ body: deletionTokenSchema }),
   verifyContactEmail
 );

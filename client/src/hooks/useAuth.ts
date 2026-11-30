@@ -105,14 +105,25 @@ export function useRequestDeletion() {
   });
 }
 
+/** What the server returns about the request whose contact was verified. */
+export interface ContactVerifyDetails {
+  /** Null when the account is already gone. */
+  accountEmail: string | null;
+  contactEmail: string;
+  status: string;
+  nextStep: string;
+}
+
 /** Verify the contact email on a deletion request. */
 export function useVerifyContactEmail() {
   return useMutation({
-    mutationFn: async (input: { token: string }): Promise<{ success: boolean }> => {
-      const { data } = await api.post<{ success: boolean }>(
-        '/auth/verify-contact-email',
-        input
-      );
+    mutationFn: async (input: {
+      token: string;
+    }): Promise<{ success: boolean; details?: ContactVerifyDetails }> => {
+      const { data } = await api.post<{
+        success: boolean;
+        details?: ContactVerifyDetails;
+      }>('/auth/verify-contact-email', input);
       return data;
     },
   });
