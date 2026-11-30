@@ -105,6 +105,19 @@ export function useRequestDeletion() {
   });
 }
 
+/** Verify the contact email on a deletion request. */
+export function useVerifyContactEmail() {
+  return useMutation({
+    mutationFn: async (input: { token: string }): Promise<{ success: boolean }> => {
+      const { data } = await api.post<{ success: boolean }>(
+        '/auth/verify-contact-email',
+        input
+      );
+      return data;
+    },
+  });
+}
+
 /** Confirm a deletion request from the email-access link. */
 export function useConfirmDeletion() {
   return useMutation({
@@ -145,6 +158,8 @@ export interface DeletionRequestPreview {
   claimedName: string;
   claimedRecipe?: string;
   contactEmail: string;
+  /** Whether the requester proved they control the contact email. */
+  contactEmailVerified?: boolean;
   deleteRecipes: boolean;
   /** Abuse flags this requester earned before this request. */
   priorFlags?: number;

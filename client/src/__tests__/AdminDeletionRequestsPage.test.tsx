@@ -105,6 +105,11 @@ describe('AdminDeletionRequestsPage', () => {
           data: { request: { id: 'req1', status: 'pending-approval' } },
         });
       }
+      if (url === '/admin/cancel-deletion') {
+        return Promise.resolve({
+          data: { request: { id: 'req3', status: 'cancelled' } },
+        });
+      }
       return Promise.reject(new Error(`unexpected POST ${url}`));
     });
     useAuthStore.setState({ user: { ...ADMIN_USER } });
@@ -258,6 +263,26 @@ describe('AdminDeletionRequestsPage', () => {
     );
     expect(
       await screen.findByText(/Review email re-sent for victim@example.com/i)
+    ).toBeInTheDocument();
+  });
+
+  it('cancels a scheduled deletion only after the confirm step, then shows a notice', async () => {
+    renderPage();
+    await screen.findByText(/Scheduled · requested Nov 27, 2026 · 0 flags/i);
+    fireEvent.click(screen.getByRole('button', { name: /Cancel deletion/i }));
+    // The confirm step appears first; nothing is sent yet.
+    expect(
+      await screen.findByText(/Cancel the scheduled deletion for victim@example.com/i)
+    ).toBeInTheDocument();
+    expect(mockedPost).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Confirm cancel/i }));
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith('/admin/cancel-deletion', {
+        requestId: 'req3',
+      })
+    );
+    expect(
+      await screen.findByText(/Scheduled deletion cancelled for victim@example.com/i)
     ).toBeInTheDocument();
   });
 

@@ -22,6 +22,11 @@ const RequestDeletionPage = lazy(() =>
 const ConfirmDeletionPage = lazy(() =>
   import('@/pages/ConfirmDeletionPage').then((m) => ({ default: m.ConfirmDeletionPage }))
 );
+const VerifyContactEmailPage = lazy(() =>
+  import('@/pages/VerifyContactEmailPage').then((m) => ({
+    default: m.VerifyContactEmailPage,
+  }))
+);
 const ApproveDeletionPage = lazy(() =>
   import('@/pages/ApproveDeletionPage').then((m) => ({ default: m.ApproveDeletionPage }))
 );
@@ -114,6 +119,7 @@ export default function App() {
               the report link by the account owner — any of them may be
               signed in, so none must redirect away. */}
           <Route path="confirm-deletion" element={<ConfirmDeletionPage />} />
+          <Route path="verify-contact-email" element={<VerifyContactEmailPage />} />
           <Route path="approve-deletion" element={<ApproveDeletionPage />} />
           <Route path="report-deletion" element={<ReportDeletionPage />} />
 

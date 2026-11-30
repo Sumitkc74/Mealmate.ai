@@ -90,6 +90,30 @@ function daysLabel(days: number): string {
   return `${days} day${days === 1 ? '' : 's'}`;
 }
 
+/** Send a contact-email verification link for a deletion request. The
+ * requester must prove they control the contact address before a flag on
+ * their request can count as a strike (see accountDeletion.ts). Throws on
+ * failure — callers treat it as best-effort, like the victim notice. */
+export async function sendContactVerifyEmail(
+  to: string,
+  verifyUrl: string,
+  timing: DeletionTiming
+): Promise<void> {
+  await sendEmail({
+    to,
+    subject: 'Verify your MealMate contact email',
+    text:
+      `You submitted a MealMate account deletion request using this email address.\n\n` +
+      `Verify it here (the link works for ${daysLabel(timing.tokenTtlDays)}):\n${verifyUrl}\n\n` +
+      `Verifying confirms you can be reached at this address. If you did not submit a deletion request, you can ignore this email — nothing will be deleted.`,
+    html:
+      `<p>You submitted a MealMate account deletion request using this email address.</p>` +
+      `<p><a href="${verifyUrl}">Verify this email address</a> (the link works for ${daysLabel(timing.tokenTtlDays)}).</p>` +
+      `<p>Verifying confirms you can be reached at this address. If you did not submit a deletion request, you can ignore this email — nothing will be deleted.</p>`,
+  });
+  logger.info({ to }, 'contact verification email sent');
+}
+
 /** Send a deletion-confirmation email with the confirm link. Throws on failure. */
 export async function sendDeletionConfirmEmail(
   to: string,
@@ -128,6 +152,8 @@ export interface DeletionReviewDetails {
   claimedName: string;
   claimedRecipe?: string;
   contactEmail: string;
+  /** Whether the requester proved they control the contact email. */
+  contactEmailVerified?: boolean;
   deleteRecipes: boolean;
   /** Abuse flags this requester earned before (review page only). */
   priorFlags?: number;
@@ -161,6 +187,7 @@ export async function sendDeletionReviewEmail(
       ? details.recipeTitles.map((t) => `  - ${t}`).join('\n')
       : '  (none)';
   const historyLine = requesterHistoryLine(details);
+  const verifiedLine = `Contact email verified: ${details.contactEmailVerified ? 'yes' : 'no'}.`;
   const text =
     `Someone who cannot sign in asked to delete a MealMate account.\n\n` +
     `ACCOUNT (as it actually is):\n` +
@@ -176,6 +203,7 @@ export async function sendDeletionReviewEmail(
     `  Name: ${details.claimedName}\n` +
     `  A recipe they created: ${details.claimedRecipe ?? '(not given)'}\n` +
     `  Contact email: ${details.contactEmail}\n` +
+    `  ${verifiedLine}\n` +
     `  Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}\n\n` +
     `${historyLine}\n\n` +
     `Review the request here — sign in as the MealMate admin account, then choose Approve, Disapprove, or Flag as abuse (the link works for ${daysLabel(timing.tokenTtlDays)}):\n${approveUrl}\n\n` +
@@ -199,6 +227,7 @@ export async function sendDeletionReviewEmail(
       `Name: ${details.claimedName}<br/>` +
       `A recipe they created: ${details.claimedRecipe ?? '(not given)'}<br/>` +
       `Contact email: ${details.contactEmail}<br/>` +
+      `${verifiedLine}<br/>` +
       `Recipes on deletion: ${details.deleteRecipes ? 'Delete them' : 'Leave them as community recipes'}</p>` +
       `<p>${historyLine}</p>` +
       `<p><a href="${approveUrl}">Review the request here</a> — sign in as the MealMate admin account, then choose Approve, Disapprove, or Flag as abuse (the link works for ${daysLabel(timing.tokenTtlDays)}).</p>` +

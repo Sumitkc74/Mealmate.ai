@@ -102,14 +102,17 @@ describe('GET /api/admin/deletion-requests', () => {
 
   it('returns all requests, newest first, with account emails and flag counts', async () => {
     // Two flagged requests from the same contact: the live flag count is 2.
+    // Flags only count once the contact email is verified.
     await makeRequest({
       status: 'flagged',
       contactEmail: 'ghost@example.com',
+      contactEmailVerified: true,
       createdAt: new Date(Date.now() - 3 * DAY_MS),
     });
     await makeRequest({
       status: 'flagged',
       contactEmail: 'ghost@example.com',
+      contactEmailVerified: true,
       createdAt: new Date(Date.now() - 2 * DAY_MS),
     });
     await makeRequest({
@@ -263,5 +266,68 @@ describe('POST /api/admin/resend-review', () => {
       .set('Cookie', cookie)
       .send({ token: OLD_TOKEN });
     expect(preview.status).toBe(400);
+  });
+});
+
+describe('POST /api/admin/cancel-deletion', () => {
+  it('rejects unauthenticated requests with 401', async () => {
+    const req = await makeRequest({ status: 'scheduled' });
+    const res = await request(app)
+      .post('/api/admin/cancel-deletion')
+      .send({ requestId: String(req._id) });
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a non-admin session with 403', async () => {
+    const req = await makeRequest({ status: 'scheduled' });
+    const cookie = await loginCookie(regular.email, regular.password);
+    const res = await request(app)
+      .post('/api/admin/cancel-deletion')
+      .set('Cookie', cookie)
+      .send({ requestId: String(req._id) });
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects an unknown id with 404 and a malformed id with 400', async () => {
+    const cookie = await adminCookie();
+    const unknown = await request(app)
+      .post('/api/admin/cancel-deletion')
+      .set('Cookie', cookie)
+      .send({ requestId: '000000000000000000000000' });
+    expect(unknown.status).toBe(404);
+    const malformed = await request(app)
+      .post('/api/admin/cancel-deletion')
+      .set('Cookie', cookie)
+      .send({ requestId: 'not-an-id' });
+    expect(malformed.status).toBe(400);
+  });
+
+  it('rejects a request that is not scheduled with 400', async () => {
+    const req = await makeRequest({ status: 'pending-approval' });
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post('/api/admin/cancel-deletion')
+      .set('Cookie', cookie)
+      .send({ requestId: String(req._id) });
+    expect(res.status).toBe(400);
+    expect((await DeletionRequest.findById(req._id))!.status).toBe('pending-approval');
+  });
+
+  it('cancels a scheduled deletion', async () => {
+    const req = await makeRequest({
+      status: 'scheduled',
+      deleteAt: new Date(Date.now() + 30 * DAY_MS),
+    });
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post('/api/admin/cancel-deletion')
+      .set('Cookie', cookie)
+      .send({ requestId: String(req._id) });
+    expect(res.status).toBe(200);
+    expect(res.body.request).toMatchObject({
+      id: String(req._id),
+      status: 'cancelled',
+    });
+    expect((await DeletionRequest.findById(req._id))!.status).toBe('cancelled');
   });
 });

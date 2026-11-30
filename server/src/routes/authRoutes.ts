@@ -8,6 +8,7 @@ import {
   resetPassword,
   requestDeletion,
   confirmDeletion,
+  verifyContactEmail,
   approveDeletion,
   previewDeletionRequest,
   rejectDeletion,
@@ -75,6 +76,16 @@ router.post(
   authLimiter,
   validate({ body: deletionTokenSchema }),
   confirmDeletion
+);
+// The contact-email verification link sent with every deletion request:
+// the requester proves they control the contact address, so a flag on
+// the request can count as a strike. Public, same limiter and token
+// shape as the other deletion links.
+router.post(
+  '/verify-contact-email',
+  authLimiter,
+  validate({ body: deletionTokenSchema }),
+  verifyContactEmail
 );
 // The owner's decision endpoints: the link token only identifies WHICH
 // request is being reviewed — deciding it requires the signed-in admin

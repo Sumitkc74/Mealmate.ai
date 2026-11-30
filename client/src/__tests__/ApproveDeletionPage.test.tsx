@@ -64,6 +64,7 @@ const PREVIEW = {
   claimedName: 'Deleter',
   claimedRecipe: 'Deleter Soup',
   contactEmail: 'reachme@example.com',
+  contactEmailVerified: false,
   deleteRecipes: true,
   graceDays: 30,
   tokenTtlDays: 30,
@@ -251,6 +252,21 @@ describe('ApproveDeletionPage', () => {
         /submitted 3 deletion requests before and has been flagged 2 times/i
       )
     ).toBeInTheDocument();
+  });
+
+  it('shows the contact email as verified when it is', async () => {
+    mockPreviewSuccess({ preview: { contactEmailVerified: true } });
+    renderPage(`/approve-deletion?token=${TOKEN}`);
+    const row = await screen.findByText('Contact email verified');
+    expect(row.closest('div')).toHaveTextContent('Yes');
+  });
+
+  it('shows the contact email as unverified when it is not', async () => {
+    // No contactEmailVerified in the preview: an unverified requester.
+    mockPreviewSuccess();
+    renderPage(`/approve-deletion?token=${TOKEN}`);
+    const row = await screen.findByText('Contact email verified');
+    expect(row.closest('div')).toHaveTextContent('No');
   });
 
   it('says the requester is suspended when the flag suspends them', async () => {

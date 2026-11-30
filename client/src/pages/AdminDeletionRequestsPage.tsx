@@ -5,6 +5,7 @@ import {
   DELETION_REQUEST_STATUSES,
   useDeletionRequests,
   useResendReview,
+  useCancelDeletion,
   type DeletionRequestItem,
 } from '@/hooks/useDeletionRequests';
 import { useAuthStore } from '@/stores/authStore';
@@ -58,10 +59,12 @@ function matchesSearch(
  * Admin-only deletion-request list. Until this page existed the only way
  * to see a request was the review email — a missed email meant a request
  * nobody knew about. The list is visibility only: decisions still go
- * through the token-based review page. The one action here is re-sending
- * the review email for a request awaiting review, which rotates the
- * approve token (the raw token is never stored, so the old link stops
- * working) and needs an explicit confirm step.
+ * through the token-based review page. The two actions here are
+ * re-sending the review email for a request awaiting review, which
+ * rotates the approve token (the raw token is never stored, so the old
+ * link stops working) and needs an explicit confirm step, and cancelling
+ * a scheduled deletion — the admin's cancel path, since a new public
+ * request can no longer displace an approved deletion.
  *
  * Guard mirrors the settings and suspensions pages: a signed-out visitor
  * goes to sign in, and a signed-in non-admin is told the page needs the
@@ -82,7 +85,9 @@ export function AdminDeletionRequestsPage() {
   const [completedOpen, setCompletedOpen] = useState(false);
   const requestsQuery = useDeletionRequests(statusFilter || undefined);
   const resendReview = useResendReview();
+  const cancelDeletion = useCancelDeletion();
   const [confirmingResend, setConfirmingResend] = useState<string | null>(null);
+  const [confirmingCancel, setConfirmingCancel] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -134,6 +139,22 @@ export function AdminDeletionRequestsPage() {
     }
   }
 
+  async function confirmCancel(requestId: string, accountEmail: string | null) {
+    setActionError(null);
+    setNotice(null);
+    try {
+      await cancelDeletion.mutateAsync(requestId);
+      setConfirmingCancel(null);
+      setNotice(
+        `Scheduled deletion cancelled for ${accountEmail ?? 'this request'} — the account will not be deleted.`
+      );
+    } catch (err) {
+      setActionError(
+        extractErrorMessage(err, 'Could not cancel the scheduled deletion.')
+      );
+    }
+  }
+
   const requests = requestsQuery.data ?? [];
   const searched = requests.filter((item) => matchesSearch(item, search));
   const activeRequests = searched.filter((item) =>
@@ -157,8 +178,8 @@ export function AdminDeletionRequestsPage() {
         <p className="mt-2 text-sm text-ink-soft">
           Every account-deletion request, newest first. Decisions are still
           made on the review page from the email link — this list is for
-          seeing what is outstanding and re-sending a review email that was
-          missed or lost.
+          seeing what is outstanding, re-sending a review email that was
+          missed or lost, and cancelling a scheduled deletion.
         </p>
 
         <div className="mt-6 flex flex-col gap-4 sm:flex-row">
@@ -256,6 +277,15 @@ export function AdminDeletionRequestsPage() {
                     setConfirmingResend(id);
                   }}
                   onCancelResend={() => setConfirmingResend(null)}
+                  confirmingCancel={confirmingCancel}
+                  cancelPending={cancelDeletion.isPending}
+                  onConfirmCancel={confirmCancel}
+                  onAskCancel={(id) => {
+                    setActionError(null);
+                    setNotice(null);
+                    setConfirmingCancel(id);
+                  }}
+                  onCancelCancel={() => setConfirmingCancel(null)}
                 />
 
                 <div className="mt-8 border-t border-line pt-4">
@@ -290,6 +320,15 @@ export function AdminDeletionRequestsPage() {
                         setConfirmingResend(id);
                       }}
                       onCancelResend={() => setConfirmingResend(null)}
+                      confirmingCancel={confirmingCancel}
+                      cancelPending={cancelDeletion.isPending}
+                      onConfirmCancel={confirmCancel}
+                      onAskCancel={(id) => {
+                        setActionError(null);
+                        setNotice(null);
+                        setConfirmingCancel(id);
+                      }}
+                      onCancelCancel={() => setConfirmingCancel(null)}
                     />
                   )}
                 </div>
@@ -311,6 +350,11 @@ interface RequestGroupProps {
   onConfirmResend: (requestId: string, accountEmail: string | null) => void;
   onAskResend: (requestId: string) => void;
   onCancelResend: () => void;
+  confirmingCancel: string | null;
+  cancelPending: boolean;
+  onConfirmCancel: (requestId: string, accountEmail: string | null) => void;
+  onAskCancel: (requestId: string) => void;
+  onCancelCancel: () => void;
 }
 
 function RequestGroup({
@@ -322,6 +366,11 @@ function RequestGroup({
   onConfirmResend,
   onAskResend,
   onCancelResend,
+  confirmingCancel,
+  cancelPending,
+  onConfirmCancel,
+  onAskCancel,
+  onCancelCancel,
 }: RequestGroupProps) {
   return (
     <div className="mt-6">
@@ -384,12 +433,48 @@ function RequestGroup({
                       Resend review email
                     </Button>
                   ))}
+                {item.status === 'scheduled' &&
+                  (confirmingCancel === item.id ? (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        loading={cancelPending}
+                        onClick={() =>
+                          onConfirmCancel(item.id, item.accountEmail)
+                        }
+                      >
+                        Confirm cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={onCancelCancel}
+                      >
+                        Keep deletion
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onAskCancel(item.id)}
+                    >
+                      Cancel deletion
+                    </Button>
+                  ))}
               </div>
               {confirmingResend === item.id && (
                 <p className="mt-2 text-sm text-ink-soft">
                   Re-send the review email for{' '}
                   {item.accountEmail ?? 'this request'}? A new review link is
                   generated, and the old one stops working.
+                </p>
+              )}
+              {confirmingCancel === item.id && (
+                <p className="mt-2 text-sm text-ink-soft">
+                  Cancel the scheduled deletion for{' '}
+                  {item.accountEmail ?? 'this request'}? The account will not
+                  be deleted.
                 </p>
               )}
             </li>

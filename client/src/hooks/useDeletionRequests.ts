@@ -68,3 +68,22 @@ export function useResendReview() {
     },
   });
 }
+
+/** Cancel a scheduled deletion (admin only). Refetches the list: the
+ * request moves to the completed group, and the notice confirms it. */
+export function useCancelDeletion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      const { data } = await api.post<{
+        request: { id: string; status: string };
+      }>('/admin/cancel-deletion', { requestId });
+      return data.request;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: DELETION_REQUESTS_QUERY_KEY,
+      });
+    },
+  });
+}

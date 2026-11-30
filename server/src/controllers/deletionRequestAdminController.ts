@@ -83,6 +83,7 @@ export const resendDeletionReviewHandler = asyncHandler<
     ownerInbox(),
     {
       ...details,
+      contactEmailVerified: request.contactEmailVerified,
       priorFlags: await countAbuseFlags(request.contactEmail),
       priorRequests: await countRequestsByContact(
         request.contactEmail,
@@ -92,6 +93,31 @@ export const resendDeletionReviewHandler = asyncHandler<
     approveUrl,
     settings
   );
+  res.json({
+    success: true,
+    request: { id: String(request._id), status: request.status },
+  });
+});
+
+/**
+ * Cancel a scheduled deletion (admin only). A scheduled deletion is an
+ * approved one: a new public request can no longer displace it, and only
+ * the owner signing in or an admin here can cancel it. Anything that is
+ * not scheduled cannot be cancelled this way — a pending request is
+ * superseded by a new one, or declined/flagged from the review page.
+ */
+export const cancelDeletionHandler = asyncHandler<
+  unknown,
+  unknown,
+  AdminRequestIdInput
+>(async (req, res) => {
+  const request = await DeletionRequest.findById(req.body.requestId);
+  if (!request) throw AppError.notFound('No deletion request with that id.');
+  if (request.status !== 'scheduled') {
+    throw AppError.badRequest('Only a scheduled deletion can be cancelled.');
+  }
+  request.status = 'cancelled';
+  await request.save();
   res.json({
     success: true,
     request: { id: String(request._id), status: request.status },

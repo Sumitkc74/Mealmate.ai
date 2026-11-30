@@ -20,6 +20,7 @@ import {
   sendDeletionApprovedToRequester,
   sendDeletionApprovedToAccountOwner,
   sendDeletionDeclinedToRequester,
+  sendContactVerifyEmail,
 } from '../services/mailer';
 
 jest.mock('../services/mailer', () => ({
@@ -31,6 +32,7 @@ jest.mock('../services/mailer', () => ({
   sendDeletionApprovedToRequester: jest.fn(),
   sendDeletionApprovedToAccountOwner: jest.fn(),
   sendDeletionDeclinedToRequester: jest.fn(),
+  sendContactVerifyEmail: jest.fn(),
   frontendBaseUrl: jest.fn(() => 'http://localhost:3000'),
   ownerInbox: jest.fn(() => 'owner@example.com'),
 }));
@@ -42,6 +44,7 @@ const mockedReportNoticeMail = sendDeletionReportNoticeToVictim as jest.Mock;
 const mockedApprovedToRequester = sendDeletionApprovedToRequester as jest.Mock;
 const mockedApprovedToOwner = sendDeletionApprovedToAccountOwner as jest.Mock;
 const mockedDeclinedMail = sendDeletionDeclinedToRequester as jest.Mock;
+const mockedContactVerifyMail = sendContactVerifyEmail as jest.Mock;
 
 const app = createApp();
 
@@ -78,6 +81,7 @@ beforeEach(async () => {
   mockedApprovedToRequester.mockReset();
   mockedApprovedToOwner.mockReset();
   mockedDeclinedMail.mockReset();
+  mockedContactVerifyMail.mockReset();
   mockedIsMailConfigured.mockReturnValue(true);
   mockedConfirmMail.mockResolvedValue(undefined);
   mockedReviewMail.mockResolvedValue(undefined);
@@ -85,6 +89,7 @@ beforeEach(async () => {
   mockedApprovedToRequester.mockResolvedValue(undefined);
   mockedApprovedToOwner.mockResolvedValue(undefined);
   mockedDeclinedMail.mockResolvedValue(undefined);
+  mockedContactVerifyMail.mockResolvedValue(undefined);
   // Create the user directly (not via the API) so these tests do not spend
   // the auth rate-limit budget (20 requests / 15 min) on registrations.
   // Last sign-in 31 days ago: the deletion-request flow only accepts
@@ -151,9 +156,17 @@ describe('POST /api/auth/request-deletion', () => {
     expect(mockedReviewMail).not.toHaveBeenCalled();
     // The email-access path is the owner themselves: no victim notice.
     expect(mockedReportNoticeMail).not.toHaveBeenCalled();
+    // The contact address gets its own verification link, so a flag on
+    // this request can count as a strike once the requester proves they
+    // control it.
+    expect(mockedContactVerifyMail).toHaveBeenCalledTimes(1);
+    expect(mockedContactVerifyMail.mock.calls[0][0]).toBe('reachme@example.com');
+    const verifyUrl = mockedContactVerifyMail.mock.calls[0][1] as string;
+    expect(verifyUrl).toContain('/verify-contact-email?token=');
+    expect(tokenFromUrl(verifyUrl)).toHaveLength(64);
 
     const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' }).select(
-      '+confirmTokenHash +confirmTokenExpires'
+      '+confirmTokenHash +confirmTokenExpires +contactVerifyTokenHash +contactVerifyTokenExpires'
     );
     expect(stored).not.toBeNull();
     expect(stored!.status).toBe('pending-confirmation');
@@ -162,6 +175,9 @@ describe('POST /api/auth/request-deletion', () => {
     expect(stored!.claimedRecipe).toBe('My Soup');
     expect(stored!.confirmTokenHash).toMatch(/^[0-9a-f]{64}$/);
     expect(stored!.confirmTokenExpires?.getTime()).toBeGreaterThan(Date.now());
+    expect(stored!.contactEmailVerified).toBe(false);
+    expect(stored!.contactVerifyTokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(stored!.contactVerifyTokenExpires?.getTime()).toBeGreaterThan(Date.now());
     expect(tokenFromUrl(mockedConfirmMail.mock.calls[0][1] as string)).toHaveLength(64);
   });
 
@@ -192,6 +208,12 @@ describe('POST /api/auth/request-deletion', () => {
     expect(res.body.message).toMatch(/request received/i);
     expect(mockedReviewMail).toHaveBeenCalledTimes(1);
     expect(mockedConfirmMail).not.toHaveBeenCalled();
+    // The contact address gets its own verification link here too.
+    expect(mockedContactVerifyMail).toHaveBeenCalledTimes(1);
+    expect(mockedContactVerifyMail.mock.calls[0][0]).toBe('reachme@example.com');
+    const verifyUrl = mockedContactVerifyMail.mock.calls[0][1] as string;
+    expect(verifyUrl).toContain('/verify-contact-email?token=');
+    expect(tokenFromUrl(verifyUrl)).toHaveLength(64);
 
     // The review email goes to the owner's inbox, carries the account's
     // real details next to what the requester claimed, and an Approve link.
@@ -208,6 +230,7 @@ describe('POST /api/auth/request-deletion', () => {
     expect(details.recipeCount).toBe(1);
     expect(details.recipeTitles).toContain('Deleter Soup');
     expect(details.deleteRecipes).toBe(true);
+    expect(details.contactEmailVerified).toBe(false);
     expect(approveUrl).toContain('/approve-deletion?token=');
     expect(tokenFromUrl(approveUrl)).toHaveLength(64);
     // First request from this contact: no history to show yet.
@@ -226,13 +249,16 @@ describe('POST /api/auth/request-deletion', () => {
     expect(tokenFromUrl(reportUrl)).not.toBe(tokenFromUrl(approveUrl));
 
     const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' }).select(
-      '+approveTokenHash +approveTokenExpires +reportTokenHash +reportTokenExpiresAt'
+      '+approveTokenHash +approveTokenExpires +reportTokenHash +reportTokenExpiresAt +contactVerifyTokenHash +contactVerifyTokenExpires'
     );
     expect(stored!.status).toBe('pending-approval');
     expect(stored!.deleteRecipes).toBe(true);
     expect(stored!.approveTokenHash).toMatch(/^[0-9a-f]{64}$/);
     expect(stored!.reportTokenHash).toMatch(/^[0-9a-f]{64}$/);
     expect(stored!.reportTokenExpiresAt?.getTime()).toBeGreaterThan(Date.now());
+    expect(stored!.contactEmailVerified).toBe(false);
+    expect(stored!.contactVerifyTokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(stored!.contactVerifyTokenExpires?.getTime()).toBeGreaterThan(Date.now());
   });
 
   it('answers the same for an unknown email and sends nothing', async () => {
@@ -320,6 +346,166 @@ describe('POST /api/auth/request-deletion', () => {
     expect(allowed.status).toBe(200);
     expect(await DeletionRequest.countDocuments()).toBe(1);
     expect(mockedConfirmMail).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a scheduled deletion alone and creates nothing', async () => {
+    const dbUser = await User.findOne({ email: user.email });
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      deleteRecipes: false,
+      status: 'scheduled',
+      deleteAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    // A new public request must never displace an approved deletion:
+    // same generic answer, no new request, no mail, scheduled untouched.
+    const res = await request(app)
+      .post('/api/auth/request-deletion')
+      .send({
+        email: user.email,
+        contactEmail: 'reachme@example.com',
+        name: user.name,
+        cannotAccessEmail: false,
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/request received/i);
+    expect(await DeletionRequest.countDocuments()).toBe(1);
+    const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
+    expect(stored!.status).toBe('scheduled');
+    expect(mockedConfirmMail).not.toHaveBeenCalled();
+    expect(mockedReviewMail).not.toHaveBeenCalled();
+    expect(mockedContactVerifyMail).not.toHaveBeenCalled();
+  });
+
+  it('supersedes a pending-approval request and creates a new one', async () => {
+    const dbUser = await User.findOne({ email: user.email });
+    const old = await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      deleteRecipes: false,
+      status: 'pending-approval',
+      approveTokenHash: hashToken(RAW_TOKEN),
+      approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    const res = await request(app)
+      .post('/api/auth/request-deletion')
+      .send({
+        email: user.email,
+        contactEmail: 'reachme@example.com',
+        name: user.name,
+        cannotAccessEmail: false,
+      });
+    expect(res.status).toBe(200);
+    expect((await DeletionRequest.findById(old._id))!.status).toBe('cancelled');
+    expect(await DeletionRequest.countDocuments()).toBe(2);
+    const created = await DeletionRequest.findOne({
+      status: 'pending-confirmation',
+    });
+    expect(created).not.toBeNull();
+    expect(mockedConfirmMail).toHaveBeenCalledTimes(1);
+  });
+
+  it('still returns the generic answer when the confirmation email fails', async () => {
+    mockedConfirmMail.mockRejectedValueOnce(new Error('Resend down'));
+    const res = await request(app)
+      .post('/api/auth/request-deletion')
+      .send({
+        email: user.email,
+        contactEmail: 'reachme@example.com',
+        name: user.name,
+        cannotAccessEmail: false,
+      });
+    // A failed send must not turn into an error that reveals an
+    // eligible account exists: the request is created either way.
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/request received/i);
+    expect(await DeletionRequest.countDocuments()).toBe(1);
+    const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
+    expect(stored!.status).toBe('pending-confirmation');
+  });
+
+  it('still returns the generic answer when the review email fails', async () => {
+    mockedReviewMail.mockRejectedValueOnce(new Error('Resend down'));
+    const res = await request(app)
+      .post('/api/auth/request-deletion')
+      .send({
+        email: user.email,
+        contactEmail: 'reachme@example.com',
+        name: user.name,
+        cannotAccessEmail: true,
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/request received/i);
+    expect(await DeletionRequest.countDocuments()).toBe(1);
+    const stored = await DeletionRequest.findOne({ contactEmail: 'reachme@example.com' });
+    expect(stored!.status).toBe('pending-approval');
+  });
+});
+
+describe('POST /api/auth/verify-contact-email', () => {
+  /** A request whose contact email has a verification token to click. */
+  async function makeVerifiableRequest(): Promise<string> {
+    const dbUser = await User.findOne({ email: user.email });
+    const rawToken = randomBytes(32).toString('hex');
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      deleteRecipes: false,
+      status: 'pending-confirmation',
+      contactVerifyTokenHash: hashToken(rawToken),
+      contactVerifyTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    return rawToken;
+  }
+
+  async function verify(token: string) {
+    return request(app).post('/api/auth/verify-contact-email').send({ token });
+  }
+
+  it('marks a valid contact email verified and spends the token', async () => {
+    const token = await makeVerifiableRequest();
+    const res = await verify(token);
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/verified/i);
+    const stored = await DeletionRequest.findOne({
+      contactEmail: 'reachme@example.com',
+    }).select('+contactVerifyTokenHash +contactVerifyTokenExpires');
+    expect(stored!.contactEmailVerified).toBe(true);
+    expect(stored!.contactVerifyTokenHash).toBeUndefined();
+    expect(stored!.contactVerifyTokenExpires).toBeUndefined();
+  });
+
+  it('rejects reusing a token', async () => {
+    const token = await makeVerifiableRequest();
+    expect((await verify(token)).status).toBe(200);
+    const reuse = await verify(token);
+    expect(reuse.status).toBe(400);
+    expect(reuse.body.message).toMatch(/invalid or expired/i);
+  });
+
+  it('rejects a bogus token', async () => {
+    const res = await verify('deadbeef');
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/invalid or expired/i);
+  });
+
+  it('rejects an expired token', async () => {
+    const dbUser = await User.findOne({ email: user.email });
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      contactEmail: 'reachme@example.com',
+      claimedName: user.name,
+      deleteRecipes: false,
+      status: 'pending-confirmation',
+      contactVerifyTokenHash: hashToken(RAW_TOKEN),
+      contactVerifyTokenExpires: new Date(Date.now() - 1000),
+    });
+    const res = await verify(RAW_TOKEN);
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/invalid or expired/i);
   });
 });
 
@@ -793,7 +979,10 @@ describe('POST /api/auth/flag-deletion', () => {
   const abuser = { name: 'Abuser', email: 'abuser@example.com', password: 'longpass123' };
 
   /** A pending-approval request against the fixture user, from contactEmail. */
-  async function createPendingApproval(contactEmail: string): Promise<string> {
+  async function createPendingApproval(
+    contactEmail: string,
+    verified = false
+  ): Promise<string> {
     const dbUser = await User.findOne({ email: user.email });
     const rawToken = randomBytes(32).toString('hex');
     await DeletionRequest.create({
@@ -805,6 +994,7 @@ describe('POST /api/auth/flag-deletion', () => {
       status: 'pending-approval',
       approveTokenHash: hashToken(rawToken),
       approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      contactEmailVerified: verified,
     });
     return rawToken;
   }
@@ -842,10 +1032,28 @@ describe('POST /api/auth/flag-deletion', () => {
     expect(await countAbuseFlags(user.email)).toBe(0);
   });
 
+  it('does not suspend at 3 flags when the contact email is unverified', async () => {
+    await User.create(abuser);
+    for (let i = 0; i < 3; i += 1) {
+      const res = await flag(await createPendingApproval(abuser.email));
+      expect(res.status).toBe(200);
+      expect(res.body.suspended).toBe(false);
+    }
+    // Three flags, none verified: no strike, no suspension, sign-in works.
+    expect(await countAbuseFlags(abuser.email)).toBe(0);
+    const after = await User.findOne({ email: abuser.email }).select('+suspendedUntil');
+    expect(after!.suspendedUntil).toBeUndefined();
+    expect(after!.tokenVersion).toBe(0);
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: abuser.email, password: abuser.password });
+    expect(login.status).toBe(200);
+  });
+
   it('suspends the requester at 3 flags and blocks their sign-in', async () => {
     await User.create(abuser);
     for (let i = 0; i < 2; i += 1) {
-      const res = await flag(await createPendingApproval(abuser.email));
+      const res = await flag(await createPendingApproval(abuser.email, true));
       expect(res.status).toBe(200);
       expect(res.body.suspended).toBe(false);
     }
@@ -854,7 +1062,7 @@ describe('POST /api/auth/flag-deletion', () => {
     expect(before!.suspendedUntil).toBeUndefined();
     expect(before!.tokenVersion).toBe(0);
 
-    const third = await flag(await createPendingApproval(abuser.email));
+    const third = await flag(await createPendingApproval(abuser.email, true));
     expect(third.status).toBe(200);
     expect(third.body.suspended).toBe(true);
     const after = await User.findOne({ email: abuser.email }).select('+suspendedUntil');
@@ -889,7 +1097,7 @@ describe('POST /api/auth/flag-deletion', () => {
   it('blocks new requests from an unregistered contact email at 3 flags', async () => {
     const stranger = 'stranger@example.com';
     for (let i = 0; i < 3; i += 1) {
-      expect((await flag(await createPendingApproval(stranger))).status).toBe(200);
+      expect((await flag(await createPendingApproval(stranger, true))).status).toBe(200);
     }
     expect(await countAbuseFlags(stranger)).toBe(3);
     const before = await DeletionRequest.countDocuments();
@@ -909,8 +1117,8 @@ describe('POST /api/auth/flag-deletion', () => {
 
   it('preview shows prior flags and a flagged request says so', async () => {
     await User.create(abuser);
-    await flag(await createPendingApproval(abuser.email));
-    const token = await createPendingApproval(abuser.email);
+    await flag(await createPendingApproval(abuser.email, true));
+    const token = await createPendingApproval(abuser.email, true);
     const preview = await request(app)
       .post('/api/auth/deletion-request-preview').set('Cookie', cookie)
       .send({ token });
@@ -1016,7 +1224,8 @@ describe('POST /api/auth/report-deletion', () => {
    * values, like the controller generates).
    */
   async function createPendingApprovalWithReport(
-    contactEmail: string
+    contactEmail: string,
+    verified = false
   ): Promise<{ approveToken: string; reportToken: string }> {
     const dbUser = await User.findOne({ email: user.email });
     const approveToken = randomBytes(32).toString('hex');
@@ -1032,12 +1241,16 @@ describe('POST /api/auth/report-deletion', () => {
       approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
       reportTokenHash: hashToken(reportToken),
       reportTokenExpiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      contactEmailVerified: verified,
     });
     return { approveToken, reportToken };
   }
 
   /** A pending-approval request with only an approve token (flag helper). */
-  async function createPendingApproval(contactEmail: string): Promise<string> {
+  async function createPendingApproval(
+    contactEmail: string,
+    verified = false
+  ): Promise<string> {
     const dbUser = await User.findOne({ email: user.email });
     const rawToken = randomBytes(32).toString('hex');
     await DeletionRequest.create({
@@ -1049,6 +1262,7 @@ describe('POST /api/auth/report-deletion', () => {
       status: 'pending-approval',
       approveTokenHash: hashToken(rawToken),
       approveTokenExpires: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      contactEmailVerified: verified,
     });
     return rawToken;
   }
@@ -1096,11 +1310,11 @@ describe('POST /api/auth/report-deletion', () => {
     for (let i = 0; i < 2; i += 1) {
       const flag = await request(app)
         .post('/api/auth/flag-deletion').set('Cookie', cookie)
-        .send({ token: await createPendingApproval(abuser.email) });
+        .send({ token: await createPendingApproval(abuser.email, true) });
       expect(flag.status).toBe(200);
       expect(flag.body.suspended).toBe(false);
     }
-    const { reportToken } = await createPendingApprovalWithReport(abuser.email);
+    const { reportToken } = await createPendingApprovalWithReport(abuser.email, true);
     const third = await report(reportToken);
     expect(third.status).toBe(200);
     expect(third.body.suspended).toBe(true);

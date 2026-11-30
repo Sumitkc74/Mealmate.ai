@@ -62,6 +62,8 @@ async function flagRequest(contactEmail: string): Promise<void> {
     claimedName: 'Victim',
     deleteRecipes: false,
     status: 'flagged',
+    // Only flags on a verified contact email count as strikes.
+    contactEmailVerified: true,
   });
 }
 

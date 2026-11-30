@@ -16,6 +16,13 @@ import mongoose, { Schema, Model, HydratedDocument, Types } from 'mongoose';
  *   report a false request themselves (also moves it to `flagged`, with
  *   the same strike).
  *
+ * A strike only counts when the contact email is verified: after a
+ * request is created, a verification link goes to the contact address,
+ * and only a request whose contact email the requester proved they
+ * control (`contactEmailVerified`) earns a strike when flagged. Without
+ * that, anyone could get a stranger suspended by naming their address
+ * as the contact on abusive requests.
+ *
  * Once `scheduled`, `deleteAt` is set (approval/confirmation + 30 days) and
  * a server sweep deletes the account. Signing in at any point while a
  * request is live cancels it — the in-app Privacy page is the way to
@@ -35,6 +42,16 @@ export interface IDeletionRequest {
   user: Types.ObjectId;
   /** Where to reach the requester (may differ from the registered email). */
   contactEmail: string;
+  /**
+   * Whether the requester proved they control the contact email, by
+   * clicking the verification link sent to it. Only a verified contact
+   * earns a strike when a request is flagged (see accountDeletion.ts).
+   */
+  contactEmailVerified: boolean;
+  /** SHA-256 hash of the contact-verification token (never the raw token). */
+  contactVerifyTokenHash?: string;
+  /** Expiry of the contact-verification token. */
+  contactVerifyTokenExpires?: Date;
   /** Display name the requester typed in (compared against the real one). */
   claimedName: string;
   /** A recipe the requester says they created (optional, for the review). */
@@ -77,6 +94,9 @@ const DeletionRequestSchema = new Schema<IDeletionRequest, DeletionRequestModel>
       lowercase: true,
       trim: true,
     },
+    contactEmailVerified: { type: Boolean, default: false },
+    contactVerifyTokenHash: { type: String, select: false },
+    contactVerifyTokenExpires: { type: Date, select: false },
     claimedName: { type: String, required: true, trim: true, maxlength: 80 },
     claimedRecipe: { type: String, trim: true, maxlength: 120 },
     deleteRecipes: { type: Boolean, default: false },

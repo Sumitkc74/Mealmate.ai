@@ -9,6 +9,7 @@ import {
   sendDeletionApprovedToRequester,
   sendDeletionApprovedToAccountOwner,
   sendDeletionDeclinedToRequester,
+  sendContactVerifyEmail,
   type DeletionReviewDetails,
 } from '../services/mailer';
 
@@ -235,6 +236,45 @@ describe('mailer (Resend transport)', () => {
     expect(body.text).toContain('the account is deleted 1 day later');
     expect(body.html).toContain('the link works for 7 days');
     expect(body.html).toContain('the account is deleted 1 day later');
+  });
+
+  it('sendDeletionReviewEmail says the contact email is unverified when it is not', async () => {
+    await sendDeletionReviewEmail(
+      'owner@example.com',
+      reviewDetails,
+      'https://app.example.com/approve-deletion?token=abc',
+      { tokenTtlDays: 30, graceDays: 30 }
+    );
+    const body = postedBody();
+    expect(body.text).toContain('Contact email verified: no');
+    expect(body.html).toContain('Contact email verified: no');
+  });
+
+  it('sendDeletionReviewEmail says the contact email is verified when it is', async () => {
+    await sendDeletionReviewEmail(
+      'owner@example.com',
+      { ...reviewDetails, contactEmailVerified: true },
+      'https://app.example.com/approve-deletion?token=abc',
+      { tokenTtlDays: 30, graceDays: 30 }
+    );
+    const body = postedBody();
+    expect(body.text).toContain('Contact email verified: yes');
+    expect(body.html).toContain('Contact email verified: yes');
+  });
+
+  it('sendContactVerifyEmail posts the verify link with the right subject', async () => {
+    await sendContactVerifyEmail(
+      'requester@example.com',
+      'https://app.example.com/verify-contact-email?token=abc',
+      { tokenTtlDays: 30, graceDays: 30 }
+    );
+    const body = postedBody();
+    expect(body.to).toBe('requester@example.com');
+    expect(body.subject).toBe('Verify your MealMate contact email');
+    expect(body.text).toContain('https://app.example.com/verify-contact-email?token=abc');
+    expect(body.html).toContain('https://app.example.com/verify-contact-email?token=abc');
+    expect(body.text).toContain('30 days');
+    expect(body.text).toContain('ignore this email');
   });
 
   it('sendDeletionReportNoticeToVictim posts the report link and a sign-in link', async () => {

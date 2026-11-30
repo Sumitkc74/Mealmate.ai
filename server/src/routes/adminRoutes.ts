@@ -13,6 +13,7 @@ import {
 import {
   getDeletionRequests,
   resendDeletionReviewHandler,
+  cancelDeletionHandler,
 } from '../controllers/deletionRequestAdminController';
 import {
   getLinkCheckReportHandler,
@@ -81,6 +82,16 @@ router.post(
   requireRole('admin'),
   validate({ body: adminRequestIdSchema }),
   resendDeletionReviewHandler
+);
+// Cancel a scheduled deletion (admin only). A new public request can no
+// longer displace an approved deletion, so this is the admin's cancel
+// path alongside the owner signing in.
+router.post(
+  '/cancel-deletion',
+  protect,
+  requireRole('admin'),
+  validate({ body: adminRequestIdSchema }),
+  cancelDeletionHandler
 );
 
 // Link health (admin session only). The daily in-process check stores

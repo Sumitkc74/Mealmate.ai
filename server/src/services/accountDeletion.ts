@@ -78,6 +78,11 @@ export async function recordAbuseUnblock(contactEmail: string): Promise<void> {
  * killed) but it earns no strike — otherwise an attacker could get a victim
  * suspended by putting the victim's own address as the contact.
  *
+ * A flag also counts only when the contact email is verified: the
+ * requester must have proved they control the address by clicking the
+ * verification link sent to it. Without that, anyone could get a stranger
+ * suspended by naming their address as the contact on abusive requests.
+ *
  * Flags raised at or before the admin's latest unblock do not count (see
  * recordAbuseUnblock). A flagged request's updatedAt is the flag time:
  * flagging is terminal for the request — nothing after it changes the
@@ -88,6 +93,7 @@ export async function countAbuseFlags(contactEmail: string): Promise<number> {
   const query: Record<string, unknown> = {
     contactEmail,
     status: 'flagged',
+    contactEmailVerified: true,
   };
   if (requester) query.user = { $ne: requester._id };
   const unblockedAt = await getAbuseUnblockedAt(contactEmail);
@@ -246,10 +252,23 @@ export async function liftSuspension(user: UserDocument): Promise<void> {
  * A sign-in cancels any live deletion request for that user: the user is
  * back, so the scheduled deletion (and any unconfirmed or unapproved
  * request) is moot. The in-app Privacy page is the way to delete instead.
+ *
+ * `includeScheduled` decides whether a `scheduled` (already approved)
+ * deletion is cancelled too. Sign-in is the owner themselves, so it
+ * cancels everything (true). A new public request must never displace an
+ * approved deletion (false): an unverified submission cancelling a
+ * scheduled deletion would let anyone undo an approved deletion.
  */
-export async function cancelPendingDeletionsForUser(userId: string): Promise<void> {
+export async function cancelPendingDeletionsForUser(
+  userId: string,
+  options: { includeScheduled?: boolean } = {}
+): Promise<void> {
+  const { includeScheduled = true } = options;
+  const statuses = includeScheduled
+    ? LIVE_STATUSES
+    : (['pending-confirmation', 'pending-approval'] as const);
   await DeletionRequest.updateMany(
-    { user: userId, status: { $in: LIVE_STATUSES } },
+    { user: userId, status: { $in: statuses } },
     { $set: { status: 'cancelled' } }
   );
 }

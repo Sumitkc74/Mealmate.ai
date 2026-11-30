@@ -79,6 +79,20 @@ const REPORT_BROKEN = {
   ],
 };
 
+/** The "Last checked …" line, rendered the same way the page renders it:
+ * local timezone, so this holds whether the machine is on PST or UTC
+ * (a hardcoded "4:00 AM" only holds in PST). */
+function lastCheckedLine(iso: string, ok: number, total: number): string {
+  const rendered = new Date(iso).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return `Last checked ${rendered} · ${ok} of ${total} OK`;
+}
+
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -111,7 +125,7 @@ describe('AdminLinkHealthPage', () => {
     mockedGet.mockResolvedValue({ data: { report: REPORT_OK } });
     renderPage();
     expect(
-      await screen.findByText(/Last checked Nov 29, 2026, 4:00 AM · 2 of 2 OK/i)
+      await screen.findByText(lastCheckedLine(REPORT_OK.lastCheckedAt, 2, 2))
     ).toBeInTheDocument();
     expect(
       screen.getByText('All links and images are working.')
@@ -133,7 +147,7 @@ describe('AdminLinkHealthPage', () => {
     mockedGet.mockResolvedValue({ data: { report: REPORT_BROKEN } });
     renderPage();
     expect(
-      await screen.findByText(/Last checked Nov 29, 2026, 4:00 AM · 1 of 3 OK/i)
+      await screen.findByText(lastCheckedLine(REPORT_BROKEN.lastCheckedAt, 1, 3))
     ).toBeInTheDocument();
     expect(screen.getByText('Gone Soup')).toBeInTheDocument();
     expect(screen.getByText(/Recipe image · HTTP 404/i)).toBeInTheDocument();

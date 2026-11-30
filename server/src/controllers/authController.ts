@@ -32,6 +32,7 @@ import {
   sendDeletionApprovedToRequester,
   sendDeletionApprovedToAccountOwner,
   sendDeletionDeclinedToRequester,
+  sendContactVerifyEmail,
   type DeletionReviewDetails,
 } from '../services/mailer';
 import type {
@@ -297,7 +298,15 @@ export const deleteAccount = asyncHandler(async (req: Request, res: Response) =>
  * account exists for the email — never reveal that. The same generic
  * answer covers a refused request (blocked contact, or an account that
  * has been active too recently): silence, not an error, so nothing about
- * the account leaks.
+ * the account leaks. The confirmation/review emails are best-effort
+ * (logged on failure, never an error): a failed send must not turn the
+ * generic answer into an error that reveals an eligible account exists.
+ *
+ * Two guards live here as well: a new request never displaces an
+ * already-scheduled deletion (only the owner signing in, or an admin,
+ * can cancel one), and the contact email gets its own verification link
+ * — a flag on the request only counts as a strike once the requester
+ * proves they control that address.
  */
 export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInput>(
   async (req, res) => {
@@ -324,72 +333,130 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
       !!lastActive &&
       lastActive.getTime() <= Date.now() - settings.inactivityDays * DAY_MS;
     if (user && !contactBlocked && inactive) {
-      // A new request supersedes any earlier live one for this user.
-      await cancelPendingDeletionsForUser(String(user._id));
-
-      const token = randomBytes(32).toString('hex');
-      const tokenHash = createHash('sha256').update(token).digest('hex');
-      const expires = new Date(Date.now() + settings.tokenTtlDays * DAY_MS);
-
-      if (cannotAccessEmail) {
-        // The victim gets their own token, separate from the owner's
-        // approve token: a report link that falls into the wrong hands
-        // must not double as an approve link, and vice versa.
-        const reportToken = randomBytes(32).toString('hex');
-        const reportTokenHash = createHash('sha256').update(reportToken).digest('hex');
-        const created = await DeletionRequest.create({
-          user: user._id,
-          contactEmail,
-          claimedName: name,
-          claimedRecipe: recipe || undefined,
-          deleteRecipes,
-          status: 'pending-approval',
-          approveTokenHash: tokenHash,
-          approveTokenExpires: expires,
-          reportTokenHash,
-          reportTokenExpiresAt: expires,
-        });
-        const approveUrl = `${frontendBaseUrl()}/approve-deletion?token=${token}`;
-        const details = await buildDeletionReviewDetails(user, {
-          claimedName: name,
-          claimedRecipe: recipe || undefined,
-          contactEmail,
-          deleteRecipes,
-        });
-        await sendDeletionReviewEmail(
-          ownerInbox(),
-          {
-            ...details,
-            priorFlags: await countAbuseFlags(contactEmail),
-            priorRequests: await countRequestsByContact(
-              contactEmail,
-              String(created._id)
-            ),
-          },
-          approveUrl,
-          settings
+      // A scheduled deletion stands: a new public request must never
+      // displace an approved deletion. Only the owner (signing in) or an
+      // admin (from the deletion-requests page) can cancel one.
+      const hasScheduled = await DeletionRequest.exists({
+        user: user._id,
+        status: 'scheduled',
+      });
+      if (hasScheduled) {
+        logger.info(
+          { userId: String(user._id) },
+          'New deletion request ignored: a scheduled deletion already exists'
         );
-        // The victim notice is a notification, not the request itself:
-        // a failed send is logged, never an error for the requester.
-        try {
-          const reportUrl = `${frontendBaseUrl()}/report-deletion?token=${reportToken}`;
-          await sendDeletionReportNoticeToVictim(user.email, user.name, reportUrl, settings);
-        } catch (err) {
-          logger.error({ err }, 'Deletion report notice email to account owner failed');
-        }
       } else {
-        await DeletionRequest.create({
-          user: user._id,
-          contactEmail,
-          claimedName: name,
-          claimedRecipe: recipe || undefined,
-          deleteRecipes,
-          status: 'pending-confirmation',
-          confirmTokenHash: tokenHash,
-          confirmTokenExpires: expires,
+        // A new request supersedes any earlier live one for this user —
+        // but only the unapproved ones (see cancelPendingDeletionsForUser).
+        await cancelPendingDeletionsForUser(String(user._id), {
+          includeScheduled: false,
         });
-        const confirmUrl = `${frontendBaseUrl()}/confirm-deletion?token=${token}`;
-        await sendDeletionConfirmEmail(user.email, confirmUrl, settings);
+
+        const token = randomBytes(32).toString('hex');
+        const tokenHash = createHash('sha256').update(token).digest('hex');
+        const expires = new Date(Date.now() + settings.tokenTtlDays * DAY_MS);
+
+        // The contact address must be verified before a flag on this
+        // request can count as a strike: the requester proves they
+        // control it by clicking the link below. Single-use, same TTL.
+        const contactToken = randomBytes(32).toString('hex');
+        const contactVerifyTokenHash = createHash('sha256')
+          .update(contactToken)
+          .digest('hex');
+        const contactVerifyTokenExpires = new Date(
+          Date.now() + settings.tokenTtlDays * DAY_MS
+        );
+        const contactVerifyUrl = `${frontendBaseUrl()}/verify-contact-email?token=${contactToken}`;
+
+        if (cannotAccessEmail) {
+          // The victim gets their own token, separate from the owner's
+          // approve token: a report link that falls into the wrong hands
+          // must not double as an approve link, and vice versa.
+          const reportToken = randomBytes(32).toString('hex');
+          const reportTokenHash = createHash('sha256').update(reportToken).digest('hex');
+          const created = await DeletionRequest.create({
+            user: user._id,
+            contactEmail,
+            claimedName: name,
+            claimedRecipe: recipe || undefined,
+            deleteRecipes,
+            status: 'pending-approval',
+            approveTokenHash: tokenHash,
+            approveTokenExpires: expires,
+            reportTokenHash,
+            reportTokenExpiresAt: expires,
+            contactVerifyTokenHash,
+            contactVerifyTokenExpires,
+          });
+          const approveUrl = `${frontendBaseUrl()}/approve-deletion?token=${token}`;
+          const details = await buildDeletionReviewDetails(user, {
+            claimedName: name,
+            claimedRecipe: recipe || undefined,
+            contactEmail,
+            deleteRecipes,
+          });
+          // A failed review send is logged, never an error for the
+          // requester: the request is created either way, and an error
+          // here would reveal that an eligible account exists.
+          try {
+            await sendDeletionReviewEmail(
+              ownerInbox(),
+              {
+                ...details,
+                contactEmailVerified: false,
+                priorFlags: await countAbuseFlags(contactEmail),
+                priorRequests: await countRequestsByContact(
+                  contactEmail,
+                  String(created._id)
+                ),
+              },
+              approveUrl,
+              settings
+            );
+          } catch (err) {
+            logger.error({ err }, 'Deletion review email to owner failed');
+          }
+          // The victim notice is a notification, not the request itself:
+          // a failed send is logged, never an error for the requester.
+          try {
+            const reportUrl = `${frontendBaseUrl()}/report-deletion?token=${reportToken}`;
+            await sendDeletionReportNoticeToVictim(user.email, user.name, reportUrl, settings);
+          } catch (err) {
+            logger.error({ err }, 'Deletion report notice email to account owner failed');
+          }
+        } else {
+          await DeletionRequest.create({
+            user: user._id,
+            contactEmail,
+            claimedName: name,
+            claimedRecipe: recipe || undefined,
+            deleteRecipes,
+            status: 'pending-confirmation',
+            confirmTokenHash: tokenHash,
+            confirmTokenExpires: expires,
+            contactVerifyTokenHash,
+            contactVerifyTokenExpires,
+          });
+          const confirmUrl = `${frontendBaseUrl()}/confirm-deletion?token=${token}`;
+          // Same best-effort rule as the review email above: a failed
+          // confirm send must not turn into an error that reveals the
+          // account exists.
+          try {
+            await sendDeletionConfirmEmail(user.email, confirmUrl, settings);
+          } catch (err) {
+            logger.error({ err }, 'Deletion confirmation email failed');
+          }
+        }
+
+        // Best-effort like the victim notice: a failed verification send
+        // is logged, never an error for the requester — and the request
+        // is already created either way. An unverified contact simply
+        // earns no strikes if the request is later flagged.
+        try {
+          await sendContactVerifyEmail(contactEmail, contactVerifyUrl, settings);
+        } catch (err) {
+          logger.error({ err }, 'Contact verification email failed');
+        }
       }
     }
     // Always the same answer: never reveal whether the email is registered.
@@ -398,6 +465,32 @@ export const requestDeletion = asyncHandler<unknown, unknown, RequestDeletionInp
       message:
         'Request received. If an account exists for that email, check your inbox for next steps — if you cannot access that inbox, your request has been sent for review instead.',
     });
+  }
+);
+
+/**
+ * Verify the contact email on a deletion request. The requester proves
+ * they control the address by clicking the link sent to it — only then
+ * can a flag on the request count as a strike toward suspension (see
+ * accountDeletion.ts). The token is single-use: verifying clears it.
+ * No resend in this round; the requester submits a new request instead.
+ */
+export const verifyContactEmail = asyncHandler<unknown, unknown, DeletionTokenInput>(
+  async (req, res) => {
+    const { token } = req.body;
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const request = await DeletionRequest.findOne({
+      contactVerifyTokenHash: tokenHash,
+      contactVerifyTokenExpires: { $gt: new Date() },
+    }).select('+contactVerifyTokenHash +contactVerifyTokenExpires');
+    if (!request) {
+      throw AppError.badRequest('Invalid or expired verification link.');
+    }
+    request.contactEmailVerified = true;
+    request.contactVerifyTokenHash = undefined;
+    request.contactVerifyTokenExpires = undefined;
+    await request.save();
+    res.json({ success: true, message: 'Contact email verified.' });
   }
 );
 
@@ -678,6 +771,7 @@ export const previewDeletionRequest = asyncHandler<unknown, unknown, DeletionTok
       success: true,
       request: {
         ...details,
+        contactEmailVerified: request.contactEmailVerified,
         priorFlags: await countAbuseFlags(request.contactEmail),
         priorRequests: await countRequestsByContact(
           request.contactEmail,
@@ -894,6 +988,7 @@ export const previewReportDeletion = asyncHandler<unknown, unknown, DeletionToke
       success: true,
       request: {
         ...details,
+        contactEmailVerified: request.contactEmailVerified,
         priorFlags: await countAbuseFlags(request.contactEmail),
         priorRequests: await countRequestsByContact(
           request.contactEmail,

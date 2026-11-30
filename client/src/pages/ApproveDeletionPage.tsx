@@ -325,6 +325,12 @@ export function ApproveDeletionPage() {
                   <dd className="text-right text-ink">{preview.contactEmail}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
+                  <dt>Contact email verified</dt>
+                  <dd className="text-right text-ink">
+                    {preview.contactEmailVerified ? 'Yes' : 'No'}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
                   <dt>Recipes on deletion</dt>
                   <dd className="text-right text-ink">
                     {preview.deleteRecipes
