@@ -16,31 +16,9 @@ const ForgotPasswordPage = lazy(() =>
 const ResetPasswordPage = lazy(() =>
   import('@/pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
 );
-const RequestDeletionPage = lazy(() =>
-  import('@/pages/RequestDeletionPage').then((m) => ({ default: m.RequestDeletionPage }))
-);
-const ConfirmDeletionPage = lazy(() =>
-  import('@/pages/ConfirmDeletionPage').then((m) => ({ default: m.ConfirmDeletionPage }))
-);
-const VerifyContactEmailPage = lazy(() =>
-  import('@/pages/VerifyContactEmailPage').then((m) => ({
-    default: m.VerifyContactEmailPage,
-  }))
-);
-const ApproveDeletionPage = lazy(() =>
-  import('@/pages/ApproveDeletionPage').then((m) => ({ default: m.ApproveDeletionPage }))
-);
-const ReportDeletionPage = lazy(() =>
-  import('@/pages/ReportDeletionPage').then((m) => ({ default: m.ReportDeletionPage }))
-);
 const AdminDeletionSettingsPage = lazy(() =>
   import('@/pages/AdminDeletionSettingsPage').then((m) => ({
     default: m.AdminDeletionSettingsPage,
-  }))
-);
-const AdminSuspensionsPage = lazy(() =>
-  import('@/pages/AdminSuspensionsPage').then((m) => ({
-    default: m.AdminSuspensionsPage,
   }))
 );
 const AdminDeletionRequestsPage = lazy(() =>
@@ -118,22 +96,11 @@ export default function App() {
           <Route path="grocery/:id" element={<GroceryDetailPage />} />
           <Route path="nutrition" element={<NutritionPage />} />
 
-          {/* Deletion confirm/approve/report landing pages are plain public
-              routes (not PublicOnlyRoute): the confirm link is clicked by a
-              user who cannot sign in, the approve link by the owner, and
-              the report link by the account owner — any of them may be
-              signed in, so none must redirect away. */}
-          <Route path="confirm-deletion" element={<ConfirmDeletionPage />} />
-          <Route path="verify-contact-email" element={<VerifyContactEmailPage />} />
-          <Route path="approve-deletion" element={<ApproveDeletionPage />} />
-          <Route path="report-deletion" element={<ReportDeletionPage />} />
-
           <Route element={<PublicOnlyRoute />}>
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
             <Route path="forgot-password" element={<ForgotPasswordPage />} />
             <Route path="reset-password" element={<ResetPasswordPage />} />
-            <Route path="request-deletion" element={<RequestDeletionPage />} />
           </Route>
 
           <Route element={<ProtectedRoute />}>
@@ -145,10 +112,6 @@ export default function App() {
             <Route
               path="admin/settings"
               element={<AdminDeletionSettingsPage />}
-            />
-            <Route
-              path="admin/suspensions"
-              element={<AdminSuspensionsPage />}
             />
             <Route
               path="admin/deletion-requests"

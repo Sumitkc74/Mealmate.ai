@@ -17,6 +17,8 @@ vi.mock('@/lib/api', async () => {
 });
 
 const mockedDelete = api.delete as unknown as ReturnType<typeof vi.fn>;
+const mockedGet = api.get as unknown as ReturnType<typeof vi.fn>;
+const mockedPost = api.post as unknown as ReturnType<typeof vi.fn>;
 
 function renderWithClient(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -43,8 +45,12 @@ describe('ProfilePrivacyPage delete-account recipe choice', () => {
   beforeEach(() => {
     mockedDelete.mockReset();
     mockedDelete.mockResolvedValue({ data: { success: true } });
+    mockedGet.mockReset();
+    mockedGet.mockResolvedValue({ data: { policy: { graceDays: 30 } } });
+    mockedPost.mockReset();
+    mockedPost.mockResolvedValue({ data: { success: true, message: 'Deletion cancelled.' } });
     localStorage.clear();
-    useAuthStore.setState({ user: testUser });
+    useAuthStore.setState({ user: testUser, scheduledDeletion: null });
   });
 
   async function openDeleteModal() {
@@ -68,7 +74,7 @@ describe('ProfilePrivacyPage delete-account recipe choice', () => {
   it('sends deleteRecipes=false by default', async () => {
     const user = await openDeleteModal();
     await user.type(screen.getByLabelText(/type leave to confirm/i), 'LEAVE');
-    await user.click(screen.getByRole('button', { name: /permanently delete everything/i }));
+    await user.click(screen.getByRole('button', { name: /schedule deletion/i }));
     await waitFor(() => {
       expect(mockedDelete).toHaveBeenCalledWith('/auth/me', {
         data: { deleteRecipes: false },
@@ -80,11 +86,53 @@ describe('ProfilePrivacyPage delete-account recipe choice', () => {
     const user = await openDeleteModal();
     await user.click(screen.getByRole('radio', { name: /^delete/i }));
     await user.type(screen.getByLabelText(/type delete to confirm/i), 'DELETE');
-    await user.click(screen.getByRole('button', { name: /permanently delete everything/i }));
+    await user.click(screen.getByRole('button', { name: /schedule deletion/i }));
     await waitFor(() => {
       expect(mockedDelete).toHaveBeenCalledWith('/auth/me', {
         data: { deleteRecipes: true },
       });
     });
+  });
+
+  it('promises the grace-period date and recovery in the modal', async () => {
+    await openDeleteModal();
+    const expected = new Date(
+      Date.now() + 30 * 24 * 60 * 60 * 1000
+    ).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+    expect(
+      screen.getByText(new RegExp(`permanently deleted on ${expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i'))
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/you can recover it any time before then by signing in/i)
+    ).toBeInTheDocument();
+  });
+
+  it('shows the scheduled state with a Recover button instead of a delete button', async () => {
+    const user = userEvent.setup();
+    useAuthStore.setState({
+      user: testUser,
+      scheduledDeletion: {
+        deleteAt: '2026-12-30T12:00:00.000Z',
+        requestedAt: '2026-11-30T12:00:00.000Z',
+      },
+    });
+    renderWithClient(<ProfilePrivacyPage />);
+    expect(
+      screen.getByText(/will be permanently deleted on December 30, 2026/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /delete my account/i })
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /recover my account/i }));
+    await waitFor(() => {
+      expect(mockedPost).toHaveBeenCalledWith('/auth/cancel-deletion');
+    });
+    expect(
+      await screen.findByText(/scheduled deletion was cancelled/i)
+    ).toBeInTheDocument();
   });
 });

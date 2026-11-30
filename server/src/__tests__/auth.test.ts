@@ -6,6 +6,7 @@ import { User } from '../models/User';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
 import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
+import { DeletionRequest } from '../models/DeletionRequest';
 
 const app = createApp();
 
@@ -121,20 +122,32 @@ describe('Auth routes', () => {
     expect(Array.isArray(res.body.authoredRecipes)).toBe(true);
   });
 
-  it('DELETE /api/auth/me deletes the user account and personal data', async () => {
+  it('DELETE /api/auth/me schedules deletion instead of deleting immediately', async () => {
     const reg = await request(app).post('/api/auth/register').send(creds);
     const res = await request(app)
       .delete('/api/auth/me')
       .set('Authorization', `Bearer ${tokenFromCookie(reg)}`);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
+    expect(typeof res.body.deleteAt).toBe('string');
 
-    // Verify user no longer exists
-    const check = await User.findOne({ email: creds.email });
-    expect(check).toBeNull();
+    // Nothing is deleted at schedule time — the account lives until the
+    // grace period ends, and the request records the scheduled date.
+    expect(await User.findOne({ email: creds.email })).not.toBeNull();
+    const user = await User.findOne({ email: creds.email });
+    const scheduled = await DeletionRequest.findOne({ user: user!._id });
+    expect(scheduled).not.toBeNull();
+    expect(scheduled!.status).toBe('scheduled');
+    expect(scheduled!.deleteAt!.getTime()).toBe(
+      new Date(res.body.deleteAt).getTime()
+    );
+    // Default grace is 30 days.
+    const days = (new Date(res.body.deleteAt).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(29);
+    expect(days).toBeLessThan(31);
   });
 
-  it('DELETE /api/auth/me keeps the user recipes as community recipes', async () => {
+  it('DELETE /api/auth/me schedules deletion and keeps recipes as community recipes', async () => {
     const reg = await request(app).post('/api/auth/register').send(creds);
     const create = await request(app)
       .post('/api/recipes')
@@ -151,7 +164,8 @@ describe('Auth routes', () => {
     expect(create.status).toBe(201);
     const id = create.body.recipe.id ?? create.body.recipe._id;
 
-    // Personal data that must be deleted in both branches.
+    // Personal data that must be deleted in both branches — at the
+    // scheduled date, by the sweep, not at schedule time.
     const user = await User.findOne({ email: creds.email });
     const plan = await MealPlan.create({ user: user!._id, weekStartDate: new Date('2026-01-05') });
     const list = await GroceryList.create({
@@ -164,18 +178,21 @@ describe('Auth routes', () => {
       .set('Authorization', `Bearer ${tokenFromCookie(reg)}`);
     expect(res.status).toBe(200);
 
-    // The user is gone, but the recipe survives in the shared library,
-    // reassigned to the community owner instead of being deleted.
-    expect(await User.findOne({ email: creds.email })).toBeNull();
+    // Nothing is deleted yet: the user, the recipe, the plan and the
+    // list all survive until the sweep runs at deleteAt. The request
+    // records the default Leave choice.
+    expect(await User.findOne({ email: creds.email })).not.toBeNull();
     const recipe = await Recipe.findById(id);
     expect(recipe).not.toBeNull();
-    expect(String(recipe!.createdBy)).toBe(String(COMMUNITY_OWNER_ID));
-    // Meal plans and grocery lists are personal: deleted either way.
-    expect(await MealPlan.findById(plan._id)).toBeNull();
-    expect(await GroceryList.findById(list._id)).toBeNull();
+    expect(String(recipe!.createdBy)).toBe(String(user!._id));
+    expect(await MealPlan.findById(plan._id)).not.toBeNull();
+    expect(await GroceryList.findById(list._id)).not.toBeNull();
+    const scheduled = await DeletionRequest.findOne({ user: user!._id });
+    expect(scheduled).not.toBeNull();
+    expect(scheduled!.deleteRecipes).toBe(false);
   });
 
-  it('DELETE /api/auth/me with deleteRecipes=true deletes the user recipes too', async () => {
+  it('DELETE /api/auth/me with deleteRecipes=true stores the Delete choice on the request', async () => {
     const reg = await request(app).post('/api/auth/register').send(creds);
     const create = await request(app)
       .post('/api/recipes')
@@ -205,13 +222,18 @@ describe('Auth routes', () => {
       .send({ deleteRecipes: true });
     expect(res.status).toBe(200);
 
-    expect(await User.findOne({ email: creds.email })).toBeNull();
-    expect(await Recipe.findById(id)).toBeNull();
-    expect(await MealPlan.findById(plan._id)).toBeNull();
-    expect(await GroceryList.findById(list._id)).toBeNull();
+    // Still nothing deleted at schedule time — the sweep applies the
+    // stored choice at deleteAt.
+    expect(await User.findOne({ email: creds.email })).not.toBeNull();
+    expect(await Recipe.findById(id)).not.toBeNull();
+    expect(await MealPlan.findById(plan._id)).not.toBeNull();
+    expect(await GroceryList.findById(list._id)).not.toBeNull();
+    const scheduled = await DeletionRequest.findOne({ user: user!._id });
+    expect(scheduled).not.toBeNull();
+    expect(scheduled!.deleteRecipes).toBe(true);
   });
 
-  it('DELETE /api/auth/me with deleteRecipes=false keeps the user recipes', async () => {
+  it('DELETE /api/auth/me with deleteRecipes=false stores the Leave choice on the request', async () => {
     const reg = await request(app).post('/api/auth/register').send(creds);
     const create = await request(app)
       .post('/api/recipes')
@@ -234,9 +256,13 @@ describe('Auth routes', () => {
       .send({ deleteRecipes: false });
     expect(res.status).toBe(200);
 
-    expect(await User.findOne({ email: creds.email })).toBeNull();
+    expect(await User.findOne({ email: creds.email })).not.toBeNull();
     const recipe = await Recipe.findById(id);
     expect(recipe).not.toBeNull();
-    expect(String(recipe!.createdBy)).toBe(String(COMMUNITY_OWNER_ID));
+    expect(String(recipe!.createdBy)).not.toBe(String(COMMUNITY_OWNER_ID));
+    const user = await User.findOne({ email: creds.email });
+    const scheduled = await DeletionRequest.findOne({ user: user!._id });
+    expect(scheduled).not.toBeNull();
+    expect(scheduled!.deleteRecipes).toBe(false);
   });
 });

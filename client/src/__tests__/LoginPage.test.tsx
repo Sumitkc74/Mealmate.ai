@@ -72,11 +72,11 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('link', { name: /Request account deletion/i })).not.toBeInTheDocument();
   });
 
-  it('returns to the review page after sign-in when returnTo is a same-origin path', async () => {
-    renderPage('/login?returnTo=%2Fapprove-deletion%3Ftoken%3Dabc');
+  it('returns to the requested page after sign-in when returnTo is a same-origin path', async () => {
+    renderPage('/login?returnTo=%2Fprivacy%2Fmanage');
     await signIn();
     await waitFor(() =>
-      expect(mockNavigate).toHaveBeenCalledWith('/approve-deletion?token=abc', {
+      expect(mockNavigate).toHaveBeenCalledWith('/privacy/manage', {
         replace: true,
       })
     );

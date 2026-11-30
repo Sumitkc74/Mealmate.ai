@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Navbar } from './Navbar';
 import { AiAssistant } from '@/components/ai/AiAssistant';
 import { CookieConsentBanner } from '@/components/ui/CookieConsentBanner';
+import { ScheduledDeletionBanner } from '@/components/ui/ScheduledDeletionBanner';
 import { openCookiePreferencesModal } from '@/components/ui/cookiePreferences';
 
 export function AppLayout() {
@@ -11,6 +12,7 @@ export function AppLayout() {
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <Navbar />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 py-6 sm:py-10">
+        <ScheduledDeletionBanner />
         <AnimatePresence mode="wait">
           <motion.div
             key={location.pathname}

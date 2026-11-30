@@ -9,7 +9,7 @@ export function PrivacyPolicyPage() {
       'Learn how MealMate collects, protects, and handles your pantry data, dietary preferences, and account security in compliance with GDPR privacy frameworks.',
   });
 
-  const lastUpdated = 'November 26, 2026';
+  const lastUpdated = 'November 30, 2026';
 
   return (
     <div className="mx-auto max-w-4xl py-6 space-y-10 text-ink">
@@ -20,7 +20,7 @@ export function PrivacyPolicyPage() {
           Privacy Policy
         </h1>
         <p className="text-sm text-ink-soft">
-          Last Updated: <time dateTime="2026-11-26">{lastUpdated}</time> · Version 1.3
+          Last Updated: <time dateTime="2026-11-30">{lastUpdated}</time> · Version 1.4
         </p>
         <p className="text-sm text-ink-soft leading-relaxed max-w-3xl">
           At MealMate, we believe privacy is a fundamental human right. This Privacy Policy outlines what information we collect, the specific lawful bases and purposes for collecting it, how it is secured, and how you can exercise your statutory rights under the General Data Protection Regulation (GDPR), California Consumer Privacy Act / California Privacy Rights Act (CCPA/CPRA), and the Children's Online Privacy Protection Act (COPPA).
@@ -180,7 +180,7 @@ export function PrivacyPolicyPage() {
           <li><strong>Database Storage:</strong> MongoDB Atlas (AES-256 encrypted at rest, TLS 1.3 in transit).</li>
           <li><strong>Generative AI &amp; Vision:</strong> Google Gemini API, free tier. Prompts containing dietary contexts and fridge photos are sent to Google for inference. On the free tier, Google may sample prompts to improve its models; MealMate does not use a paid or enterprise tier with a no-training guarantee.</li>
           <li><strong>Hosting:</strong> Vercel (web frontend) and Render (API and AI services).</li>
-          <li><strong>Email:</strong> Resend, used only to send account emails (password resets, deletion requests) from MealMate.</li>
+          <li><strong>Email:</strong> Resend, used only to send account emails (password resets and account-deletion notices) from MealMate.</li>
         </ul>
       </section>
 
@@ -188,13 +188,13 @@ export function PrivacyPolicyPage() {
       <section id="retention" className="space-y-3">
         <h2 className="font-serif text-2xl font-semibold text-ink">6. Data Retention &amp; Automated Deletion</h2>
         <p className="text-sm text-ink-soft leading-relaxed">
-          We retain your personal data only as long as your account remains active. When you delete your account via the <Link to="/privacy/manage" className="text-brand-700 underline font-medium">Privacy Management Dashboard</Link> or send a deletion request to <code className="text-xs bg-canvas-soft px-1.5 py-0.5 rounded">mealmate.ai1@gmail.com</code>, our backend automatically executes a cascade deletion:
+          We retain your personal data only as long as your account remains active. When you delete your account via the <Link to="/privacy/manage" className="text-brand-700 underline font-medium">Privacy Management Dashboard</Link>, the deletion is scheduled — not immediate. Your account is permanently deleted after a grace period (30 days by default; the exact date is shown when you delete it). You can recover your account any time before then by signing in. If you have lost access to your registered email as well and cannot sign in, email <code className="text-xs bg-canvas-soft px-1.5 py-0.5 rounded">mealmate.ai1@gmail.com</code> and the admin will delete the account for you. Once the grace period ends, our backend automatically executes a cascade deletion:
         </p>
         <ul className="list-disc pl-5 space-y-1 text-xs text-ink-soft">
           <li>Your user account record and authentication credentials are permanently deleted.</li>
           <li>All saved weekly meal plans and scheduled meals are destroyed.</li>
           <li>All grocery lists and ingredient histories are purged.</li>
-          <li>All custom recipes authored by your account are permanently removed from the database.</li>
+          <li>Your custom recipes are deleted or kept as community recipes, as you chose when deleting your account.</li>
           <li>Transient vision photo uploads are deleted immediately after multimodal parsing (maximum lifetime: 60 seconds).</li>
         </ul>
       </section>
@@ -212,7 +212,7 @@ export function PrivacyPolicyPage() {
           </div>
           <div className="border border-line rounded-xl p-3 bg-card">
             <h4 className="font-semibold text-ink">Right to Erasure (Be Forgotten)</h4>
-            <p className="mt-1">Permanently purge your account and all associated culinary data with a single click.</p>
+            <p className="mt-1">Delete your account from the Privacy page — the deletion takes effect after a grace period, and you can recover your account any time before then by signing in.</p>
           </div>
           <div className="border border-line rounded-xl p-3 bg-card">
             <h4 className="font-semibold text-ink">Right to Rectification</h4>

@@ -16,10 +16,10 @@ import { asyncHandler } from '../utils/asyncHandler';
  *
  * The native driver is used (not the Mongoose models) so `select: false`
  * fields that are durable state survive: the password hash (logins keep
- * working after a restore) and an active suspension (`suspendedUntil`).
- * Only the transient user fields with no restore value are stripped —
- * the password-reset token hash/expiry and the failed-login / lockout
- * counters, which are single-use or transient by design.
+ * working after a restore). Only the transient user fields with no restore
+ * value are stripped — the password-reset token hash/expiry and the
+ * failed-login / lockout counters, which are single-use or transient by
+ * design.
  */
 const TRANSIENT_USER_FIELDS = [
   'passwordResetToken',

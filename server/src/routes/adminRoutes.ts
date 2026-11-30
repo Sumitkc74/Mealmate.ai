@@ -6,14 +6,7 @@ import {
   updateDeletionSettings,
 } from '../controllers/deletionSettingsController';
 import {
-  getBlockedContacts,
-  getSuspendedUsers,
-  liftSuspensionHandler,
-  unblockContactHandler,
-} from '../controllers/suspensionAdminController';
-import {
   getDeletionRequests,
-  resendDeletionReviewHandler,
   cancelDeletionHandler,
 } from '../controllers/deletionRequestAdminController';
 import {
@@ -26,7 +19,6 @@ import {
   getRecipeSuggestions,
 } from '../controllers/recipeSuggestionAdminController';
 import {
-  adminEmailSchema,
   adminRequestIdSchema,
   deletionRequestsQuerySchema,
   deletionSettingsSchema,
@@ -59,29 +51,8 @@ router.patch(
   updateDeletionSettings
 );
 
-// Suspension management (admin session only). Lifting and unblocking used
-// to need a hand edit in Atlas; the flagged requests themselves stay as
-// the audit trail — only the flag count restarts (see accountDeletion).
-router.get('/suspended-users', protect, requireRole('admin'), getSuspendedUsers);
-router.post(
-  '/lift-suspension',
-  protect,
-  requireRole('admin'),
-  validate({ body: adminEmailSchema }),
-  liftSuspensionHandler
-);
-router.get('/blocked-contacts', protect, requireRole('admin'), getBlockedContacts);
-router.post(
-  '/unblock-contact',
-  protect,
-  requireRole('admin'),
-  validate({ body: adminEmailSchema }),
-  unblockContactHandler
-);
-
-// Deletion-request list (admin session only). Until this existed the only
-// way to see a request was the review email; re-send covers a missed or
-// lost one (it rotates the approve token — the raw token is never stored).
+// Deletion-request list (admin session only): the self-service deletions
+// users scheduled from the Privacy page, newest first.
 router.get(
   '/deletion-requests',
   protect,
@@ -89,16 +60,8 @@ router.get(
   validate({ query: deletionRequestsQuerySchema }),
   getDeletionRequests
 );
-router.post(
-  '/resend-review',
-  protect,
-  requireRole('admin'),
-  validate({ body: adminRequestIdSchema }),
-  resendDeletionReviewHandler
-);
-// Cancel a scheduled deletion (admin only). A new public request can no
-// longer displace an approved deletion, so this is the admin's cancel
-// path alongside the owner signing in.
+// Cancel a scheduled deletion (admin only). The owner can also cancel it
+// themselves by signing in and recovering (POST /api/auth/cancel-deletion).
 router.post(
   '/cancel-deletion',
   protect,

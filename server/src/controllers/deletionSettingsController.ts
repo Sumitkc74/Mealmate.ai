@@ -25,14 +25,14 @@ export const updateDeletionSettings = asyncHandler<
 });
 
 /**
- * The two day values the public deletion pages promise (request page
- * intro: "deleted N days later"). Public — the numbers are already
- * disclosed in the deletion emails, so there is nothing to protect here.
+ * The one day value the public deletion pages promise (delete page:
+ * "deleted N days later"). Public — the number is already disclosed in
+ * the deletion emails, so there is nothing to protect here.
  */
 export const getDeletionPolicy = asyncHandler(async (_req, res) => {
   const settings = await getDeletionSettings();
   res.json({
     success: true,
-    policy: { graceDays: settings.graceDays, tokenTtlDays: settings.tokenTtlDays },
+    policy: { graceDays: settings.graceDays },
   });
 });

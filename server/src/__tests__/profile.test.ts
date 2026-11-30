@@ -60,31 +60,6 @@ describe('PATCH /api/auth/me', () => {
     expect(res.status).toBe(400);
   });
 
-  it('stores the deletion-review hint dismissal on the profile', async () => {
-    const token = await registerUser();
-    const res = await request(app)
-      .patch('/api/auth/me')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ deletionReviewHintDismissed: true });
-    expect(res.status).toBe(200);
-    expect(res.body.user.deletionReviewHintDismissed).toBe(true);
-    // GET /me returns it too, so the dismissal survives across browsers.
-    const me = await request(app)
-      .get('/api/auth/me')
-      .set('Authorization', `Bearer ${token}`);
-    expect(me.status).toBe(200);
-    expect(me.body.user.deletionReviewHintDismissed).toBe(true);
-  });
-
-  it('returns the hint flag as false by default', async () => {
-    const token = await registerUser();
-    const me = await request(app)
-      .get('/api/auth/me')
-      .set('Authorization', `Bearer ${token}`);
-    expect(me.status).toBe(200);
-    expect(me.body.user.deletionReviewHintDismissed).toBe(false);
-  });
-
   it('stores dismissed hint keys on the profile', async () => {
     const token = await registerUser();
     const res = await request(app)

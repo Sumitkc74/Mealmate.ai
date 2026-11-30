@@ -1,30 +1,9 @@
-import { createHash } from 'node:crypto';
 import request from 'supertest';
 import { createApp } from '../app';
 import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { User } from '../models/User';
 import { DeletionRequest } from '../models/DeletionRequest';
-import {
-  isMailConfigured,
-  sendDeletionReviewEmail,
-} from '../services/mailer';
-
-jest.mock('../services/mailer', () => ({
-  isMailConfigured: jest.fn(),
-  sendPasswordResetEmail: jest.fn(),
-  sendDeletionConfirmEmail: jest.fn(),
-  sendDeletionReviewEmail: jest.fn(),
-  sendDeletionReportNoticeToVictim: jest.fn(),
-  sendDeletionApprovedToRequester: jest.fn(),
-  sendDeletionApprovedToAccountOwner: jest.fn(),
-  sendDeletionDeclinedToRequester: jest.fn(),
-  frontendBaseUrl: jest.fn(() => 'http://localhost:3000'),
-  ownerInbox: jest.fn(() => 'owner@example.com'),
-}));
-
-const mockedIsMailConfigured = isMailConfigured as jest.Mock;
-const mockedReviewMail = sendDeletionReviewEmail as jest.Mock;
 
 const app = createApp();
 
@@ -34,7 +13,6 @@ const victim = { name: 'Victim', email: 'victim@example.com', password: 'victimp
 const victim2 = { name: 'Victim Two', email: 'victim2@example.com', password: 'victim2pass123' };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const OLD_TOKEN = 'old-review-token-value';
 
 beforeAll(async () => {
   await connectInMemoryDB();
@@ -46,9 +24,6 @@ beforeEach(async () => {
   await User.create(regular);
   await User.create(victim);
   await User.create(victim2);
-  mockedIsMailConfigured.mockReset();
-  mockedReviewMail.mockReset();
-  mockedIsMailConfigured.mockReturnValue(true);
 });
 
 afterEach(async () => {
@@ -78,10 +53,9 @@ async function userId(email: string): Promise<string> {
 async function makeRequest(overrides: Record<string, unknown> = {}) {
   return DeletionRequest.create({
     user: await userId(victim.email),
-    contactEmail: 'requester@example.com',
-    claimedName: 'Victim',
     deleteRecipes: false,
-    status: 'pending-approval',
+    status: 'scheduled',
+    deleteAt: new Date(Date.now() + 30 * DAY_MS),
     ...overrides,
   });
 }
@@ -100,24 +74,15 @@ describe('GET /api/admin/deletion-requests', () => {
     expect(res.status).toBe(403);
   });
 
-  it('returns all requests, newest first, with account emails and flag counts', async () => {
-    // Two flagged requests from the same contact: the live flag count is 2.
-    // Flags only count once the contact email is verified.
+  it('returns all requests, newest first, with account emails and the recipe choice', async () => {
     await makeRequest({
-      status: 'flagged',
-      contactEmail: 'ghost@example.com',
-      contactEmailVerified: true,
+      status: 'cancelled',
+      deleteRecipes: true,
       createdAt: new Date(Date.now() - 3 * DAY_MS),
     });
     await makeRequest({
-      status: 'flagged',
-      contactEmail: 'ghost@example.com',
-      contactEmailVerified: true,
-      createdAt: new Date(Date.now() - 2 * DAY_MS),
-    });
-    await makeRequest({
       status: 'scheduled',
-      deleteAt: new Date(Date.now() + 30 * DAY_MS),
+      deleteRecipes: false,
       createdAt: new Date(Date.now() - DAY_MS),
     });
     const cookie = await adminCookie();
@@ -125,25 +90,27 @@ describe('GET /api/admin/deletion-requests', () => {
       .get('/api/admin/deletion-requests')
       .set('Cookie', cookie);
     expect(res.status).toBe(200);
-    expect(res.body.requests).toHaveLength(3);
-    // Newest first: the scheduled one, then the two flagged ones.
+    expect(res.body.requests).toHaveLength(2);
+    // Newest first: the scheduled one, then the cancelled one.
     expect(res.body.requests[0]).toMatchObject({
       accountEmail: victim.email,
       accountDeleted: false,
       status: 'scheduled',
-      flagCount: 0,
+      deleteRecipes: false,
     });
     expect(res.body.requests[0].deleteAt).toBeTruthy();
     expect(res.body.requests[1]).toMatchObject({
-      contactEmail: 'ghost@example.com',
-      status: 'flagged',
-      flagCount: 2,
+      status: 'cancelled',
+      deleteRecipes: true,
     });
-    expect(res.body.requests[2].deleteAt).toBeNull();
+    // No request-flow fields leak into the list anymore.
+    expect(res.body.requests[0]).not.toHaveProperty('contactEmail');
+    expect(res.body.requests[0]).not.toHaveProperty('flagCount');
+    expect(res.body.requests[0]).not.toHaveProperty('requesterEmail');
   });
 
   it('filters by status and rejects an unknown status with 400', async () => {
-    await makeRequest({ status: 'pending-approval' });
+    await makeRequest({ status: 'cancelled' });
     await makeRequest({ status: 'scheduled' });
     const cookie = await adminCookie();
     const filtered = await request(app)
@@ -156,6 +123,11 @@ describe('GET /api/admin/deletion-requests', () => {
       .get('/api/admin/deletion-requests?status=bogus')
       .set('Cookie', cookie);
     expect(bad.status).toBe(400);
+    // A removed public-flow status is not a valid filter anymore.
+    const legacy = await request(app)
+      .get('/api/admin/deletion-requests?status=pending-approval')
+      .set('Cookie', cookie);
+    expect(legacy.status).toBe(400);
   });
 
   it('marks the account as deleted when the user is gone', async () => {
@@ -171,101 +143,6 @@ describe('GET /api/admin/deletion-requests', () => {
       accountEmail: null,
       accountDeleted: true,
     });
-  });
-});
-
-describe('POST /api/admin/resend-review', () => {
-  it('rejects unauthenticated requests with 401', async () => {
-    const req = await makeRequest();
-    const res = await request(app)
-      .post('/api/admin/resend-review')
-      .send({ requestId: String(req._id) });
-    expect(res.status).toBe(401);
-  });
-
-  it('rejects a non-admin session with 403', async () => {
-    const req = await makeRequest();
-    const cookie = await loginCookie(regular.email, regular.password);
-    const res = await request(app)
-      .post('/api/admin/resend-review')
-      .set('Cookie', cookie)
-      .send({ requestId: String(req._id) });
-    expect(res.status).toBe(403);
-  });
-
-  it('rejects an unknown id with 404 and a malformed id with 400', async () => {
-    const cookie = await adminCookie();
-    const unknown = await request(app)
-      .post('/api/admin/resend-review')
-      .set('Cookie', cookie)
-      .send({ requestId: '000000000000000000000000' });
-    expect(unknown.status).toBe(404);
-    const malformed = await request(app)
-      .post('/api/admin/resend-review')
-      .set('Cookie', cookie)
-      .send({ requestId: 'not-an-id' });
-    expect(malformed.status).toBe(400);
-  });
-
-  it('rejects a request that is not awaiting review with 400', async () => {
-    const req = await makeRequest({ status: 'scheduled' });
-    const cookie = await adminCookie();
-    const res = await request(app)
-      .post('/api/admin/resend-review')
-      .set('Cookie', cookie)
-      .send({ requestId: String(req._id) });
-    expect(res.status).toBe(400);
-    expect(mockedReviewMail).not.toHaveBeenCalled();
-  });
-
-  it('returns 503 when mail is not configured', async () => {
-    mockedIsMailConfigured.mockReturnValue(false);
-    const req = await makeRequest();
-    const cookie = await adminCookie();
-    const res = await request(app)
-      .post('/api/admin/resend-review')
-      .set('Cookie', cookie)
-      .send({ requestId: String(req._id) });
-    expect(res.status).toBe(503);
-    expect(mockedReviewMail).not.toHaveBeenCalled();
-  });
-
-  it('re-sends the review email with a fresh token and invalidates the old link', async () => {
-    const req = await makeRequest({
-      approveTokenHash: createHash('sha256').update(OLD_TOKEN).digest('hex'),
-      approveTokenExpires: new Date(Date.now() + 30 * DAY_MS),
-    });
-    const cookie = await adminCookie();
-    const res = await request(app)
-      .post('/api/admin/resend-review')
-      .set('Cookie', cookie)
-      .send({ requestId: String(req._id) });
-    expect(res.status).toBe(200);
-    expect(res.body.request).toMatchObject({
-      id: String(req._id),
-      status: 'pending-approval',
-    });
-    expect(mockedReviewMail).toHaveBeenCalledTimes(1);
-    const [to, , approveUrl] = mockedReviewMail.mock.calls[0];
-    expect(to).toBe('owner@example.com');
-    expect(approveUrl).toContain('/approve-deletion?token=');
-    expect(approveUrl).not.toContain(OLD_TOKEN);
-    // The stored hash changed and the expiry is ~30 days out (live setting).
-    const stored = await DeletionRequest.findById(req._id).select(
-      '+approveTokenHash +approveTokenExpires'
-    );
-    expect(stored?.approveTokenHash).not.toBe(
-      createHash('sha256').update(OLD_TOKEN).digest('hex')
-    );
-    expect(stored?.approveTokenExpires?.getTime()).toBeGreaterThan(
-      Date.now() + 29 * DAY_MS
-    );
-    // The old link no longer resolves: the preview rejects it.
-    const preview = await request(app)
-      .post('/api/auth/deletion-request-preview')
-      .set('Cookie', cookie)
-      .send({ token: OLD_TOKEN });
-    expect(preview.status).toBe(400);
   });
 });
 
@@ -303,14 +180,14 @@ describe('POST /api/admin/cancel-deletion', () => {
   });
 
   it('rejects a request that is not scheduled with 400', async () => {
-    const req = await makeRequest({ status: 'pending-approval' });
+    const req = await makeRequest({ status: 'cancelled' });
     const cookie = await adminCookie();
     const res = await request(app)
       .post('/api/admin/cancel-deletion')
       .set('Cookie', cookie)
       .send({ requestId: String(req._id) });
     expect(res.status).toBe(400);
-    expect((await DeletionRequest.findById(req._id))!.status).toBe('pending-approval');
+    expect((await DeletionRequest.findById(req._id))!.status).toBe('cancelled');
   });
 
   it('cancels a scheduled deletion', async () => {

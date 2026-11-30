@@ -48,11 +48,14 @@ describe('ForgotPasswordPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('links to the locked-out deletion request page', () => {
+  it('points locked-out users at the admin email instead of a request form', () => {
     renderPage();
-    const link = screen.getByRole('link', { name: /Request account deletion/i });
+    const link = screen.getByRole('link', { name: /mealmate\.ai1@gmail\.com/i });
     expect(link).toBeInTheDocument();
-    expect(link.getAttribute('href')).toBe('/request-deletion');
+    expect(link.getAttribute('href')).toBe('mailto:mealmate.ai1@gmail.com');
+    expect(
+      screen.queryByRole('link', { name: /Request account deletion/i })
+    ).not.toBeInTheDocument();
   });
 
   it('rejects an invalid email without calling the API', async () => {

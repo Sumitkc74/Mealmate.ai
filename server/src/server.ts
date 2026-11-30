@@ -63,7 +63,7 @@ async function bootstrap() {
         ),
       10 * 60 * 1000
     ).unref();
-    // Delete accounts whose 30-day deletion window has passed. Same
+    // Delete accounts whose scheduled-deletion date has passed. Same
     // pattern: a no-op when nothing is due, unref'd, skipped in tests.
     setInterval(
       () =>

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
-import type { PantryItem, User, CookingHistoryEntry } from '@/types';
+import type { MeResponse, PantryItem, User, CookingHistoryEntry } from '@/types';
 
 interface UpdateProfileInput {
   name?: string;
@@ -9,7 +9,6 @@ interface UpdateProfileInput {
   cookingHistory?: CookingHistoryEntry[];
   dietaryPreferences?: string[];
   allergies?: string[];
-  deletionReviewHintDismissed?: boolean;
   dismissedHints?: string[];
 }
 
@@ -23,7 +22,14 @@ export function useUpdateProfile() {
     },
     onSuccess: (user) => {
       setUser(user);
-      qc.setQueryData(['me'], user);
+      // Keep the ['me'] cache shape ({ user, scheduledDeletion }): a
+      // bare user here would drop the scheduled deletion the banner
+      // reads until the next refetch.
+      const prev = qc.getQueryData<MeResponse>(['me']);
+      qc.setQueryData<MeResponse>(['me'], {
+        user,
+        scheduledDeletion: prev?.scheduledDeletion ?? null,
+      });
     },
   });
 }

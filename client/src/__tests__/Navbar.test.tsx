@@ -34,7 +34,7 @@ describe('Navbar admin menu', () => {
     useAuthStore.setState({ user: { ...ADMIN_USER } });
   });
 
-  it('groups the admin links under one Admin menu instead of three top-level links', () => {
+  it('groups the admin links under one Admin menu instead of four top-level links', () => {
     renderNavbar();
     // The five public links stay top-level.
     expect(screen.getByRole('link', { name: 'Recipes' })).toBeInTheDocument();
@@ -45,14 +45,17 @@ describe('Navbar admin menu', () => {
       screen.queryByRole('link', { name: 'Deletion settings' })
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: 'Suspensions' })
+      screen.queryByRole('link', { name: 'Deletion requests' })
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: 'Deletion requests' })
+      screen.queryByRole('link', { name: 'Link health' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Recipe suggestions' })
     ).not.toBeInTheDocument();
   });
 
-  it('opens the Admin dropdown and shows the three admin links', async () => {
+  it('opens the Admin dropdown and shows the four admin links', async () => {
     renderNavbar();
     const user = userEvent.setup();
     const adminBtn = screen.getByRole('button', { name: /Admin/i });
@@ -64,11 +67,14 @@ describe('Navbar admin menu', () => {
       screen.getByRole('link', { name: 'Deletion settings' })
     ).toHaveAttribute('href', '/admin/settings');
     expect(
-      screen.getByRole('link', { name: 'Suspensions' })
-    ).toHaveAttribute('href', '/admin/suspensions');
-    expect(
       screen.getByRole('link', { name: 'Deletion requests' })
     ).toHaveAttribute('href', '/admin/deletion-requests');
+    expect(
+      screen.getByRole('link', { name: 'Link health' })
+    ).toHaveAttribute('href', '/admin/link-health');
+    expect(
+      screen.getByRole('link', { name: 'Recipe suggestions' })
+    ).toHaveAttribute('href', '/admin/recipe-suggestions');
 
     // Escape closes it again.
     fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
@@ -95,9 +101,12 @@ describe('Navbar admin menu', () => {
     expect(
       screen.getByRole('link', { name: 'Deletion settings' })
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Suspensions' })).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Deletion requests' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Link health' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Recipe suggestions' })
     ).toBeInTheDocument();
     // …while the public links are still there (desktop + mobile copies).
     expect(screen.getAllByRole('link', { name: 'Planner' }).length).toBeGreaterThanOrEqual(2);

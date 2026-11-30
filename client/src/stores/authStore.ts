@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { User } from '@/types';
+import type { ScheduledDeletion, User } from '@/types';
 
 /**
  * Auth state. The JWT lives in an httpOnly cookie set by the server — it is
@@ -11,6 +11,13 @@ import type { User } from '@/types';
  */
 interface AuthState {
   user: User | null;
+  /**
+   * The caller's scheduled self-deletion, if one exists — from GET
+   * /auth/me. The recovery banner reads this. Null when nothing is
+   * scheduled (or signed out). Persisted with the user so a reload
+   * keeps the banner until /me re-validates.
+   */
+  scheduledDeletion: ScheduledDeletion | null;
   /**
    * Timestamp (ms) of the last successful login/register. The api 401
    * interceptor uses it to avoid destroying a just-established session on
@@ -23,6 +30,7 @@ interface AuthState {
   authedAt: number | null;
   setAuth: (payload: { user: User }) => void;
   setUser: (user: User) => void;
+  setScheduledDeletion: (scheduledDeletion: ScheduledDeletion | null) => void;
   logout: () => void;
 }
 
@@ -30,14 +38,16 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       user: null,
+      scheduledDeletion: null,
       authedAt: null,
       setAuth: ({ user }) => set({ user, authedAt: Date.now() }),
       setUser: (user) => set({ user }),
-      logout: () => set({ user: null, authedAt: null }),
+      setScheduledDeletion: (scheduledDeletion) => set({ scheduledDeletion }),
+      logout: () => set({ user: null, scheduledDeletion: null, authedAt: null }),
     }),
     {
       name: 'mealmate.auth',
-      partialize: (state) => ({ user: state.user }),
+      partialize: (state) => ({ user: state.user, scheduledDeletion: state.scheduledDeletion }),
     }
   )
 );

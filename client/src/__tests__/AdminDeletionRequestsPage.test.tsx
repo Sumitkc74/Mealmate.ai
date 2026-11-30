@@ -35,37 +35,31 @@ const REQUESTS = [
     id: 'req1',
     accountEmail: 'victim@example.com',
     accountDeleted: false,
-    contactEmail: 'requester@example.com',
-    claimedName: 'Victim',
-    status: 'pending-approval',
+    status: 'scheduled',
     createdAt: '2026-11-29T12:00:00.000Z',
     updatedAt: '2026-11-29T12:00:00.000Z',
-    deleteAt: null,
-    flagCount: 0,
+    deleteAt: '2026-12-29T12:00:00.000Z',
+    deleteRecipes: false,
   },
   {
     id: 'req2',
     accountEmail: null,
     accountDeleted: true,
-    contactEmail: 'ghost@example.com',
-    claimedName: 'Ghost',
-    status: 'flagged',
+    status: 'completed',
     createdAt: '2026-11-28T12:00:00.000Z',
-    updatedAt: '2026-11-28T12:00:00.000Z',
-    deleteAt: null,
-    flagCount: 2,
+    updatedAt: '2026-12-29T12:00:00.000Z',
+    deleteAt: '2026-12-29T12:00:00.000Z',
+    deleteRecipes: true,
   },
   {
     id: 'req3',
-    accountEmail: 'victim@example.com',
+    accountEmail: 'second@example.com',
     accountDeleted: false,
-    contactEmail: 'requester@example.com',
-    claimedName: 'Victim',
     status: 'scheduled',
     createdAt: '2026-11-27T12:00:00.000Z',
     updatedAt: '2026-11-29T12:00:00.000Z',
-    deleteAt: '2026-12-29T12:00:00.000Z',
-    flagCount: 0,
+    deleteAt: '2026-12-27T12:00:00.000Z',
+    deleteRecipes: true,
   },
 ];
 
@@ -100,14 +94,9 @@ describe('AdminDeletionRequestsPage', () => {
       return Promise.reject(new Error(`unexpected GET ${url}`));
     });
     mockedPost.mockImplementation((url: string) => {
-      if (url === '/admin/resend-review') {
-        return Promise.resolve({
-          data: { request: { id: 'req1', status: 'pending-approval' } },
-        });
-      }
       if (url === '/admin/cancel-deletion') {
         return Promise.resolve({
-          data: { request: { id: 'req3', status: 'cancelled' } },
+          data: { request: { id: 'req1', status: 'cancelled' } },
         });
       }
       return Promise.reject(new Error(`unexpected POST ${url}`));
@@ -120,24 +109,26 @@ describe('AdminDeletionRequestsPage', () => {
     expect(
       await screen.findByRole('heading', { name: /Deletion requests/i })
     ).toBeInTheDocument();
-    // The account email appears in two rows — wait for the data first,
-    // then count both.
+    // The account email appears once — wait for the data first.
     expect(await screen.findByText('Nov 29, 2026')).toBeInTheDocument();
     // Status pill (the filter select holds the same label, so two match).
-    expect(screen.getAllByText('Pending review')).toHaveLength(2);
+    expect(screen.getAllByText('Scheduled')).toHaveLength(3);
     expect(screen.getAllByText('Requested')).toHaveLength(2);
-    expect(screen.getAllByText('0 flags')).toHaveLength(2);
-    expect(screen.getAllByText('victim@example.com')).toHaveLength(2);
+    expect(screen.getAllByText('Deletes on')).toHaveLength(2);
+    expect(screen.getByText('victim@example.com')).toBeInTheDocument();
+    expect(screen.getByText('second@example.com')).toBeInTheDocument();
     expect(screen.getByText('Dec 29, 2026')).toBeInTheDocument();
-    expect(screen.getAllByText('requester@example.com')).toHaveLength(2);
-    // Completed requests (here: the flagged one) start collapsed.
-    expect(screen.queryByText('ghost@example.com')).not.toBeInTheDocument();
+    expect(screen.getByText('Dec 27, 2026')).toBeInTheDocument();
+    // The recipe choice reads in plain words.
+    expect(screen.getByText('Left as community recipes')).toBeInTheDocument();
+    expect(screen.getByText('Deleted with the account')).toBeInTheDocument();
+    // Completed requests start collapsed.
+    expect(screen.queryByText('Account deleted')).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: /Completed \(1\)/i })
     );
     expect(screen.getByText('Account deleted')).toBeInTheDocument();
     expect(screen.getByText('Nov 28, 2026')).toBeInTheDocument();
-    expect(screen.getByText('2 flags')).toBeInTheDocument();
     expect(mockedGet).toHaveBeenCalledWith('/admin/deletion-requests');
   });
 
@@ -146,29 +137,22 @@ describe('AdminDeletionRequestsPage', () => {
     await screen.findByText('Nov 29, 2026');
     const toggle = screen.getByRole('button', { name: /Completed \(1\)/i });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('ghost@example.com')).not.toBeInTheDocument();
+    expect(screen.queryByText('Account deleted')).not.toBeInTheDocument();
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(await screen.findByText('Nov 28, 2026')).toBeInTheDocument();
   });
 
-  it('searches by account email, contact email and claimed name', async () => {
+  it('searches by account email only', async () => {
     renderPage();
     await screen.findByText('Nov 29, 2026');
-    // By contact email: only the flagged request's requester matches.
-    // A search also opens the completed section, so the match is visible.
+    // By account email: only the matching row comes back.
     fireEvent.change(screen.getByLabelText(/Search/i), {
-      target: { value: 'ghost@example.com' },
+      target: { value: 'second@example.com' },
     });
-    expect(await screen.findByText('ghost@example.com')).toBeInTheDocument();
+    expect(await screen.findByText('second@example.com')).toBeInTheDocument();
     expect(screen.queryByText('victim@example.com')).not.toBeInTheDocument();
-    // By claimed name: both Victim rows come back.
-    fireEvent.change(screen.getByLabelText(/Search/i), {
-      target: { value: 'victim' },
-    });
-    expect(await screen.findByText('Nov 29, 2026')).toBeInTheDocument();
-    expect(screen.getAllByText('victim@example.com')).toHaveLength(2);
-    // Nothing matches: both sections say so.
+    // A contact-style address that is not an account email matches nothing.
     fireEvent.change(screen.getByLabelText(/Search/i), {
       target: { value: 'nobody-here' },
     });
@@ -188,7 +172,11 @@ describe('AdminDeletionRequestsPage', () => {
     });
     await screen.findByText('Nov 27, 2026');
     fireEvent.change(screen.getByLabelText(/Search/i), {
-      target: { value: 'ghost' },
+      target: { value: 'victim' },
+    });
+    expect(await screen.findByText('Nov 29, 2026')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Search/i), {
+      target: { value: 'nobody-here' },
     });
     expect(
       await screen.findByText(/No active requests match your search/i)
@@ -207,7 +195,7 @@ describe('AdminDeletionRequestsPage', () => {
       )
     );
     expect(await screen.findByText('Nov 27, 2026')).toBeInTheDocument();
-    expect(screen.queryByText('Nov 29, 2026')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nov 28, 2026')).not.toBeInTheDocument();
   });
 
   it('shows the empty state when there are no requests', async () => {
@@ -222,39 +210,17 @@ describe('AdminDeletionRequestsPage', () => {
     renderPage();
     await screen.findByText('Nov 29, 2026');
     fireEvent.change(screen.getByLabelText(/Status/i), {
-      target: { value: 'completed' },
+      target: { value: 'cancelled' },
     });
     expect(
       await screen.findByText(/No requests with this status/i)
     ).toBeInTheDocument();
   });
 
-  it('re-sends the review email only after the confirm step, then shows a notice', async () => {
-    renderPage();
-    await screen.findByText('Nov 29, 2026');
-    fireEvent.click(
-      screen.getByRole('button', { name: /Resend review email/i })
-    );
-    // The confirm step appears first; nothing is sent yet.
-    expect(
-      await screen.findByText(/Re-send the review email for victim@example.com/i)
-    ).toBeInTheDocument();
-    expect(mockedPost).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Confirm re-send/i }));
-    await waitFor(() =>
-      expect(mockedPost).toHaveBeenCalledWith('/admin/resend-review', {
-        requestId: 'req1',
-      })
-    );
-    expect(
-      await screen.findByText(/Review email re-sent for victim@example.com/i)
-    ).toBeInTheDocument();
-  });
-
   it('cancels a scheduled deletion only after the confirm step, then shows a notice', async () => {
     renderPage();
-    await screen.findByText('Nov 27, 2026');
-    fireEvent.click(screen.getByRole('button', { name: /Cancel deletion/i }));
+    await screen.findByText('Nov 29, 2026');
+    fireEvent.click(screen.getAllByRole('button', { name: /Cancel deletion/i })[0]!);
     // The confirm step appears first; nothing is sent yet.
     expect(
       await screen.findByText(/Cancel the scheduled deletion for victim@example.com/i)
@@ -263,7 +229,7 @@ describe('AdminDeletionRequestsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Confirm cancel/i }));
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith('/admin/cancel-deletion', {
-        requestId: 'req3',
+        requestId: 'req1',
       })
     );
     expect(
@@ -281,7 +247,7 @@ describe('AdminDeletionRequestsPage', () => {
       screen.getByRole('link', { name: /Sign in as admin/i })
     ).toHaveAttribute('href', '/login?returnTo=%2Fadmin%2Fdeletion-requests');
     expect(
-      screen.queryByRole('button', { name: /Resend review email/i })
+      screen.queryByRole('button', { name: /Cancel deletion/i })
     ).not.toBeInTheDocument();
   });
 });

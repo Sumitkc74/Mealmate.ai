@@ -6,6 +6,15 @@ import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { DismissibleHint } from '@/components/ui/DismissibleHint';
+import { useCancelOwnDeletion, useDeletionPolicy } from '@/hooks/useAuth';
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+}
 
 export function ProfilePrivacyPage() {
   usePageMetadata({
@@ -15,8 +24,21 @@ export function ProfilePrivacyPage() {
   });
 
   const user = useAuthStore((s) => s.user);
+  const scheduledDeletion = useAuthStore((s) => s.scheduledDeletion);
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
+  const { data: deletionPolicy } = useDeletionPolicy();
+  const cancelDeletion = useCancelOwnDeletion();
+
+  // The date the modal promises: now + the live grace period. Until the
+  // policy loads, fall back to the generic grace-period wording.
+  const scheduledDeleteAt = deletionPolicy
+    ? formatDate(
+        new Date(
+          Date.now() + deletionPolicy.graceDays * 24 * 60 * 60 * 1000
+        ).toISOString()
+      )
+    : null;
 
   const [exportLoading, setExportLoading] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -50,6 +72,21 @@ export function ProfilePrivacyPage() {
       setErrorMessage(extractErrorMessage(err, 'Failed to export your data archive.'));
     } finally {
       setExportLoading(false);
+    }
+  }
+
+  async function handleRecoverAccount() {
+    setFeedbackMessage(null);
+    setErrorMessage(null);
+    try {
+      await cancelDeletion.mutateAsync();
+      setFeedbackMessage(
+        'Your account has been recovered — the scheduled deletion was cancelled. Nothing will be deleted.'
+      );
+    } catch (err) {
+      setErrorMessage(
+        extractErrorMessage(err, 'Could not recover your account. Please try again.')
+      );
     }
   }
 
@@ -177,22 +214,45 @@ export function ProfilePrivacyPage() {
           <h2 className="font-serif text-xl font-semibold text-red-950">Delete Account &amp; Personal Data (Right to be Forgotten)</h2>
           <p className="text-xs text-red-900/80 leading-relaxed">
             Permanently deletes your profile, credentials, pantry, and meal
-            plans. This action is irreversible.
+            plans after a grace period. You can recover your account any
+            time before then by signing in.
           </p>
           <DismissibleHint hintKey="profile-delete-account" className="mt-2">
             Your recipes stay in the shared library as community recipes
             unless you choose to delete them too.
           </DismissibleHint>
         </div>
-        <div>
-          <button
-            type="button"
-            onClick={() => setShowDeleteModal(true)}
-            className="rounded-full bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-red-700 transition"
-          >
-            Delete My Account &amp; All Data
-          </button>
-        </div>
+        {scheduledDeletion ? (
+          <Alert variant="warning">
+            <div className="space-y-3">
+              <p>
+                Your account was requested for deletion on{' '}
+                {formatDate(scheduledDeletion.requestedAt)} and will be
+                permanently deleted on {formatDate(scheduledDeletion.deleteAt)}.
+              </p>
+              <div>
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={cancelDeletion.isPending}
+                  onClick={handleRecoverAccount}
+                >
+                  Recover my account
+                </Button>
+              </div>
+            </div>
+          </Alert>
+        ) : (
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowDeleteModal(true)}
+              className="rounded-full bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-red-700 transition"
+            >
+              Delete My Account &amp; All Data
+            </button>
+          </div>
+        )}
       </section>
 
       {/* ──────── Delete Confirmation Modal ──────── */}
@@ -209,7 +269,11 @@ export function ProfilePrivacyPage() {
                 Confirm Account &amp; Data Deletion
               </h3>
               <p className="mt-2 text-xs text-ink-soft leading-relaxed">
-                This will permanently delete your account, your email, your pantry items, and all saved meal plans in accordance with GDPR Article 17. Your recipes stay in the shared library as community recipes unless you choose to delete them below. This cannot be undone.
+                Your account will be permanently deleted{' '}
+                {scheduledDeleteAt ? `on ${scheduledDeleteAt}` : 'after the grace period ends'}. You can
+                recover it any time before then by signing in. Your recipes
+                stay in the shared library as community recipes unless you
+                choose to delete them below.
               </p>
             </div>
 
@@ -282,7 +346,7 @@ export function ProfilePrivacyPage() {
                 disabled={confirmInput.trim().toUpperCase() !== confirmWord}
                 className="bg-red-600 hover:bg-red-700 text-white text-xs px-4"
               >
-                Permanently Delete Everything
+                Schedule deletion
               </Button>
             </div>
           </div>

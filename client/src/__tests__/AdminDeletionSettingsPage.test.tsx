@@ -31,11 +31,7 @@ const ADMIN_USER = {
 const REGULAR_USER = { ...ADMIN_USER, id: 'user1', role: 'user' as const };
 
 const SAVED = {
-  tokenTtlDays: 30,
   graceDays: 30,
-  flagThreshold: 3,
-  suspensionDays: 30,
-  inactivityDays: 30,
 };
 
 function mockGetSuccess(settings = SAVED) {
@@ -66,13 +62,13 @@ describe('AdminDeletionSettingsPage', () => {
     expect(
       await screen.findByRole('heading', { name: /Deletion settings/i })
     ).toBeInTheDocument();
-    // The form renders once the settings load — wait for the first input,
-    // then the rest are there too.
-    expect(await screen.findByLabelText(/Link valid for/i)).toHaveValue(30);
-    expect(screen.getByLabelText(/Deletion delay after approval/i)).toHaveValue(30);
-    expect(screen.getByLabelText(/Flags before suspension/i)).toHaveValue(3);
-    expect(screen.getByLabelText(/Suspension length/i)).toHaveValue(30);
-    expect(screen.getByLabelText(/Inactivity required/i)).toHaveValue(30);
+    // The form renders once the settings load — wait for the one input.
+    // The removed fields (link TTL, flags, suspension, inactivity) are gone.
+    expect(await screen.findByLabelText(/Deletion delay/i)).toHaveValue(30);
+    expect(screen.queryByLabelText(/Link valid for/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Flags before suspension/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Suspension length/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Inactivity required/i)).not.toBeInTheDocument();
     expect(mockedGet).toHaveBeenCalledWith('/admin/deletion-settings');
     expect(
       screen.getByRole('button', { name: /Save settings/i })
@@ -83,22 +79,16 @@ describe('AdminDeletionSettingsPage', () => {
     mockGetSuccess();
     mockedPatch.mockResolvedValue({
       data: {
-        settings: { ...SAVED, graceDays: 14, inactivityDays: 0 },
+        settings: { ...SAVED, graceDays: 14 },
       },
     });
     renderPage();
-    const grace = await screen.findByLabelText(/Deletion delay after approval/i);
-    const inactivity = screen.getByLabelText(/Inactivity required/i);
+    const grace = await screen.findByLabelText(/Deletion delay/i);
     fireEvent.change(grace, { target: { value: '14' } });
-    fireEvent.change(inactivity, { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: /Save settings/i }));
     await waitFor(() =>
       expect(mockedPatch).toHaveBeenCalledWith('/admin/deletion-settings', {
-        tokenTtlDays: 30,
         graceDays: 14,
-        flagThreshold: 3,
-        suspensionDays: 30,
-        inactivityDays: 0,
       })
     );
     expect(await screen.findByText(/Settings saved/i)).toBeInTheDocument();
@@ -107,7 +97,7 @@ describe('AdminDeletionSettingsPage', () => {
   it('rejects an out-of-range value without calling the API', async () => {
     mockGetSuccess();
     renderPage();
-    const grace = await screen.findByLabelText(/Deletion delay after approval/i);
+    const grace = await screen.findByLabelText(/Deletion delay/i);
     fireEvent.change(grace, { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: /Save settings/i }));
     expect(
@@ -119,8 +109,8 @@ describe('AdminDeletionSettingsPage', () => {
   it('rejects a non-number value without calling the API', async () => {
     mockGetSuccess();
     renderPage();
-    const threshold = await screen.findByLabelText(/Flags before suspension/i);
-    fireEvent.change(threshold, { target: { value: 'abc' } });
+    const grace = await screen.findByLabelText(/Deletion delay/i);
+    fireEvent.change(grace, { target: { value: 'abc' } });
     fireEvent.click(screen.getByRole('button', { name: /Save settings/i }));
     expect(
       await screen.findByText(/must be a whole number/i)
@@ -128,16 +118,14 @@ describe('AdminDeletionSettingsPage', () => {
     expect(mockedPatch).not.toHaveBeenCalled();
   });
 
-  it('lays the five inputs out in a two-column grid', async () => {
+  it('keeps the two-column grid for the single input', async () => {
     mockGetSuccess();
     renderPage();
     const saveBtn = await screen.findByRole('button', { name: /Save settings/i });
     const form = saveBtn.closest('form');
     expect(form).toHaveClass('grid');
     expect(form).toHaveClass('sm:grid-cols-2');
-    // All five inputs are still reachable by label.
-    expect(screen.getByLabelText(/Link valid for/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Inactivity required/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Deletion delay/i)).toBeInTheDocument();
   });
 
   it('shows the server error when saving fails', async () => {
@@ -147,7 +135,7 @@ describe('AdminDeletionSettingsPage', () => {
       response: { data: { message: 'graceDays must be between 1 and 365.' } },
     });
     renderPage();
-    const grace = await screen.findByLabelText(/Deletion delay after approval/i);
+    const grace = await screen.findByLabelText(/Deletion delay/i);
     fireEvent.change(grace, { target: { value: '14' } });
     fireEvent.click(screen.getByRole('button', { name: /Save settings/i }));
     expect(

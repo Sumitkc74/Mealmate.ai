@@ -1,24 +1,16 @@
 import mongoose, { Schema, Model, HydratedDocument } from 'mongoose';
 
 /**
- * The deletion-flow policy values the admin edits in the app
- * (/admin/settings). One singleton document: the saved values are the
- * source of truth once the doc exists. Until then the defaults below
- * apply — except inactivityDays, whose initial default comes from the
- * DELETION_INACTIVITY_DAYS env var (see services/deletionSettings).
+ * The deletion-flow policy value the admin edits in the app
+ * (/admin/settings): how long after a user deletes their account the
+ * deletion actually happens. One singleton document: the saved value is
+ * the source of truth once the doc exists; until then the default below
+ * applies.
  */
 export interface IDeletionSettings {
   key: string;
-  /** How long a deletion confirmation / approval / report link stays valid. */
-  tokenTtlDays: number;
-  /** How long after confirmation / approval the account is deleted. */
+  /** How long after scheduling the account is deleted. */
   graceDays: number;
-  /** Abuse flags against one requester before their account is suspended. */
-  flagThreshold: number;
-  /** How long a flagged requester's account stays suspended. */
-  suspensionDays: number;
-  /** How long an account must be inactive before it can be asked for deletion. */
-  inactivityDays: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -32,11 +24,7 @@ export const DELETION_SETTINGS_KEY = 'deletion';
 const DeletionSettingsSchema = new Schema<IDeletionSettings, DeletionSettingsModel>(
   {
     key: { type: String, required: true, unique: true, default: DELETION_SETTINGS_KEY },
-    tokenTtlDays: { type: Number, required: true, min: 1, max: 365, default: 30 },
     graceDays: { type: Number, required: true, min: 1, max: 365, default: 30 },
-    flagThreshold: { type: Number, required: true, min: 1, max: 10, default: 3 },
-    suspensionDays: { type: Number, required: true, min: 1, max: 365, default: 30 },
-    inactivityDays: { type: Number, required: true, min: 0, max: 365, default: 30 },
   },
   { timestamps: true }
 );

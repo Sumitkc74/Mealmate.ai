@@ -23,50 +23,22 @@ const FIELDS: Array<{
   max: number;
 }> = [
   {
-    key: 'tokenTtlDays',
-    label: 'Link valid for (days)',
-    hint: 'How long a deletion confirmation, approval, or report link stays clickable.',
-    min: 1,
-    max: 365,
-  },
-  {
     key: 'graceDays',
-    label: 'Deletion delay after approval (days)',
-    hint: 'How long after approval before the account is deleted. The owner can sign in any time before then to cancel.',
+    label: 'Deletion delay (days)',
+    hint: 'How long after a user deletes their account before it is permanently deleted. The owner can sign in any time before then to recover it.',
     min: 1,
-    max: 365,
-  },
-  {
-    key: 'flagThreshold',
-    label: 'Flags before suspension',
-    hint: 'How many abuse flags against one requester suspend their account.',
-    min: 1,
-    max: 10,
-  },
-  {
-    key: 'suspensionDays',
-    label: 'Suspension length (days)',
-    hint: 'How long a flagged requester’s account stays suspended.',
-    min: 1,
-    max: 365,
-  },
-  {
-    key: 'inactivityDays',
-    label: 'Inactivity required (days)',
-    hint: 'An account must be inactive this long before it can be asked for deletion. 0 turns the rule off (for testing).',
-    min: 0,
     max: 365,
   },
 ];
 
 /**
- * Admin-only deletion-policy settings. The saved values are the source of
- * truth for the whole deletion flow (link expiry, deletion delay, flag
- * threshold, suspension length, inactivity window) — the review-page hint,
- * the deletion emails, and the request page all read the live numbers.
+ * Admin-only deletion-policy settings. The saved value is the source of
+ * truth for the deletion delay — the delete page and the schedule email
+ * read the live number.
  *
- * Guard mirrors the review page: a signed-out visitor goes to sign in,
- * and a signed-in non-admin is told the page needs the admin account.
+ * Guard mirrors the requests page: a signed-out visitor goes to sign
+ * in, and a signed-in non-admin is told the page needs the admin
+ * account.
  */
 export function AdminDeletionSettingsPage() {
   usePageMetadata({
@@ -184,10 +156,10 @@ export function AdminDeletionSettingsPage() {
           Deletion <span className="italic text-brand-700">settings</span>
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          The deletion-flow policy values.
+          The deletion policy value.
         </p>
         <DismissibleHint hintKey="deletion-settings-intro" className="mt-3">
-          Changes apply to new requests right away; accounts already
+          Changes apply to new deletions right away; accounts already
           scheduled for deletion keep the date they were given.
         </DismissibleHint>
 
@@ -275,14 +247,8 @@ export function AdminDeletionSettingsPage() {
         </div>
 
         <Link
-          to="/admin/suspensions"
-          className="mt-6 block text-center text-sm font-medium text-brand-700 hover:text-brand-800"
-        >
-          Manage suspended accounts and blocked contacts →
-        </Link>
-        <Link
           to="/admin/deletion-requests"
-          className="mt-2 block text-center text-sm font-medium text-brand-700 hover:text-brand-800"
+          className="mt-6 block text-center text-sm font-medium text-brand-700 hover:text-brand-800"
         >
           See all deletion requests →
         </Link>

@@ -3,14 +3,10 @@ import {
   ownerInbox,
   frontendBaseUrl,
   sendPasswordResetEmail,
-  sendDeletionConfirmEmail,
-  sendDeletionReviewEmail,
-  sendDeletionReportNoticeToVictim,
-  sendDeletionApprovedToRequester,
-  sendDeletionApprovedToAccountOwner,
-  sendDeletionDeclinedToRequester,
-  sendContactVerifyEmail,
-  type DeletionReviewDetails,
+  sendDeletionScheduledToAccountOwner,
+  sendDeletionScheduledToAdmin,
+  sendDeletionRecoveredToAccountOwner,
+  sendDeletionRecoveredToAdmin,
 } from '../services/mailer';
 
 /**
@@ -55,21 +51,8 @@ function postedBody(): Record<string, unknown> {
   return JSON.parse(String(postedInit().body));
 }
 
-const reviewDetails: DeletionReviewDetails = {
-  accountEmail: 'deleter@example.com',
-  accountName: 'Deleter',
-  createdAt: new Date('2026-01-15T12:00:00.000Z'),
-  lastSignInAt: new Date('2026-11-20T12:00:00.000Z'),
-  recipeCount: 1,
-  recipeTitles: ['DelReq Test Soup'],
-  mealPlanCount: 2,
-  groceryListCount: 1,
-  pantryItemCount: 3,
-  claimedName: 'Deleter',
-  claimedRecipe: 'DelReq Test Soup',
-  contactEmail: 'requester@example.com',
-  deleteRecipes: false,
-};
+/** Noon UTC, so the formatted date is December 23 in every timezone. */
+const DELETE_AT = new Date('2026-12-23T12:00:00.000Z');
 
 beforeEach(() => {
   mockedFetch.mockReset();
@@ -136,202 +119,71 @@ describe('mailer (Resend transport)', () => {
     expect(body.html).toContain('https://app.example.com/reset-password?token=abc');
   });
 
-  it('sendDeletionConfirmEmail posts the confirm link with the right subject', async () => {
-    await sendDeletionConfirmEmail('deleter@example.com', 'https://app.example.com/confirm-deletion?token=abc', {
-      tokenTtlDays: 30,
-      graceDays: 30,
-    });
-    const body = postedBody();
-    expect(body.to).toBe('deleter@example.com');
-    expect(body.subject).toBe('Confirm your MealMate account deletion');
-    expect(body.text).toContain('https://app.example.com/confirm-deletion?token=abc');
-    expect(body.html).toContain('https://app.example.com/confirm-deletion?token=abc');
-    expect(body.text).toContain('the link works for 30 days');
-    expect(body.text).toContain('will be deleted 30 days later');
-  });
-
-  it('sendDeletionConfirmEmail uses the live timing values, singular at 1 day', async () => {
-    await sendDeletionConfirmEmail('deleter@example.com', 'https://app.example.com/confirm-deletion?token=abc', {
-      tokenTtlDays: 1,
-      graceDays: 7,
-    });
-    const body = postedBody();
-    expect(body.text).toContain('the link works for 1 day');
-    expect(body.text).toContain('will be deleted 7 days later');
-    expect(body.html).toContain('the link works for 1 day');
-    expect(body.html).toContain('will be deleted 7 days later');
-  });
-
-  it('sendDeletionReviewEmail posts the real account details next to the claim', async () => {
-    await sendDeletionReviewEmail(
-      'owner@example.com',
-      reviewDetails,
-      'https://app.example.com/approve-deletion?token=abc',
-      { tokenTtlDays: 30, graceDays: 30 }
-    );
-    const body = postedBody();
-    expect(body.to).toBe('owner@example.com');
-    expect(body.subject).toBe('Account deletion request to review: deleter@example.com');
-    expect(body.text).toContain('Deleter');
-    expect(body.text).toContain('DelReq Test Soup');
-    expect(body.text).toContain('requester@example.com');
-    expect(body.text).toContain('https://app.example.com/approve-deletion?token=abc');
-    expect(body.html).toContain('https://app.example.com/approve-deletion?token=abc');
-    // The link leads to a review page with Approve/Disapprove/Flag buttons —
-    // it no longer approves on click.
-    expect(body.text).toContain('Disapprove');
-    expect(body.text).toContain('Flag as abuse');
-    expect(body.text).not.toContain('approve it here');
-    // Deciding needs the signed-in admin account — the link alone opens
-    // nothing. Both the text and HTML versions say so.
-    expect(body.text).toContain('sign in as the MealMate admin account');
-    expect(body.html).toContain('sign in as the MealMate admin account');
-    // The requester's history is always shown, even at zero.
-    expect(body.text).toContain(
-      'This requester has submitted 0 deletion requests before and has been flagged 0 times.'
-    );
-    expect(body.html).toContain(
-      'This requester has submitted 0 deletion requests before and has been flagged 0 times.'
-    );
-  });
-
-  it('sendDeletionReviewEmail shows the requester history with real counts', async () => {
-    await sendDeletionReviewEmail(
-      'owner@example.com',
-      { ...reviewDetails, priorFlags: 2, priorRequests: 3 },
-      'https://app.example.com/approve-deletion?token=abc',
-      { tokenTtlDays: 30, graceDays: 30 }
-    );
-    const body = postedBody();
-    expect(body.text).toContain(
-      'This requester has submitted 3 deletion requests before and has been flagged 2 times.'
-    );
-    expect(body.html).toContain(
-      'This requester has submitted 3 deletion requests before and has been flagged 2 times.'
-    );
-  });
-
-  it('sendDeletionReviewEmail uses the singular for one request and one flag', async () => {
-    await sendDeletionReviewEmail(
-      'owner@example.com',
-      { ...reviewDetails, priorFlags: 1, priorRequests: 1 },
-      'https://app.example.com/approve-deletion?token=abc',
-      { tokenTtlDays: 30, graceDays: 30 }
-    );
-    const body = postedBody();
-    expect(body.text).toContain(
-      'This requester has submitted 1 deletion request before and has been flagged once.'
-    );
-  });
-
-  it('sendDeletionReviewEmail uses the live timing values', async () => {
-    await sendDeletionReviewEmail(
-      'owner@example.com',
-      reviewDetails,
-      'https://app.example.com/approve-deletion?token=abc',
-      { tokenTtlDays: 7, graceDays: 1 }
-    );
-    const body = postedBody();
-    expect(body.text).toContain('the link works for 7 days');
-    expect(body.text).toContain('the account is deleted 1 day later');
-    expect(body.html).toContain('the link works for 7 days');
-    expect(body.html).toContain('the account is deleted 1 day later');
-  });
-
-  it('sendDeletionReviewEmail says the contact email is unverified when it is not', async () => {
-    await sendDeletionReviewEmail(
-      'owner@example.com',
-      reviewDetails,
-      'https://app.example.com/approve-deletion?token=abc',
-      { tokenTtlDays: 30, graceDays: 30 }
-    );
-    const body = postedBody();
-    expect(body.text).toContain('Contact email verified: no');
-    expect(body.html).toContain('Contact email verified: no');
-  });
-
-  it('sendDeletionReviewEmail says the contact email is verified when it is', async () => {
-    await sendDeletionReviewEmail(
-      'owner@example.com',
-      { ...reviewDetails, contactEmailVerified: true },
-      'https://app.example.com/approve-deletion?token=abc',
-      { tokenTtlDays: 30, graceDays: 30 }
-    );
-    const body = postedBody();
-    expect(body.text).toContain('Contact email verified: yes');
-    expect(body.html).toContain('Contact email verified: yes');
-  });
-
-  it('sendContactVerifyEmail posts the verify link with the right subject', async () => {
-    await sendContactVerifyEmail(
-      'requester@example.com',
-      'https://app.example.com/verify-contact-email?token=abc',
-      { tokenTtlDays: 30, graceDays: 30 }
-    );
-    const body = postedBody();
-    expect(body.to).toBe('requester@example.com');
-    expect(body.subject).toBe('Verify your MealMate contact email');
-    expect(body.text).toContain('https://app.example.com/verify-contact-email?token=abc');
-    expect(body.html).toContain('https://app.example.com/verify-contact-email?token=abc');
-    expect(body.text).toContain('30 days');
-    expect(body.text).toContain('ignore this email');
-  });
-
-  it('sendDeletionReportNoticeToVictim posts the report link and a sign-in link', async () => {
-    await sendDeletionReportNoticeToVictim(
+  it('sendDeletionScheduledToAccountOwner names the date, the sign-in link, and the Leave choice', async () => {
+    await sendDeletionScheduledToAccountOwner(
       'deleter@example.com',
-      'Deleter',
-      'https://app.example.com/report-deletion?token=abc',
-      { tokenTtlDays: 30 }
-    );
-    const body = postedBody();
-    expect(body.to).toBe('deleter@example.com');
-    expect(body.subject).toBe('Someone requested deletion of your MealMate account');
-    expect(body.text).toContain('https://app.example.com/report-deletion?token=abc');
-    expect(body.html).toContain('https://app.example.com/report-deletion?token=abc');
-    // Signing in cancels the request too: the sign-in link is included.
-    expect(body.text).toContain('http://localhost:3000/login');
-    expect(body.html).toContain('http://localhost:3000/login');
-  });
-
-  it('sendDeletionApprovedToRequester has no sign-in link', async () => {
-    // Noon UTC so the formatted date is December 23 in every timezone.
-    await sendDeletionApprovedToRequester('requester@example.com', new Date('2026-12-23T12:00:00.000Z'));
-    const body = postedBody();
-    expect(body.to).toBe('requester@example.com');
-    expect(body.subject).toBe('Your MealMate account deletion was approved');
-    expect(body.text).toContain('December 23, 2026');
-    expect(body.text).not.toContain('/login');
-    expect(body.html).not.toContain('/login');
-    // The cancel path is signing in — a reply does nothing, so the email
-    // must not promise that replying cancels the deletion.
-    expect(body.text).toContain('sign in to your MealMate account');
-    expect(body.text).not.toContain('reply to this email');
-    expect(body.html).not.toContain('reply to this email');
-  });
-
-  it('sendDeletionApprovedToAccountOwner includes the sign-in link', async () => {
-    await sendDeletionApprovedToAccountOwner(
-      'deleter@example.com',
-      new Date('2026-12-23T12:00:00.000Z'),
+      DELETE_AT,
+      false,
       'https://app.example.com/login'
     );
     const body = postedBody();
     expect(body.to).toBe('deleter@example.com');
-    expect(body.subject).toBe('A MealMate account deletion was approved for your account');
+    expect(body.subject).toBe('Your MealMate account is scheduled for deletion');
     expect(body.text).toContain('December 23, 2026');
     expect(body.text).toContain('https://app.example.com/login');
     expect(body.html).toContain('https://app.example.com/login');
+    expect(body.text).toContain('stay in the shared library as community recipes');
+    expect(body.html).toContain('stay in the shared library as community recipes');
   });
 
-  it('sendDeletionDeclinedToRequester says nothing will be deleted', async () => {
-    await sendDeletionDeclinedToRequester('requester@example.com');
+  it('sendDeletionScheduledToAccountOwner states the Delete choice', async () => {
+    await sendDeletionScheduledToAccountOwner(
+      'deleter@example.com',
+      DELETE_AT,
+      true,
+      'https://app.example.com/login'
+    );
     const body = postedBody();
-    expect(body.to).toBe('requester@example.com');
-    expect(body.subject).toBe('Your MealMate account deletion request was declined');
+    expect(body.text).toContain('Your recipes will be deleted with your account.');
+    expect(body.html).toContain('Your recipes will be deleted with your account.');
+  });
+
+  it('sendDeletionScheduledToAdmin names the account email and the deletion date', async () => {
+    await sendDeletionScheduledToAdmin(
+      'owner@example.com',
+      'deleter@example.com',
+      DELETE_AT,
+      false
+    );
+    const body = postedBody();
+    expect(body.to).toBe('owner@example.com');
+    expect(body.subject).toBe('MealMate account scheduled for deletion: deleter@example.com');
+    expect(body.text).toContain('deleter@example.com');
+    expect(body.text).toContain('December 23, 2026');
+    expect(body.text).toContain('stay in the shared library as community recipes');
+    expect(body.html).toContain('deleter@example.com');
+    expect(body.html).toContain('December 23, 2026');
+  });
+
+  it('sendDeletionRecoveredToAccountOwner says nothing will be deleted', async () => {
+    await sendDeletionRecoveredToAccountOwner('deleter@example.com');
+    const body = postedBody();
+    expect(body.to).toBe('deleter@example.com');
+    expect(body.subject).toBe('Your MealMate account deletion was cancelled');
     expect(body.text).toContain('Nothing will be deleted');
-    expect(body.text).not.toContain('/login');
-    expect(body.html).not.toContain('/login');
+    expect(body.text).toContain('recovered your account');
+    expect(body.html).toContain('Nothing will be deleted');
+  });
+
+  it('sendDeletionRecoveredToAdmin names the account email and the recovery', async () => {
+    await sendDeletionRecoveredToAdmin('owner@example.com', 'deleter@example.com');
+    const body = postedBody();
+    expect(body.to).toBe('owner@example.com');
+    expect(body.subject).toBe('MealMate account deletion cancelled: deleter@example.com');
+    expect(body.text).toContain('deleter@example.com');
+    expect(body.text).toContain('recovered their MealMate account');
+    expect(body.text).toContain('Nothing will be deleted');
+    expect(body.html).toContain('deleter@example.com');
   });
 
   it('throws on a non-2xx Resend response instead of pretending the mail went out', async () => {

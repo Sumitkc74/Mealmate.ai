@@ -1,13 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
-/** The deletion-flow policy values, in days / counts. */
+/** The deletion-flow policy value, in days. */
 export interface DeletionSettings {
-  tokenTtlDays: number;
   graceDays: number;
-  flagThreshold: number;
-  suspensionDays: number;
-  inactivityDays: number;
 }
 
 export const DELETION_SETTINGS_QUERY_KEY = ['admin', 'deletion-settings'];

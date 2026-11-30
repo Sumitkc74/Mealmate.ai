@@ -88,10 +88,13 @@ export function ForgotPasswordPage() {
           </Link>
         </p>
         <p className="mt-2 text-center text-sm text-ink-soft">
-          Can&apos;t access that email?{' '}
-          <Link to="/request-deletion" className="font-medium text-brand-700 hover:underline">
-            Request account deletion
-          </Link>
+          Lost access to your email too? Contact{' '}
+          <a
+            href="mailto:mealmate.ai1@gmail.com"
+            className="font-medium text-brand-700 hover:underline"
+          >
+            mealmate.ai1@gmail.com
+          </a>
         </p>
       </div>
     </div>

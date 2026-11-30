@@ -1,46 +1,28 @@
 import mongoose, { Types } from 'mongoose';
-import { createHash, randomBytes } from 'node:crypto';
 import { AppError } from '../utils/AppError';
-import { logger } from '../config/logger';
 import { DeletionRequest } from '../models/DeletionRequest';
 import { User } from '../models/User';
-import { buildDeletionReviewDetails } from '../controllers/authController';
 import {
   pauseDeletionWorker,
   resumeDeletionWorker,
-  countAbuseFlags,
-  countRequestsByContact,
 } from './accountDeletion';
-import { DAY_MS, getDeletionSettings } from './deletionSettings';
-import {
-  frontendBaseUrl,
-  ownerInbox,
-  sendDeletionConfirmEmail,
-  sendDeletionReviewEmail,
-} from './mailer';
 
 /** The only backup format this restore understands. */
 export const BACKUP_FORMAT_VERSION = 1;
-
-/** One failed reissue email — the restore itself still succeeds. */
-export interface RestoreMailFailure {
-  requestId: string;
-  kind: 'confirmation' | 'review';
-  error: string;
-}
 
 /** What a restore did, in the shape the admin endpoint returns. */
 export interface RestoreReport {
   /** Documents upserted per collection. */
   imported: Record<string, number>;
   /** Scheduled requests reconciled against the restored users. */
-  reconciled: { completed: number; keptScheduled: number };
-  /** Links reissued (fresh token + email sent) per kind. */
-  reissued: { confirmation: number; review: number };
+  reconciled: {
+    completed: number;
+    keptScheduled: number;
+    /** Legacy requests (from before the public flow was removed) cancelled. */
+    cancelledLegacy: number;
+  };
   /** Things deliberately not done (see the restore notes). */
   skipped: string[];
-  /** Reissue emails that failed — logged, listed, never fatal. */
-  mailFailures: RestoreMailFailure[];
 }
 
 /**
@@ -60,12 +42,10 @@ export interface RestoreReport {
  * Scheduled deletions are reconciled before the worker resumes: a
  * restored `scheduled` request whose account no longer exists is marked
  * `completed` (the account is already gone); the rest stay scheduled.
- * Outstanding confirmation and review links are reissued with fresh
- * tokens (the old raw tokens were never stored, so they cannot be
- * re-sent) — contact-verification and report tokens are NOT reissued:
- * re-verifying a contact the restore cannot reach, and re-notifying a
- * victim about a request that may already be decided, are both out of
- * scope for a restore.
+ * Requests left over from the removed public deletion-request flow
+ * (pending-confirmation / pending-approval / rejected / flagged) can
+ * never proceed — there is no public flow anymore — so they are
+ * cancelled outright and counted, not left live.
  */
 export async function restoreBackup(body: unknown): Promise<RestoreReport> {
   const { collections } = validateBackupFile(body);
@@ -74,10 +54,8 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
   try {
     const report: RestoreReport = {
       imported: {},
-      reconciled: { completed: 0, keptScheduled: 0 },
-      reissued: { confirmation: 0, review: 0 },
+      reconciled: { completed: 0, keptScheduled: 0, cancelledLegacy: 0 },
       skipped: [],
-      mailFailures: [],
     };
     const db = mongoose.connection.db;
     if (!db) throw new Error('Database is not connected');
@@ -88,11 +66,7 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
       _id: Types.ObjectId;
       status: string;
       user: Types.ObjectId;
-      contactEmail: string;
-      claimedName: string;
-      claimedRecipe?: string;
       deleteRecipes: boolean;
-      requesterId?: Types.ObjectId;
     }> = [];
     for (const [name, docs] of Object.entries(collections)) {
       if (name.startsWith('system.')) {
@@ -131,11 +105,7 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
             _id: doc._id as Types.ObjectId,
             status: String(doc.status ?? ''),
             user: doc.user as Types.ObjectId,
-            contactEmail: String(doc.contactEmail ?? ''),
-            claimedName: String(doc.claimedName ?? ''),
-            claimedRecipe: doc.claimedRecipe as string | undefined,
             deleteRecipes: Boolean(doc.deleteRecipes),
-            requesterId: doc.requesterId as Types.ObjectId | undefined,
           });
         }
       }
@@ -143,7 +113,23 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
 
     // Reconcile scheduled deletions against the restored users BEFORE
     // the worker resumes: a request whose account is gone is done.
+    // Legacy requests from the removed public flow can never proceed,
+    // so they are cancelled outright instead of being left live.
+    const LEGACY_STATUSES = [
+      'pending-confirmation',
+      'pending-approval',
+      'rejected',
+      'flagged',
+    ];
     for (const req of restoredRequests) {
+      if (LEGACY_STATUSES.includes(req.status)) {
+        await DeletionRequest.updateOne(
+          { _id: req._id },
+          { $set: { status: 'cancelled' } }
+        );
+        report.reconciled.cancelledLegacy += 1;
+        continue;
+      }
       if (req.status !== 'scheduled') continue;
       const exists = await User.exists({ _id: req.user });
       if (!exists) {
@@ -164,94 +150,12 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
         `${deletingCount} 'deleting' request(s) left for the sweep's stale-claim reclaim`
       );
     }
-
-    // Reissue outstanding links with fresh tokens. The raw tokens were
-    // never stored, so the old links cannot be re-sent — each gets a new
-    // 32-byte token with a fresh expiry from the live settings.
-    const settings = await getDeletionSettings();
-    for (const req of restoredRequests) {
-      if (req.status !== 'pending-confirmation' && req.status !== 'pending-approval') {
-        continue;
-      }
-      const user = await User.findById(req.user);
-      if (!user) {
-        report.skipped.push(
-          `${req.status} request ${String(req._id)} skipped: account not found`
-        );
-        continue;
-      }
-      const token = randomBytes(32).toString('hex');
-      const tokenHash = createHash('sha256').update(token).digest('hex');
-      const expires = new Date(Date.now() + settings.tokenTtlDays * DAY_MS);
-      try {
-        if (req.status === 'pending-confirmation') {
-          await DeletionRequest.updateOne(
-            { _id: req._id },
-            {
-              $set: {
-                confirmTokenHash: tokenHash,
-                confirmTokenExpires: expires,
-              },
-            }
-          );
-          const confirmUrl = `${frontendBaseUrl()}/confirm-deletion?token=${token}`;
-          await sendDeletionConfirmEmail(user.email, confirmUrl, settings);
-          report.reissued.confirmation += 1;
-        } else {
-          await DeletionRequest.updateOne(
-            { _id: req._id },
-            {
-              $set: {
-                approveTokenHash: tokenHash,
-                approveTokenExpires: expires,
-              },
-            }
-          );
-          const approveUrl = `${frontendBaseUrl()}/approve-deletion?token=${token}`;
-          const details = await buildDeletionReviewDetails(user, {
-            claimedName: req.claimedName,
-            claimedRecipe: req.claimedRecipe,
-            contactEmail: req.contactEmail,
-            deleteRecipes: req.deleteRecipes,
-            requesterId: req.requesterId ? String(req.requesterId) : undefined,
-          });
-          await sendDeletionReviewEmail(
-            ownerInbox(),
-            {
-              ...details,
-              contactEmailVerified: false,
-              priorFlags: await countAbuseFlags(req.contactEmail),
-              priorRequests: await countRequestsByContact(
-                req.contactEmail,
-                String(req._id)
-              ),
-            },
-            approveUrl,
-            settings
-          );
-          report.reissued.review += 1;
-        }
-      } catch (err) {
-        // A failed reissue email must not fail the restore: the request
-        // is restored and the token is fresh, so the admin can re-send
-        // the review (or the requester can submit again) afterwards.
-        const message = err instanceof Error ? err.message : String(err);
-        logger.error(
-          { err, requestId: String(req._id) },
-          'Restore link reissue email failed'
-        );
-        report.mailFailures.push({
-          requestId: String(req._id),
-          kind: req.status === 'pending-confirmation' ? 'confirmation' : 'review',
-          error: message,
-        });
-      }
+    if (report.reconciled.cancelledLegacy > 0) {
+      report.skipped.push(
+        `${report.reconciled.cancelledLegacy} legacy deletion request(s) cancelled: the public deletion-request flow no longer exists`
+      );
     }
 
-    report.skipped.push(
-      'contact-verification tokens not reissued',
-      'report tokens not reissued'
-    );
     return report;
   } finally {
     resumeDeletionWorker();

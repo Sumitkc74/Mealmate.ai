@@ -31,14 +31,6 @@ const EnvSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM: z.string().default('MealMate <onboarding@resend.dev>'),
   OWNER_EMAIL: z.string().email().optional(),
-  // Days an account must be inactive (no sign-in) before it can be asked
-  // for deletion through the locked-out request flow. This is only the
-  // INITIAL default: once the admin saves the settings in the app, the
-  // saved inactivityDays wins and this value is ignored. Default 30. Set
-  // to 0 while live-testing the flow so a fresh account qualifies, then
-  // save in the app (or delete this var) once testing is done — 0 leaves
-  // the rule off.
-  DELETION_INACTIVITY_DAYS: z.coerce.number().int().min(0).default(30),
   // Legacy Gmail SMTP settings. The mailer no longer uses SMTP (its port
   // is blocked from Render); these stay declared only so OWNER_EMAIL can
   // fall back to the old SMTP_USER. Safe to remove once OWNER_EMAIL is set.

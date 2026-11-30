@@ -9,7 +9,6 @@ import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { DeletionRequest } from '../models/DeletionRequest';
 import { DeletionSettings } from '../models/DeletionSettings';
-import { AbuseUnblock } from '../models/AbuseUnblock';
 import { tokenFromCookie } from '../test/auth';
 
 const app = createApp();
@@ -17,8 +16,8 @@ const app = createApp();
 const admin = { name: 'Admin', email: 'admin@example.com', password: 'adminpass123', role: 'admin' as const };
 const regular = { name: 'Regular', email: 'regular@example.com', password: 'regularpass123' };
 
-/** A suspended user: the export must carry the suspension across. */
-const suspended = { name: 'Suspended', email: 'suspended@example.com', password: 'suspendedpass123' };
+/** A user carrying transient fields: they must not survive the export. */
+const transient = { name: 'Transient', email: 'transient@example.com', password: 'transientpass123' };
 
 beforeAll(async () => {
   await connectInMemoryDB();
@@ -27,14 +26,11 @@ beforeAll(async () => {
 beforeEach(async () => {
   const regularUser = await User.create(regular);
   await User.create(admin);
-  // A separate suspended user carries the live suspension plus the
-  // transient fields: the suspension must survive the export, the
-  // transient fields must not. (The regular user stays sign-in-able so
-  // the non-admin tests can log in as them.)
-  const suspendedUntil = new Date('2026-12-15T12:00:00.000Z');
+  // A separate user carries the transient fields: the reset-token and
+  // lockout fields must not survive the export. (The regular user stays
+  // sign-in-able so the non-admin tests can log in as them.)
   await User.create({
-    ...suspended,
-    suspendedUntil,
+    ...transient,
     passwordResetToken: 'reset-hash-value',
     passwordResetExpires: new Date(Date.now() + 60 * 60 * 1000),
     failedLoginAttempts: 3,
@@ -53,22 +49,12 @@ beforeEach(async () => {
   await GroceryList.create({ user: regularUser._id, items: [{ ingredient: 'water' }] });
   await DeletionRequest.create({
     user: regularUser._id,
-    contactEmail: 'contact@example.com',
-    claimedName: 'Regular',
   });
-  // Admin state beyond the five original collections: custom deletion
-  // policy values and a forgiven contact.
+  // Admin state beyond the five original collections: a custom deletion
+  // policy value.
   await DeletionSettings.create({
     key: 'deletion',
-    tokenTtlDays: 30,
     graceDays: 45,
-    flagThreshold: 3,
-    suspensionDays: 30,
-    inactivityDays: 30,
-  });
-  await AbuseUnblock.create({
-    contactEmail: 'forgiven@example.com',
-    unblockedAt: new Date('2026-11-29T12:00:00.000Z'),
   });
 });
 
@@ -108,10 +94,10 @@ describe('GET /api/admin/backup', () => {
     expect(res.body.formatVersion).toBe(1);
     expect(res.body.exportedAt).toBeDefined();
     // The whole database: the original five plus the admin state that
-    // used to be missing (settings + unblocks). The link-check report
-    // and recipe-suggestion collections exist too (created at app
-    // startup) — empty here, but still exported, which is the point:
-    // nothing is a hardcoded list.
+    // used to be missing (settings). The link-check report and
+    // recipe-suggestion collections exist too (created at app startup) —
+    // empty here, but still exported, which is the point: nothing is a
+    // hardcoded list.
     expect(res.body.counts).toEqual({
       users: 3,
       recipes: 1,
@@ -119,12 +105,10 @@ describe('GET /api/admin/backup', () => {
       grocerylists: 1,
       deletionrequests: 1,
       deletionsettings: 1,
-      abuseunblocks: 1,
       linkcheckreports: 0,
       recipesuggestions: 0,
     });
     expect(Object.keys(res.body.collections).sort()).toEqual([
-      'abuseunblocks',
       'deletionrequests',
       'deletionsettings',
       'grocerylists',
@@ -135,25 +119,20 @@ describe('GET /api/admin/backup', () => {
       'users',
     ]);
     expect(res.body.collections.recipes[0].title).toBe('Backup Test Soup');
-    expect(res.body.collections.deletionrequests[0].claimedName).toBe('Regular');
+    expect(res.body.collections.deletionrequests[0].deleteRecipes).toBe(false);
     expect(res.body.collections.deletionsettings[0].graceDays).toBe(45);
-    expect(res.body.collections.abuseunblocks[0].contactEmail).toBe('forgiven@example.com');
-    // Password hashes are included (a restore must preserve logins), and
-    // so is the suspension (select: false on the model must not lose it);
+    // Password hashes are included (a restore must preserve logins);
     // reset-token and lockout fields stay out.
-    const dumped = res.body.collections.users.find((u: { email: string }) => u.email === suspended.email);
+    const dumped = res.body.collections.users.find((u: { email: string }) => u.email === transient.email);
     expect(typeof dumped.password).toBe('string');
     expect(dumped.password.startsWith('$2')).toBe(true);
-    expect(new Date(dumped.suspendedUntil).getTime()).toBe(
-      new Date('2026-12-15T12:00:00.000Z').getTime()
-    );
     expect(dumped.passwordResetToken).toBeUndefined();
     expect(dumped.passwordResetExpires).toBeUndefined();
     expect(dumped.failedLoginAttempts).toBeUndefined();
     expect(dumped.lockUntil).toBeUndefined();
   });
 
-  it('round-trips through a restore: settings, unblocks and suspensions survive', async () => {
+  it('round-trips through a restore: settings survive', async () => {
     const cookie = await loginCookie(admin.email, admin.password);
     const exported = await request(app).get('/api/admin/backup').set('Cookie', cookie);
     expect(exported.status).toBe(200);
@@ -165,22 +144,14 @@ describe('GET /api/admin/backup', () => {
     )) {
       if (docs.length > 0) await db.collection(name).insertMany(docs);
     }
-    // The settings doc, the unblock row and the suspension all survive.
+    // The settings doc survives.
     const settings = await DeletionSettings.findOne({ key: 'deletion' }).lean();
     expect(settings).not.toBeNull();
     expect(settings!.graceDays).toBe(45);
-    expect(settings!.flagThreshold).toBe(3);
-    const unblock = await AbuseUnblock.findOne({
-      contactEmail: 'forgiven@example.com',
-    }).lean();
-    expect(unblock).not.toBeNull();
-    const restored = await User.findOne({ email: suspended.email })
-      .select('+suspendedUntil +password')
+    const restored = await User.findOne({ email: transient.email })
+      .select('+password')
       .lean();
     expect(restored).not.toBeNull();
-    expect(new Date(restored!.suspendedUntil!).getTime()).toBe(
-      new Date('2026-12-15T12:00:00.000Z').getTime()
-    );
     expect(typeof restored!.password).toBe('string');
     expect(restored!.password.startsWith('$2')).toBe(true);
   });
