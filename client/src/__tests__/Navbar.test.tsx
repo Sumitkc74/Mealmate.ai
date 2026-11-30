@@ -55,7 +55,7 @@ describe('Navbar admin menu', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('opens the Admin dropdown and shows the four admin links', async () => {
+  it('opens the Admin dropdown and shows the five admin links', async () => {
     renderNavbar();
     const user = userEvent.setup();
     const adminBtn = screen.getByRole('button', { name: /Admin/i });
@@ -63,6 +63,10 @@ describe('Navbar admin menu', () => {
 
     await user.click(adminBtn);
     expect(adminBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute(
+      'href',
+      '/admin/users'
+    );
     expect(
       screen.getByRole('link', { name: 'Deletion settings' })
     ).toHaveAttribute('href', '/admin/settings');

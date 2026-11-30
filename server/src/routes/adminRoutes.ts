@@ -19,7 +19,19 @@ import {
   getRecipeSuggestions,
 } from '../controllers/recipeSuggestionAdminController';
 import {
+  getAdminUsers,
+  getAdminUser,
+  deleteAdminUserHandler,
+  changeAdminUserRoleHandler,
+  sendAdminPasswordResetHandler,
+  signOutAdminUserHandler,
+  unlockAdminUserHandler,
+} from '../controllers/adminUserController';
+import {
   adminRequestIdSchema,
+  adminUserIdParamSchema,
+  adminUsersQuerySchema,
+  adminUserRoleSchema,
   deletionRequestsQuerySchema,
   deletionSettingsSchema,
   recipeSuggestionIdParamSchema,
@@ -28,6 +40,7 @@ import {
 import { protect, requireRole } from '../middleware/authMiddleware';
 import { validate } from '../middleware/validate';
 import { backupAuth } from '../middleware/backupAuth';
+import { authLimiter } from './authRoutes';
 
 const router = Router();
 
@@ -100,6 +113,65 @@ router.post(
   requireRole('admin'),
   validate({ params: recipeSuggestionIdParamSchema }),
   discardRecipeSuggestionHandler
+);
+
+// User management (admin session only). The list is the admin's view of
+// every account; detail adds ownership counts and any scheduled
+// deletion. Delete reuses the shared cleanup with recipes left as
+// community recipes; role changes and forced sign-outs bump tokenVersion
+// so the user's sessions are invalidated at once.
+router.get(
+  '/users',
+  protect,
+  requireRole('admin'),
+  validate({ query: adminUsersQuerySchema }),
+  getAdminUsers
+);
+router.get(
+  '/users/:id',
+  protect,
+  requireRole('admin'),
+  validate({ params: adminUserIdParamSchema }),
+  getAdminUser
+);
+router.delete(
+  '/users/:id',
+  protect,
+  requireRole('admin'),
+  validate({ params: adminUserIdParamSchema }),
+  deleteAdminUserHandler
+);
+router.patch(
+  '/users/:id/role',
+  protect,
+  requireRole('admin'),
+  validate({ params: adminUserIdParamSchema, body: adminUserRoleSchema }),
+  changeAdminUserRoleHandler
+);
+// Same reset email as forgot-password, same rate limit: an admin sending
+// resets on loop is the same abuse as a stranger doing it.
+router.post(
+  '/users/:id/send-password-reset',
+  authLimiter,
+  protect,
+  requireRole('admin'),
+  validate({ params: adminUserIdParamSchema }),
+  sendAdminPasswordResetHandler
+);
+router.post(
+  '/users/:id/sign-out',
+  protect,
+  requireRole('admin'),
+  validate({ params: adminUserIdParamSchema }),
+  signOutAdminUserHandler
+);
+// Clear a login lockout early (audit item #2).
+router.post(
+  '/users/:id/unlock',
+  protect,
+  requireRole('admin'),
+  validate({ params: adminUserIdParamSchema }),
+  unlockAdminUserHandler
 );
 
 export default router;

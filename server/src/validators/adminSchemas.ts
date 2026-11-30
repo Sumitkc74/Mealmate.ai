@@ -62,3 +62,24 @@ export const recipeSuggestionIdParamSchema = z.object({
 export type RecipeSuggestionIdParamInput = z.infer<
   typeof recipeSuggestionIdParamSchema
 >;
+
+/** One user, by :id in the URL (admin user management). */
+export const adminUserIdParamSchema = z.object({
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid user id'),
+});
+
+export type AdminUserIdParamInput = z.infer<typeof adminUserIdParamSchema>;
+
+/** Optional ?search= for the admin users list (email or name). */
+export const adminUsersQuerySchema = z.object({
+  search: z.string().max(100).optional(),
+});
+
+export type AdminUsersQueryInput = z.infer<typeof adminUsersQuerySchema>;
+
+/** New role for a user (admin only). */
+export const adminUserRoleSchema = z.object({
+  role: z.enum(['user', 'admin']),
+});
+
+export type AdminUserRoleInput = z.infer<typeof adminUserRoleSchema>;

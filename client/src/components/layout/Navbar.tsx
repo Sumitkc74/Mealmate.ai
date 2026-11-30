@@ -15,6 +15,7 @@ const links = [
 
 /** Admin-only nav entries — shown only while the admin account is signed in. */
 const adminLinks = [
+  { to: '/admin/users', label: 'Users' },
   { to: '/admin/settings', label: 'Deletion settings' },
   { to: '/admin/deletion-requests', label: 'Deletion requests' },
   { to: '/admin/link-health', label: 'Link health' },

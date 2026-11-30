@@ -29,8 +29,10 @@ const router = Router();
 
 // Tighter rate limit on auth endpoints to deter brute-force. The test
 // suite exercises these endpoints heavily from one IP, so the limit is
-// relaxed there only; production stays at 20.
-const authLimiter = rateLimit({
+// relaxed there only; production stays at 20. Exported for the admin
+// send-password-reset endpoint, which sends the same reset email and
+// gets the same protection.
+export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 min
   max: env.NODE_ENV === 'test' ? 1000 : 20,
   standardHeaders: true,
