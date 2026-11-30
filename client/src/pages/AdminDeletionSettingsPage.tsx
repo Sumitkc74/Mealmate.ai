@@ -8,7 +8,8 @@ import {
   type DeletionSettings,
 } from '@/hooks/useDeletionSettings';
 import { useAuthStore } from '@/stores/authStore';
-import { extractErrorMessage } from '@/lib/api';
+import { extractErrorMessage, extractErrorStatus } from '@/lib/api';
+import { downloadBackupFile } from '@/lib/backupDownload';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 /** One editable value: label, explanation, and the server's bounds. */
@@ -77,6 +78,9 @@ export function AdminDeletionSettingsPage() {
   const [values, setValues] = useState<Record<string, string> | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadedName, setDownloadedName] = useState<string | null>(null);
 
   // Fill the form once the saved values load. Local state after that, so
   // typing never fights a refetch.
@@ -154,6 +158,25 @@ export function AdminDeletionSettingsPage() {
     }
   }
 
+  /** Download the full-database backup with the admin session. */
+  async function handleDownloadBackup() {
+    setDownloadError(null);
+    setDownloadedName(null);
+    setDownloading(true);
+    try {
+      const filename = await downloadBackupFile();
+      setDownloadedName(filename);
+    } catch (err) {
+      setDownloadError(
+        extractErrorStatus(err) === 401
+          ? 'Your session expired. Sign in again as the admin account, then try the download again.'
+          : 'Could not download the backup. Please try again.'
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
     <div className="mx-auto mt-10 w-full max-w-md">
       <div className="rounded-2xl border border-line bg-card p-8 shadow-soft">
@@ -220,6 +243,45 @@ export function AdminDeletionSettingsPage() {
             </Button>
           </form>
         )}
+
+        <div className="mt-8 border-t border-line pt-6">
+          <h2 className="font-serif text-xl font-semibold tracking-tight text-ink">
+            Backup
+          </h2>
+          <p className="mt-1 text-sm text-ink-soft">
+            Download a full copy of the database as JSON, right now. Keep it
+            somewhere safe — it contains password hashes. The weekly
+            encrypted backup still runs on its own schedule.
+          </p>
+
+          {downloadError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+            >
+              {downloadError}
+            </div>
+          )}
+          {downloadedName && (
+            <p
+              role="status"
+              className="mt-4 rounded-md border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800"
+            >
+              Downloaded {downloadedName}.
+            </p>
+          )}
+
+          <Button
+            type="button"
+            variant="secondary"
+            loading={downloading}
+            onClick={handleDownloadBackup}
+            className="mt-4 w-full"
+          >
+            Download backup
+          </Button>
+        </div>
+
         <Link
           to="/admin/suspensions"
           className="mt-6 block text-center text-sm font-medium text-brand-700 hover:text-brand-800"
