@@ -31,6 +31,7 @@ import {
   getReviewQueueHandler,
   approveReviewQueueHandler,
 } from '../controllers/reviewQueueAdminController';
+import { getReverifyStatusHandler } from '../controllers/reverifyAdminController';
 import {
   adminRequestIdSchema,
   adminUserIdParamSchema,
@@ -140,6 +141,12 @@ router.post(
   validate({ params: reviewQueueIdParamSchema }),
   approveReviewQueueHandler
 );
+
+// Re-verify status (admin session only, audit item #4). Recipes still
+// waiting for their AI check, newest first, plus the last recorded
+// re-verify run — manual trigger or the 10-minute interval. Shown on
+// the review-queue page, where the admin also triggers a run now.
+router.get('/reverify-status', protect, requireRole('admin'), getReverifyStatusHandler);
 
 // User management (admin session only). The list is the admin's view of
 // every account; detail adds ownership counts and any scheduled

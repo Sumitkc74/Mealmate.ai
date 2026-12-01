@@ -13,7 +13,7 @@ import {
   reverifyPendingRecipesController,
 } from '../controllers/recipeController';
 import { validate } from '../middleware/validate';
-import { protect } from '../middleware/authMiddleware';
+import { protect, requireRole } from '../middleware/authMiddleware';
 import { aiCostLimiter } from '../middleware/aiCostLimiter';
 import {
   createRecipeSchema,
@@ -43,7 +43,10 @@ router.post(
 );
 router.post('/generate', protect, aiCostLimiter, validate({ body: generateRecipeSchema }), generateRecipe);
 router.post('/bulk', protect, aiCostLimiter, validate({ body: bulkCreateRecipeSchema }), bulkCreateRecipes);
-router.post('/reverify-pending', protect, aiCostLimiter, reverifyPendingRecipesController);
+// Admin only (audit item #4): any signed-in user could previously burn
+// Gemini calls re-verifying pending recipes. The 10-minute interval run
+// in server.ts is the system's own schedule and is unchanged.
+router.post('/reverify-pending', protect, requireRole('admin'), aiCostLimiter, reverifyPendingRecipesController);
 router.get('/:id', validate({ params: recipeIdOrSlugParamSchema }), getRecipe);
 router.post('/', protect, validate({ body: createRecipeSchema }), createRecipe);
 router.patch(

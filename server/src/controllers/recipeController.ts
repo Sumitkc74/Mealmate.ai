@@ -13,6 +13,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { User } from '../models/User';
 import { generateRecipeWithRetry, saveGeneratedRecipe } from '../services/chatActions';
 import { verifyRecipe, assertRecipeSafe, estimateNutrition, applyVerificationTag } from '../services/recipeVerifier';
+import { recordReverifyRun } from '../services/reverifyStatus';
 import { deriveImageSource } from '../utils/imageSource';
 import { findCachedImagePath, isAllowedImageUrl } from '../services/imageCache';
 import type { VerifyRecipeResponse } from '../services/aiClient';
@@ -436,16 +437,20 @@ export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
  * (`aiReviewPending`). Runs the full AI verification on each pending recipe.
  * A verified result clears the needs-review tag; any other verdict keeps the
  * tag, because the AI has now reviewed it and found a real issue. If the AI
- * is still unavailable, the recipes stay pending. Returns a summary.
+ * is still unavailable, the recipes stay pending. The run is recorded for
+ * the admin status page (GET /api/admin/reverify-status) — the manual
+ * trigger and the 10-minute interval run both land here. Returns a summary.
  */
 export async function reverifyPendingRecipes(): Promise<{
   checked: number;
   cleared: number;
   stillPending: number;
+  failed: number;
 }> {
   const pending = await Recipe.find({ aiReviewPending: true });
   let checked = 0;
   let cleared = 0;
+  let failed = 0;
   for (const recipe of pending) {
     let result: VerifyRecipeResponse;
     try {
@@ -465,8 +470,9 @@ export async function reverifyPendingRecipes(): Promise<{
         imageUrl: recipe.imageUrl,
       });
     } catch {
-      // Verification itself failed (not just the AI being down) — leave this
-      // one pending and move on.
+      // Verification itself failed (not just the AI being down) — count
+      // it, leave this one pending, and move on.
+      failed++;
       continue;
     }
     if (result.aiUnavailable) {
@@ -482,7 +488,9 @@ export async function reverifyPendingRecipes(): Promise<{
     if (result.verdict === 'verified') cleared++;
   }
   const stillPending = await Recipe.countDocuments({ aiReviewPending: true });
-  return { checked, cleared, stillPending };
+  // Best-effort: a failed record never fails the run.
+  await recordReverifyRun({ checked, cleared, stillPending, failed });
+  return { checked, cleared, stillPending, failed };
 }
 
 export const reverifyPendingRecipesController = asyncHandler(async (_req, res) => {

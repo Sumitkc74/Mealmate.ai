@@ -6,6 +6,8 @@ import { Alert } from '@/components/ui/Alert';
 import {
   useReviewQueue,
   useApproveReviewQueueItem,
+  useReverifyStatus,
+  useRunReverifyPending,
   REVIEW_QUEUE_QUERY_KEY,
   type ReviewQueueItem,
 } from '@/hooks/useReviewQueue';
@@ -21,6 +23,14 @@ function formatDate(iso: string): string {
     month: 'short',
     day: 'numeric',
   });
+}
+
+function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  return `${formatDate(iso)} at ${date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  })}`;
 }
 
 const REASON_TEXT: Record<ReviewQueueItem['reason'], string> = {
@@ -54,6 +64,8 @@ export function AdminRecipeReviewPage() {
   const queueQuery = useReviewQueue();
   const approveItem = useApproveReviewQueueItem();
   const deleteRecipe = useDeleteRecipe();
+  const reverifyStatus = useReverifyStatus();
+  const runReverify = useRunReverifyPending();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(
     null
@@ -127,6 +139,20 @@ export function AdminRecipeReviewPage() {
     }
   }
 
+  async function handleRunReverify() {
+    clearFeedback();
+    try {
+      const result = await runReverify.mutateAsync();
+      setNotice(
+        `Re-verification done — checked ${result.checked}, cleared ${result.cleared}, still pending ${result.stillPending}, failed ${result.failed}.`
+      );
+    } catch (err) {
+      setActionError(
+        extractErrorMessage(err, 'Could not run re-verification.')
+      );
+    }
+  }
+
   return (
     <div className="mx-auto mt-10 w-full max-w-2xl">
       <div className="rounded-2xl border border-line bg-card p-8 shadow-soft">
@@ -162,6 +188,48 @@ export function AdminRecipeReviewPage() {
                 {actionError}
               </Alert>
             )}
+
+            <section className="mt-6 rounded-xl border border-line bg-canvas-soft px-4 py-4">
+              <h2 className="text-base font-semibold text-ink">
+                Re-verify pending
+              </h2>
+              <p className="mt-1 text-sm text-ink-soft">
+                Recipes whose AI check was unavailable are re-checked
+                automatically every 10 minutes. Run it now to retry them
+                right away.
+              </p>
+              {reverifyStatus.isPending ? (
+                <p className="mt-3 text-sm text-ink-soft">
+                  Loading re-verify status…
+                </p>
+              ) : reverifyStatus.isError ? (
+                <Alert variant="error" className="mt-3">
+                  Could not load the re-verify status.
+                </Alert>
+              ) : (
+                <>
+                  <p className="mt-3 text-sm text-ink">
+                    {reverifyStatus.data.pendingCount === 0
+                      ? 'No recipes are waiting for the AI check.'
+                      : `${reverifyStatus.data.pendingCount} recipe${reverifyStatus.data.pendingCount === 1 ? '' : 's'} waiting for the AI check.`}
+                  </p>
+                  <p className="mt-1 text-sm text-ink-soft">
+                    {reverifyStatus.data.lastRun
+                      ? `Last run ${formatDateTime(reverifyStatus.data.lastRun.ranAt)} — checked ${reverifyStatus.data.lastRun.checked}, cleared ${reverifyStatus.data.lastRun.cleared}, still pending ${reverifyStatus.data.lastRun.stillPending}, failed ${reverifyStatus.data.lastRun.failed}.`
+                      : 'No re-verify run has been recorded yet.'}
+                  </p>
+                  <div className="mt-3">
+                    <Button
+                      size="sm"
+                      loading={runReverify.isPending}
+                      onClick={() => void handleRunReverify()}
+                    >
+                      Run re-verification now
+                    </Button>
+                  </div>
+                </>
+              )}
+            </section>
 
             {items.length === 0 ? (
               <p className="mt-6 text-sm text-ink-soft">

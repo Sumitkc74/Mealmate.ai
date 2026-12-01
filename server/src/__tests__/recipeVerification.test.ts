@@ -3,6 +3,7 @@ import { createApp } from '../app';
 import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { Recipe } from '../models/Recipe';
+import { User } from '../models/User';
 import { verifyRecipeWithAiService } from '../services/aiClient';
 
 // Mock the AI-service call: by default it fails (service unreachable), so the
@@ -336,6 +337,23 @@ describe('Recipe Verification and Safety Guardrails', () => {
   });
 
   describe('Pending AI re-verification', () => {
+    // Re-verify is admin-only (audit item #4): the trigger tests use
+    // an admin session, not the regular user from the outer beforeEach.
+    let adminToken: string;
+
+    beforeEach(async () => {
+      await User.create({
+        name: 'Admin',
+        email: 'admin@example.com',
+        password: 'adminpass123',
+        role: 'admin',
+      });
+      const login = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'admin@example.com', password: 'adminpass123' });
+      adminToken = tokenFromCookie(login);
+    });
+
     const verifiedResult = {
       success: true,
       is_valid: true,
@@ -370,7 +388,7 @@ describe('Recipe Verification and Safety Guardrails', () => {
       mockedVerify.mockResolvedValueOnce(verifiedResult);
       const res = await request(app)
         .post('/api/recipes/reverify-pending')
-        .set('Authorization', `Bearer ${token}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({});
 
       expect(res.status).toBe(200);
@@ -394,7 +412,7 @@ describe('Recipe Verification and Safety Guardrails', () => {
       // Default mock still rejects (AI down).
       const res = await request(app)
         .post('/api/recipes/reverify-pending')
-        .set('Authorization', `Bearer ${token}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({});
 
       expect(res.status).toBe(200);

@@ -55,3 +55,79 @@ export function useApproveReviewQueueItem() {
     },
   });
 }
+
+/** One recipe still waiting for its AI check. */
+export interface ReverifyPendingItem {
+  id: string;
+  title: string;
+  slug: string;
+  /** ISO date string. */
+  createdAt: string;
+}
+
+/** The outcome of the most recent re-verify run. */
+export interface ReverifyLastRun {
+  /** ISO date string. */
+  ranAt: string;
+  checked: number;
+  cleared: number;
+  stillPending: number;
+  failed: number;
+}
+
+export interface ReverifyStatus {
+  /** Total recipes waiting for their AI check (the list is capped). */
+  pendingCount: number;
+  pending: ReverifyPendingItem[];
+  /** Null before any run has been recorded. */
+  lastRun: ReverifyLastRun | null;
+}
+
+/** Result of one manual re-verify run. */
+export interface ReverifyRunResult {
+  checked: number;
+  cleared: number;
+  stillPending: number;
+  failed: number;
+}
+
+export const REVERIFY_STATUS_QUERY_KEY = ['admin', 'reverify-status'];
+
+/** Re-verify status: pending AI checks + the last recorded run (admin only). */
+export function useReverifyStatus() {
+  return useQuery({
+    queryKey: REVERIFY_STATUS_QUERY_KEY,
+    queryFn: async (): Promise<ReverifyStatus> => {
+      const { data } = await api.get<{ status: ReverifyStatus }>(
+        '/admin/reverify-status'
+      );
+      return data.status;
+    },
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * Run re-verification now (admin only). Refetches the status and the
+ * review queue: cleared recipes leave both.
+ */
+export function useRunReverifyPending() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await api.post<ReverifyRunResult>(
+        '/api/recipes/reverify-pending'
+      );
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: REVERIFY_STATUS_QUERY_KEY,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: REVIEW_QUEUE_QUERY_KEY,
+      });
+    },
+  });
+}
