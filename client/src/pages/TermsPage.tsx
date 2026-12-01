@@ -9,7 +9,7 @@ export function TermsPage() {
       'Review the MealMate terms of service governing user accounts, algorithmic meal recommendations, and educational research prototypes.',
   });
 
-  const lastUpdated = 'November 26, 2026';
+  const lastUpdated = 'November 30, 2026';
 
   return (
     <div className="mx-auto max-w-4xl py-6 space-y-10 text-ink">
@@ -20,7 +20,7 @@ export function TermsPage() {
           Terms of Service
         </h1>
         <p className="text-sm text-ink-soft">
-          Last Updated: <time dateTime="2026-11-26">{lastUpdated}</time> · Version 1.3
+          Last Updated: <time dateTime="2026-11-30">{lastUpdated}</time> · Version 1.4
         </p>
         <p className="text-sm text-ink-soft leading-relaxed max-w-3xl">
           Welcome to MealMate. Please read these Terms of Service carefully before creating an account or using our meal-planning platform, AI assistant, and recommender services.
@@ -111,39 +111,47 @@ export function TermsPage() {
 
         {/* Section 6 */}
         <div className="space-y-3">
-          <h2 className="font-serif text-2xl font-semibold text-ink">6. Free Service — No Fees, No Refunds</h2>
+          <h2 className="font-serif text-2xl font-semibold text-ink">6. Account Enforcement &amp; Termination</h2>
           <p>
-            MealMate is a free research prototype. There are no subscription tiers, no fees, and no payment flow: you are never charged for using the Service, so there is nothing to cancel and no refund to claim. If a paid tier is ever introduced, these Terms will be updated before any charge is made.
+            We may terminate your account if you abuse the Service — for example, abusing the account-deletion process, submitting fake or gibberish recipes, or spamming the Service. An admin-initiated termination is immediate: your account, meal plans, and grocery lists are deleted at once, and your recipes are kept as community recipes. There is no grace period and no recovery after an admin termination. The admin may also sign you out of all sessions or change your account role. This is different from deleting your own account, which is scheduled with a 30-day grace period during which you can recover it by signing in (see section 6 of our <Link to="/privacy" className="text-brand-700 underline font-medium">Privacy Policy</Link>). If you believe your account was terminated in error, email us at <a href="mailto:mealmate.ai1@gmail.com" className="text-terracotta hover:underline font-mono bg-canvas-soft px-1.5 py-0.5 rounded">mealmate.ai1@gmail.com</a> and the admin will review it.
           </p>
         </div>
 
         {/* Section 7 */}
         <div className="space-y-3">
-          <h2 className="font-serif text-2xl font-semibold text-ink">7. Disclaimer of Warranties</h2>
-          <p className="uppercase text-xs font-semibold text-ink">
-            THE PLATFORM IS PROVIDED ON AN &ldquo;AS IS&rdquo; AND &ldquo;AS AVAILABLE&rdquo; BASIS WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO MERCHANTABILITY, FITNESS FOR A PARTICULAR DIETARY PURPOSE, ACCURACY OF AI RECIPES, OR UNINTERRUPTED AVAILABILITY.
+          <h2 className="font-serif text-2xl font-semibold text-ink">7. Free Service — No Fees, No Refunds</h2>
+          <p>
+            MealMate is a free research prototype. There are no subscription tiers, no fees, and no payment flow: you are never charged for using the Service, so there is nothing to cancel and no refund to claim. If a paid tier is ever introduced, these Terms will be updated before any charge is made.
           </p>
         </div>
 
         {/* Section 8 */}
         <div className="space-y-3">
-          <h2 className="font-serif text-2xl font-semibold text-ink">8. Limitation of Liability</h2>
-          <p className="text-xs leading-relaxed">
-            TO THE MAXIMUM EXTENT PERMITTED BY LAW, MEALMATE, ITS DIRECTORS, RESEARCHERS, AND CONTRIBUTORS SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING BUT NOT LIMITED TO FOOD SPOILAGE, ALLERGIC REACTIONS, HEALTH COMPLICATIONS, LOSS OF DATA, OR SERVICE OUTAGES. OUR TOTAL AGGREGATE LIABILITY SHALL NOT EXCEED THE GREATER OF ONE HUNDRED US DOLLARS ($100.00 USD) OR THE AMOUNT YOU PAID US IN THE TWELVE MONTHS PRECEDING THE CLAIM.
+          <h2 className="font-serif text-2xl font-semibold text-ink">8. Disclaimer of Warranties</h2>
+          <p className="uppercase text-xs font-semibold text-ink">
+            THE PLATFORM IS PROVIDED ON AN &ldquo;AS IS&rdquo; AND &ldquo;AS AVAILABLE&rdquo; BASIS WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO MERCHANTABILITY, FITNESS FOR A PARTICULAR DIETARY PURPOSE, ACCURACY OF AI RECIPES, OR UNINTERRUPTED AVAILABILITY.
           </p>
         </div>
 
         {/* Section 9 */}
         <div className="space-y-3">
-          <h2 className="font-serif text-2xl font-semibold text-ink">9. Governing Law &amp; Dispute Resolution</h2>
-          <p className="text-xs">
-            These Terms shall be governed by the laws of the State of Washington, USA, without regard to conflict of law principles. Any dispute arising under these Terms shall be resolved through binding individual arbitration or small claims court, waiving any right to participate in a class-action lawsuit.
+          <h2 className="font-serif text-2xl font-semibold text-ink">9. Limitation of Liability</h2>
+          <p className="text-xs leading-relaxed">
+            TO THE MAXIMUM EXTENT PERMITTED BY LAW, MEALMATE, ITS DIRECTORS, RESEARCHERS, AND CONTRIBUTORS SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING BUT NOT LIMITED TO FOOD SPOILAGE, ALLERGIC REACTIONS, HEALTH COMPLICATIONS, LOSS OF DATA, OR SERVICE OUTAGES. OUR TOTAL AGGREGATE LIABILITY SHALL NOT EXCEED THE GREATER OF ONE HUNDRED US DOLLARS ($100.00 USD) OR THE AMOUNT YOU PAID US IN THE TWELVE MONTHS PRECEDING THE CLAIM.
           </p>
         </div>
 
         {/* Section 10 */}
         <div className="space-y-3">
-          <h2 className="font-serif text-2xl font-semibold text-ink">10. Contact Us</h2>
+          <h2 className="font-serif text-2xl font-semibold text-ink">10. Governing Law &amp; Dispute Resolution</h2>
+          <p className="text-xs">
+            These Terms shall be governed by the laws of the State of Washington, USA, without regard to conflict of law principles. Any dispute arising under these Terms shall be resolved through binding individual arbitration or small claims court, waiving any right to participate in a class-action lawsuit.
+          </p>
+        </div>
+
+        {/* Section 11 */}
+        <div className="space-y-3">
+          <h2 className="font-serif text-2xl font-semibold text-ink">11. Contact Us</h2>
           <p className="text-xs">
             For questions regarding these Terms, contact us at <a href="mailto:mealmate.ai1@gmail.com" className="text-terracotta hover:underline font-mono bg-canvas-soft px-1.5 py-0.5 rounded">mealmate.ai1@gmail.com</a>.
           </p>

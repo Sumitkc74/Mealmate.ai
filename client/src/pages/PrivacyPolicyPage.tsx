@@ -20,7 +20,7 @@ export function PrivacyPolicyPage() {
           Privacy Policy
         </h1>
         <p className="text-sm text-ink-soft">
-          Last Updated: <time dateTime="2026-11-30">{lastUpdated}</time> · Version 1.4
+          Last Updated: <time dateTime="2026-11-30">{lastUpdated}</time> · Version 1.5
         </p>
         <p className="text-sm text-ink-soft leading-relaxed max-w-3xl">
           At MealMate, we believe privacy is a fundamental human right. This Privacy Policy outlines what information we collect, the specific lawful bases and purposes for collecting it, how it is secured, and how you can exercise your statutory rights under the General Data Protection Regulation (GDPR), California Consumer Privacy Act / California Privacy Rights Act (CCPA/CPRA), and the Children's Online Privacy Protection Act (COPPA).
@@ -188,7 +188,7 @@ export function PrivacyPolicyPage() {
       <section id="retention" className="space-y-3">
         <h2 className="font-serif text-2xl font-semibold text-ink">6. Data Retention &amp; Automated Deletion</h2>
         <p className="text-sm text-ink-soft leading-relaxed">
-          We retain your personal data only as long as your account remains active. When you delete your account via the <Link to="/privacy/manage" className="text-brand-700 underline font-medium">Privacy Management Dashboard</Link>, the deletion is scheduled — not immediate. Your account is permanently deleted after a grace period (30 days by default; the exact date is shown when you delete it). You can recover your account any time before then by signing in. If you have lost access to your registered email as well and cannot sign in, email <code className="text-xs bg-canvas-soft px-1.5 py-0.5 rounded">mealmate.ai1@gmail.com</code> and the admin will delete the account for you. Once the grace period ends, our backend automatically executes a cascade deletion:
+          We retain your personal data only as long as your account remains active. When you delete your account via the <Link to="/privacy/manage" className="text-brand-700 underline font-medium">Privacy Management Dashboard</Link>, the deletion is scheduled — not immediate. Your account is permanently deleted after a grace period (30 days by default; the exact date is shown when you delete it). You can recover your account any time before then by signing in. If you have lost access to your registered email as well and cannot sign in, email <code className="text-xs bg-canvas-soft px-1.5 py-0.5 rounded">mealmate.ai1@gmail.com</code> and the admin will delete the account for you. The admin will first verify that the account is yours before acting. Because this deletion is carried out by the admin, it takes effect immediately — it does not go through the 30-day grace period, and it cannot be recovered afterward. Once the grace period ends, our backend automatically executes a cascade deletion:
         </p>
         <ul className="list-disc pl-5 space-y-1 text-xs text-ink-soft">
           <li>Your user account record and authentication credentials are permanently deleted.</li>
