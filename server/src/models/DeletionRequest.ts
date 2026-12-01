@@ -67,6 +67,15 @@ const DeletionRequestSchema = new Schema<IDeletionRequest, DeletionRequestModel>
 DeletionRequestSchema.index({ status: 1, deleteAt: 1 });
 DeletionRequestSchema.index({ user: 1, status: 1 });
 
+// At most one live scheduled request per user: two concurrent schedules
+// cannot both land (the second create fails with a duplicate-key error,
+// which the schedule path maps to the existing 409). History is
+// unrestricted — cancelled/completed requests never match the filter.
+DeletionRequestSchema.index(
+  { user: 1 },
+  { unique: true, partialFilterExpression: { status: 'scheduled' } }
+);
+
 export const DeletionRequest =
   (mongoose.models.DeletionRequest as DeletionRequestModel) ||
   mongoose.model<IDeletionRequest, DeletionRequestModel>(

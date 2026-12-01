@@ -266,12 +266,36 @@ export const deleteAccount = asyncHandler(async (req: Request, res: Response) =>
 
   const settings = await getDeletionSettings();
   const deleteAt = new Date(Date.now() + settings.graceDays * DAY_MS);
-  const scheduled = await DeletionRequest.create({
-    user: user._id,
-    deleteRecipes,
-    status: 'scheduled',
-    deleteAt,
-  });
+  let scheduled;
+  try {
+    scheduled = await DeletionRequest.create({
+      user: user._id,
+      deleteRecipes,
+      status: 'scheduled',
+      deleteAt,
+    });
+  } catch (err) {
+    // Two concurrent schedules for the same account: the first create
+    // landed and the partial unique index rejected the second. Answer
+    // with the same 409 as the check above, naming the live date.
+    if (err instanceof Error && err.message.includes('E11000')) {
+      const raced = await findScheduledDeletion(userId);
+      if (raced?.deleteAt) {
+        const when = raced.deleteAt.toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        });
+        throw AppError.conflict(
+          `Your account is already scheduled for deletion on ${when}. Sign in and recover it first if you want to change the deletion.`
+        );
+      }
+      throw AppError.conflict(
+        'Your account is already scheduled for deletion. Sign in and recover it first if you want to change the deletion.'
+      );
+    }
+    throw err;
+  }
 
   // The schedule is already saved above: a failed notification email must
   // never turn it into an error for the owner. Log and continue.
@@ -316,15 +340,33 @@ export const deleteAccount = asyncHandler(async (req: Request, res: Response) =>
  * this way (the admin has their own cancel path). Both the owner and the
  * admin are told, best-effort like the schedule emails — a failed send
  * is logged, never an error.
+ *
+ * The cancel is ONE atomic update filtered on status 'scheduled'. A
+ * read-then-save here would be a race: the sweep claims a due request
+ * atomically (scheduled -> deleting), and a save landing after the claim
+ * would overwrite 'deleting' with 'cancelled' and report success while
+ * the sweep still deletes the account. With the atomic update, a cancel
+ * that loses to the claim matches nothing and is answered honestly:
+ * 409 when the deletion is already in progress, 404 when nothing is
+ * scheduled at all. Success is only ever returned for a cancel that
+ * actually landed.
  */
 export const cancelDeletion = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user) throw AppError.unauthorized();
-  const scheduled = await findScheduledDeletion(req.user.sub);
+  const scheduled = await DeletionRequest.findOneAndUpdate(
+    { user: req.user.sub, status: 'scheduled' },
+    { $set: { status: 'cancelled' } },
+    { new: true }
+  );
   if (!scheduled) {
+    const existing = await DeletionRequest.findOne({ user: req.user.sub });
+    if (existing?.status === 'deleting') {
+      throw AppError.conflict(
+        'Your account deletion is already in progress and cannot be cancelled. Your account will be deleted.'
+      );
+    }
     throw AppError.notFound('No scheduled deletion for this account.');
   }
-  scheduled.status = 'cancelled';
-  await scheduled.save();
 
   const user = await User.findById(req.user.sub);
   if (user) {

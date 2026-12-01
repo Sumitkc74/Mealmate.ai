@@ -1,8 +1,12 @@
 import bcrypt from 'bcryptjs';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../app';
-import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
+import {
+  connectReplicaSetDB,
+  clearDB,
+  disconnectReplicaSetDB,
+} from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { User } from '../models/User';
 import { MealPlan, DAYS_OF_WEEK } from '../models/MealPlan';
@@ -176,7 +180,13 @@ function buildFixtureBackup(): Record<string, unknown> {
 }
 
 beforeAll(async () => {
-  await connectInMemoryDB();
+  // Restores run in a transaction, which needs a replica set — this
+  // suite runs against a single-node in-memory replica set, not the
+  // standalone server the other suites use. Set MM_MONGO_URI to point
+  // it at an external replica set instead (manual proof runs).
+  await connectReplicaSetDB();
+  await User.syncIndexes();
+  await DeletionRequest.syncIndexes();
 });
 
 beforeEach(async () => {
@@ -189,7 +199,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  await disconnectInMemoryDB();
+  await disconnectReplicaSetDB();
 });
 
 describe('POST /api/admin/restore', () => {
@@ -267,6 +277,13 @@ describe('POST /api/admin/restore', () => {
       deletionrequests: 4,
       deletionsettings: 1,
     });
+    // Verification counts what actually landed, not what was attempted.
+    expect(res.body.verified.users).toMatchObject({
+      expected: 2,
+      landed: 2,
+    });
+    expect(res.body.verified.users.upserted).toBe(2);
+    expect(res.body.verified.users.modified).toBe(0);
     // One scheduled request reconciled (account gone), one kept, and the
     // two legacy requests from the removed public flow cancelled.
     expect(res.body.reconciled).toEqual({
@@ -325,8 +342,79 @@ describe('POST /api/admin/restore', () => {
       .send(fixture);
     expect(second.status).toBe(200);
     expect(second.body.imported.users).toBe(2);
+    expect(second.body.verified.users).toMatchObject({
+      expected: 2,
+      landed: 2,
+    });
     expect(await User.countDocuments()).toBe(3);
     expect(await DeletionRequest.countDocuments()).toBe(4);
+  });
+
+  it('replace-not-merge: a live document loses fields the backup does not have', async () => {
+    const cookie = await adminCookie();
+    const fixture = buildFixtureBackup();
+    const collections = fixture.collections as Record<
+      string,
+      Record<string, unknown>[]
+    >;
+    const userA = collections.users![0] as Record<string, unknown>;
+    // A live copy of the backed-up user, with a role and a hint the
+    // backup does not have: under the old $set upsert both survived.
+    await User.create({
+      _id: new Types.ObjectId(userA._id as string),
+      name: 'Stale',
+      email: 'restored@example.com',
+      password: 'stale-pass-123',
+      role: 'admin',
+      dismissedHints: ['stale-hint'],
+    });
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(200);
+    const restored = await User.findOne({
+      email: 'restored@example.com',
+    }).lean();
+    expect(restored!.name).toBe('Restored');
+    expect(restored!.role).toBe('user');
+    expect(restored!.dismissedHints).toEqual([]);
+  });
+
+  it('a backup that conflicts with live data fails loudly and restores nothing', async () => {
+    const cookie = await adminCookie();
+    const fixture = buildFixtureBackup();
+    // A live user with the backed-up email but a different _id: the
+    // restore cannot land userA without violating the email unique
+    // index, so the transaction must abort and nothing may land.
+    await User.create({
+      name: 'Live Conflict',
+      email: 'restored@example.com',
+      password: 'live-conflict-123',
+    });
+    const usersBefore = await User.countDocuments();
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/collection 'users'/i);
+    // Pre-restore state intact: the conflicting user is untouched, and
+    // no collection from the backup landed.
+    expect(await User.countDocuments()).toBe(usersBefore);
+    expect(
+      await User.findOne({ email: 'restored@example.com' })
+    ).toMatchObject({ name: 'Live Conflict' });
+    expect(await DeletionRequest.countDocuments()).toBe(0);
+    expect(await MealPlan.countDocuments()).toBe(0);
+    expect(isDeletionWorkerPaused()).toBe(false);
+  });
+
+  it('runs against a replica set: the transaction needs one', async () => {
+    const hello = await mongoose.connection.db!
+      .admin()
+      .command({ hello: 1 });
+    expect(hello.setName).toBeDefined();
   });
 });
 

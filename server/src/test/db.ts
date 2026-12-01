@@ -1,7 +1,8 @@
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryServer, MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 
 let mongoServer: MongoMemoryServer | undefined;
+let mongoReplSet: MongoMemoryReplSet | undefined;
 
 /**
  * Boot an in-memory MongoDB and connect mongoose. Call in beforeAll.
@@ -40,4 +41,32 @@ export async function clearDB(): Promise<void> {
 export async function disconnectInMemoryDB(): Promise<void> {
   await mongoose.disconnect();
   await mongoServer?.stop();
+}
+
+/**
+ * Boot an in-memory single-node replica set and connect mongoose.
+ * Restores run in a transaction, and transactions need a replica set —
+ * the standalone in-memory server cannot run them, so restore tests
+ * use this instead of connectInMemoryDB. When MM_MONGO_URI is set,
+ * connect to that replica set instead (manual proof runs against a
+ * real mongod); nothing is started or stopped in that case.
+ */
+export async function connectReplicaSetDB(): Promise<void> {
+  if (process.env.MM_MONGO_URI) {
+    await mongoose.connect(process.env.MM_MONGO_URI);
+    return;
+  }
+  mongoReplSet = await MongoMemoryReplSet.create({
+    replSet: { count: 1, storageEngine: 'wiredTiger' },
+  });
+  await mongoose.connect(mongoReplSet.getUri());
+}
+
+/** Tear down the replica-set connection. Call in afterAll. */
+export async function disconnectReplicaSetDB(): Promise<void> {
+  await mongoose.disconnect();
+  if (!process.env.MM_MONGO_URI) {
+    await mongoReplSet?.stop();
+  }
+  mongoReplSet = undefined;
 }

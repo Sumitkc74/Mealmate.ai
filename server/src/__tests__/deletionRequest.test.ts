@@ -293,6 +293,40 @@ describe('POST /api/auth/cancel-deletion', () => {
   });
 });
 
+describe('at most one live scheduled deletion per user', () => {
+  it('a second scheduled request for the same user is rejected by the partial unique index', async () => {
+    const dbUser = await User.findOne({ email: user.email });
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      deleteRecipes: false,
+      status: 'scheduled',
+      deleteAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    // Two concurrent DELETE /api/auth/me calls would both pass the
+    // check-then-create; the index is what stops the second one landing.
+    await expect(
+      DeletionRequest.create({
+        user: dbUser!._id,
+        deleteRecipes: true,
+        status: 'scheduled',
+        deleteAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      })
+    ).rejects.toThrow(/E11000/);
+    // History is unrestricted: cancelling the first frees the slot.
+    await DeletionRequest.updateOne(
+      { user: dbUser!._id },
+      { $set: { status: 'cancelled' } }
+    );
+    const again = await DeletionRequest.create({
+      user: dbUser!._id,
+      deleteRecipes: true,
+      status: 'scheduled',
+      deleteAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    });
+    expect(again.status).toBe('scheduled');
+  });
+});
+
 describe('sign-in does NOT cancel a scheduled deletion', () => {
   it('a successful login leaves the scheduled request alone', async () => {
     const cookie = await loginCookie(user.email, user.password);
@@ -430,16 +464,22 @@ describe('processPendingDeletions sweep', () => {
       { $set: { status: 'deleting', claimedAt: new Date() } }
     );
     // The owner tries to recover after the claim: too late — the claim
-    // is the point of no return, so the request is NOT cancelled.
+    // is the point of no return, so the request is NOT cancelled. The
+    // cancel is answered honestly (409), not with a success the sweep
+    // would undo, and no recovery emails go out.
     const cookie = await loginCookie('claimed@example.com', 'longpass123');
     const cancel = await request(app)
       .post('/api/auth/cancel-deletion')
       .set('Cookie', cookie)
       .send({});
-    expect(cancel.status).toBe(404);
+    expect(cancel.status).toBe(409);
+    expect(cancel.body.message).toMatch(/already in progress/i);
     expect((await DeletionRequest.findOne({ user: userId }))!.status).toBe(
       'deleting'
     );
+    expect(mockedRecoveredToOwner).not.toHaveBeenCalled();
+    expect(mockedRecoveredToAdmin).not.toHaveBeenCalled();
+    expect(await User.findById(userId)).not.toBeNull();
     // A fresh claim is still being worked on, so this sweep leaves it.
     expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0 });
     expect(await User.findById(userId)).not.toBeNull();

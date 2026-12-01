@@ -207,4 +207,20 @@ describe('POST /api/admin/cancel-deletion', () => {
     });
     expect((await DeletionRequest.findById(req._id))!.status).toBe('cancelled');
   });
+
+  it('does not cancel an already-claimed request: 400, claim intact', async () => {
+    const req = await makeRequest({
+      status: 'deleting',
+      claimedAt: new Date(),
+      deleteAt: new Date(Date.now() - 1000),
+    });
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post('/api/admin/cancel-deletion')
+      .set('Cookie', cookie)
+      .send({ requestId: String(req._id) });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/Only a scheduled deletion can be cancelled/i);
+    expect((await DeletionRequest.findById(req._id))!.status).toBe('deleting');
+  });
 });

@@ -5,8 +5,10 @@ import { restoreBackup } from '../services/restoreBackup';
  * Restore a backup file (admin session only). The request body IS the
  * backup JSON from GET /api/admin/backup — the service validates the
  * format version and the per-collection counts before importing
- * anything, pauses the deletion worker for the restore, and reconciles
- * scheduled deletions. A validation failure imports nothing.
+ * anything, runs the import + reconcile in one transaction, verifies
+ * every restored document landed, and pauses the deletion worker for
+ * the restore. A validation failure imports nothing; an import failure
+ * rolls the database back.
  */
 export const restoreBackupHandler = asyncHandler(async (req, res) => {
   const report = await restoreBackup(req.body);

@@ -12,8 +12,16 @@ export const BACKUP_FORMAT_VERSION = 1;
 
 /** What a restore did, in the shape the admin endpoint returns. */
 export interface RestoreReport {
-  /** Documents upserted per collection. */
+  /** Documents landed per collection — verified against the live DB, not
+   * just attempted. A collection only appears here once its documents
+   * were counted back. */
   imported: Record<string, number>;
+  /** Per-collection verification: what the backup asked for, what the
+   * live DB holds afterwards, and the bulkWrite counts behind it. */
+  verified: Record<
+    string,
+    { expected: number; landed: number; upserted: number; modified: number }
+  >;
   /** Scheduled requests reconciled against the restored users. */
   reconciled: {
     completed: number;
@@ -33,11 +41,27 @@ export interface RestoreReport {
  * every later authenticated request fails, because `protect` looks the
  * token's subject up by ObjectId.
  *
- * The import is an upsert by _id, so re-running a restore is safe: a
- * document already present is overwritten with the exported copy, and a
- * document missing from the file is left alone. The deletion worker is
- * paused for the whole restore (import + reconcile) and resumed in a
- * finally block, so a failed restore never leaves it paused.
+ * The import REPLACES by _id (replaceOne + upsert), so a restored
+ * document equals the backup document exactly: a field the backup does
+ * not have does not survive on the live copy. Re-running a restore is
+ * still safe — a document already present is replaced with the exported
+ * copy, and a document missing from the file is left alone. Nothing is
+ * ever deleted from the live DB by a restore.
+ *
+ * The whole import + reconcile runs in ONE transaction, so a failure
+ * halfway (e.g. a duplicate-key conflict with live data) rolls the
+ * database back to its pre-restore state instead of leaving a
+ * half-restored one. Transactions need a replica set — this endpoint
+ * does not fall back to a non-transactional import.
+ *
+ * After the import, every collection is verified: each restored _id
+ * must be present in the live DB. A mismatch fails the restore loudly
+ * (the transaction aborts) instead of returning a success report for
+ * a partial restore.
+ *
+ * The deletion worker is paused for the whole restore (import +
+ * reconcile) and resumed in a finally block, so a failed restore never
+ * leaves it paused.
  *
  * Scheduled deletions are reconciled before the worker resumes: a
  * restored `scheduled` request whose account no longer exists is marked
@@ -51,16 +75,20 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
   const { collections } = validateBackupFile(body);
 
   pauseDeletionWorker();
+  let session: mongoose.ClientSession | undefined;
   try {
+    session = await mongoose.startSession();
+    session.startTransaction();
     const report: RestoreReport = {
       imported: {},
+      verified: {},
       reconciled: { completed: 0, keptScheduled: 0, cancelledLegacy: 0 },
       skipped: [],
     };
     const db = mongoose.connection.db;
     if (!db) throw new Error('Database is not connected');
 
-    // Import every collection, upserting by _id. System collections are
+    // Import every collection, replacing by _id. System collections are
     // database internals, never app data.
     const restoredRequests: Array<{
       _id: Types.ObjectId;
@@ -81,24 +109,48 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
           `${skippedNoId} document(s) without _id skipped in '${name}'`
         );
       }
+      let upserted = 0;
+      let modified = 0;
       if (withIds.length > 0) {
-        await db.collection(name).bulkWrite(
-          withIds.map((doc) => {
-            const { _id, ...rest } = doc as Record<string, unknown> & {
-              _id: Types.ObjectId;
-            };
-            return {
-              updateOne: {
-                filter: { _id },
-                update: { $set: rest },
+        try {
+          const result = await db.collection(name).bulkWrite(
+            withIds.map((doc) => ({
+              replaceOne: {
+                filter: { _id: doc._id as Types.ObjectId },
+                replacement: doc as Record<string, unknown>,
                 upsert: true,
               },
-            };
-          }),
-          { ordered: false }
+            })),
+            { ordered: false, session }
+          );
+          upserted = result.upsertedCount;
+          modified = result.modifiedCount;
+        } catch (err) {
+          throw importError(name, err);
+        }
+      }
+      // Verify against the live DB inside the transaction: every
+      // restored _id must be present, or the restore fails loudly.
+      const ids = withIds.map((doc) => doc._id as Types.ObjectId);
+      const landed =
+        ids.length > 0
+          ? await db
+              .collection(name)
+              .countDocuments({ _id: { $in: ids } }, { session })
+          : 0;
+      if (landed !== withIds.length) {
+        throw new AppError(
+          `Restore verification failed for collection '${name}': expected ${withIds.length} document(s) but found ${landed} in the database. Nothing was restored.`,
+          500
         );
       }
-      report.imported[name] = withIds.length;
+      report.imported[name] = landed;
+      report.verified[name] = {
+        expected: withIds.length,
+        landed,
+        upserted,
+        modified,
+      };
       if (name === 'deletionrequests') {
         for (const doc of withIds) {
           restoredRequests.push({
@@ -115,6 +167,7 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
     // the worker resumes: a request whose account is gone is done.
     // Legacy requests from the removed public flow can never proceed,
     // so they are cancelled outright instead of being left live.
+    // Reads use the session so they see the restored users.
     const LEGACY_STATUSES = [
       'pending-confirmation',
       'pending-approval',
@@ -125,17 +178,19 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
       if (LEGACY_STATUSES.includes(req.status)) {
         await DeletionRequest.updateOne(
           { _id: req._id },
-          { $set: { status: 'cancelled' } }
+          { $set: { status: 'cancelled' } },
+          { session }
         );
         report.reconciled.cancelledLegacy += 1;
         continue;
       }
       if (req.status !== 'scheduled') continue;
-      const exists = await User.exists({ _id: req.user });
+      const exists = await User.exists({ _id: req.user }).session(session);
       if (!exists) {
         await DeletionRequest.updateOne(
           { _id: req._id },
-          { $set: { status: 'completed' } }
+          { $set: { status: 'completed' } },
+          { session }
         );
         report.reconciled.completed += 1;
       } else {
@@ -156,10 +211,38 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
       );
     }
 
+    await session.commitTransaction();
     return report;
+  } catch (err) {
+    // The transaction rolls everything back; a failed restore never
+    // leaves a half-restored database behind. The abort itself can
+    // throw when the server already aborted the transaction — that
+    // changes nothing about the outcome, so it is swallowed.
+    if (session) await session.abortTransaction().catch(() => undefined);
+    throw err;
   } finally {
+    if (session) await session.endSession();
     resumeDeletionWorker();
   }
+}
+
+/**
+ * Name the collection an import failure belongs to. A duplicate key
+ * means the backup conflicts with live data (e.g. a user with the same
+ * email but a different _id) — a conflict, not a server fault.
+ */
+function importError(collection: string, err: unknown): AppError {
+  const message = err instanceof Error ? err.message : String(err);
+  const code = (err as { code?: unknown } | null)?.code;
+  if (message.includes('E11000') || code === 11000) {
+    return AppError.conflict(
+      `Restore failed for collection '${collection}': a document in the backup conflicts with a document already in the database (duplicate key). Nothing was restored.`
+    );
+  }
+  return new AppError(
+    `Restore failed for collection '${collection}': ${message}. Nothing was restored.`,
+    500
+  );
 }
 
 /**
