@@ -33,6 +33,10 @@ import {
 } from '../controllers/reviewQueueAdminController';
 import { getReverifyStatusHandler } from '../controllers/reverifyAdminController';
 import {
+  getSecuritySettingsHandler,
+  updateSecuritySettings,
+} from '../controllers/securitySettingsController';
+import {
   getOpsStatusHandler,
   runRagSyncHandler,
   runDeletionSweepHandler,
@@ -47,6 +51,7 @@ import {
   recipeSuggestionIdParamSchema,
   recipeSuggestionsQuerySchema,
   reviewQueueIdParamSchema,
+  securitySettingsSchema,
 } from '../validators/adminSchemas';
 import { protect, requireRole } from '../middleware/authMiddleware';
 import { validate } from '../middleware/validate';
@@ -73,6 +78,18 @@ router.patch(
   requireRole('admin'),
   validate({ body: deletionSettingsSchema }),
   updateDeletionSettings
+);
+
+// Sign-in lockout policy values (admin session only — same reasoning
+// as deletion settings: the backup token is for the unattended script,
+// not for policy changes). The login lockout reads the live values.
+router.get('/security-settings', protect, requireRole('admin'), getSecuritySettingsHandler);
+router.patch(
+  '/security-settings',
+  protect,
+  requireRole('admin'),
+  validate({ body: securitySettingsSchema }),
+  updateSecuritySettings
 );
 
 // Deletion-request list (admin session only): the self-service deletions
@@ -201,13 +218,16 @@ router.patch(
   validate({ params: adminUserIdParamSchema, body: adminUserRoleSchema }),
   changeAdminUserRoleHandler
 );
-// Same reset email as forgot-password, same rate limit: an admin sending
-// resets on loop is the same abuse as a stranger doing it.
+// Same reset email as forgot-password, same rate limit — but an admin
+// session skips it (audit item #6): the admin is authenticated and
+// trusted, and managing users can legitimately mean several resets in
+// a row. `protect` runs first so the limiter can see the session; a
+// signed-out caller gets 401, a non-admin 403, without burning quota.
 router.post(
   '/users/:id/send-password-reset',
-  authLimiter,
   protect,
   requireRole('admin'),
+  authLimiter,
   validate({ params: adminUserIdParamSchema }),
   sendAdminPasswordResetHandler
 );

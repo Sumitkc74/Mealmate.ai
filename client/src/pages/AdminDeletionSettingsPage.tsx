@@ -8,6 +8,11 @@ import {
   useUpdateDeletionSettings,
   type DeletionSettings,
 } from '@/hooks/useDeletionSettings';
+import {
+  useSecuritySettings,
+  useUpdateSecuritySettings,
+  type SecuritySettings,
+} from '@/hooks/useSecuritySettings';
 import { useAuthStore } from '@/stores/authStore';
 import { extractErrorMessage, extractErrorStatus } from '@/lib/api';
 import { downloadBackupFile } from '@/lib/backupDownload';
@@ -28,6 +33,30 @@ const FIELDS: Array<{
     hint: 'How long after a user deletes their account before it is permanently deleted. The owner can sign in any time before then to recover it.',
     min: 1,
     max: 365,
+  },
+];
+
+/** The sign-in lockout values: same shape, separate save (separate endpoint). */
+const LOCKOUT_FIELDS: Array<{
+  key: keyof SecuritySettings;
+  label: string;
+  hint: string;
+  min: number;
+  max: number;
+}> = [
+  {
+    key: 'maxFailedLogins',
+    label: 'Failed sign-ins before lock',
+    hint: 'How many wrong passwords lock an account. The admin can unlock it early from the Users page.',
+    min: 1,
+    max: 20,
+  },
+  {
+    key: 'lockDurationMinutes',
+    label: 'Lock duration (minutes)',
+    hint: 'How long a locked account stays locked. A correct sign-in after the lock expires clears it.',
+    min: 1,
+    max: 1440,
   },
 ];
 
@@ -52,6 +81,12 @@ export function AdminDeletionSettingsPage() {
   const [values, setValues] = useState<Record<string, string> | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // Sign-in lockout: separate endpoint, separate save — same pattern.
+  const securityQuery = useSecuritySettings();
+  const updateSecurity = useUpdateSecuritySettings();
+  const [lockoutValues, setLockoutValues] = useState<Record<string, string> | null>(null);
+  const [lockoutError, setLockoutError] = useState<string | null>(null);
+  const [lockoutSaved, setLockoutSaved] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloadedName, setDownloadedName] = useState<string | null>(null);
@@ -65,6 +100,16 @@ export function AdminDeletionSettingsPage() {
       setValues(initial);
     }
   }, [settingsQuery.data, values]);
+
+  // Same fill-once for the lockout form.
+  useEffect(() => {
+    if (securityQuery.data && lockoutValues === null) {
+      const initial: Record<string, string> = {};
+      for (const f of LOCKOUT_FIELDS)
+        initial[f.key] = String(securityQuery.data[f.key]);
+      setLockoutValues(initial);
+    }
+  }, [securityQuery.data, lockoutValues]);
 
   if (!user) {
     return <Navigate to="/login" replace state={{ from: '/admin/settings' }} />;
@@ -126,6 +171,42 @@ export function AdminDeletionSettingsPage() {
       setSaved(true);
     } catch (err) {
       setFormError(extractErrorMessage(err, 'Could not save the settings.'));
+    }
+  }
+
+  function setLockoutField(key: string, value: string) {
+    setLockoutSaved(false);
+    setLockoutValues((prev) => ({ ...(prev ?? {}), [key]: value }));
+  }
+
+  async function handleLockoutSubmit(e: FormEvent) {
+    e.preventDefault();
+    setLockoutError(null);
+    setLockoutSaved(false);
+    if (!lockoutValues) return;
+    // Client-side check mirrors the server bounds, so a typo is caught
+    // before the round trip; the server still validates (never trust it).
+    const parsed: Partial<SecuritySettings> = {};
+    for (const f of LOCKOUT_FIELDS) {
+      const raw = lockoutValues[f.key] ?? '';
+      const n = Number(raw);
+      if (raw.trim() === '' || !Number.isInteger(n)) {
+        setLockoutError(`${f.label} must be a whole number.`);
+        return;
+      }
+      if (n < f.min || n > f.max) {
+        setLockoutError(
+          `${f.label} must be between ${f.min} and ${f.max}.`
+        );
+        return;
+      }
+      parsed[f.key] = n;
+    }
+    try {
+      await updateSecurity.mutateAsync(parsed);
+      setLockoutSaved(true);
+    } catch (err) {
+      setLockoutError(extractErrorMessage(err, 'Could not save the settings.'));
     }
   }
 
@@ -211,6 +292,65 @@ export function AdminDeletionSettingsPage() {
             </Button>
           </form>
         )}
+
+        <div className="mt-8 border-t border-line pt-6">
+          <h2 className="font-serif text-xl font-semibold tracking-tight text-ink">
+            Sign-in lockout
+          </h2>
+          <p className="mt-1 text-sm text-ink-soft">
+            How many wrong passwords lock an account, and for how long.
+            Applies to the next failed sign-in after saving.
+          </p>
+
+          {securityQuery.isPending || !lockoutValues ? (
+            <p className="mt-6 text-sm text-ink-soft">Loading settings…</p>
+          ) : securityQuery.isError ? (
+            <Alert variant="error" className="mt-6">
+              Could not load the settings. Please try again.
+            </Alert>
+          ) : (
+            <form
+              onSubmit={handleLockoutSubmit}
+              className="mt-7 grid gap-4 sm:grid-cols-2"
+              noValidate
+            >
+              {LOCKOUT_FIELDS.map((f) => (
+                <Input
+                  key={f.key}
+                  type="number"
+                  name={f.key}
+                  label={f.label}
+                  hint={f.hint}
+                  min={f.min}
+                  max={f.max}
+                  step={1}
+                  inputMode="numeric"
+                  value={lockoutValues[f.key] ?? ''}
+                  onChange={(e) => setLockoutField(f.key, e.target.value)}
+                />
+              ))}
+
+              {lockoutError && (
+                <Alert variant="error" className="sm:col-span-2">
+                  {lockoutError}
+                </Alert>
+              )}
+              {lockoutSaved && (
+                <Alert variant="success" className="sm:col-span-2">
+                  Settings saved.
+                </Alert>
+              )}
+
+              <Button
+                type="submit"
+                loading={updateSecurity.isPending}
+                className="w-full sm:col-span-2"
+              >
+                Save lockout settings
+              </Button>
+            </form>
+          )}
+        </div>
 
         <div className="mt-8 border-t border-line pt-6">
           <h2 className="font-serif text-xl font-semibold tracking-tight text-ink">

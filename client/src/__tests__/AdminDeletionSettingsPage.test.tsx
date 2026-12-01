@@ -34,8 +34,17 @@ const SAVED = {
   graceDays: 30,
 };
 
-function mockGetSuccess(settings = SAVED) {
-  mockedGet.mockResolvedValue({ data: { settings } });
+const LOCKOUT_SAVED = {
+  maxFailedLogins: 5,
+  lockDurationMinutes: 15,
+};
+
+function mockGetSuccess(settings = SAVED, lockout = LOCKOUT_SAVED) {
+  mockedGet.mockImplementation((url: string) => {
+    if (url === '/admin/security-settings')
+      return Promise.resolve({ data: { settings: lockout } });
+    return Promise.resolve({ data: { settings } });
+  });
 }
 
 function renderPage() {
@@ -143,6 +152,58 @@ describe('AdminDeletionSettingsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('loads the saved lockout values into the inputs', async () => {
+    mockGetSuccess();
+    renderPage();
+    expect(
+      await screen.findByLabelText(/Failed sign-ins before lock/i)
+    ).toHaveValue(5);
+    expect(screen.getByLabelText(/Lock duration/i)).toHaveValue(15);
+    expect(mockedGet).toHaveBeenCalledWith('/admin/security-settings');
+  });
+
+  it('saves the edited lockout values and shows a success state', async () => {
+    mockGetSuccess();
+    mockedPatch.mockResolvedValue({
+      data: {
+        settings: { maxFailedLogins: 2, lockDurationMinutes: 60 },
+      },
+    });
+    renderPage();
+    const attempts = await screen.findByLabelText(
+      /Failed sign-ins before lock/i
+    );
+    fireEvent.change(attempts, { target: { value: '2' } });
+    const duration = screen.getByLabelText(/Lock duration/i);
+    fireEvent.change(duration, { target: { value: '60' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Save lockout settings/i })
+    );
+    await waitFor(() =>
+      expect(mockedPatch).toHaveBeenCalledWith('/admin/security-settings', {
+        maxFailedLogins: 2,
+        lockDurationMinutes: 60,
+      })
+    );
+    expect(await screen.findByText(/Settings saved/i)).toBeInTheDocument();
+  });
+
+  it('rejects an out-of-range lockout value without calling the API', async () => {
+    mockGetSuccess();
+    renderPage();
+    const attempts = await screen.findByLabelText(
+      /Failed sign-ins before lock/i
+    );
+    fireEvent.change(attempts, { target: { value: '0' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Save lockout settings/i })
+    );
+    expect(
+      await screen.findByText(/must be between 1 and 20/i)
+    ).toBeInTheDocument();
+    expect(mockedPatch).not.toHaveBeenCalled();
+  });
+
   it('shows the admin-required message to a signed-in non-admin', async () => {
     useAuthStore.setState({ user: { ...REGULAR_USER } });
     mockGetSuccess();
@@ -183,13 +244,15 @@ describe('AdminDeletionSettingsPage', () => {
         'attachment; filename="mealmate-backup-2026-11-29.json"',
     };
 
-    // The page fires the settings query on mount, so the mocked get must
-    // answer both URLs.
+    // The page fires the settings queries on mount, so the mocked get must
+    // answer all URLs.
     function mockGetWithBackup(
       backup: unknown = { data: BACKUP_BLOB, headers: BACKUP_HEADERS }
     ) {
       mockedGet.mockImplementation((url: string) => {
         if (url === '/admin/backup') return Promise.resolve(backup);
+        if (url === '/admin/security-settings')
+          return Promise.resolve({ data: { settings: LOCKOUT_SAVED } });
         return Promise.resolve({ data: { settings: SAVED } });
       });
     }

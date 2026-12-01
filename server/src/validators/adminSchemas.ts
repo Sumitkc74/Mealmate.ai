@@ -14,6 +14,21 @@ export const deletionSettingsSchema = z
 
 export type DeletionSettingsInput = z.infer<typeof deletionSettingsSchema>;
 
+/**
+ * The sign-in lockout policy values, edited by the admin in the app.
+ * Bounds are the typo guards: 1 failed attempt would lock on the
+ * first typo, 20+ is no lockout at all in practice; a lock longer than
+ * a day strands a real user with no self-serve recovery.
+ */
+export const securitySettingsSchema = z
+  .object({
+    maxFailedLogins: z.number().int().min(1).max(20).optional(),
+    lockDurationMinutes: z.number().int().min(1).max(1440).optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'No fields to update' });
+
+export type SecuritySettingsInput = z.infer<typeof securitySettingsSchema>;
+
 /** The four deletion-request statuses (see the DeletionRequest model). */
 export const deletionRequestStatuses = [
   'scheduled',

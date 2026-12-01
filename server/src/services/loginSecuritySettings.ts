@@ -1,0 +1,58 @@
+import {
+  LoginSecuritySettings,
+  LOGIN_SECURITY_SETTINGS_KEY,
+} from '../models/LoginSecuritySettings';
+
+/** The sign-in lockout policy values. */
+export interface LoginSecuritySettingsValues {
+  maxFailedLogins: number;
+  lockDurationMinutes: number;
+}
+
+/** Defaults when no settings document has been saved yet. */
+export const LOGIN_SECURITY_SETTINGS_DEFAULTS: LoginSecuritySettingsValues = {
+  maxFailedLogins: 5,
+  lockDurationMinutes: 15,
+};
+
+/**
+ * The live lockout-policy values, read at request time (failed logins
+ * are low-traffic, so no caching — same pattern as deletion settings).
+ * The saved document is the source of truth once it exists; until then
+ * the defaults apply.
+ *
+ * Deliberately a read, not a create: a plain GET must never write a
+ * settings document.
+ */
+export async function getLoginSecuritySettings(): Promise<LoginSecuritySettingsValues> {
+  const doc = await LoginSecuritySettings.findOne({
+    key: LOGIN_SECURITY_SETTINGS_KEY,
+  }).lean();
+  if (!doc) {
+    return { ...LOGIN_SECURITY_SETTINGS_DEFAULTS };
+  }
+  return {
+    maxFailedLogins: doc.maxFailedLogins,
+    lockDurationMinutes: doc.lockDurationMinutes,
+  };
+}
+
+/**
+ * Create the singleton (or update it) from a validated partial patch.
+ * Missing fields keep their current value — or the schema default when
+ * the document is created by this call.
+ */
+export async function upsertLoginSecuritySettings(
+  patch: Partial<LoginSecuritySettingsValues>
+): Promise<LoginSecuritySettingsValues> {
+  const doc = await LoginSecuritySettings.findOneAndUpdate(
+    { key: LOGIN_SECURITY_SETTINGS_KEY },
+    { $set: patch },
+    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+  ).lean();
+  if (!doc) return getLoginSecuritySettings();
+  return {
+    maxFailedLogins: doc.maxFailedLogins,
+    lockDurationMinutes: doc.lockDurationMinutes,
+  };
+}

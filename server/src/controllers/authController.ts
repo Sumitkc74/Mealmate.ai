@@ -6,6 +6,7 @@ import { GroceryList } from '../models/GroceryList';
 import { Recipe } from '../models/Recipe';
 import { DeletionRequest } from '../models/DeletionRequest';
 import { findScheduledDeletion } from '../services/accountDeletion';
+import { getLoginSecuritySettings } from '../services/loginSecuritySettings';
 import { DAY_MS, getDeletionSettings } from '../services/deletionSettings';
 import { AppError } from '../utils/AppError';
 import { logger } from '../config/logger';
@@ -64,10 +65,6 @@ export const register = asyncHandler<unknown, unknown, RegisterInput>(async (req
   });
 });
 
-/** Failed logins before the account locks, and how long the lock lasts. */
-const MAX_FAILED_LOGINS = 5;
-const LOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
-
 export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res) => {
   const { email, password } = req.body;
 
@@ -89,10 +86,15 @@ export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res)
 
   const passwordOk = await user.comparePassword(password);
   if (!passwordOk) {
+    // Threshold and duration are admin-editable (/admin/settings) and
+    // read live: a failed login is low-traffic, so no caching — the
+    // same pattern as the deletion settings.
+    const { maxFailedLogins, lockDurationMinutes } =
+      await getLoginSecuritySettings();
     const attempts = (user.failedLoginAttempts ?? 0) + 1;
     user.failedLoginAttempts = attempts;
-    if (attempts >= MAX_FAILED_LOGINS) {
-      user.lockUntil = new Date(Date.now() + LOCK_DURATION_MS);
+    if (attempts >= maxFailedLogins) {
+      user.lockUntil = new Date(Date.now() + lockDurationMinutes * 60 * 1000);
       user.failedLoginAttempts = 0;
     }
     await user.save();
