@@ -117,7 +117,7 @@ export function useRunReverifyPending() {
   return useMutation({
     mutationFn: async () => {
       const { data } = await api.post<ReverifyRunResult>(
-        '/api/recipes/reverify-pending'
+        '/recipes/reverify-pending'
       );
       return data;
     },

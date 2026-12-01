@@ -132,7 +132,7 @@ describe('AdminRecipeReviewPage', () => {
           },
         });
       }
-      if (url === '/api/recipes/reverify-pending') {
+      if (url === '/recipes/reverify-pending') {
         // The run clears the pending recipe; the refetch picks that up.
         status = {
           pendingCount: 0,
@@ -259,7 +259,7 @@ describe('AdminRecipeReviewPage', () => {
     );
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith(
-        '/api/recipes/reverify-pending'
+        '/recipes/reverify-pending'
       )
     );
     expect(
@@ -298,7 +298,7 @@ describe('AdminRecipeReviewPage', () => {
 
   it('shows an error when running re-verification fails', async () => {
     mockedPost.mockImplementation((url: string) => {
-      if (url === '/api/recipes/reverify-pending') {
+      if (url === '/recipes/reverify-pending') {
         return Promise.reject({
           isAxiosError: true,
           response: {
