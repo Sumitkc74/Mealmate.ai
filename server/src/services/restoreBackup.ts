@@ -10,6 +10,20 @@ import {
 /** The only backup format this restore understands. */
 export const BACKUP_FORMAT_VERSION = 1;
 
+/**
+ * Collections with exactly one row per `key` (enforced by a unique
+ * index): one row per background job, one settings row, one link-check
+ * report. These are matched on `key` during a restore, not `_id`
+ * (see the import loop).
+ */
+const SINGLETON_COLLECTIONS = new Set([
+  'opsrunreports',
+  'reverifyrunreports',
+  'deletionsettings',
+  'loginsecuritysettings',
+  'linkcheckreports',
+]);
+
 /** What a restore did, in the shape the admin endpoint returns. */
 export interface RestoreReport {
   /** Documents landed per collection — verified against the live DB, not
@@ -28,6 +42,15 @@ export interface RestoreReport {
     keptScheduled: number;
     /** Legacy requests (from before the public flow was removed) cancelled. */
     cancelledLegacy: number;
+    /**
+     * Live deletion decisions the restore deliberately did not
+     * overwrite: a request whose status was already `cancelled`,
+     * `deleting`, or `completed` keeps that status, even when the
+     * backup holds it as `scheduled`. A restore never re-arms a
+     * deletion the owner already cancelled, and never un-claims or
+     * re-opens one already in flight or finished.
+     */
+    preservedCancellations: number;
   };
   /** Things deliberately not done (see the restore notes). */
   skipped: string[];
@@ -47,6 +70,16 @@ export interface RestoreReport {
  * still safe — a document already present is replaced with the exported
  * copy, and a document missing from the file is left alone. Nothing is
  * ever deleted from the live DB by a restore.
+ *
+ * The five singleton collections (one row per `key`, enforced by a
+ * unique index) are the exception: they are matched on `key`, not
+ * `_id`. A running server writes its own rows within seconds of
+ * booting, so a restore over a booted database would otherwise try to
+ * insert a second row with the same key and abort the whole restore
+ * with a duplicate-key conflict. A backup row replaces the live row
+ * for its key, keeping the live `_id`; a key with no live row falls
+ * back to the normal _id upsert. Verification counts the effective
+ * ids, so key-matched rows verify under their live _id.
  *
  * The whole import + reconcile runs in ONE transaction, so a failure
  * halfway (e.g. a duplicate-key conflict with live data) rolls the
@@ -70,6 +103,14 @@ export interface RestoreReport {
  * (pending-confirmation / pending-approval / rejected / flagged) can
  * never proceed — there is no public flow anymore — so they are
  * cancelled outright and counted, not left live.
+ *
+ * A restore never overwrites a deletion decision made after the backup
+ * was taken: for `deletionrequests`, a live request keeps its status
+ * (a live `cancelled` stays cancelled, a live `deleting` or `completed`
+ * stays put) and only its other fields come from the backup. Without
+ * this, restoring a backup that holds a request as `scheduled` would
+ * re-arm a deletion the owner already cancelled, and the sweep would
+ * delete the account. Preserved decisions are counted in the report.
  */
 export async function restoreBackup(body: unknown): Promise<RestoreReport> {
   const { collections } = validateBackupFile(body);
@@ -82,7 +123,12 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
     const report: RestoreReport = {
       imported: {},
       verified: {},
-      reconciled: { completed: 0, keptScheduled: 0, cancelledLegacy: 0 },
+      reconciled: {
+        completed: 0,
+        keptScheduled: 0,
+        cancelledLegacy: 0,
+        preservedCancellations: 0,
+      },
       skipped: [],
     };
     const db = mongoose.connection.db;
@@ -111,6 +157,69 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
       }
       let upserted = 0;
       let modified = 0;
+      let ids = withIds.map((doc) => doc._id as Types.ObjectId);
+      // A restore never overwrites a deletion decision made after the
+      // backup was taken. Read the live statuses first (same session,
+      // before the replace, so the read sees the pre-restore state) and
+      // keep them: a live `cancelled` stays cancelled, a live `deleting`
+      // or `completed` stays put. Only the other fields come from the
+      // backup. The guard mutates the docs before the replace, so the
+      // restored-requests list below — and the reconcile step — see the
+      // effective statuses.
+      if (name === 'deletionrequests' && withIds.length > 0) {
+        const live = await db
+          .collection(name)
+          .find({ _id: { $in: ids } }, { projection: { status: 1 }, session })
+          .toArray();
+        const liveStatus = new Map(
+          live.map((doc) => [String(doc._id), String(doc.status ?? '')])
+        );
+        for (const doc of withIds) {
+          const current = liveStatus.get(String(doc._id));
+          if (current !== undefined && current !== String(doc.status ?? '')) {
+            doc.status = current;
+            report.reconciled.preservedCancellations += 1;
+          }
+        }
+      }
+      // Singleton collections (one row per `key`, enforced by a unique
+      // index) are matched on `key`, not `_id`. A running server writes
+      // its own rows within seconds of booting, so a restore over a
+      // booted database would otherwise try to insert a second row
+      // with the same key and abort the whole restore with a
+      // duplicate-key conflict. A backup row replaces the live row for
+      // its key, keeping the live `_id`; a key with no live row falls
+      // back to the normal _id upsert, as does a row with no `key`
+      // field. The guard mutates the docs before the replace, so the
+      // verification below counts the effective ids.
+      if (SINGLETON_COLLECTIONS.has(name) && withIds.length > 0) {
+        const keys = withIds
+          .map((doc) => (typeof doc.key === 'string' ? doc.key : undefined))
+          .filter((key): key is string => key !== undefined);
+        if (keys.length > 0) {
+          const live = await db
+            .collection(name)
+            .find(
+              { key: { $in: keys } },
+              { projection: { _id: 1, key: 1 }, session }
+            )
+            .toArray();
+          const liveIdByKey = new Map(
+            live.map((doc) => [
+              String(doc.key),
+              doc._id as Types.ObjectId,
+            ])
+          );
+          for (const doc of withIds) {
+            if (typeof doc.key !== 'string') continue;
+            const liveId = liveIdByKey.get(doc.key);
+            if (liveId !== undefined) {
+              doc._id = liveId;
+            }
+          }
+          ids = withIds.map((doc) => doc._id as Types.ObjectId);
+        }
+      }
       if (withIds.length > 0) {
         try {
           const result = await db.collection(name).bulkWrite(
@@ -131,7 +240,6 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
       }
       // Verify against the live DB inside the transaction: every
       // restored _id must be present, or the restore fails loudly.
-      const ids = withIds.map((doc) => doc._id as Types.ObjectId);
       const landed =
         ids.length > 0
           ? await db
@@ -208,6 +316,11 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
     if (report.reconciled.cancelledLegacy > 0) {
       report.skipped.push(
         `${report.reconciled.cancelledLegacy} legacy deletion request(s) cancelled: the public deletion-request flow no longer exists`
+      );
+    }
+    if (report.reconciled.preservedCancellations > 0) {
+      report.skipped.push(
+        `${report.reconciled.preservedCancellations} deletion request(s) kept their live status: a restore never overwrites a cancellation (or in-flight / completed) decision made after the backup was taken`
       );
     }
 

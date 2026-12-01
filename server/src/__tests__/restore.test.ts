@@ -11,6 +11,8 @@ import { tokenFromCookie } from '../test/auth';
 import { User } from '../models/User';
 import { MealPlan, DAYS_OF_WEEK } from '../models/MealPlan';
 import { DeletionRequest } from '../models/DeletionRequest';
+import { OpsRunReport } from '../models/OpsRunReport';
+import { DeletionSettings } from '../models/DeletionSettings';
 import {
   processPendingDeletions,
   pauseDeletionWorker,
@@ -290,6 +292,7 @@ describe('POST /api/admin/restore', () => {
       completed: 1,
       keptScheduled: 1,
       cancelledLegacy: 2,
+      preservedCancellations: 0,
     });
     expect(res.body.skipped).toEqual(
       expect.arrayContaining([
@@ -330,6 +333,176 @@ describe('POST /api/admin/restore', () => {
     );
     expect(monday.dinner).not.toBeNull();
     expect(monday.dinner.title).toBe('Restored Soup');
+  });
+
+  it('a restore never re-arms a deletion the owner already cancelled', async () => {
+    const cookie = await adminCookie();
+    const fixture = buildFixtureBackup();
+    const collections = fixture.collections as Record<
+      string,
+      Record<string, unknown>[]
+    >;
+    const userA = collections.users![0] as Record<string, unknown>;
+    const requests = collections.deletionrequests! as Record<
+      string,
+      unknown
+    >[];
+    const scheduledForUserA = requests.find(
+      (r) => r.status === 'scheduled' && String(r.user) === String(userA._id)
+    )!;
+    const scheduledForMissing = requests.find(
+      (r) => r.status === 'scheduled' && String(r.user) !== String(userA._id)
+    )!;
+    // After the backup was taken the owner cancelled their own request,
+    // and the sweep had claimed the other one (fresh claim, so the
+    // sweep leaves it alone). A restore must not undo either decision.
+    await User.create({
+      _id: new Types.ObjectId(userA._id as string),
+      name: 'Live',
+      email: 'restored@example.com',
+      password: 'live-pass-123',
+    });
+    await DeletionRequest.create({
+      _id: new Types.ObjectId(scheduledForUserA._id as string),
+      user: new Types.ObjectId(userA._id as string),
+      deleteRecipes: false,
+      status: 'cancelled',
+    });
+    await DeletionRequest.create({
+      _id: new Types.ObjectId(scheduledForMissing._id as string),
+      user: new Types.ObjectId(scheduledForMissing.user as string),
+      deleteRecipes: false,
+      status: 'deleting',
+      claimedAt: new Date(),
+    });
+
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(200);
+    expect(res.body.reconciled).toEqual({
+      completed: 0,
+      keptScheduled: 0,
+      cancelledLegacy: 2,
+      preservedCancellations: 2,
+    });
+    expect(res.body.skipped).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('kept their live status'),
+      ])
+    );
+
+    const cancelled = await DeletionRequest.findById(
+      scheduledForUserA._id as string
+    );
+    expect(cancelled!.status).toBe('cancelled');
+    const inFlight = await DeletionRequest.findById(
+      scheduledForMissing._id as string
+    );
+    expect(inFlight!.status).toBe('deleting');
+
+    // The sweep must not delete the owner who cancelled, and the
+    // in-flight request's fresh claim keeps it out of the sweep too.
+    const sweep = await processPendingDeletions();
+    expect(sweep.deleted).toBe(0);
+    expect(await User.findById(userA._id as string)).not.toBeNull();
+  });
+
+  it('restores over live singleton rows: backup rows replace by key, keeping the live _id', async () => {
+    const cookie = await adminCookie();
+    const fixture = buildFixtureBackup();
+    const collections = fixture.collections as Record<
+      string,
+      Record<string, unknown>[]
+    >;
+    const counts = fixture.counts as Record<string, number>;
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+
+    // The backup holds three ops rows and the deletion settings. A
+    // running server writes its own rows within seconds of booting,
+    // so seed the live DB with rows for two of those keys (fresh _ids,
+    // different content) plus its own settings row. Without the
+    // key-matched upsert the restore aborts here with a duplicate-key
+    // 409 on `opsrunreports`.
+    await OpsRunReport.syncIndexes();
+    await DeletionSettings.syncIndexes();
+    const liveRagSync = await OpsRunReport.create({
+      key: 'rag-sync',
+      outcome: 'failed',
+      synced: 99,
+    });
+    const liveImageRepair = await OpsRunReport.create({
+      key: 'image-repair',
+      outcome: 'failed',
+      repaired: 7,
+    });
+    const liveSettings = await DeletionSettings.create({
+      key: 'deletion',
+      graceDays: 7,
+    });
+
+    const opsRows = (
+      ['rag-sync', 'image-repair', 'deletion-sweep'] as const
+    ).map((key) => ({
+      _id: new Types.ObjectId(),
+      key,
+      lastRanAt: twoDaysAgo,
+      outcome: 'ok',
+      synced: key === 'rag-sync' ? 5 : 0,
+      skipped: 0,
+      failed: 0,
+      legacyChecked: 0,
+      repaired: key === 'image-repair' ? 3 : 0,
+      normalizeChecked: 0,
+      normalized: 0,
+      stillBroken: 0,
+      due: key === 'deletion-sweep' ? 2 : 0,
+      claimed: 0,
+      deleted: 0,
+      createdAt: twoDaysAgo,
+      updatedAt: twoDaysAgo,
+    }));
+    collections.opsrunreports = opsRows;
+    counts.opsrunreports = opsRows.length;
+
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(200);
+    expect(res.body.imported).toMatchObject({ opsrunreports: 3 });
+    expect(res.body.verified.opsrunreports).toMatchObject({
+      expected: 3,
+      landed: 3,
+    });
+
+    // Key-matched rows carry the backup's content under the LIVE _id;
+    // the key absent live is inserted normally under the backup _id.
+    const ragSync = await OpsRunReport.findOne({ key: 'rag-sync' }).lean();
+    expect(String(ragSync!._id)).toBe(String(liveRagSync._id));
+    expect(ragSync!.outcome).toBe('ok');
+    expect(ragSync!.synced).toBe(5);
+    const imageRepair = await OpsRunReport.findOne({
+      key: 'image-repair',
+    }).lean();
+    expect(String(imageRepair!._id)).toBe(String(liveImageRepair._id));
+    expect(imageRepair!.outcome).toBe('ok');
+    expect(imageRepair!.repaired).toBe(3);
+    const sweepRow = await OpsRunReport.findOne({
+      key: 'deletion-sweep',
+    }).lean();
+    expect(String(sweepRow!._id)).toBe(String(opsRows[2]!._id));
+    expect(sweepRow!.due).toBe(2);
+    expect(await OpsRunReport.countDocuments()).toBe(3);
+
+    // The settings row likewise keeps its live _id with the backup's value.
+    const settings = await DeletionSettings.findOne({
+      key: 'deletion',
+    }).lean();
+    expect(String(settings!._id)).toBe(String(liveSettings._id));
+    expect(settings!.graceDays).toBe(45);
+    expect(await DeletionSettings.countDocuments()).toBe(1);
   });
 
   it('re-running a restore is safe: the same import twice changes nothing', async () => {
