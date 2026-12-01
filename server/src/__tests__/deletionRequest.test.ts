@@ -368,7 +368,7 @@ describe('processPendingDeletions sweep', () => {
     const waiting = await seedUser('waiting@example.com', false, future);
 
     const result = await processPendingDeletions();
-    expect(result).toEqual({ checked: 2, deleted: 2 });
+    expect(result).toEqual({ checked: 2, deleted: 2, due: 2, claimed: 2, failed: 0 });
 
     // deleteRecipes=true: the user, their recipe, plans and lists are gone.
     expect(await User.findById(doomed.userId)).toBeNull();
@@ -398,7 +398,7 @@ describe('processPendingDeletions sweep', () => {
   });
 
   it('is a no-op when nothing is due', async () => {
-    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0 });
+    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0 });
   });
 
   it('does not delete a scheduled request cancelled by recovery before the sweep', async () => {
@@ -413,7 +413,7 @@ describe('processPendingDeletions sweep', () => {
       .set('Cookie', cookie)
       .send({});
     expect(cancel.status).toBe(200);
-    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0 });
+    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0 });
     expect(await User.findById(userId)).not.toBeNull();
     expect((await DeletionRequest.findOne({ user: userId }))!.status).toBe(
       'cancelled'
@@ -441,14 +441,14 @@ describe('processPendingDeletions sweep', () => {
       'deleting'
     );
     // A fresh claim is still being worked on, so this sweep leaves it.
-    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0 });
+    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0 });
     expect(await User.findById(userId)).not.toBeNull();
     // Once the claim goes stale, the next sweep reclaims and finishes it.
     await DeletionRequest.updateOne(
       { user: userId },
       { $set: { claimedAt: new Date(Date.now() - 11 * 60 * 1000) } }
     );
-    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1 });
+    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0 });
     expect(await User.findById(userId)).toBeNull();
     expect((await DeletionRequest.findOne({ user: userId }))!.status).toBe(
       'completed'
@@ -465,7 +465,7 @@ describe('processPendingDeletions sweep', () => {
       { user: userId },
       { $set: { status: 'deleting', claimedAt: staleAt } }
     );
-    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1 });
+    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0 });
     expect(await User.findById(userId)).toBeNull();
     const done = await DeletionRequest.findOne({ user: userId });
     expect(done!.status).toBe('completed');

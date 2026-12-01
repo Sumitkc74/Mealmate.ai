@@ -46,6 +46,11 @@ const AdminRecipeReviewPage = lazy(() =>
     default: m.AdminRecipeReviewPage,
   }))
 );
+const AdminOperationsPage = lazy(() =>
+  import('@/pages/AdminOperationsPage').then((m) => ({
+    default: m.AdminOperationsPage,
+  }))
+);
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const RecipesPage = lazy(() => import('@/pages/RecipesPage').then((m) => ({ default: m.RecipesPage })));
 const RecipeDetailPage = lazy(() => import('@/pages/RecipeDetailPage').then((m) => ({ default: m.RecipeDetailPage })));
@@ -139,6 +144,10 @@ export default function App() {
             <Route
               path="admin/recipe-review"
               element={<AdminRecipeReviewPage />}
+            />
+            <Route
+              path="admin/operations"
+              element={<AdminOperationsPage />}
             />
           </Route>
 

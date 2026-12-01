@@ -1,0 +1,316 @@
+import request from 'supertest';
+import { createApp } from '../app';
+import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
+import { env } from '../config/env';
+import { User } from '../models/User';
+import { Recipe } from '../models/Recipe';
+import { DeletionRequest } from '../models/DeletionRequest';
+import { tokenFromCookie } from '../test/auth';
+import { ragIndex } from '../services/aiClient';
+import { repairLegacyRecipeImages, normalizePollinationsImageUrls } from '../services/imageRepair';
+import {
+  pauseDeletionWorker,
+  resumeDeletionWorker,
+} from '../services/accountDeletion';
+
+// The AI service is mocked at the aiClient module level: the RAG sync
+// calls ragIndex, and a real call would retry for ~25s against a dead
+// service. Everything else stays real.
+jest.mock('../services/aiClient', () => ({
+  ...jest.requireActual('../services/aiClient'),
+  ragIndex: jest.fn(),
+}));
+
+const mockedRagIndex = ragIndex as unknown as jest.Mock;
+
+const app = createApp();
+
+const admin = { name: 'Admin', email: 'admin@example.com', password: 'adminpass123', role: 'admin' as const };
+const regular = { name: 'Regular', email: 'regular@example.com', password: 'regularpass123' };
+
+beforeAll(async () => {
+  await connectInMemoryDB();
+});
+
+beforeEach(async () => {
+  await User.create(admin);
+  await User.create(regular);
+});
+
+afterEach(async () => {
+  await clearDB();
+  env.BACKUP_TOKEN = undefined;
+  mockedRagIndex.mockReset();
+  jest.restoreAllMocks();
+});
+
+afterAll(async () => {
+  await disconnectInMemoryDB();
+});
+
+async function loginCookie(email: string, password: string): Promise<string> {
+  const res = await request(app).post('/api/auth/login').send({ email, password });
+  expect(res.status).toBe(200);
+  return `mealmate_token=${tokenFromCookie(res)}`;
+}
+
+async function adminCookie(): Promise<string> {
+  return loginCookie(admin.email, admin.password);
+}
+
+async function seedRecipe(title: string, imageUrl: string) {
+  return Recipe.create({
+    title,
+    ingredients: [{ name: 'water', quantity: 1, unit: 'cup' }],
+    instructions: ['Boil.'],
+    prepTime: 5,
+    cookTime: 10,
+    servings: 2,
+    imageUrl,
+    createdBy: (await User.findOne({ email: regular.email }))!._id,
+  });
+}
+
+describe('GET /api/admin/ops-status', () => {
+  it('rejects unauthenticated requests with 401', async () => {
+    const res = await request(app).get('/api/admin/ops-status');
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a non-admin session with 403', async () => {
+    const cookie = await loginCookie(regular.email, regular.password);
+    const res = await request(app).get('/api/admin/ops-status').set('Cookie', cookie);
+    expect(res.status).toBe(403);
+  });
+
+  it('shows every job as never run before any run', async () => {
+    const cookie = await adminCookie();
+    const res = await request(app).get('/api/admin/ops-status').set('Cookie', cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.status.ragSync).toEqual({ lastRun: null });
+    expect(res.body.status.imageRepair).toEqual({ lastRun: null });
+    expect(res.body.status.deletionSweep).toEqual({ lastRun: null });
+    expect(res.body.status.linkCheck).toEqual({
+      lastRun: null,
+      href: '/admin/link-health',
+    });
+    expect(res.body.status.reverify).toEqual({
+      lastRun: null,
+      href: '/admin/recipe-review',
+    });
+  });
+
+  it('shows the recorded RAG sync run after a run-now', async () => {
+    await seedRecipe('Ops Soup', 'https://example.com/ops-soup.jpg');
+    mockedRagIndex.mockResolvedValue({ success: true, indexed: 1 });
+    const cookie = await adminCookie();
+    const run = await request(app)
+      .post('/api/admin/ops/run-rag-sync')
+      .set('Cookie', cookie)
+      .send({});
+    expect(run.status).toBe(200);
+    expect(run.body.summary).toMatchObject({
+      outcome: 'ok',
+      synced: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(typeof run.body.summary.ranAt).toBe('string');
+
+    const res = await request(app).get('/api/admin/ops-status').set('Cookie', cookie);
+    expect(res.body.status.ragSync.lastRun).toMatchObject({
+      outcome: 'ok',
+      synced: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(typeof res.body.status.ragSync.lastRun.ranAt).toBe('string');
+  });
+
+  it('shows the recorded deletion sweep after a run-now', async () => {
+    const user = await User.findOne({ email: regular.email });
+    await DeletionRequest.create({
+      user: user!._id,
+      deleteRecipes: false,
+      status: 'scheduled',
+      deleteAt: new Date(Date.now() - 1000),
+    });
+    const cookie = await adminCookie();
+    const run = await request(app)
+      .post('/api/admin/ops/run-deletion-sweep')
+      .set('Cookie', cookie)
+      .send({});
+    expect(run.status).toBe(200);
+    expect(run.body.summary).toMatchObject({
+      outcome: 'ok',
+      due: 1,
+      claimed: 1,
+      deleted: 1,
+      failed: 0,
+    });
+    expect(await User.findById(user!._id)).toBeNull();
+
+    const res = await request(app).get('/api/admin/ops-status').set('Cookie', cookie);
+    expect(res.body.status.deletionSweep.lastRun).toMatchObject({
+      outcome: 'ok',
+      due: 1,
+      claimed: 1,
+      deleted: 1,
+      failed: 0,
+    });
+  });
+
+  it('shows the merged image-repair row after both boot passes run', async () => {
+    await seedRecipe(
+      'Legacy Soup',
+      '/static/recipe-images/7cef9ed1c496220b74550505.jpg'
+    );
+    await seedRecipe(
+      'Good Soup',
+      'https://image.pollinations.ai/prompt/Good%20Soup?width=600&height=400&nologo=true&seed=123'
+    );
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => ({ ok: true, status: 200 }) as Response);
+
+    const repair = await repairLegacyRecipeImages();
+    expect(repair).toEqual({ checked: 1, repaired: 1, skipped: 0 });
+    const normalize = await normalizePollinationsImageUrls();
+    expect(normalize).toEqual({ checked: 1, normalized: 1, stillBroken: 0 });
+    fetchSpy.mockRestore();
+
+    const cookie = await adminCookie();
+    const res = await request(app).get('/api/admin/ops-status').set('Cookie', cookie);
+    expect(res.body.status.imageRepair.lastRun).toMatchObject({
+      outcome: 'ok',
+      legacyChecked: 1,
+      repaired: 1,
+      skipped: 0,
+      normalizeChecked: 1,
+      normalized: 1,
+      stillBroken: 0,
+    });
+  });
+
+  it('marks the image-repair row partial while a bare URL still does not load', async () => {
+    await seedRecipe(
+      'Bad Soup',
+      'https://image.pollinations.ai/prompt/Bad%20Soup?width=600&height=400&nologo=true&seed=456'
+    );
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => ({ ok: false, status: 402 }) as Response);
+    const normalize = await normalizePollinationsImageUrls();
+    expect(normalize).toEqual({ checked: 1, normalized: 0, stillBroken: 1 });
+    fetchSpy.mockRestore();
+
+    const cookie = await adminCookie();
+    const res = await request(app).get('/api/admin/ops-status').set('Cookie', cookie);
+    expect(res.body.status.imageRepair.lastRun).toMatchObject({
+      outcome: 'partial',
+      normalizeChecked: 1,
+      normalized: 0,
+      stillBroken: 1,
+    });
+  });
+});
+
+describe('POST /api/admin/ops/run-rag-sync', () => {
+  it('rejects unauthenticated requests with 401', async () => {
+    const res = await request(app).post('/api/admin/ops/run-rag-sync').send({});
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a non-admin session with 403', async () => {
+    const cookie = await loginCookie(regular.email, regular.password);
+    const res = await request(app)
+      .post('/api/admin/ops/run-rag-sync')
+      .set('Cookie', cookie)
+      .send({});
+    expect(res.status).toBe(403);
+  });
+
+  it('records a skipped run when the library is empty', async () => {
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post('/api/admin/ops/run-rag-sync')
+      .set('Cookie', cookie)
+      .send({});
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.summary).toMatchObject({
+      outcome: 'ok',
+      synced: 0,
+      skipped: 1,
+      failed: 0,
+    });
+    expect(mockedRagIndex).not.toHaveBeenCalled();
+  });
+
+  it('records a failed run when every retry fails', async () => {
+    await seedRecipe('Ops Soup', 'https://example.com/ops-soup.jpg');
+    mockedRagIndex.mockRejectedValue(new Error('AI service down'));
+    const cookie = await adminCookie();
+    // Five attempts, 5s apart: ~20s of retries.
+    const res = await request(app)
+      .post('/api/admin/ops/run-rag-sync')
+      .set('Cookie', cookie)
+      .send({});
+    expect(res.status).toBe(200);
+    expect(res.body.summary).toMatchObject({
+      outcome: 'failed',
+      synced: 0,
+      skipped: 0,
+      failed: 1,
+    });
+    expect(mockedRagIndex).toHaveBeenCalledTimes(5);
+  }, 30000);
+});
+
+describe('POST /api/admin/ops/run-deletion-sweep', () => {
+  it('rejects unauthenticated requests with 401', async () => {
+    const res = await request(app).post('/api/admin/ops/run-deletion-sweep').send({});
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a non-admin session with 403', async () => {
+    const cookie = await loginCookie(regular.email, regular.password);
+    const res = await request(app)
+      .post('/api/admin/ops/run-deletion-sweep')
+      .set('Cookie', cookie)
+      .send({});
+    expect(res.status).toBe(403);
+  });
+
+  it('is a no-op with a clean summary when nothing is due', async () => {
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post('/api/admin/ops/run-deletion-sweep')
+      .set('Cookie', cookie)
+      .send({});
+    expect(res.status).toBe(200);
+    expect(res.body.summary).toMatchObject({
+      outcome: 'ok',
+      due: 0,
+      claimed: 0,
+      deleted: 0,
+      failed: 0,
+    });
+  });
+
+  it('refuses with 409 while the worker is paused for a restore', async () => {
+    pauseDeletionWorker();
+    try {
+      const cookie = await adminCookie();
+      const res = await request(app)
+        .post('/api/admin/ops/run-deletion-sweep')
+        .set('Cookie', cookie)
+        .send({});
+      expect(res.status).toBe(409);
+      expect(res.body.message).toMatch(/paused while a backup restore runs/);
+    } finally {
+      resumeDeletionWorker();
+    }
+  });
+});

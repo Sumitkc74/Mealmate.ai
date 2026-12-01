@@ -21,6 +21,7 @@ const adminLinks = [
   { to: '/admin/link-health', label: 'Link health' },
   { to: '/admin/recipe-suggestions', label: 'Recipe suggestions' },
   { to: '/admin/recipe-review', label: 'Review queue' },
+  { to: '/admin/operations', label: 'Operations' },
 ];
 
 export function Navbar() {

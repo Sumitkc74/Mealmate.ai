@@ -1,0 +1,299 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AdminOperationsPage } from '@/pages/AdminOperationsPage';
+import { api } from '@/lib/api';
+import { useAuthStore } from '@/stores/authStore';
+import type { OpsStatus } from '@/hooks/useOpsStatus';
+
+vi.mock('@/lib/api', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
+  return {
+    ...actual,
+    api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
+  };
+});
+
+const mockedGet = api.get as unknown as ReturnType<typeof vi.fn>;
+const mockedPost = api.post as unknown as ReturnType<typeof vi.fn>;
+
+/** The signed-in admin. */
+const ADMIN_USER = {
+  id: 'admin1',
+  name: 'MealMate',
+  email: 'admin@example.com',
+  role: 'admin' as const,
+  pantry: [],
+  dietaryPreferences: [],
+  allergies: [],
+};
+
+const REGULAR_USER = { ...ADMIN_USER, id: 'user1', role: 'user' as const };
+
+const DEFAULT_STATUS: OpsStatus = {
+  ragSync: {
+    lastRun: {
+      ranAt: '2026-11-30T12:00:00.000Z',
+      outcome: 'ok',
+      synced: 13,
+      skipped: 0,
+      failed: 0,
+    },
+  },
+  imageRepair: {
+    lastRun: {
+      ranAt: '2026-11-30T12:00:00.000Z',
+      outcome: 'partial',
+      legacyChecked: 2,
+      repaired: 1,
+      skipped: 1,
+      normalizeChecked: 7,
+      normalized: 4,
+      stillBroken: 3,
+    },
+  },
+  deletionSweep: {
+    lastRun: {
+      ranAt: '2026-11-30T12:00:00.000Z',
+      outcome: 'ok',
+      due: 2,
+      claimed: 2,
+      deleted: 2,
+      failed: 0,
+    },
+  },
+  linkCheck: {
+    lastRun: { ranAt: '2026-11-30T12:00:00.000Z', outcome: 'ok' },
+    href: '/admin/link-health',
+  },
+  reverify: {
+    lastRun: { ranAt: '2026-11-30T12:00:00.000Z', outcome: 'ok' },
+    href: '/admin/recipe-review',
+  },
+};
+
+const NEVER_RUN_STATUS: OpsStatus = {
+  ragSync: { lastRun: null },
+  imageRepair: { lastRun: null },
+  deletionSweep: { lastRun: null },
+  linkCheck: { lastRun: null, href: '/admin/link-health' },
+  reverify: { lastRun: null, href: '/admin/recipe-review' },
+};
+
+/** Runtime-computed "Last run …" text, so the expectation holds in any timezone. */
+function lastRunWhen(ranAt: string): string {
+  const date = new Date(ranAt);
+  return `Last run ${date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })} at ${date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  })}`;
+}
+
+function renderPage() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <AdminOperationsPage />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe('AdminOperationsPage', () => {
+  let status: OpsStatus;
+
+  beforeEach(() => {
+    mockedGet.mockClear();
+    mockedPost.mockClear();
+    status = JSON.parse(JSON.stringify(DEFAULT_STATUS)) as OpsStatus;
+    mockedGet.mockImplementation((url: string) => {
+      if (url === '/admin/ops-status') {
+        return Promise.resolve({ data: { status } });
+      }
+      return Promise.reject(new Error(`unexpected GET ${url}`));
+    });
+    mockedPost.mockImplementation((url: string) => {
+      if (url === '/admin/ops/run-rag-sync') {
+        status = {
+          ...status,
+          ragSync: {
+            lastRun: {
+              ranAt: '2026-11-30T12:00:00.000Z',
+              outcome: 'ok',
+              synced: 13,
+              skipped: 0,
+              failed: 0,
+            },
+          },
+        };
+        return Promise.resolve({
+          data: {
+            success: true,
+            summary: status.ragSync.lastRun,
+          },
+        });
+      }
+      if (url === '/admin/ops/run-deletion-sweep') {
+        status = {
+          ...status,
+          deletionSweep: {
+            lastRun: {
+              ranAt: '2026-11-30T12:00:00.000Z',
+              outcome: 'ok',
+              due: 0,
+              claimed: 0,
+              deleted: 0,
+              failed: 0,
+            },
+          },
+        };
+        return Promise.resolve({
+          data: {
+            success: true,
+            summary: status.deletionSweep.lastRun,
+          },
+        });
+      }
+      return Promise.reject(new Error(`unexpected POST ${url}`));
+    });
+    useAuthStore.setState({ user: { ...ADMIN_USER } });
+  });
+
+  it('renders one row per job with last-run counts and links', async () => {
+    renderPage();
+    expect(
+      await screen.findByRole('heading', { name: /Operations/i })
+    ).toBeInTheDocument();
+    // Wait for the rows: the heading renders before the query resolves.
+    expect(await screen.findByText('RAG sync')).toBeInTheDocument();
+    expect(screen.getByText('Image repair')).toBeInTheDocument();
+    expect(screen.getByText('Deletion sweep')).toBeInTheDocument();
+    expect(screen.getByText('Link check')).toBeInTheDocument();
+    expect(screen.getByText('Re-verify')).toBeInTheDocument();
+    expect(screen.getAllByText('OK')).toHaveLength(4);
+    expect(screen.getByText('Partial')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `${lastRunWhen('2026-11-30T12:00:00.000Z')} — 13 synced, 0 skipped, 0 failed.`
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `${lastRunWhen('2026-11-30T12:00:00.000Z')} — legacy 2 checked, 1 repaired, 1 skipped; normalize 7 checked, 4 normalized, 3 still broken.`
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `${lastRunWhen('2026-11-30T12:00:00.000Z')} — 2 due, 2 claimed, 2 deleted, 0 failed.`
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Open link health' })
+    ).toHaveAttribute('href', '/admin/link-health');
+    expect(
+      screen.getByRole('link', { name: 'Open review queue' })
+    ).toHaveAttribute('href', '/admin/recipe-review');
+    expect(
+      screen.getByRole('button', { name: 'Run RAG sync now' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Run deletion sweep now' })
+    ).toBeInTheDocument();
+  });
+
+  it('shows "Never run." for jobs with no recorded run', async () => {
+    status = JSON.parse(JSON.stringify(NEVER_RUN_STATUS)) as OpsStatus;
+    renderPage();
+    await screen.findByText('RAG sync');
+    expect(screen.getAllByText('Never run.')).toHaveLength(5);
+    expect(screen.queryByText('OK')).not.toBeInTheDocument();
+  });
+
+  it('runs the RAG sync now and shows the result', async () => {
+    renderPage();
+    await screen.findByText('RAG sync');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Run RAG sync now' })
+    );
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith('/admin/ops/run-rag-sync')
+    );
+    expect(
+      await screen.findByText(
+        /RAG sync done — 13 synced, 0 skipped, 0 failed\./i
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('runs the deletion sweep now and shows the result', async () => {
+    renderPage();
+    await screen.findByText('Deletion sweep');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Run deletion sweep now' })
+    );
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith('/admin/ops/run-deletion-sweep')
+    );
+    expect(
+      await screen.findByText(
+        /Deletion sweep done — 0 due, 0 claimed, 0 deleted, 0 failed\./i
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('shows an error when running the RAG sync fails', async () => {
+    mockedPost.mockImplementation((url: string) => {
+      if (url === '/admin/ops/run-rag-sync') {
+        return Promise.reject({
+          isAxiosError: true,
+          response: {
+            data: { message: 'The AI service is unavailable right now.' },
+          },
+        });
+      }
+      return Promise.reject(new Error(`unexpected POST ${url}`));
+    });
+    renderPage();
+    await screen.findByText('RAG sync');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Run RAG sync now' })
+    );
+    expect(
+      await screen.findByText('The AI service is unavailable right now.')
+    ).toBeInTheDocument();
+  });
+
+  it('shows an error when the status fails to load', async () => {
+    mockedGet.mockImplementation(() =>
+      Promise.reject(new Error('status down'))
+    );
+    renderPage();
+    expect(
+      await screen.findByText('Could not load operations status. Please try again.')
+    ).toBeInTheDocument();
+  });
+
+  it('shows the admin-required message to a signed-in non-admin', async () => {
+    useAuthStore.setState({ user: { ...REGULAR_USER } });
+    renderPage();
+    expect(
+      await screen.findByText(/operations need the admin account/i)
+    ).toBeInTheDocument();
+  });
+
+  it('redirects a signed-out visitor to sign in', async () => {
+    useAuthStore.setState({ user: null });
+    renderPage();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: /Operations/i })
+      ).not.toBeInTheDocument()
+    );
+  });
+});

@@ -4,6 +4,7 @@ import { Recipe } from '../models/Recipe';
 import { IMAGE_CACHE_DIR } from './imageCache';
 import { deriveImageSource } from '../utils/imageSource';
 import { logger } from '../config/logger';
+import { recordImageRepairRun } from './opsStatus';
 
 /**
  * Repair recipes whose image points at a file on the server disk.
@@ -58,7 +59,35 @@ export function pollinationsUrlFor(
   return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}`;
 }
 
+/**
+ * Repair recipes whose image points at a file on the server disk, and
+ * record the run for the admin operations page. The record merges
+ * into the shared image-repair row (the normalize pass keeps its own
+ * counts there too) and never throws, so it cannot break the repair.
+ */
 export async function repairLegacyRecipeImages(): Promise<{
+  checked: number;
+  repaired: number;
+  skipped: number;
+}> {
+  try {
+    const result = await repairLegacyRecipeImagesRun();
+    await recordImageRepairRun(
+      {
+        legacyChecked: result.checked,
+        repaired: result.repaired,
+        skipped: result.skipped,
+      },
+      false
+    );
+    return result;
+  } catch (err) {
+    await recordImageRepairRun({}, true);
+    throw err;
+  }
+}
+
+async function repairLegacyRecipeImagesRun(): Promise<{
   checked: number;
   repaired: number;
   skipped: number;
@@ -151,8 +180,33 @@ async function urlLoads(url: string): Promise<boolean> {
  * as still-broken. Runs after the server starts listening (see server.ts)
  * so network checks never block startup. Idempotent: a bare URL has
  * nothing to strip, so re-runs are no-ops.
+ *
+ * Records the run for the admin operations page (merged into the shared
+ * image-repair row; the record never throws).
  */
 export async function normalizePollinationsImageUrls(): Promise<{
+  checked: number;
+  normalized: number;
+  stillBroken: number;
+}> {
+  try {
+    const result = await normalizePollinationsImageUrlsRun();
+    await recordImageRepairRun(
+      {
+        normalizeChecked: result.checked,
+        normalized: result.normalized,
+        stillBroken: result.stillBroken,
+      },
+      false
+    );
+    return result;
+  } catch (err) {
+    await recordImageRepairRun({}, true);
+    throw err;
+  }
+}
+
+async function normalizePollinationsImageUrlsRun(): Promise<{
   checked: number;
   normalized: number;
   stillBroken: number;

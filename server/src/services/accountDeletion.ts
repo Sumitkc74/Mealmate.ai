@@ -4,6 +4,7 @@ import { GroceryList } from '../models/GroceryList';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
 import { DeletionRequest, type DeletionRequestDocument } from '../models/DeletionRequest';
 import { logger } from '../config/logger';
+import { recordOpsRun, type OpsOutcome } from './opsStatus';
 
 /**
  * The database cleanup shared by the scheduled sweep (see
@@ -68,9 +69,15 @@ const STALE_CLAIM_MS = 10 * 60 * 1000;
 
 /**
  * Delete every account whose scheduled deletion date has passed. Called by
- * the server's 10-minute interval (see server.ts). A request whose user is
- * already gone (e.g. deleted directly from the database) is just marked
- * completed. One bad request never blocks the rest.
+ * the server's 10-minute interval (see server.ts) and by the admin
+ * run-now endpoint. A request whose user is already gone (e.g. deleted
+ * directly from the database) is just marked completed. One bad request
+ * never blocks the rest.
+ *
+ * Every run records its outcome for the admin operations page
+ * (GET /api/admin/ops-status) — the record never throws, so it cannot
+ * break the sweep. A paused run is not a run: it returns immediately
+ * without recording, so the last real run stays on the page.
  *
  * Each due request is claimed atomically first (status `scheduled` ->
  * `deleting`, with `claimedAt`): the claim is the point of no return, so
@@ -80,10 +87,19 @@ const STALE_CLAIM_MS = 10 * 60 * 1000;
  * so a crashed run cannot strand a request.
  */
 export async function processPendingDeletions(): Promise<{
+  /** Requests claimed this run (newly due + stale reclaims). */
   checked: number;
   deleted: number;
+  /** Newly-due scheduled requests found this run. */
+  due: number;
+  /** Requests claimed this run (newly due + stale reclaims). */
+  claimed: number;
+  /** Claimed requests whose delete threw. */
+  failed: number;
 }> {
-  if (deletionWorkerPaused) return { checked: 0, deleted: 0 };
+  if (deletionWorkerPaused) {
+    return { checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0 };
+  }
   const now = new Date();
   const claimed: DeletionRequestDocument[] = [];
   // Claim due scheduled requests, one atomic update each: a concurrent
@@ -137,5 +153,14 @@ export async function processPendingDeletions(): Promise<{
       );
     }
   }
-  return { checked: claimed.length, deleted };
+  const summary = {
+    due: due.length,
+    claimed: claimed.length,
+    deleted,
+    failed: claimed.length - deleted,
+  };
+  const outcome: OpsOutcome =
+    summary.failed === 0 ? 'ok' : summary.deleted > 0 ? 'partial' : 'failed';
+  await recordOpsRun('deletion-sweep', outcome, summary);
+  return { checked: claimed.length, ...summary };
 }

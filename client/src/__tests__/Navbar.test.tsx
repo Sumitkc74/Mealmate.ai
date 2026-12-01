@@ -55,7 +55,7 @@ describe('Navbar admin menu', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('opens the Admin dropdown and shows the six admin links', async () => {
+  it('opens the Admin dropdown and shows the seven admin links', async () => {
     renderNavbar();
     const user = userEvent.setup();
     const adminBtn = screen.getByRole('button', { name: /Admin/i });
@@ -82,6 +82,9 @@ describe('Navbar admin menu', () => {
     expect(
       screen.getByRole('link', { name: 'Review queue' })
     ).toHaveAttribute('href', '/admin/recipe-review');
+    expect(
+      screen.getByRole('link', { name: 'Operations' })
+    ).toHaveAttribute('href', '/admin/operations');
 
     // Escape closes it again.
     fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });

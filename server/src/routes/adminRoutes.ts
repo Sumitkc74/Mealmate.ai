@@ -33,6 +33,11 @@ import {
 } from '../controllers/reviewQueueAdminController';
 import { getReverifyStatusHandler } from '../controllers/reverifyAdminController';
 import {
+  getOpsStatusHandler,
+  runRagSyncHandler,
+  runDeletionSweepHandler,
+} from '../controllers/opsAdminController';
+import {
   adminRequestIdSchema,
   adminUserIdParamSchema,
   adminUsersQuerySchema,
@@ -147,6 +152,21 @@ router.post(
 // re-verify run — manual trigger or the 10-minute interval. Shown on
 // the review-queue page, where the admin also triggers a run now.
 router.get('/reverify-status', protect, requireRole('admin'), getReverifyStatusHandler);
+
+// Background-jobs operations view (admin session only, audit item #5).
+// The last recorded run of every background job, with run-now triggers
+// for the RAG sync and the deletion sweep. Link check and re-verify
+// already have their own status pages — the ops view only points at
+// them. Run-now reuses the job itself, so a manual run is the same
+// run the schedule would do.
+router.get('/ops-status', protect, requireRole('admin'), getOpsStatusHandler);
+router.post('/ops/run-rag-sync', protect, requireRole('admin'), runRagSyncHandler);
+router.post(
+  '/ops/run-deletion-sweep',
+  protect,
+  requireRole('admin'),
+  runDeletionSweepHandler
+);
 
 // User management (admin session only). The list is the admin's view of
 // every account; detail adds ownership counts and any scheduled
