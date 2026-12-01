@@ -28,6 +28,10 @@ import {
   unlockAdminUserHandler,
 } from '../controllers/adminUserController';
 import {
+  getReviewQueueHandler,
+  approveReviewQueueHandler,
+} from '../controllers/reviewQueueAdminController';
+import {
   adminRequestIdSchema,
   adminUserIdParamSchema,
   adminUsersQuerySchema,
@@ -36,6 +40,7 @@ import {
   deletionSettingsSchema,
   recipeSuggestionIdParamSchema,
   recipeSuggestionsQuerySchema,
+  reviewQueueIdParamSchema,
 } from '../validators/adminSchemas';
 import { protect, requireRole } from '../middleware/authMiddleware';
 import { validate } from '../middleware/validate';
@@ -113,6 +118,27 @@ router.post(
   requireRole('admin'),
   validate({ params: recipeSuggestionIdParamSchema }),
   discardRecipeSuggestionHandler
+);
+
+// Review queue (admin session only). Recipes land here when their
+// last verification verdict was needs_review (the tag) or the AI
+// check was unavailable when they published (aiReviewPending).
+// Approving is the admin's judgment — no AI re-verification runs —
+// and it clears the flag and the tag so the recipe leaves the queue.
+// Publication is NOT held: these recipes are already published with
+// the needs-review tag, and the queue is review + act, not a gate.
+router.get(
+  '/review-queue',
+  protect,
+  requireRole('admin'),
+  getReviewQueueHandler
+);
+router.post(
+  '/review-queue/:id/approve',
+  protect,
+  requireRole('admin'),
+  validate({ params: reviewQueueIdParamSchema }),
+  approveReviewQueueHandler
 );
 
 // User management (admin session only). The list is the admin's view of

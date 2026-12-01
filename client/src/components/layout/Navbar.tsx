@@ -20,6 +20,7 @@ const adminLinks = [
   { to: '/admin/deletion-requests', label: 'Deletion requests' },
   { to: '/admin/link-health', label: 'Link health' },
   { to: '/admin/recipe-suggestions', label: 'Recipe suggestions' },
+  { to: '/admin/recipe-review', label: 'Review queue' },
 ];
 
 export function Navbar() {

@@ -63,6 +63,15 @@ export type RecipeSuggestionIdParamInput = z.infer<
   typeof recipeSuggestionIdParamSchema
 >;
 
+/** One queued recipe, by :id in the URL (approve). */
+export const reviewQueueIdParamSchema = z.object({
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid recipe id'),
+});
+
+export type ReviewQueueIdParamInput = z.infer<
+  typeof reviewQueueIdParamSchema
+>;
+
 /** One user, by :id in the URL (admin user management). */
 export const adminUserIdParamSchema = z.object({
   id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid user id'),
