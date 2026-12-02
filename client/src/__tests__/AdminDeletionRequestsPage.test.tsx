@@ -40,6 +40,7 @@ const REQUESTS = [
     updatedAt: '2026-11-29T12:00:00.000Z',
     deleteAt: '2026-12-29T12:00:00.000Z',
     deleteRecipes: false,
+    heldForReview: true,
   },
   {
     id: 'req2',
@@ -50,6 +51,7 @@ const REQUESTS = [
     updatedAt: '2026-12-29T12:00:00.000Z',
     deleteAt: '2026-12-29T12:00:00.000Z',
     deleteRecipes: true,
+    heldForReview: false,
   },
   {
     id: 'req3',
@@ -60,6 +62,7 @@ const REQUESTS = [
     updatedAt: '2026-11-29T12:00:00.000Z',
     deleteAt: '2026-12-27T12:00:00.000Z',
     deleteRecipes: true,
+    heldForReview: false,
   },
 ];
 
@@ -97,6 +100,13 @@ describe('AdminDeletionRequestsPage', () => {
       if (url === '/admin/cancel-deletion') {
         return Promise.resolve({
           data: { request: { id: 'req1', status: 'cancelled' } },
+        });
+      }
+      if (url === '/admin/deletion-requests/req1/release') {
+        return Promise.resolve({
+          data: {
+            request: { id: 'req1', status: 'scheduled', heldForReview: false },
+          },
         });
       }
       return Promise.reject(new Error(`unexpected POST ${url}`));
@@ -234,6 +244,22 @@ describe('AdminDeletionRequestsPage', () => {
     );
     expect(
       await screen.findByText(/Scheduled deletion cancelled for victim@example.com/i)
+    ).toBeInTheDocument();
+  });
+
+  it('shows the held badge and releases a held request, then shows a notice', async () => {
+    renderPage();
+    await screen.findByText('Nov 29, 2026');
+    // Only the held row carries the badge.
+    expect(screen.getAllByText('Held for review')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Release' }));
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith(
+        '/admin/deletion-requests/req1/release'
+      )
+    );
+    expect(
+      await screen.findByText(/Deletion released for victim@example.com/i)
     ).toBeInTheDocument();
   });
 

@@ -45,12 +45,19 @@ export interface RestoreReport {
     /**
      * Live deletion decisions the restore deliberately did not
      * overwrite: a request whose status was already `cancelled`,
-     * `deleting`, or `completed` keeps that status, even when the
-     * backup holds it as `scheduled`. A restore never re-arms a
-     * deletion the owner already cancelled, and never un-claims or
+     * `deleting`, or `completed` keeps its whole live document, even
+     * when the backup holds it as `scheduled`. A restore never re-arms
+     * a deletion the owner already cancelled, and never un-claims or
      * re-opens one already in flight or finished.
      */
     preservedCancellations: number;
+    /**
+     * Imported `scheduled` / `deleting` requests held for an admin to
+     * release: the sweep skips them until then, so a restore into an
+     * empty database cannot delete an account on a decision made
+     * after the backup was taken.
+     */
+    heldForReview: number;
   };
   /** Things deliberately not done (see the restore notes). */
   skipped: string[];
@@ -105,12 +112,24 @@ export interface RestoreReport {
  * cancelled outright and counted, not left live.
  *
  * A restore never overwrites a deletion decision made after the backup
- * was taken: for `deletionrequests`, a live request keeps its status
- * (a live `cancelled` stays cancelled, a live `deleting` or `completed`
- * stays put) and only its other fields come from the backup. Without
- * this, restoring a backup that holds a request as `scheduled` would
- * re-arm a deletion the owner already cancelled, and the sweep would
- * delete the account. Preserved decisions are counted in the report.
+ * was taken: for `deletionrequests`, a live request whose status differs
+ * from the backup's keeps its WHOLE live document — the replace is
+ * skipped for that row, so nothing the live record holds (notably the
+ * sweep's `claimedAt`) is lost to an older backup copy. Without this,
+ * restoring a backup that holds a request as `scheduled` would re-arm
+ * a deletion the owner already cancelled, and replacing a live
+ * `deleting` request with a pre-claim backup would drop its claim and
+ * strand it (the sweep's stale-claim reclaim needs `claimedAt`).
+ * Preserved decisions are counted in the report.
+ *
+ * Every imported `scheduled` or `deleting` request is held for an
+ * admin to release before the worker resumes: the guard above only
+ * protects decisions the target database already holds, so a restore
+ * into an empty database would otherwise re-arm a deletion cancelled
+ * after the backup was taken. Held requests are invisible to the
+ * sweep (both its due-claim and its stale-claim reclaim) until an
+ * admin releases them; the owner can still cancel a held `scheduled`
+ * request, and the admin can cancel or release it.
  */
 export async function restoreBackup(body: unknown): Promise<RestoreReport> {
   const { collections } = validateBackupFile(body);
@@ -128,6 +147,7 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
         keptScheduled: 0,
         cancelledLegacy: 0,
         preservedCancellations: 0,
+        heldForReview: 0,
       },
       skipped: [],
     };
@@ -158,28 +178,43 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
       let upserted = 0;
       let modified = 0;
       let ids = withIds.map((doc) => doc._id as Types.ObjectId);
+      // The documents the replace actually writes. For deletion
+      // requests this narrows below: a live decision that differs
+      // from the backup is kept whole and never replaced.
+      let replaceDocs = withIds;
+      // A live deletion decision the backup contradicts, by _id: the
+      // live status wins, and the whole live document is kept.
+      const preservedStatus = new Map<string, string>();
       // A restore never overwrites a deletion decision made after the
-      // backup was taken. Read the live statuses first (same session,
-      // before the replace, so the read sees the pre-restore state) and
-      // keep them: a live `cancelled` stays cancelled, a live `deleting`
-      // or `completed` stays put. Only the other fields come from the
-      // backup. The guard mutates the docs before the replace, so the
-      // restored-requests list below — and the reconcile step — see the
-      // effective statuses.
+      // backup was taken. Read the live documents first (same session,
+      // before the replace, so the read sees the pre-restore state):
+      // when the live status differs from the backup's, the live
+      // document is kept ENTIRELY — the replace is skipped for that
+      // row, so no live field (notably the sweep's `claimedAt`) is
+      // lost to an older backup copy. A live `cancelled` stays
+      // cancelled, a live `deleting` or `completed` stays put, with
+      // every field intact. The skipped rows still verify (they are
+      // present, live) and still count as preserved, but they count
+      // as neither upserted nor modified by the backup.
       if (name === 'deletionrequests' && withIds.length > 0) {
         const live = await db
           .collection(name)
-          .find({ _id: { $in: ids } }, { projection: { status: 1 }, session })
+          .find({ _id: { $in: ids } }, { session })
           .toArray();
-        const liveStatus = new Map(
-          live.map((doc) => [String(doc._id), String(doc.status ?? '')])
+        const liveById = new Map(
+          live.map((doc) => [String(doc._id), doc])
         );
+        replaceDocs = [];
         for (const doc of withIds) {
-          const current = liveStatus.get(String(doc._id));
+          const liveDoc = liveById.get(String(doc._id));
+          const current =
+            liveDoc === undefined ? undefined : String(liveDoc.status ?? '');
           if (current !== undefined && current !== String(doc.status ?? '')) {
-            doc.status = current;
+            preservedStatus.set(String(doc._id), current);
             report.reconciled.preservedCancellations += 1;
+            continue;
           }
+          replaceDocs.push(doc);
         }
       }
       // Singleton collections (one row per `key`, enforced by a unique
@@ -220,10 +255,10 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
           ids = withIds.map((doc) => doc._id as Types.ObjectId);
         }
       }
-      if (withIds.length > 0) {
+      if (replaceDocs.length > 0) {
         try {
           const result = await db.collection(name).bulkWrite(
-            withIds.map((doc) => ({
+            replaceDocs.map((doc) => ({
               replaceOne: {
                 filter: { _id: doc._id as Types.ObjectId },
                 replacement: doc as Record<string, unknown>,
@@ -263,7 +298,10 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
         for (const doc of withIds) {
           restoredRequests.push({
             _id: doc._id as Types.ObjectId,
-            status: String(doc.status ?? ''),
+            // A preserved row keeps its live status; every other row
+            // carries the backup's (possibly reconciled) status.
+            status:
+              preservedStatus.get(String(doc._id)) ?? String(doc.status ?? ''),
             user: doc.user as Types.ObjectId,
             deleteRecipes: Boolean(doc.deleteRecipes),
           });
@@ -289,6 +327,7 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
           { $set: { status: 'cancelled' } },
           { session }
         );
+        req.status = 'cancelled';
         report.reconciled.cancelledLegacy += 1;
         continue;
       }
@@ -300,17 +339,41 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
           { $set: { status: 'completed' } },
           { session }
         );
+        req.status = 'completed';
         report.reconciled.completed += 1;
       } else {
         report.reconciled.keptScheduled += 1;
       }
+    }
+    // Hold every imported `scheduled` / `deleting` request for an
+    // admin to release before the worker resumes. The guard above
+    // only protects decisions the target database already holds; a
+    // restore into an empty database would otherwise re-arm a
+    // deletion cancelled after the backup was taken, and the sweep
+    // would delete the account within minutes. Held requests are
+    // invisible to the sweep until released; the owner can still
+    // cancel a held `scheduled` request, and the admin can cancel or
+    // release it. Legacy requests are already cancelled above, and
+    // completed ones are done, so only live work is held.
+    const heldIds = restoredRequests
+      .filter((req) => req.status === 'scheduled' || req.status === 'deleting')
+      .map((req) => req._id);
+    if (heldIds.length > 0) {
+      await db
+        .collection('deletionrequests')
+        .updateMany(
+          { _id: { $in: heldIds } },
+          { $set: { heldForReview: true } },
+          { session }
+        );
+      report.reconciled.heldForReview = heldIds.length;
     }
     const deletingCount = restoredRequests.filter(
       (req) => req.status === 'deleting'
     ).length;
     if (deletingCount > 0) {
       report.skipped.push(
-        `${deletingCount} 'deleting' request(s) left for the sweep's stale-claim reclaim`
+        `${deletingCount} 'deleting' request(s) held for admin review: the sweep will not reclaim them until released`
       );
     }
     if (report.reconciled.cancelledLegacy > 0) {
@@ -321,6 +384,11 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
     if (report.reconciled.preservedCancellations > 0) {
       report.skipped.push(
         `${report.reconciled.preservedCancellations} deletion request(s) kept their live status: a restore never overwrites a cancellation (or in-flight / completed) decision made after the backup was taken`
+      );
+    }
+    if (report.reconciled.heldForReview > 0) {
+      report.skipped.push(
+        `${report.reconciled.heldForReview} scheduled/in-progress deletion request(s) held for admin review: the sweep will not process them until released`
       );
     }
 
@@ -440,6 +508,12 @@ const OBJECT_ID_KEYS = new Set([
   'breakfast',
   'lunch',
   'dinner',
+  // Grocery lists: the meal plan a list was generated from, and the
+  // recipe a line item's source points at. Both are ObjectIds in the
+  // models — without these the restore lands them as strings, and
+  // every later lookup by ObjectId misses.
+  'mealPlan',
+  'recipe',
 ]);
 
 /**

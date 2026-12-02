@@ -18,6 +18,11 @@ export interface DeletionRequestItem {
    * account's recipes with it, false leaves them as community recipes.
    */
   deleteRecipes: boolean;
+  /**
+   * True while the restore hold is in force: the sweep skips the
+   * request until an admin releases it.
+   */
+  heldForReview: boolean;
 }
 
 /** The four request statuses, plus "all" for the unfiltered list. */
@@ -56,6 +61,26 @@ export function useCancelDeletion() {
       const { data } = await api.post<{
         request: { id: string; status: string };
       }>('/admin/cancel-deletion', { requestId });
+      return data.request;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: DELETION_REQUESTS_QUERY_KEY,
+      });
+    },
+  });
+}
+
+/** Release a held deletion (admin only): clear the restore hold so the
+ * sweep can process the request on its normal schedule. Refetches the
+ * list, like the cancel above. */
+export function useReleaseDeletion() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      const { data } = await api.post<{
+        request: { id: string; status: string; heldForReview: boolean };
+      }>(`/admin/deletion-requests/${requestId}/release`);
       return data.request;
     },
     onSuccess: () => {

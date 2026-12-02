@@ -8,6 +8,7 @@ import {
 import {
   getDeletionRequests,
   cancelDeletionHandler,
+  releaseDeletionHandler,
 } from '../controllers/deletionRequestAdminController';
 import {
   getLinkCheckReportHandler,
@@ -46,6 +47,7 @@ import {
   adminUserIdParamSchema,
   adminUsersQuerySchema,
   adminUserRoleSchema,
+  deletionRequestIdParamSchema,
   deletionRequestsQuerySchema,
   deletionSettingsSchema,
   recipeSuggestionIdParamSchema,
@@ -109,6 +111,17 @@ router.post(
   requireRole('admin'),
   validate({ body: adminRequestIdSchema }),
   cancelDeletionHandler
+);
+// Release a held deletion (admin only): a restore holds every imported
+// `scheduled` / `deleting` request until an admin explicitly releases
+// it, so the sweep cannot act on a deletion decision the restore could
+// not see. Releasing is that explicit say-so.
+router.post(
+  '/deletion-requests/:id/release',
+  protect,
+  requireRole('admin'),
+  validate({ params: deletionRequestIdParamSchema }),
+  releaseDeletionHandler
 );
 
 // Link health (admin session only). The daily in-process check stores

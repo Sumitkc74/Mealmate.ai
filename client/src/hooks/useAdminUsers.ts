@@ -23,7 +23,7 @@ export interface AdminUserDetail extends AdminUserItem {
   mealPlanCount: number;
   groceryListCount: number;
   /** Null when no deletion is scheduled for this account. */
-  scheduledDeletion: { deleteAt: string } | null;
+  scheduledDeletion: { deleteAt: string; heldForReview: boolean } | null;
 }
 
 export const ADMIN_USERS_QUERY_KEY = ['admin', 'users'];

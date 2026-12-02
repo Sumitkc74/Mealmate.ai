@@ -33,7 +33,7 @@ export interface AdminUserDetail extends AdminUserSummary {
   mealPlanCount: number;
   groceryListCount: number;
   /** Null when no deletion is scheduled for this account. */
-  scheduledDeletion: { deleteAt: string } | null;
+  scheduledDeletion: { deleteAt: string; heldForReview: boolean } | null;
 }
 
 /** How long an admin-sent password-reset link stays valid — the same
@@ -106,7 +106,10 @@ export async function getAdminUserDetail(
     mealPlanCount,
     groceryListCount,
     scheduledDeletion: scheduled?.deleteAt
-      ? { deleteAt: scheduled.deleteAt.toISOString() }
+      ? {
+          deleteAt: scheduled.deleteAt.toISOString(),
+          heldForReview: scheduled.heldForReview ?? false,
+        }
       : null,
   };
 }

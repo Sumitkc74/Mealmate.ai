@@ -40,6 +40,15 @@ export interface IDeletionRequest {
    * the next sweep re-claims it instead of stranding the request.
    */
   claimedAt?: Date;
+  /**
+   * Set by a backup restore: the request came in with the backup and
+   * has not been released by an admin yet. The sweep skips held
+   * requests entirely — a restore must never act on a deletion
+   * decision it cannot see (e.g. a cancellation made after the backup
+   * was taken). Only the sweep is blocked: the owner can still cancel
+   * a held `scheduled` request, and the admin can cancel or release it.
+   */
+  heldForReview: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -58,6 +67,7 @@ const DeletionRequestSchema = new Schema<IDeletionRequest, DeletionRequestModel>
     },
     deleteAt: { type: Date },
     claimedAt: { type: Date },
+    heldForReview: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

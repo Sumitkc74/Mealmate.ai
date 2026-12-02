@@ -118,7 +118,14 @@ function buildLiveScaleBackup(): Record<string, unknown> {
           category: 'beverages',
           checked: false,
           estimatedPrice: 1.5,
-          sources: [{ title: 'Live Recipe 1', quantity: 1, unit: 'cup' }],
+          sources: [
+            {
+              recipe: recipeIds[0],
+              title: 'Live Recipe 1',
+              quantity: 1,
+              unit: 'cup',
+            },
+          ],
         },
         {
           ingredient: 'salt',
@@ -278,6 +285,83 @@ function buildLiveScaleBackup(): Record<string, unknown> {
   ) as Record<string, unknown>;
 }
 
+/**
+ * A backup whose JSON is really over 1 MiB: 500 recipes with long
+ * instructions, at the same export shape as the live-scale fixture.
+ * The restore route has a scoped 10mb JSON limit (the global limit is
+ * 1mb) — this proves a full-sized export restores through the
+ * supported POST path instead of failing on the body parser.
+ */
+const OVERSIZED_RECIPE_COUNT = 500;
+
+function buildOversizedBackup(): {
+  fixture: Record<string, unknown>;
+  recipeCount: number;
+} {
+  const now = Date.now();
+  const twoDaysAgo = new Date(now - 2 * 24 * 60 * 60 * 1000);
+  const userId = new Types.ObjectId();
+  const longStep = `Preheat the oven. ${'Stir slowly until the sauce thickens. '.repeat(100)}`;
+  const recipes = Array.from({ length: OVERSIZED_RECIPE_COUNT }, (_, i) => ({
+    _id: new Types.ObjectId(),
+    title: `Oversized Recipe ${i + 1}`,
+    slug: `oversized-recipe-${i + 1}`,
+    ingredients: [{ name: 'water', quantity: 1, unit: 'cup' }],
+    instructions: [longStep, 'Serve.'],
+    prepTime: 5,
+    cookTime: 10,
+    servings: 2,
+    imageUrl: `https://example.com/images/oversized-${i + 1}.jpg`,
+    createdBy: userId,
+    createdAt: twoDaysAgo,
+    updatedAt: twoDaysAgo,
+  }));
+  const collections = {
+    users: [
+      {
+        _id: userId,
+        name: 'Big Export',
+        email: 'big@example.com',
+        password: bcrypt.hashSync('bigpass123', 10),
+        role: 'user',
+        tokenVersion: 0,
+        pantry: [],
+        dietaryPreferences: [],
+        allergies: [],
+        dismissedHints: [],
+        createdAt: twoDaysAgo,
+        updatedAt: twoDaysAgo,
+      },
+    ],
+    recipes,
+    mealplans: [],
+    grocerylists: [],
+    deletionrequests: [],
+    deletionsettings: [],
+    loginsecuritysettings: [],
+    linkcheckreports: [],
+    opsrunreports: [],
+    reverifyrunreports: [],
+    recipesuggestions: [],
+    abuseunblocks: [],
+  };
+  const counts: Record<string, number> = {};
+  for (const [name, docs] of Object.entries(collections)) {
+    counts[name] = docs.length;
+  }
+  // The wire format: ObjectIds and Dates as strings.
+  const fixture = JSON.parse(
+    JSON.stringify({
+      success: true,
+      formatVersion: 1,
+      exportedAt: new Date().toISOString(),
+      counts,
+      collections,
+    })
+  ) as Record<string, unknown>;
+  return { fixture, recipeCount: OVERSIZED_RECIPE_COUNT };
+}
+
 const LEGACY_STATUSES = [
   'pending-confirmation',
   'pending-approval',
@@ -289,9 +373,12 @@ const LEGACY_STATUSES = [
  * What a document should look like after the restore: the backup copy,
  * except the reconcile step rewrites deletion-request statuses — a
  * scheduled request for a missing account is completed, and legacy
- * requests are cancelled. Also returns the _ids the reconcile touched:
- * its updateOne bumps `updatedAt` on those rows too, so the comparison
- * normalizes that field for exactly those documents.
+ * requests are cancelled — and the hold step marks imported
+ * `scheduled` / `deleting` requests held for review. Also returns the
+ * _ids the reconcile touched: its updateOne bumps `updatedAt` on those
+ * rows too, so the comparison normalizes that field for exactly those
+ * documents. (The hold uses the native driver, which does not bump
+ * `updatedAt`, so held rows need no such normalization.)
  */
 function expectedAfterRestore(fixture: Record<string, unknown>): {
   expected: Record<string, Record<string, unknown>[]>;
@@ -321,6 +408,10 @@ function expectedAfterRestore(fixture: Record<string, unknown>): {
       ) {
         copy.status = 'completed';
         statusChangedIds.add(String(copy._id));
+      } else if (copy.status === 'scheduled' || copy.status === 'deleting') {
+        // Held for an admin to release (the missing-account request
+        // above is completed, not held; legacy requests are cancelled).
+        copy.heldForReview = true;
       }
       return copy;
     });
@@ -390,12 +481,15 @@ describe('live-scale restore round-trip', () => {
     });
     // One scheduled request reconciled (account gone), one kept, and
     // the five legacy requests cancelled. Nothing was preserved: the
-    // target database held no live requests to protect.
+    // target database held no live requests to protect. The kept
+    // scheduled request and the `deleting` one are held for an admin
+    // to release.
     expect(res.body.reconciled).toEqual({
       completed: 1,
       keptScheduled: 1,
       cancelledLegacy: 5,
       preservedCancellations: 0,
+      heldForReview: 2,
     });
 
     // Every document equals the source document (with the reconcile
@@ -445,6 +539,63 @@ describe('live-scale restore round-trip', () => {
       expect(normalized).toEqual(byId(expectedDocs));
     }
 
+    // Stored BSON types, not just JSON values: the comparison above
+    // round-trips both sides through JSON, where an ObjectId and its
+    // 24-hex string look identical. Read the raw documents and assert
+    // the reference fields really are ObjectIds — a grocery list whose
+    // mealPlan landed as a string would pass the comparison above and
+    // still miss every later lookup by ObjectId.
+    const raw = async (
+      name: string
+    ): Promise<Record<string, unknown>[]> =>
+      (await mongoose.connection
+        .db!.collection(name)
+        .find()
+        .toArray()) as unknown as Record<string, unknown>[];
+    const rawLists = await raw('grocerylists');
+    expect(rawLists).toHaveLength(2);
+    for (const list of rawLists) {
+      expect(list.mealPlan).toBeInstanceOf(Types.ObjectId);
+      for (const item of list.items as Array<Record<string, unknown>>) {
+        for (const source of (item.sources as
+          | Array<Record<string, unknown>>
+          | undefined) ?? []) {
+          if (source.recipe !== undefined) {
+            expect(source.recipe).toBeInstanceOf(Types.ObjectId);
+          }
+        }
+      }
+    }
+    const rawPlans = await raw('mealplans');
+    expect(rawPlans).toHaveLength(2);
+    for (const plan of rawPlans) {
+      expect(plan.user).toBeInstanceOf(Types.ObjectId);
+      for (const day of plan.days as Array<Record<string, unknown>>) {
+        for (const key of ['breakfast', 'lunch', 'dinner']) {
+          if (day[key] !== undefined) {
+            expect(day[key]).toBeInstanceOf(Types.ObjectId);
+          }
+        }
+        for (const snack of (day.snacks as unknown[]) ?? []) {
+          expect(snack).toBeInstanceOf(Types.ObjectId);
+        }
+      }
+    }
+    const rawUsers = await raw('users');
+    for (const user of rawUsers) {
+      expect(user._id).toBeInstanceOf(Types.ObjectId);
+    }
+    const rawRecipes = await raw('recipes');
+    expect(rawRecipes).toHaveLength(13);
+    for (const recipe of rawRecipes) {
+      expect(recipe.createdBy).toBeInstanceOf(Types.ObjectId);
+    }
+    const rawRequests = await raw('deletionrequests');
+    expect(rawRequests).toHaveLength(11);
+    for (const req of rawRequests) {
+      expect(req.user).toBeInstanceOf(Types.ObjectId);
+    }
+
     // The restored user can sign in: the password hash round-tripped.
     const login = await request(app)
       .post('/api/auth/login')
@@ -458,5 +609,52 @@ describe('live-scale restore round-trip', () => {
     expect(requests.filter((r) => r.status === 'completed')).toHaveLength(2);
     expect(requests.filter((r) => r.status === 'cancelled')).toHaveLength(7);
     expect(requests.filter((r) => r.status === 'deleting')).toHaveLength(1);
+  });
+
+  it('restores a real export over 1 MiB through the supported path', async () => {
+    const cookie = await adminCookie();
+    const { fixture, recipeCount } = buildOversizedBackup();
+    const wireSize = Buffer.byteLength(JSON.stringify(fixture));
+    expect(wireSize).toBeGreaterThan(1024 * 1024);
+
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(200);
+    expect(res.body.imported.recipes).toBe(recipeCount);
+    expect(res.body.verified.recipes).toMatchObject({
+      expected: recipeCount,
+      landed: recipeCount,
+    });
+
+    // A sample of the documents round-tripped exactly, long text included.
+    const landed = (await mongoose.connection
+      .db!.collection('recipes')
+      .find()
+      .toArray()) as unknown as Record<string, unknown>[];
+    expect(landed).toHaveLength(recipeCount);
+    const sourceRecipes = (
+      fixture.collections as Record<string, Record<string, unknown>[]>
+    ).recipes!;
+    for (const title of [
+      'Oversized Recipe 1',
+      `Oversized Recipe ${recipeCount}`,
+    ]) {
+      const landedDoc = landed.find((r) => r.title === title)!;
+      const sourceDoc = sourceRecipes.find((r) => r.title === title)!;
+      expect(landedDoc.instructions).toEqual(sourceDoc.instructions);
+      expect(landedDoc.createdBy).toBeInstanceOf(Types.ObjectId);
+    }
+  });
+
+  it('answers a body over the restore limit with 413, not a generic 500', async () => {
+    const oversized = `{"collections":{},"padding":"${'x'.repeat(11 * 1024 * 1024)}"}`;
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Content-Type', 'application/json')
+      .send(oversized);
+    expect(res.status).toBe(413);
+    expect(res.body.message).toMatch(/too large/i);
   });
 });

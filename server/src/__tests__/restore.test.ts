@@ -287,12 +287,14 @@ describe('POST /api/admin/restore', () => {
     expect(res.body.verified.users.upserted).toBe(2);
     expect(res.body.verified.users.modified).toBe(0);
     // One scheduled request reconciled (account gone), one kept, and the
-    // two legacy requests from the removed public flow cancelled.
+    // two legacy requests from the removed public flow cancelled. The
+    // kept request is held for an admin to release.
     expect(res.body.reconciled).toEqual({
       completed: 1,
       keptScheduled: 1,
       cancelledLegacy: 2,
       preservedCancellations: 0,
+      heldForReview: 1,
     });
     expect(res.body.skipped).toEqual(
       expect.arrayContaining([
@@ -381,11 +383,14 @@ describe('POST /api/admin/restore', () => {
       .set('Cookie', cookie)
       .send(fixture);
     expect(res.status).toBe(200);
+    // The in-flight request is held (it is still `deleting`); the
+    // cancelled one is not — only live work is held.
     expect(res.body.reconciled).toEqual({
       completed: 0,
       keptScheduled: 0,
       cancelledLegacy: 2,
       preservedCancellations: 2,
+      heldForReview: 1,
     });
     expect(res.body.skipped).toEqual(
       expect.arrayContaining([
@@ -407,6 +412,93 @@ describe('POST /api/admin/restore', () => {
     const sweep = await processPendingDeletions();
     expect(sweep.deleted).toBe(0);
     expect(await User.findById(userA._id as string)).not.toBeNull();
+  });
+
+  it('a restore never drops a live in-flight claim: the whole live document is kept', async () => {
+    const cookie = await adminCookie();
+    const fixture = buildFixtureBackup();
+    const collections = fixture.collections as Record<
+      string,
+      Record<string, unknown>[]
+    >;
+    const userA = collections.users![0] as Record<string, unknown>;
+    const requests = collections.deletionrequests! as Record<
+      string,
+      unknown
+    >[];
+    const scheduledForUserA = requests.find(
+      (r) => r.status === 'scheduled' && String(r.user) === String(userA._id)
+    )!;
+    // After the backup was taken the sweep claimed the request — the
+    // backup still holds it as `scheduled` with no claimedAt. A restore
+    // must keep the live document whole: status, claimedAt, and the
+    // deleteAt the claim was made under. The claim is stale (11 minutes
+    // old), so once the hold is released the sweep reclaims and
+    // finishes the deletion instead of stranding it.
+    const liveClaimedAt = new Date(Date.now() - 11 * 60 * 1000);
+    const liveDeleteAt = new Date(Date.now() - 1000);
+    await User.create({
+      _id: new Types.ObjectId(userA._id as string),
+      name: 'Live',
+      email: 'restored@example.com',
+      password: 'live-pass-123',
+    });
+    await DeletionRequest.create({
+      _id: new Types.ObjectId(scheduledForUserA._id as string),
+      user: new Types.ObjectId(userA._id as string),
+      deleteRecipes: false,
+      status: 'deleting',
+      deleteAt: liveDeleteAt,
+      claimedAt: liveClaimedAt,
+    });
+
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(200);
+    expect(res.body.reconciled).toEqual({
+      completed: 1,
+      keptScheduled: 0,
+      cancelledLegacy: 2,
+      preservedCancellations: 1,
+      heldForReview: 1,
+    });
+
+    // The live document survived whole: status, claim, and deleteAt
+    // are the live values, not the backup's — and the restore held it.
+    const kept = await DeletionRequest.findById(
+      scheduledForUserA._id as string
+    ).lean();
+    expect(kept!.status).toBe('deleting');
+    expect(kept!.claimedAt!.getTime()).toBe(liveClaimedAt.getTime());
+    expect(kept!.deleteAt!.getTime()).toBe(liveDeleteAt.getTime());
+    expect(kept!.heldForReview).toBe(true);
+
+    // Held: the sweep skips it while the hold stands.
+    const heldSweep = await processPendingDeletions();
+    expect(heldSweep.deleted).toBe(0);
+    expect(await User.findById(userA._id as string)).not.toBeNull();
+
+    // Released: the stale claim is reclaimed and the deletion finishes.
+    const release = await request(app)
+      .post(
+        `/api/admin/deletion-requests/${String(scheduledForUserA._id)}/release`
+      )
+      .set('Cookie', cookie);
+    expect(release.status).toBe(200);
+    expect(release.body.request).toMatchObject({
+      id: String(scheduledForUserA._id),
+      status: 'deleting',
+      heldForReview: false,
+    });
+    const sweep = await processPendingDeletions();
+    expect(sweep.deleted).toBe(1);
+    expect(await User.findById(userA._id as string)).toBeNull();
+    const done = await DeletionRequest.findById(
+      scheduledForUserA._id as string
+    ).lean();
+    expect(done!.status).toBe('completed');
   });
 
   it('restores over live singleton rows: backup rows replace by key, keeping the live _id', async () => {

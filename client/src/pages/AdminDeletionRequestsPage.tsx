@@ -6,6 +6,7 @@ import {
   DELETION_REQUEST_STATUSES,
   useDeletionRequests,
   useCancelDeletion,
+  useReleaseDeletion,
   type DeletionRequestItem,
 } from '@/hooks/useDeletionRequests';
 import { useAuthStore } from '@/stores/authStore';
@@ -80,6 +81,7 @@ export function AdminDeletionRequestsPage() {
   const [completedOpen, setCompletedOpen] = useState(false);
   const requestsQuery = useDeletionRequests(statusFilter || undefined);
   const cancelDeletion = useCancelDeletion();
+  const releaseDeletion = useReleaseDeletion();
   const [confirmingCancel, setConfirmingCancel] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -129,6 +131,21 @@ export function AdminDeletionRequestsPage() {
     }
   }
 
+  async function releaseHeld(requestId: string, accountEmail: string | null) {
+    setActionError(null);
+    setNotice(null);
+    try {
+      await releaseDeletion.mutateAsync(requestId);
+      setNotice(
+        `Deletion released for ${accountEmail ?? 'this request'} — the sweep can now process it on its normal schedule.`
+      );
+    } catch (err) {
+      setActionError(
+        extractErrorMessage(err, 'Could not release the held deletion.')
+      );
+    }
+  }
+
   const requests = requestsQuery.data ?? [];
   const searched = requests.filter((item) => matchesSearch(item, search));
   const activeRequests = searched.filter((item) =>
@@ -155,6 +172,8 @@ export function AdminDeletionRequestsPage() {
         <DismissibleHint hintKey="deletion-requests-intro" className="mt-3">
           These are self-service deletions scheduled from the Privacy page.
           Cancel one here, or the owner can recover it by signing in.
+          Requests restored from a backup are held until released here —
+          the sweep will not touch them before then.
         </DismissibleHint>
 
         <div className="mt-6 flex flex-col gap-4 sm:flex-row">
@@ -236,7 +255,9 @@ export function AdminDeletionRequestsPage() {
                   }
                   confirmingCancel={confirmingCancel}
                   cancelPending={cancelDeletion.isPending}
+                  releasePending={releaseDeletion.isPending}
                   onConfirmCancel={confirmCancel}
+                  onRelease={releaseHeld}
                   onAskCancel={(id) => {
                     setActionError(null);
                     setNotice(null);
@@ -270,7 +291,9 @@ export function AdminDeletionRequestsPage() {
                       }
                       confirmingCancel={confirmingCancel}
                       cancelPending={cancelDeletion.isPending}
+                      releasePending={releaseDeletion.isPending}
                       onConfirmCancel={confirmCancel}
+                      onRelease={releaseHeld}
                       onAskCancel={(id) => {
                         setActionError(null);
                         setNotice(null);
@@ -295,7 +318,9 @@ interface RequestGroupProps {
   emptyText: string;
   confirmingCancel: string | null;
   cancelPending: boolean;
+  releasePending: boolean;
   onConfirmCancel: (requestId: string, accountEmail: string | null) => void;
+  onRelease: (requestId: string, accountEmail: string | null) => void;
   onAskCancel: (requestId: string) => void;
   onCancelCancel: () => void;
 }
@@ -306,7 +331,9 @@ function RequestGroup({
   emptyText,
   confirmingCancel,
   cancelPending,
+  releasePending,
   onConfirmCancel,
+  onRelease,
   onAskCancel,
   onCancelCancel,
 }: RequestGroupProps) {
@@ -328,13 +355,20 @@ function RequestGroup({
                 <p className="text-sm font-semibold text-ink">
                   {item.accountDeleted ? 'Account deleted' : item.accountEmail}
                 </p>
-                <span
-                  className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                    STATUS_PILL[item.status] ??
-                    'border-line bg-canvas text-ink-soft'
-                  }`}
-                >
-                  {statusLabel(item.status)}
+                <span className="flex flex-wrap items-center gap-2">
+                  {item.heldForReview && (
+                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                      Held for review
+                    </span>
+                  )}
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                      STATUS_PILL[item.status] ??
+                      'border-line bg-canvas text-ink-soft'
+                    }`}
+                  >
+                    {statusLabel(item.status)}
+                  </span>
                 </span>
               </div>
 
@@ -359,8 +393,14 @@ function RequestGroup({
                 </div>
               </dl>
 
-              {item.status === 'scheduled' && (
+              {(item.status === 'scheduled' || item.heldForReview) && (
                 <div className="mt-4 border-t border-line pt-3">
+                  {item.heldForReview && (
+                    <p className="text-sm text-ink-soft">
+                      Restored from a backup — the sweep will not process
+                      this deletion until it is released.
+                    </p>
+                  )}
                   {confirmingCancel === item.id && (
                     <p className="text-sm text-ink-soft">
                       Cancel the scheduled deletion for{' '}
@@ -369,34 +409,44 @@ function RequestGroup({
                     </p>
                   )}
                   <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-                    {confirmingCancel === item.id ? (
-                      <>
-                        <Button
-                          size="sm"
-                          loading={cancelPending}
-                          onClick={() =>
-                            onConfirmCancel(item.id, item.accountEmail)
-                          }
-                        >
-                          Confirm cancel
-                        </Button>
+                    {item.heldForReview && (
+                      <Button
+                        size="sm"
+                        loading={releasePending}
+                        onClick={() => onRelease(item.id, item.accountEmail)}
+                      >
+                        Release
+                      </Button>
+                    )}
+                    {item.status === 'scheduled' &&
+                      (confirmingCancel === item.id ? (
+                        <>
+                          <Button
+                            size="sm"
+                            loading={cancelPending}
+                            onClick={() =>
+                              onConfirmCancel(item.id, item.accountEmail)
+                            }
+                          >
+                            Confirm cancel
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={onCancelCancel}
+                          >
+                            Keep deletion
+                          </Button>
+                        </>
+                      ) : (
                         <Button
                           size="sm"
                           variant="secondary"
-                          onClick={onCancelCancel}
+                          onClick={() => onAskCancel(item.id)}
                         >
-                          Keep deletion
+                          Cancel deletion
                         </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => onAskCancel(item.id)}
-                      >
-                        Cancel deletion
-                      </Button>
-                    )}
+                      ))}
                   </div>
                 </div>
               )}

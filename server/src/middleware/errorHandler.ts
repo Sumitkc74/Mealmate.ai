@@ -21,6 +21,15 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     statusCode = err.statusCode;
     message = err.message;
     details = err.details;
+  } else if (
+    err instanceof Error &&
+    (err as { type?: unknown }).type === 'entity.too.large'
+  ) {
+    // body-parser's limit error (e.g. a backup over the restore
+    // route's 10mb): answer the real 413, not a generic 500 — the
+    // caller can only fix this by sending less.
+    statusCode = 413;
+    message = 'Request body too large';
   } else if (err instanceof ZodError) {
     statusCode = 400;
     message = 'Validation error';

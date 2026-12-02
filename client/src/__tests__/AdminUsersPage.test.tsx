@@ -70,7 +70,10 @@ const DETAIL_U1 = {
   recipeCount: 2,
   mealPlanCount: 1,
   groceryListCount: 0,
-  scheduledDeletion: { deleteAt: '2026-12-29T12:00:00.000Z' },
+  scheduledDeletion: {
+    deleteAt: '2026-12-29T12:00:00.000Z',
+    heldForReview: false,
+  },
 };
 
 function renderPage() {

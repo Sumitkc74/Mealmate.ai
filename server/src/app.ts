@@ -38,8 +38,11 @@ export function createApp(): Express {
   app.use(compression());
   // Parse cookies so the auth middleware can read the httpOnly JWT cookie.
   app.use(cookieParser());
-  // Scoped body parsing: 10mb limit reserved strictly for fridge photo vision analysis; 1mb globally to prevent memory exhaustion DoS
+  // Scoped body parsing: 10mb limit reserved strictly for fridge photo vision analysis and the admin backup restore (a full export can exceed the global 1mb); 1mb globally to prevent memory exhaustion DoS.
+  // The scoped parsers run first: once one has parsed the body, the
+  // global parser below sees it is already parsed and skips it.
   app.use('/api/ai/pantry/vision', express.json({ limit: '10mb' }));
+  app.use('/api/admin/restore', express.json({ limit: '10mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 

@@ -18,6 +18,47 @@ export const getDeletionRequests = asyncHandler(async (req, res) => {
 });
 
 /**
+ * Release a held deletion (admin only): clear the restore hold so the
+ * sweep can process the request on its normal schedule. The hold is
+ * what a backup restore puts on every imported `scheduled` /
+ * `deleting` request — the sweep cannot act on a deletion decision
+ * the restore could not see — so releasing is the admin's explicit
+ * say-so that this deletion may proceed.
+ *
+ * Idempotent: releasing a request that is not held succeeds with the
+ * request as it stands. A null result is answered from the live
+ * state: 404 when the request does not exist.
+ */
+export const releaseDeletionHandler = asyncHandler(async (req, res) => {
+  const { id } = req.params as { id: string };
+  const request = await DeletionRequest.findOneAndUpdate(
+    { _id: id, heldForReview: true },
+    { $set: { heldForReview: false } },
+    { new: true }
+  );
+  if (!request) {
+    const existing = await DeletionRequest.findById(id);
+    if (!existing) throw AppError.notFound('No deletion request with that id.');
+    res.json({
+      success: true,
+      request: {
+        id: String(existing._id),
+        status: existing.status,
+        heldForReview: false,
+      },
+    });
+    return;
+  }
+  res.json({
+    success: true,
+    request: {
+      id: String(request._id),
+      status: request.status,
+      heldForReview: false,
+    },
+  });
+});
+/**
  * Cancel a scheduled deletion (admin only). The owner can also cancel it
  * themselves by signing in and recovering (POST /api/auth/cancel-deletion).
  * Anything that is not scheduled cannot be cancelled this way.

@@ -400,6 +400,8 @@ function AdminUserRow({
                     <dt className="w-24 shrink-0 text-ink-soft">Deletes on</dt>
                     <dd className="text-ink">
                       {formatDate(detailQuery.data.scheduledDeletion.deleteAt)}
+                      {detailQuery.data.scheduledDeletion.heldForReview &&
+                        ' (held for review)'}
                     </dd>
                   </div>
                 )}

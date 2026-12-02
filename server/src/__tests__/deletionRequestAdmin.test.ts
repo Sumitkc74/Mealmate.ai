@@ -83,6 +83,7 @@ describe('GET /api/admin/deletion-requests', () => {
     await makeRequest({
       status: 'scheduled',
       deleteRecipes: false,
+      heldForReview: true,
       createdAt: new Date(Date.now() - DAY_MS),
     });
     const cookie = await adminCookie();
@@ -97,11 +98,13 @@ describe('GET /api/admin/deletion-requests', () => {
       accountDeleted: false,
       status: 'scheduled',
       deleteRecipes: false,
+      heldForReview: true,
     });
     expect(res.body.requests[0].deleteAt).toBeTruthy();
     expect(res.body.requests[1]).toMatchObject({
       status: 'cancelled',
       deleteRecipes: true,
+      heldForReview: false,
     });
     // No request-flow fields leak into the list anymore.
     expect(res.body.requests[0]).not.toHaveProperty('contactEmail');
@@ -222,5 +225,69 @@ describe('POST /api/admin/cancel-deletion', () => {
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/Only a scheduled deletion can be cancelled/i);
     expect((await DeletionRequest.findById(req._id))!.status).toBe('deleting');
+  });
+});
+
+describe('POST /api/admin/deletion-requests/:id/release', () => {
+  it('rejects unauthenticated requests with 401', async () => {
+    const req = await makeRequest({ status: 'scheduled', heldForReview: true });
+    const res = await request(app).post(
+      `/api/admin/deletion-requests/${String(req._id)}/release`
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a non-admin session with 403', async () => {
+    const req = await makeRequest({ status: 'scheduled', heldForReview: true });
+    const cookie = await loginCookie(regular.email, regular.password);
+    const res = await request(app)
+      .post(`/api/admin/deletion-requests/${String(req._id)}/release`)
+      .set('Cookie', cookie);
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects an unknown id with 404 and a malformed id with 400', async () => {
+    const cookie = await adminCookie();
+    const unknown = await request(app)
+      .post('/api/admin/deletion-requests/000000000000000000000000/release')
+      .set('Cookie', cookie);
+    expect(unknown.status).toBe(404);
+    const malformed = await request(app)
+      .post('/api/admin/deletion-requests/not-an-id/release')
+      .set('Cookie', cookie);
+    expect(malformed.status).toBe(400);
+  });
+
+  it('releases a held request so the sweep can process it', async () => {
+    const req = await makeRequest({
+      status: 'scheduled',
+      heldForReview: true,
+      deleteAt: new Date(Date.now() + 30 * DAY_MS),
+    });
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post(`/api/admin/deletion-requests/${String(req._id)}/release`)
+      .set('Cookie', cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.request).toMatchObject({
+      id: String(req._id),
+      status: 'scheduled',
+      heldForReview: false,
+    });
+    expect((await DeletionRequest.findById(req._id))!.heldForReview).toBe(false);
+  });
+
+  it('releasing a request that is not held succeeds idempotently', async () => {
+    const req = await makeRequest({ status: 'scheduled' });
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post(`/api/admin/deletion-requests/${String(req._id)}/release`)
+      .set('Cookie', cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.request).toMatchObject({
+      id: String(req._id),
+      status: 'scheduled',
+      heldForReview: false,
+    });
   });
 });

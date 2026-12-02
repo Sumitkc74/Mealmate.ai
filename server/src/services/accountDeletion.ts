@@ -104,14 +104,18 @@ export async function processPendingDeletions(): Promise<{
   const claimed: DeletionRequestDocument[] = [];
   // Claim due scheduled requests, one atomic update each: a concurrent
   // cancellation flips the status first, so the claim returns null and
-  // the request is skipped.
+  // the request is skipped. Held requests (restored from a backup,
+  // awaiting an admin release) are skipped the same way, in the find
+  // and in the atomic update — the hold is the only thing that can
+  // stop a due request from being claimed.
   const due = await DeletionRequest.find({
     status: 'scheduled',
+    heldForReview: { $ne: true },
     deleteAt: { $lte: now },
   }).select('_id');
   for (const { _id } of due) {
     const doc = await DeletionRequest.findOneAndUpdate(
-      { _id, status: 'scheduled', deleteAt: { $lte: now } },
+      { _id, status: 'scheduled', heldForReview: { $ne: true }, deleteAt: { $lte: now } },
       { $set: { status: 'deleting', claimedAt: now } },
       { new: true }
     );
@@ -120,8 +124,11 @@ export async function processPendingDeletions(): Promise<{
   // Re-claim stale claims: a run that crashed after claiming left the
   // request in `deleting` with an old claimedAt. Refreshing claimedAt
   // re-runs the claim update, so two sweeps cannot process it twice.
+  // Held requests are skipped here too — a restored in-flight request
+  // waits for an admin release before the sweep touches it.
   const stale = await DeletionRequest.find({
     status: 'deleting',
+    heldForReview: { $ne: true },
     claimedAt: { $lt: new Date(now.getTime() - STALE_CLAIM_MS) },
   }).select('_id');
   for (const { _id } of stale) {
@@ -129,6 +136,7 @@ export async function processPendingDeletions(): Promise<{
       {
         _id,
         status: 'deleting',
+        heldForReview: { $ne: true },
         claimedAt: { $lt: new Date(now.getTime() - STALE_CLAIM_MS) },
       },
       { $set: { claimedAt: now } },

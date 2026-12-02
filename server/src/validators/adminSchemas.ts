@@ -87,6 +87,15 @@ export type ReviewQueueIdParamInput = z.infer<
   typeof reviewQueueIdParamSchema
 >;
 
+/** One deletion request, by :id in the URL (release). */
+export const deletionRequestIdParamSchema = z.object({
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid request id'),
+});
+
+export type DeletionRequestIdParamInput = z.infer<
+  typeof deletionRequestIdParamSchema
+>;
+
 /** One user, by :id in the URL (admin user management). */
 export const adminUserIdParamSchema = z.object({
   id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid user id'),
