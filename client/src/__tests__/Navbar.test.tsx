@@ -36,9 +36,9 @@ describe('Navbar admin menu', () => {
 
   it('groups the admin links under one Admin menu instead of four top-level links', () => {
     renderNavbar();
-    // The five public links stay top-level.
-    expect(screen.getByRole('link', { name: 'Recipes' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Planner' })).toBeInTheDocument();
+    // The five workflow links stay top-level (desktop nav + mobile bar).
+    expect(screen.getAllByRole('link', { name: 'Recipes' }).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByRole('link', { name: 'Planner' }).length).toBeGreaterThanOrEqual(2);
     // The admin links are NOT top-level — only the Admin button is.
     expect(screen.getByRole('button', { name: /Admin/i })).toBeInTheDocument();
     expect(

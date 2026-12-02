@@ -46,7 +46,7 @@ describe('App routing', () => {
 
   it('renders the public home page', async () => {
     renderAt('/');
-    expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toHaveTextContent(/plan smarter/i);
+    expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toHaveTextContent(/from what's in your kitchen/i);
   });
 
   it('shows the login form on /login', async () => {
@@ -65,7 +65,7 @@ describe('App routing', () => {
   it('lets guests browse /planner without signing in', async () => {
     renderAt('/planner');
     expect(
-      await screen.findByRole('heading', { name: /meal planner/i }, { timeout: 5000 })
+      await screen.findByRole('heading', { name: /plan your week/i }, { timeout: 5000 })
     ).toBeInTheDocument();
     expect(screen.getByText(/trying MealMate as a guest/i)).toBeInTheDocument();
   });
@@ -100,7 +100,7 @@ describe('App routing', () => {
     localStorage.setItem('mealmate.auth', JSON.stringify({ state: authState, version: 0 }));
     renderAt('/planner');
     expect(
-      await screen.findByRole('heading', { name: /meal planner/i }, { timeout: 5000 })
+      await screen.findByRole('heading', { name: /plan your week/i }, { timeout: 5000 })
     ).toBeInTheDocument();
   });
 

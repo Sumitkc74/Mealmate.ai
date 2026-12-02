@@ -233,7 +233,7 @@ export function AiAssistant() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'Close cooking assistant' : 'Open cooking assistant'}
-        className="fixed bottom-6 right-6 z-40 flex h-12 px-4 items-center justify-center gap-1.5 rounded-full bg-brand-600 text-sm font-semibold text-white border border-brand-700 shadow-sm hover:bg-brand-700 transition"
+        className="fixed bottom-24 right-4 z-40 flex h-12 md:bottom-6 md:right-6 px-4 items-center justify-center gap-1.5 rounded-full bg-brand-600 text-sm font-semibold text-white border border-brand-700 shadow-sm hover:bg-brand-700 transition"
       >
         <span aria-hidden>{open ? 'Close' : 'Assistant'}</span>
       </button>
@@ -246,7 +246,7 @@ export function AiAssistant() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ duration: 0.18 }}
-            className="fixed bottom-20 right-6 z-40 flex w-[min(92vw,380px)] flex-col overflow-hidden rounded-lg border border-line bg-card shadow-lg"
+            className="fixed bottom-40 right-4 z-40 flex w-[min(92vw,380px)] md:bottom-20 md:right-6 flex-col overflow-hidden rounded-lg border border-line bg-card shadow-lg"
             role="dialog"
             aria-label="Cooking assistant"
           >

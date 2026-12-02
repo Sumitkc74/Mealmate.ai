@@ -39,6 +39,7 @@ import {
 } from '@/lib/week';
 import { extractErrorMessage } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
 import type { DayName, Recipe, Slot, MealPlan } from '@/types';
 
 const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner'];
@@ -46,10 +47,10 @@ const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner'];
 // on every call would look like a changed value and re-render in a loop.
 const NO_ALLERGIES: string[] = [];
 const OBJECTIVES: { value: PlannerObjective; label: string; hint: string }[] = [
-  { value: 'balanced', label: 'Balanced', hint: 'similarity + eco + cost + pantry' },
-  { value: 'eco', label: 'Eco-first', hint: 'minimise CO₂ footprint' },
-  { value: 'budget', label: 'Budget', hint: 'minimise grocery cost' },
-  { value: 'pantry', label: 'Use my pantry', hint: 'maximise pantry overlap' },
+  { value: 'balanced', label: 'Balanced', hint: 'a bit of everything' },
+  { value: 'eco', label: 'Lower impact', hint: 'prefer lower-footprint meals' },
+  { value: 'budget', label: 'Lower cost', hint: 'keep groceries down' },
+  { value: 'pantry', label: 'Use pantry first', hint: 'use what you have' },
 ];
 
 function recipeFromSlot(value: unknown): Recipe | null {
@@ -259,12 +260,11 @@ export function PlannerPage() {
           assigned += 1;
         }
       }
-      const strategyLabel = ai.strategy === 'llm' ? 'LLM' : 'AI heuristic';
-      const objectiveLabel = ai.objective ?? objective;
+      const strategyLabel = ai.strategy === 'llm' ? 'AI' : 'MealMate';
       setAiNote(
         skipped > 0
-          ? `${strategyLabel} (${objectiveLabel}) filled ${assigned} slots; ${skipped} skipped (run \`npm run seed\` to add the bundled recipes).`
-          : `${strategyLabel} (${objectiveLabel}) filled ${assigned} slots based on your pantry & preferences.`
+          ? `${strategyLabel} filled ${assigned} meals; ${skipped} could not be added.`
+          : `${strategyLabel} filled ${assigned} meals based on your pantry and preferences.`
       );
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not generate week plan'));
@@ -303,18 +303,33 @@ export function PlannerPage() {
     return lastAiResponse;
   }, [plan, lastAiResponse]);
 
+  const filledCount = plan
+    ? plan.days.reduce(
+        (count, day) =>
+          count + SLOTS.filter((slot) => recipeFromSlot(day[slot])).length,
+        0
+      )
+    : 0;
+  const planProgress = Math.round((filledCount / 21) * 100);
+
   return (
     <DndProvider backend={HTML5Backend}>
       <div className="space-y-6">
-        <header>
-          <h1 className="text-3xl font-bold text-gray-900">Meal Planner</h1>
-          <p className="text-sm text-gray-600">
-            Drag recipes onto a slot, or click <span className="font-medium">+ Add</span>.
+        <WorkflowSteps current="planner" />
+
+        <header className="border-b border-line pb-5">
+          <p className="mm-eyebrow">Step 3 of 4</p>
+          <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
+            Plan your week
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
+            Tap <span className="font-semibold text-ink">+ Add</span> in any
+            meal slot, drag recipes on desktop, or let MealMate draft the week.
           </p>
         </header>
 
         {!isAuthed && (
-          <div className="rounded-md border border-line bg-card px-4 py-3 text-sm text-ink-soft">
+          <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
             You&apos;re trying MealMate as a guest — plans you build here are
             saved in this browser only, and move to your account when you{' '}
             <Link to="/login" className="font-medium text-brand-700 hover:underline">
@@ -325,7 +340,10 @@ export function PlannerPage() {
         )}
 
         {error && (
-          <div role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div
+            role="alert"
+            className="rounded-xl border border-brand-300 bg-brand-50 px-4 py-3 text-sm text-brand-900"
+          >
             {error}
           </div>
         )}
@@ -339,20 +357,122 @@ export function PlannerPage() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.98 }}
               transition={{ duration: 0.22 }}
-              className="rounded border border-line bg-card px-3 py-2 text-xs text-text"
+              className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink"
             >
               {aiNote}
             </motion.div>
           )}
         </AnimatePresence>
 
+        <section
+          aria-label="Week progress and actions"
+          className="rounded-2xl border border-line bg-card p-4 shadow-soft"
+        >
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="min-w-[220px] flex-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm font-semibold text-ink">
+                  {filledCount} of 21 meals planned
+                </p>
+                <p className="text-xs text-ink-mute">
+                  {filledCount === 0
+                    ? 'Add one meal to start your grocery list.'
+                    : filledCount === 21
+                      ? 'Your week is complete.'
+                      : 'Keep filling slots, or shop for what you have planned.'}
+                </p>
+              </div>
+              <div
+                className="mt-2 h-2 overflow-hidden rounded-full bg-canvas-soft"
+                role="progressbar"
+                aria-label="Meals planned"
+                aria-valuemin={0}
+                aria-valuemax={21}
+                aria-valuenow={filledCount}
+              >
+                <div
+                  className="h-full rounded-full bg-brand-600 transition-all"
+                  style={{ width: `${planProgress}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="sr-only" htmlFor="planner-priority">
+                Plan priority
+              </label>
+              <select
+                id="planner-priority"
+                value={objective}
+                onChange={(e) => setObjective(e.target.value as PlannerObjective)}
+                className="h-11 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                aria-label="Plan priority"
+                title="What MealMate should prioritize when drafting your week"
+              >
+                {OBJECTIVES.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}: {o.hint}
+                  </option>
+                ))}
+              </select>
+              {llmAvailable && serviceOnline && (
+                <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-canvas px-3 text-sm font-medium text-ink transition hover:bg-canvas-soft">
+                  <input
+                    type="checkbox"
+                    checked={useLlm}
+                    onChange={(e) => setUseLlm(e.target.checked)}
+                    className="h-4 w-4 accent-brand-600"
+                  />
+                  Let AI choose
+                </label>
+              )}
+              {serviceOnline || !isAuthed ? (
+                <Button
+                  variant="secondary"
+                  onClick={handleAiGenerate}
+                  loading={genWeek.isPending || assignSlot.isPending}
+                  disabled={createPlan.isPending}
+                  title="Draft the week using your pantry, preferences and allergies"
+                >
+                  Generate my week
+                </Button>
+              ) : aiStatus.loading ? (
+                <p className="rounded-full border border-line bg-canvas-soft px-3 py-2 text-xs text-ink-soft">
+                  Waking up the AI service…
+                </p>
+              ) : (
+                <p className="rounded-full border border-brand-200 bg-brand-50 px-3 py-2 text-xs text-brand-900">
+                  AI planner offline — add meals manually.
+                </p>
+              )}
+              <ExportPlanPdfButton
+                plan={planToExport}
+                weekLabel={formatWeekRange(weekStart)}
+                disabled={!planToExport}
+              />
+              <Button
+                onClick={handleGenerateGrocery}
+                loading={genGrocery.isPending}
+                disabled={!plan || filledCount === 0}
+                title={
+                  filledCount === 0
+                    ? 'Add at least one meal first'
+                    : 'Create a grocery list from this plan'
+                }
+              >
+                Generate grocery list
+              </Button>
+            </div>
+          </div>
+        </section>
+
         <div className="grid gap-4 lg:grid-cols-[1fr,260px]">
-          <div className="rounded-lg border border-line bg-card p-4">
+          <div className="rounded-2xl border border-line bg-card p-4 shadow-soft">
             {/* The week date sits on top of the calendar, next to the week
                 navigation — its heading lines up with the recipe library
                 heading in the drawer beside it. */}
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-mute">
                 Week of {formatWeekRange(weekStart)}
               </h2>
               <div className="flex items-center gap-2">
@@ -396,10 +516,10 @@ export function PlannerPage() {
                       const date = addDays(weekStart, i);
                       return (
                         <div key={d} className="text-center">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-ink-mute">
                             {d.slice(0, 3)}
                           </p>
-                          <p className="text-xs text-gray-400">
+                          <p className="text-xs text-ink-mute">
                             {date.toLocaleDateString(undefined, {
                               month: 'short',
                               day: 'numeric',
@@ -412,7 +532,7 @@ export function PlannerPage() {
 
                     {SLOTS.map((slot) => (
                       <FragmentRow key={slot}>
-                        <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-mute">
                           {slot}
                         </div>
                         {DAYS_OF_WEEK.map((day) => {
@@ -436,66 +556,6 @@ export function PlannerPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-                  <select
-                    value={objective}
-                    onChange={(e) => setObjective(e.target.value as PlannerObjective)}
-                    className="rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
-                    aria-label="Planner objective"
-                    title="Optimisation objective for the AI planner"
-                  >
-                    {OBJECTIVES.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}: {o.hint}
-                      </option>
-                    ))}
-                  </select>
-                  {llmAvailable && serviceOnline && (
-                    <label className="flex cursor-pointer items-center gap-1.5 rounded bg-card px-3 py-1.5 text-xs font-medium text-text border border-line transition hover:bg-canvas">
-                      <input
-                        type="checkbox"
-                        checked={useLlm}
-                        onChange={(e) => setUseLlm(e.target.checked)}
-                        className="h-3.5 w-3.5 accent-brand-600"
-                      />
-                      Use Gemini (LLM)
-                    </label>
-                  )}
-                  {serviceOnline || !isAuthed ? (
-                    <div>
-                      <Button
-                        variant="secondary"
-                        onClick={handleAiGenerate}
-                        loading={genWeek.isPending || assignSlot.isPending}
-                        disabled={createPlan.isPending}
-                        title="Auto-fill the week using your pantry, preferences and allergies"
-                      >
-                        Generate my week
-                      </Button>
-                    </div>
-                  ) : aiStatus.loading ? (
-                    <p className="text-xs text-ink-soft rounded bg-canvas-soft border border-line px-3 py-1.5">
-                      Waking up the AI service — this can take a moment after idle.
-                    </p>
-                  ) : (
-                    <p className="text-xs text-amber-700 rounded bg-amber-50 border border-amber-200 px-3 py-1.5">
-                      AI planner offline — click any slot to assign recipes manually.
-                    </p>
-                  )}
-                  <ExportPlanPdfButton
-                    plan={planToExport}
-                    weekLabel={formatWeekRange(weekStart)}
-                    disabled={!planToExport}
-                  />
-                  <Button
-                    onClick={handleGenerateGrocery}
-                    loading={genGrocery.isPending}
-                    disabled={!plan}
-                    className="bg-ink hover:bg-terracotta text-canvas"
-                  >
-                    Generate grocery list
-                  </Button>
-                </div>
               </>
             )}
           </div>

@@ -7,6 +7,11 @@
     color-scheme: light;
   }
 
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-bottom: 6rem;
+  }
+
   html,
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -15,6 +20,33 @@
     -moz-osx-font-smoothing: grayscale;
     background-color: #faf7f2;
     color: #24211d;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid #a85638;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 
   /* Editorial serif for all major headings. Individual components can

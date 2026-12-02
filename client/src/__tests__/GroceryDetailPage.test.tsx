@@ -66,7 +66,8 @@ describe('GroceryDetailPage', () => {
     expect(await screen.findByText(/produce/i)).toBeInTheDocument();
     expect(screen.getByText(/meat/i)).toBeInTheDocument();
     expect(screen.getByText(/dairy/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 of 3 items purchased/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 items left to buy/i)).toBeInTheDocument();
+    expect(screen.getByText(/33%/i)).toBeInTheDocument();
   });
 
   it('toggles a checkbox and patches the API', async () => {
@@ -103,11 +104,11 @@ describe('GroceryDetailPage', () => {
     renderAt('g1');
     expect(await screen.findByText('tomato')).toBeInTheDocument();
 
-    const sortSelect = screen.getByLabelText(/sort items/i);
+    const sortSelect = screen.getByLabelText(/^sort$/i);
     await user.selectOptions(sortSelect, 'name-asc');
     expect(sortSelect).toHaveValue('name-asc');
 
-    const groupCheckbox = screen.getByLabelText(/group by category/i);
+    const groupCheckbox = screen.getByLabelText(/group by store section/i);
     await user.click(groupCheckbox);
 
     expect(screen.getByText(/All Items \(3\)/i)).toBeInTheDocument();
@@ -125,7 +126,7 @@ describe('GroceryDetailPage', () => {
     renderAt('g1');
     expect(await screen.findByText('tomato')).toBeInTheDocument();
 
-    const searchInput = screen.getByPlaceholderText(/search items/i);
+    const searchInput = screen.getByPlaceholderText(/search this list/i);
     await user.type(searchInput, 'tom');
 
     expect(screen.getByText('tomato')).toBeInTheDocument();

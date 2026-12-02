@@ -11,7 +11,7 @@ export function AppLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <Navbar />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 py-6 sm:py-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 sm:px-6 sm:py-10 md:pb-10">
         <ScheduledDeletionBanner />
         <AnimatePresence mode="wait">
           <motion.div
@@ -26,7 +26,7 @@ export function AppLayout() {
         </AnimatePresence>
       </main>
 
-      <footer className="border-t border-line bg-canvas-soft py-8 px-4 sm:px-6 text-center space-y-4">
+      <footer className="border-t border-line bg-canvas-soft px-4 pb-28 pt-8 text-center space-y-4 sm:px-6 md:pb-8">
         <div className="mx-auto max-w-4xl flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-ink-soft">
           <Link to="/privacy" className="hover:text-ink hover:underline">
             Privacy Policy

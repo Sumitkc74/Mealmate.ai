@@ -15,6 +15,7 @@ import { useGuestStore } from '@/stores/guestStore';
 import { extractErrorMessage } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
 
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 const SORTS = [
@@ -82,6 +83,7 @@ export function RecipesPage() {
 
   const hasFilters = Boolean(cuisine || tag || difficulty || maxPrepTimeRaw || debouncedSearch);
 
+  const [showFilters, setShowFilters] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
@@ -123,14 +125,24 @@ export function RecipesPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <WorkflowSteps current="recipes" />
+
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Recipes</h1>
-          <p className="text-sm text-gray-600">
-            {data ? `${data.total} recipe${data.total === 1 ? '' : 's'}` : 'Loading…'}
+          <p className="mm-eyebrow">Step 2 of 4</p>
+          <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
+            Choose recipes
+          </h1>
+          <p className="mt-1 text-sm text-ink-soft">
+            <span>
+              {data
+                ? `${data.total} recipe${data.total === 1 ? '' : 's'}`
+                : 'Loading recipes…'}
+            </span>{' '}
+            · Open one to cook it, or add it from the planner.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="secondary"
@@ -149,80 +161,102 @@ export function RecipesPage() {
         </div>
       </header>
 
-      {isAuthed && (
-        <SuggestedRecipes onGenerateNew={handleAddClick} />
-      )}
-
-      <div className="grid gap-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
-        <Input
-          label="Search"
-          placeholder="Pasta, chicken, vegan…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label="Search recipes"
-        />
-        <Input
-          label="Cuisine"
-          placeholder="italian, asian…"
-          value={cuisine}
-          onChange={(e) => updateParam('cuisine', e.target.value)}
-        />
-        <Input
-          label="Tag"
-          placeholder="vegetarian"
-          value={tag}
-          onChange={(e) => updateParam('tag', e.target.value)}
-        />
-        <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-gray-700" htmlFor="difficulty-select">
-            Difficulty
-          </label>
-          <select
-            id="difficulty-select"
-            value={difficulty}
-            onChange={(e) => updateParam('difficulty', e.target.value || null)}
-            className="h-10 rounded-md border border-gray-300 bg-white px-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+      <section
+        aria-label="Search and filter recipes"
+        className="rounded-2xl border border-line bg-card p-4 shadow-soft"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1">
+            <Input
+              label="Search"
+              placeholder="Pasta, chicken, vegan…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search recipes"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((open) => !open)}
           >
-            <option value="">Any</option>
-            {DIFFICULTIES.map((d) => (
-              <option key={d} value={d}>
-                {d.charAt(0).toUpperCase() + d.slice(1)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-sm font-medium text-gray-700" htmlFor="sort-select">
-            Sort by
-          </label>
-          <select
-            id="sort-select"
-            value={sort}
-            onChange={(e) => updateParam('sort', e.target.value)}
-            className="h-10 rounded-md border border-gray-300 bg-white px-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-          >
-            {SORTS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {hasFilters && (
-          <div className="sm:col-span-2 lg:col-span-5">
-            <Button variant="ghost" size="sm" onClick={clearFilters}>
-              Clear filters
+            {showFilters ? 'Hide filters' : 'Filters'}
+            {hasFilters ? ' · on' : ''}
+          </Button>
+          {hasFilters && (
+            <Button variant="ghost" onClick={clearFilters}>
+              Clear
             </Button>
+          )}
+        </div>
+
+        {showFilters && (
+          <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Input
+              label="Cuisine"
+              placeholder="italian, asian…"
+              value={cuisine}
+              onChange={(e) => updateParam('cuisine', e.target.value)}
+            />
+            <Input
+              label="Tag"
+              placeholder="vegetarian"
+              value={tag}
+              onChange={(e) => updateParam('tag', e.target.value)}
+            />
+            <div className="flex flex-col gap-1.5">
+              <label
+                className="text-sm font-medium text-ink-soft"
+                htmlFor="difficulty-select"
+              >
+                Difficulty
+              </label>
+              <select
+                id="difficulty-select"
+                value={difficulty}
+                onChange={(e) => updateParam('difficulty', e.target.value || null)}
+                className="h-11 rounded-xl border border-line-strong bg-card px-3 text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              >
+                <option value="">Any</option>
+                {DIFFICULTIES.map((d) => (
+                  <option key={d} value={d}>
+                    {d.charAt(0).toUpperCase() + d.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label
+                className="text-sm font-medium text-ink-soft"
+                htmlFor="sort-select"
+              >
+                Sort by
+              </label>
+              <select
+                id="sort-select"
+                value={sort}
+                onChange={(e) => updateParam('sort', e.target.value)}
+                className="h-11 rounded-xl border border-line-strong bg-card px-3 text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              >
+                {SORTS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         )}
-      </div>
+      </section>
+
+      {isAuthed && <SuggestedRecipes onGenerateNew={handleAddClick} />}
 
       {visibleGuestRecipes.length > 0 && (
         <section aria-label="Your recipes saved in this browser">
           <div className="mb-2 flex items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold text-gray-900">Saved in this browser</h2>
-            <span className="text-xs text-gray-500">
+            <h2 className="text-lg font-semibold text-ink">Saved in this browser</h2>
+            <span className="text-xs text-ink-mute">
               Only you can see these — sign in to move them to your account.
             </span>
           </div>
@@ -235,7 +269,7 @@ export function RecipesPage() {
       )}
 
       {isError && (
-        <div role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="rounded-md bg-brand-50 px-4 py-3 text-sm text-brand-900">
           {extractErrorMessage(error, 'Could not load recipes')}
         </div>
       )}
@@ -269,7 +303,7 @@ export function RecipesPage() {
               >
                 ← Prev
               </Button>
-              <span className="text-sm text-gray-600">
+              <span className="text-sm text-ink-soft">
                 Page {page} of {data.pages}
               </span>
               <Button

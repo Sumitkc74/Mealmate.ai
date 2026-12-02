@@ -7,10 +7,10 @@ import { extractErrorMessage } from '@/lib/api';
 import { AddRecipeModal } from './AddRecipeModal';
 
 const STRATEGIES: { value: RecommendStrategy; label: string; hint: string }[] = [
-  { value: 'hybrid', label: 'Hybrid', hint: 'TF-IDF + LSA + collaborative (best)' },
-  { value: 'tfidf', label: 'TF-IDF', hint: 'lexical overlap' },
-  { value: 'lsa', label: 'LSA', hint: 'latent-semantic embedding' },
-  { value: 'collab', label: 'Collab', hint: 'recipe co-occurrence' },
+  { value: 'hybrid', label: 'Best match', hint: 'Recommended' },
+  { value: 'tfidf', label: 'Ingredient match', hint: 'Closest ingredients' },
+  { value: 'lsa', label: 'Similar dishes', hint: 'Similar style and flavors' },
+  { value: 'collab', label: 'Often paired', hint: 'Recipes that go together' },
 ];
 
 const QUICK_INSPIRATION = ['Garlic', 'Tomato', 'Pasta', 'Eggs', 'Chicken', 'Rice', 'Cheese', 'Onion'];
@@ -119,7 +119,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             className="rounded border border-line bg-canvas px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-text-muted"
             title="Active recommendation mode"
           >
-            {isExisting ? 'Pantry match' : (aiData?.strategy ?? strategy)}
+            {isExisting ? 'From your pantry' : 'New ideas'}
           </span>
         </div>
 
@@ -136,7 +136,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                   : 'text-text-muted hover:text-text'
               }`}
             >
-              Recipes in database
+              From your pantry
             </button>
             <button
               type="button"
@@ -147,21 +147,21 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                   : 'text-text-muted hover:text-text'
               }`}
             >
-              AI generated option
+              New AI ideas
             </button>
           </div>
 
           {!isExisting && (
             <div className="flex items-center gap-1.5">
               <label htmlFor="recommender-strategy-select" className="text-xs text-brand-700">
-                Strategy
+                Matching style
               </label>
               <select
                 id="recommender-strategy-select"
                 value={strategy}
                 onChange={(e) => setStrategy(e.target.value as RecommendStrategy)}
-                className="rounded-md border border-brand-200 bg-white px-2 py-1 text-xs font-medium text-brand-800 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
-                aria-label="Recommendation strategy"
+                className="rounded-md border border-brand-200 bg-card px-2 py-1 text-xs font-medium text-brand-800 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                aria-label="Matching style"
               >
                 {STRATEGIES.map((s) => (
                   <option key={s.value} value={s.value} title={s.hint}>
@@ -180,12 +180,12 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
           {isLoading && (
             <div aria-busy="true" className="flex items-center gap-2 p-6 text-sm text-brand-700">
               <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-              <span>Comparing your pantry with recipes in database…</span>
+              <span>Finding recipes that match your pantry…</span>
             </div>
           )}
 
           {isError && (
-            <div className="rounded-xl border border-brand-200 bg-white/80 p-4">
+            <div className="rounded-xl border border-brand-200 bg-card p-4">
               <p className="text-xs text-brand-800">
                 {extractErrorMessage(error, '').toLowerCase().includes('pantry')
                   ? 'Add ingredients to your pantry to get personalized recipe suggestions.'
@@ -196,15 +196,15 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                   to="/pantry"
                   className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-brand-700"
                 >
-                  Manage pantry →
+                  Update pantry
                 </Link>
                 <div className="flex flex-wrap items-center gap-1 text-xs text-brand-700">
-                  <span className="text-gray-500">Popular items:</span>
+                  <span className="text-ink-mute">Popular items:</span>
                   {QUICK_INSPIRATION.slice(0, 5).map((ing) => (
                     <Link
                       key={ing}
                       to={`/recipes?q=${encodeURIComponent(ing)}`}
-                      className="rounded-full bg-white px-2 py-0.5 text-[11px] text-brand-800 shadow-xs ring-1 ring-brand-200 hover:bg-brand-100"
+                      className="rounded-full bg-card px-2 py-0.5 text-[11px] text-brand-800 shadow-xs ring-1 ring-brand-200 hover:bg-brand-100"
                     >
                       {ing}
                     </Link>
@@ -215,10 +215,10 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
           )}
 
           {!isLoading && !isError && (!data || data.results.length === 0) && (
-            <div className="rounded-xl border border-dashed border-brand-200 bg-white/70 p-6 text-center text-xs text-gray-600">
-              <p className="font-medium text-brand-900">No matching recipes currently found in your database.</p>
-              <p className="mt-1 text-gray-500">
-                Add more recipes or switch to the AI-generated option to discover fresh dishes.
+            <div className="rounded-xl border border-dashed border-brand-200 bg-card p-6 text-center text-xs text-ink-soft">
+              <p className="font-medium text-brand-900">No recipes match your pantry yet.</p>
+              <p className="mt-1 text-ink-mute">
+                Add more pantry items, or explore new AI ideas.
               </p>
             </div>
           )}
@@ -236,11 +236,11 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                   return (
                     <li
                       key={r.recipe_id}
-                      className="group relative rounded-xl border border-brand-200 bg-white p-3 shadow-xs transition hover:border-brand-400 hover:shadow-md"
+                      className="group relative rounded-xl border border-brand-200 bg-card p-3 shadow-xs transition hover:border-brand-400 hover:shadow-md"
                     >
                       <Link to={linkTarget} className="block focus:outline-none">
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-semibold text-sm text-gray-900 transition-colors group-hover:text-brand-700">
+                          <h3 className="font-semibold text-sm text-ink transition-colors group-hover:text-brand-700">
                             {r.title}
                           </h3>
                           <span
@@ -250,13 +250,13 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                             {Math.round(r.score * 100)}%
                           </span>
                         </div>
-                        <p className="mt-1 text-[11px] text-gray-500">
+                        <p className="mt-1 text-[11px] text-ink-mute">
                           {totalTime > 0 && <span>⏱️ {totalTime}m</span>}
                           {r.cuisine && (
                             <span className="capitalize text-brand-700"> · {r.cuisine}</span>
                           )}
                           {r.difficulty && (
-                            <span className="capitalize text-gray-400"> · {r.difficulty}</span>
+                            <span className="capitalize text-ink-mute"> · {r.difficulty}</span>
                           )}
                         </p>
                         {(matched.length > 0 || missing.length > 0) && (
@@ -297,14 +297,14 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                 onClick={() => switchMode('ai_option')}
                 className="rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-text hover:bg-canvas transition"
               >
-                Explore AI Ideas
+                Explore AI ideas
               </button>
               <button
                 type="button"
                 onClick={() => handleOpenAiGenerator()}
                 className="shrink-0 inline-flex items-center gap-1.5 rounded bg-ink px-3.5 py-1.5 text-xs font-semibold text-canvas transition hover:bg-terracotta"
               >
-                <span>Suggest new recipes with AI</span>
+                <span>Create a recipe with AI</span>
               </button>
             </div>
           </div>
@@ -318,10 +318,10 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-semibold text-text">
-                  AI-Generated Recipes (Not Present in Database)
+                  New recipe ideas
                 </h3>
                 <p className="mt-1 text-xs text-text-muted max-w-2xl leading-relaxed">
-                  Powered by your previously implemented AI recommender (TF-IDF, LSA, and Collaborative filtering). Select any dish to generate, review, and save to your database.
+                  Ideas based on your pantry and preferences. Choose one to create, review, and save it.
                 </p>
               </div>
               <button
@@ -329,7 +329,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                 onClick={() => switchMode('existing')}
                 className="text-xs font-medium text-terracotta hover:underline shrink-0"
               >
-                Back to recipes in database
+                Back to pantry matches
               </button>
             </div>
 
@@ -337,21 +337,21 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             {isLoading && (
               <div aria-busy="true" className="flex items-center gap-2 p-6 text-sm text-brand-700">
                 <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-                <span>Running {strategy.toUpperCase()} recommendation engine…</span>
+                <span>Finding ideas for you…</span>
               </div>
             )}
 
             {!isLoading && data && data.results.length > 0 && (
-              <div className="mt-3 pt-3 border-t border-gray-100">
-                <label className="text-xs font-semibold text-gray-700 block mb-2.5">
-                  AI Recommender Matches ({strategy.toUpperCase()}):
+              <div className="mt-3 pt-3 border-t border-line">
+                <label className="text-xs font-semibold text-ink-soft block mb-2.5">
+                  Ideas for you:
                 </label>
                 <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {visibleResults.map((r) => {
                     return (
                       <li
                         key={r.recipe_id}
-                        className="group relative rounded-xl border border-brand-100 bg-brand-50/30 p-3 shadow-xs transition hover:border-brand-400 hover:bg-white hover:shadow-md"
+                        className="group relative rounded-xl border border-brand-100 bg-brand-50/30 p-3 shadow-xs transition hover:border-brand-400 hover:bg-card hover:shadow-md"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">

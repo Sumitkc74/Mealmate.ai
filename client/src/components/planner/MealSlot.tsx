@@ -55,21 +55,21 @@ export function MealSlot({
       ref={ref}
       data-testid={`slot-${day}-${slot}`}
       className={cn(
-        'flex min-h-[88px] flex-col rounded-md border-2 border-dashed p-2 text-xs transition',
+        'flex min-h-[96px] flex-col rounded-xl border p-2.5 text-xs transition',
         filled
-          ? 'border-solid border-brand-200 bg-brand-50/40'
-          : 'border-gray-200 bg-gray-50',
+          ? 'border-brand-200 bg-brand-50/60'
+          : 'border-dashed border-line-strong bg-canvas',
         isOver && canDrop && 'ring-2 ring-brand-400 ring-offset-1',
         disabled && 'opacity-60'
       )}
     >
-      <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+      <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-ink-mute">
         <span>{slotLabel[slot]}</span>
         {filled && (
           <button
             onClick={onClear}
             aria-label={`Clear ${slot} on ${day}`}
-            className="rounded px-1 text-text-muted hover:bg-card hover:text-terracotta font-mono text-xs"
+            className="-mr-1 flex h-8 w-8 items-center justify-center rounded-full text-base leading-none text-ink-mute transition hover:bg-card hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
             ×
           </button>
@@ -97,7 +97,7 @@ export function MealSlot({
         <button
           onClick={onPickRequest}
           disabled={disabled}
-          className="flex flex-1 items-center justify-center rounded text-gray-400 transition hover:bg-white hover:text-brand-700"
+          className="flex min-h-[44px] flex-1 items-center justify-center rounded-lg font-medium text-ink-mute transition hover:bg-card hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed"
         >
           + Add
         </button>

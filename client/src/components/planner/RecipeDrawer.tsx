@@ -29,11 +29,11 @@ export function RecipeDrawer() {
   const hasAny = matchingGuests.length > 0 || (data?.items.length ?? 0) > 0;
 
   return (
-    <aside className="flex h-full flex-col rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-        Recipe library
-      </h2>
-      <p className="mt-0.5 text-xs text-gray-400">Drag a recipe into a slot →</p>
+    <aside className="flex h-full flex-col rounded-2xl border border-line bg-card p-4 shadow-soft">
+      <h2 className="font-serif text-lg font-semibold text-ink">Choose a recipe</h2>
+      <p className="mt-0.5 text-xs leading-relaxed text-ink-mute">
+        Drag one into a meal slot, or tap + Add in the calendar.
+      </p>
 
       <div className="mt-3">
         <Input
@@ -51,13 +51,13 @@ export function RecipeDrawer() {
         {isLoading ? (
           Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)
         ) : !hasAny ? (
-          <p className="rounded-md bg-gray-50 p-3 text-center text-xs text-gray-500">
+          <p className="rounded-xl bg-canvas p-3 text-center text-xs text-ink-soft">
             No recipes match your search.
           </p>
         ) : (
           <>
             {matchingGuests.length > 0 && (
-              <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+              <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-ink-mute">
                 Saved in this browser
               </p>
             )}

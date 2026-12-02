@@ -6,6 +6,7 @@ import { useGroceryLists } from '@/hooks/useGrocery';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
 
 type GroceryListSortOption = 'newest' | 'oldest' | 'items-desc' | 'items-asc' | 'progress';
 
@@ -53,21 +54,32 @@ export function GroceryPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <WorkflowSteps current="grocery" />
+
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Grocery lists</h1>
-          <p className="text-sm text-gray-600">Generated from your meal plans.</p>
+          <p className="mm-eyebrow">Step 4 of 4</p>
+          <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
+            Shop for what&apos;s missing
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
+            Lists are made from your meal plan, with pantry items already
+            removed. Check items off as you shop.
+          </p>
         </div>
         {data && data.length > 1 && (
           <div className="flex items-center gap-2">
-            <label htmlFor="grocery-list-sort" className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Sort lists:
+            <label
+              htmlFor="grocery-list-sort"
+              className="text-xs font-semibold uppercase tracking-wider text-ink-mute"
+            >
+              Sort
             </label>
             <select
               id="grocery-list-sort"
               value={listSort}
               onChange={(e) => setListSort(e.target.value as GroceryListSortOption)}
-              className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm font-medium text-gray-700 shadow-sm transition hover:border-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer"
+              className="h-11 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink transition hover:border-brand-300 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
             >
               <option value="newest">Newest first</option>
               <option value="oldest">Oldest first</option>
@@ -80,7 +92,7 @@ export function GroceryPage() {
       </header>
 
       {!isAuthed && (
-        <div className="rounded-md border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">
+        <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
           You&apos;re trying MealMate as a guest — lists you generate here are
           saved in this browser only, and move to your account when you{' '}
           <Link to="/login" className="font-medium text-brand-700 hover:underline">
@@ -103,7 +115,7 @@ export function GroceryPage() {
           action={
             <Link
               to="/planner"
-              className="inline-block rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+              className="inline-flex min-h-[44px] items-center rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-canvas transition-colors hover:bg-brand-700"
             >
               Go to planner
             </Link>
@@ -119,11 +131,11 @@ export function GroceryPage() {
               <Link
                 key={list.id}
                 to={`/grocery/${list.id}`}
-                className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-brand-300 hover:shadow"
+                className="rounded-2xl border border-line bg-card p-5 shadow-soft transition hover:border-brand-300 hover:bg-canvas"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-gray-500">
+                    <p className="text-xs uppercase tracking-wide text-ink-mute">
                       {list.createdAt
                         ? new Date(list.createdAt).toLocaleDateString(undefined, {
                             month: 'short',
@@ -132,21 +144,31 @@ export function GroceryPage() {
                           })
                         : ''}
                     </p>
-                    <h3 className="mt-0.5 font-semibold text-gray-900">
+                    <h3 className="mt-0.5 font-serif text-lg font-semibold text-ink">
                       {total} item{total === 1 ? '' : 's'}
                     </h3>
                   </div>
-                  <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+                  <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">
                     {pct}%
                   </span>
                 </div>
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-canvas-soft">
                   <div
-                    className="h-full bg-brand-500 transition-all"
+                    className="h-full bg-brand-600 transition-all"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <p className="mt-2 text-xs text-gray-500">
+                <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+                  <span className="text-ink-soft">
+                    {total - done === 0
+                      ? 'All purchased'
+                      : `${total - done} left to buy`}
+                  </span>
+                  <span className="font-semibold text-brand-700">
+                    {total - done === 0 ? 'Review list' : 'Continue shopping'} →
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-ink-mute">
                   {done} of {total} purchased
                 </p>
               </Link>

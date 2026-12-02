@@ -83,7 +83,7 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     expect(screen.getByText(/garlic, pasta/i)).toBeInTheDocument();
     expect(screen.getByText('95%')).toBeInTheDocument();
     expect(screen.getByText(/Not finding what you want\?/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /suggest new recipes with ai/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /create a recipe with ai/i })).toBeInTheDocument();
   });
 
   it('shows 3 suggestions by default and reveals the rest with Show all', async () => {
@@ -111,7 +111,7 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     expect(screen.queryByText('Dish Four')).not.toBeInTheDocument();
   });
 
-  it('allows the user to switch to AI generated option mode and explore dishes not in system', async () => {
+  it('allows the user to switch to new AI ideas and explore dishes not in system', async () => {
     mockedPost.mockResolvedValueOnce({
       data: {
         success: true,
@@ -132,16 +132,16 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     renderWithClient(<SuggestedRecipes />);
     const user = userEvent.setup();
 
-    const aiTabBtn = await screen.findByRole('button', { name: /ai generated option/i });
+    const aiTabBtn = await screen.findByRole('button', { name: /new ai ideas/i });
     await user.click(aiTabBtn);
 
-    expect(await screen.findByText(/ai-generated recipes \(not present in database\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/new recipe ideas/i)).toBeInTheDocument();
     expect(screen.getByText('Garlic Butter Tuscan Salmon')).toBeInTheDocument();
     expect(screen.getByText('15-Min Thai Basil Chicken')).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/enter any custom craving/i)).toBeInTheDocument();
   });
 
-  it('opens AddRecipeModal when user chooses to suggest new recipes with AI', async () => {
+  it('opens AddRecipeModal when user chooses to create a recipe with AI', async () => {
     mockedPost.mockResolvedValueOnce({
       data: {
         success: true,
@@ -162,7 +162,7 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     renderWithClient(<SuggestedRecipes />);
     const user = userEvent.setup();
 
-    const suggestAiBtn = await screen.findByRole('button', { name: /suggest new recipes with ai/i });
+    const suggestAiBtn = await screen.findByRole('button', { name: /create a recipe with ai/i });
     await user.click(suggestAiBtn);
 
     expect(await screen.findByText(/suggest recipes not present in the system/i)).toBeInTheDocument();
@@ -231,7 +231,7 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     );
     const user = userEvent.setup();
 
-    const suggestAiBtn = await screen.findByRole('button', { name: /suggest new recipes with ai/i });
+    const suggestAiBtn = await screen.findByRole('button', { name: /create a recipe with ai/i });
     await user.click(suggestAiBtn);
 
     expect(await screen.findByText('Login page')).toBeInTheDocument();

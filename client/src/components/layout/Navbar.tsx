@@ -1,17 +1,49 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useLogout } from '@/hooks/useAuth';
 import { cn } from '@/lib/cn';
 
-const publicLinks = [{ to: '/recipes', label: 'Recipes' }];
-
 const links = [
+  { to: '/pantry', label: 'Pantry' },
+  { to: '/recipes', label: 'Recipes' },
   { to: '/planner', label: 'Planner' },
   { to: '/grocery', label: 'Grocery' },
   { to: '/nutrition', label: 'Nutrition' },
-  { to: '/pantry', label: 'Pantry' },
 ];
+
+const mobileIcons: Record<string, ReactNode> = {
+  '/pantry': (
+    <>
+      <path d="M4 10h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8L4 10Z" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  '/recipes': (
+    <>
+      <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z" />
+      <path d="M5 18.5A1.5 1.5 0 0 1 6.5 17H19v4H6.5A1.5 1.5 0 0 1 5 19.5v-1Z" />
+    </>
+  ),
+  '/planner': (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M8 3v4M16 3v4M3 10h18" />
+    </>
+  ),
+  '/grocery': (
+    <>
+      <circle cx="9" cy="20" r="1" />
+      <circle cx="18" cy="20" r="1" />
+      <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L21 8H6" />
+    </>
+  ),
+  '/nutrition': (
+    <>
+      <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />
+    </>
+  ),
+};
 
 /** Admin-only nav entries — shown only while the admin account is signed in. */
 const adminLinks = [
@@ -121,7 +153,7 @@ export function Navbar() {
 
         {/* Desktop Navigation Links — all pages are public; only adding needs an account */}
         <ul className="hidden items-center gap-0.5 md:flex">
-          {[...publicLinks, ...links].map((l) => (
+          {links.map((l) => (
             <li key={l.to}>
               <NavLink
                 to={l.to}
@@ -296,7 +328,7 @@ export function Navbar() {
           ) : (
             <div className="flex flex-col gap-2 pt-1">
               <ul className="flex flex-col gap-1">
-                {[...publicLinks, ...links].map((l) => (
+                {links.map((l) => (
                   <li key={l.to}>
                     <NavLink
                       to={l.to}
@@ -333,6 +365,51 @@ export function Navbar() {
           )}
         </div>
       )}
+
+      {/* Mobile workflow bar: the core path stays one tap away instead of
+          hiding behind the hamburger menu. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <ul className="mx-auto grid max-w-xl grid-cols-5">
+          {links.map((l) => (
+            <li key={l.to}>
+              <NavLink
+                to={l.to}
+                className={({ isActive }) =>
+                  cn(
+                    'flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-medium transition-colors',
+                    isActive ? 'text-brand-800' : 'text-ink-mute hover:text-ink'
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={cn(
+                        'flex h-7 w-10 items-center justify-center rounded-full transition-colors',
+                        isActive && 'bg-brand-50'
+                      )}
+                    >
+                      <svg
+                        aria-hidden
+                        className="h-5 w-5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        {mobileIcons[l.to]}
+                      </svg>
+                    </span>
+                    <span>{l.label}</span>
+                  </>
+                )}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </div>
     </nav>
   );
 }

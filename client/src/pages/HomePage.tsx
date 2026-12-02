@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { SuggestedRecipes } from '@/components/recipes/SuggestedRecipes';
+import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
-import { DismissibleHint } from '@/components/ui/DismissibleHint';
 
 interface InteractiveRecipe {
   id: string;
@@ -52,9 +52,9 @@ const AVAILABLE_STAPLES = [
 
 export function HomePage() {
   usePageMetadata({
-    title: 'MealMate | Kitchen Inventory & Algorithmic Meal Planning',
+    title: 'MealMate | Plan meals from your pantry',
     description:
-      'Plan meals with real kitchen constraints. MealMate matches recipes to your pantry inventory, minimizes food waste, and calculates grocery consolidation.',
+      'Add what you have, choose recipes, build your week, and shop only for what is missing with MealMate.',
   });
 
   const isAuthed = useAuthStore((s) => Boolean(s.user));
@@ -72,95 +72,64 @@ export function HomePage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-16">
-      {/* ──────── Hero Section ──────── */}
-      <header className="pt-6 pb-4 md:pt-12">
-        <p className="mm-eyebrow">Algorithmic Kitchen Planning</p>
-        <h1 className="mt-4 font-serif text-4xl leading-tight tracking-tight text-text md:text-6xl max-w-3xl">
-          Plan smarter with real kitchen constraints.
+    <div className="mx-auto max-w-5xl space-y-12 sm:space-y-16">
+      <header className="pb-2 pt-4 md:pt-10">
+        <p className="mm-eyebrow">Meal planning without the guesswork</p>
+        <h1 className="mt-4 max-w-3xl font-serif text-4xl leading-tight tracking-tight text-ink md:text-6xl">
+          From what&apos;s in your kitchen to a week of meals.
         </h1>
-        <p className="mt-5 max-w-2xl text-base leading-relaxed text-text-muted md:text-lg">
-          Weekly meals planned against your pantry, diet, and calories.
+        <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-soft md:text-lg">
+          Add your pantry, choose recipes, plan the week, and shop only for
+          what&apos;s missing.
         </p>
-        <DismissibleHint hintKey="home-hero" className="mt-4 max-w-2xl">
-          MealMate resolves weekly meal schedules directly against your
-          refrigerator inventory, dietary preferences, and caloric targets.
-          No generic recipe feeds, no artificial ingredient waste.
-        </DismissibleHint>
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
-          {isAuthed ? (
-            <Link
-              to="/planner"
-              className="rounded-md bg-ink px-5 py-2.5 text-sm font-medium text-canvas transition-colors hover:bg-terracotta"
-            >
-              Open weekly planner
-            </Link>
-          ) : (
-            <>
-              <Link
-                to="/register"
-                className="rounded-md bg-ink px-5 py-2.5 text-sm font-medium text-canvas transition-colors hover:bg-terracotta"
-              >
-                Create free account
-              </Link>
-              <Link
-                to="/login"
-                className="rounded-md border border-line bg-card px-5 py-2.5 text-sm font-medium text-text transition-colors hover:bg-canvas"
-              >
-                Sign in
-              </Link>
-            </>
-          )}
+          <Link
+            to={isAuthed ? '/planner' : '/pantry'}
+            className="inline-flex min-h-[48px] items-center rounded-full bg-ink px-6 py-3 text-sm font-semibold text-canvas shadow-soft transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+          >
+            {isAuthed ? 'Plan my week' : 'Start with my pantry'}
+          </Link>
+          <Link
+            to="/recipes"
+            className="inline-flex min-h-[48px] items-center rounded-full border border-line-strong bg-card px-6 py-3 text-sm font-semibold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+          >
+            Browse recipes
+          </Link>
         </div>
+        {!isAuthed && (
+          <p className="mt-3 text-sm text-ink-mute">
+            Try the full workflow without an account. Sign in only for AI
+            features and syncing across devices.
+          </p>
+        )}
 
-        {/* Technical metrics */}
-        <div className="mt-10 grid grid-cols-3 gap-3 sm:gap-6 border-t border-line pt-6 max-w-lg">
-          <div>
-            <div className="font-mono text-xl sm:text-2xl font-semibold text-text md:text-3xl">4</div>
-            <div className="text-[11px] sm:text-xs uppercase tracking-wider text-text-muted mt-1">
-              Matching models
-            </div>
-          </div>
-          <div>
-            <div className="font-mono text-xl sm:text-2xl font-semibold text-text md:text-3xl">0.94</div>
-            <div className="text-[11px] sm:text-xs uppercase tracking-wider text-text-muted mt-1">
-              NDCG ranking
-            </div>
-          </div>
-          <div>
-            <div className="font-mono text-xl sm:text-2xl font-semibold text-text md:text-3xl">0%</div>
-            <div className="text-[11px] sm:text-xs uppercase tracking-wider text-text-muted mt-1">
-              Ad tracking
-            </div>
-          </div>
-        </div>
+        <WorkflowSteps className="mt-10" />
       </header>
 
-      {/* ──────── Interactive Product Demo (Rule 28) ──────── */}
       <section
-        aria-label="Interactive Pantry Matching Demo"
-        className="rounded-lg border border-line bg-card p-6 md:p-8"
+        aria-label="Interactive pantry matching demo"
+        className="rounded-2xl border border-line bg-card p-5 shadow-soft sm:p-6 md:p-8"
       >
-        <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between border-b border-line pb-4">
+        <div className="flex flex-col gap-2 border-b border-line pb-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <span className="text-xs font-mono uppercase tracking-wider text-terracotta font-medium">
-              Interactive Workflow Demonstration
+            <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
+              Try it
             </span>
-            <h2 className="font-serif text-2xl font-semibold text-text mt-1">
-              See how recipes match your pantry
+            <h2 className="mt-1 font-serif text-2xl font-semibold text-ink">
+              See what you can cook already
             </h2>
           </div>
-          <p className="text-xs text-text-muted max-w-sm">
-            Toggle what you have on hand — matches and groceries update live.
+          <p className="max-w-sm text-sm text-ink-soft">
+            Tap the ingredients you have. MealMate updates each recipe and
+            shows what you still need.
           </p>
         </div>
 
-        {/* Interactive Pantry Chips */}
         <div className="mt-5">
-          <label className="text-xs font-medium text-text-muted block mb-2">
-            Pantry inventory toggle (click to add/remove items):
-          </label>
+          <p className="mb-2 text-sm font-medium text-ink-soft">
+            What&apos;s in your kitchen?
+          </p>
           <div className="flex flex-wrap gap-2">
             {AVAILABLE_STAPLES.map((staple) => {
               const active = selectedIngredients.includes(staple);
@@ -168,152 +137,134 @@ export function HomePage() {
                 <button
                   key={staple}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => toggleStaple(staple)}
-                  className={`px-3 py-1.5 rounded text-xs font-medium border transition-colors ${
+                  className={`min-h-[40px] rounded-full border px-3.5 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
                     active
-                      ? 'bg-terracotta text-white border-terracotta'
-                      : 'bg-canvas text-text-muted border-line hover:border-text-muted'
+                      ? 'border-brand-600 bg-brand-600 text-white'
+                      : 'border-line bg-canvas text-ink-soft hover:border-brand-300 hover:text-ink'
                   }`}
                 >
-                  {active ? `+ ${staple}` : staple}
+                  {active ? `✓ ${staple}` : staple}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Live Matching Results */}
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {DEMO_RECIPES.map((recipe) => {
-            const matches = recipe.required.filter((i) => selectedIngredients.includes(i));
-            const missing = recipe.required.filter((i) => !selectedIngredients.includes(i));
+            const matches = recipe.required.filter((i) =>
+              selectedIngredients.includes(i)
+            );
+            const missing = recipe.required.filter(
+              (i) => !selectedIngredients.includes(i)
+            );
             const pct = Math.round((matches.length / recipe.required.length) * 100);
             const isFullMatch = missing.length === 0;
 
             return (
-              <div
+              <article
                 key={recipe.id}
-                className="rounded border border-line bg-canvas p-4 flex flex-col justify-between"
+                className="flex flex-col justify-between rounded-xl border border-line bg-canvas p-4"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-medium text-sm text-text">{recipe.title}</h3>
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="font-serif text-base font-semibold text-ink">
+                      {recipe.title}
+                    </h3>
                     <span
-                      className={`text-[11px] font-mono px-2 py-0.5 rounded border ${
+                      className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold ${
                         isFullMatch
-                          ? 'border-emerald-700/30 bg-emerald-50 text-emerald-800'
-                          : 'border-line bg-card text-text-muted'
+                          ? 'border-sage-500/40 bg-sage-50 text-sage-700'
+                          : 'border-line bg-card text-ink-soft'
                       }`}
                     >
                       {pct}% ready
                     </span>
                   </div>
-                  <p className="text-xs text-text-muted mt-0.5">{recipe.prepTime} cook time</p>
+                  <p className="mt-1 text-xs text-ink-mute">{recipe.prepTime}</p>
 
-                  <div className="mt-3 space-y-1 text-xs">
-                    <div>
-                      <span className="text-text-muted">In pantry: </span>
-                      <span className="text-text font-medium">
-                        {matches.length > 0 ? matches.join(', ') : 'None'}
+                  <div className="mt-3 space-y-1.5 text-sm">
+                    <p>
+                      <span className="text-ink-mute">You have: </span>
+                      <span className="font-medium text-ink">
+                        {matches.length > 0 ? matches.join(', ') : 'None yet'}
                       </span>
-                    </div>
+                    </p>
                     {missing.length > 0 && (
-                      <div>
-                        <span className="text-terracotta">Need to buy: </span>
-                        <span className="text-text-muted">{missing.join(', ')}</span>
-                      </div>
+                      <p>
+                        <span className="text-brand-700">Still need: </span>
+                        <span className="text-ink-soft">{missing.join(', ')}</span>
+                      </p>
                     )}
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-line/60 flex items-center justify-between text-[11px] text-text-muted">
-                  <span>{missing.length === 0 ? 'Ready to cook now' : `${missing.length} item needed`}</span>
-                  <span className="font-mono text-terracotta">Auto-deducts on cook</span>
-                </div>
-              </div>
+                <p className="mt-4 border-t border-line pt-3 text-xs font-medium text-ink-soft">
+                  {missing.length === 0
+                    ? 'Ready to cook now'
+                    : `${missing.length} ingredient${missing.length === 1 ? '' : 's'} to buy`}
+                </p>
+              </article>
             );
           })}
         </div>
       </section>
 
-      {/* ──────── Suggested for you Section ──────── */}
-      {/* Public: guests see popular recipes; signing in adds pantry-aware matching. */}
       <section className="border-t border-line pt-10">
         <SuggestedRecipes />
       </section>
 
-      {/* ──────── Asymmetric Architecture Overview (replaces 3 generic cards) ──────── */}
-      <section className="border-t border-line pt-12 space-y-8">
-        <div>
-          <span className="text-xs font-mono uppercase tracking-wider text-terracotta font-medium">
-            System Architecture
-          </span>
-          <h2 className="font-serif text-2xl font-semibold text-text mt-1">
-            Engineered around kitchen realities, not clickbait
-          </h2>
-        </div>
+      <section className="border-t border-line pt-12">
+        <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
+          Why it helps
+        </span>
+        <h2 className="mt-1 font-serif text-2xl font-semibold text-ink">
+          Less deciding. Less waste. A shorter shopping list.
+        </h2>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="rounded-lg border border-line bg-card p-6 space-y-3">
-            <span className="text-xs font-mono text-terracotta uppercase tracking-wider">
-              Module 01 / Scheduling
-            </span>
-            <h3 className="font-serif text-xl font-medium text-text">
-              Multi-Objective Weekly Constraint Solver
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          <div className="rounded-2xl border border-line bg-card p-5">
+            <p className="text-sm font-semibold text-brand-700">1. Use what you have</p>
+            <h3 className="mt-2 font-serif text-lg font-semibold text-ink">
+              Start from your pantry
             </h3>
-            <p className="text-xs leading-relaxed text-text-muted">
-              Plans share perishable ingredients across days so nothing goes
-              to waste.
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              Recipes are matched against ingredients already at home, with
+              your diet and allergies taken into account.
             </p>
-            <DismissibleHint hintKey="home-planner">
-              Rather than scattering random recipes across days, the engine
-              optimizes across shared perishable ingredients. If Monday&apos;s
-              dinner requires fresh cilantro and Greek yogurt, Tuesday and
-              Wednesday meals are weighted to consume the remaining portions
-              before expiration.
-            </DismissibleHint>
-            <ul className="text-xs text-text-muted space-y-1.5 pt-2 border-t border-line font-mono">
-              <li>- Balances macronutrient quotas across all seven days</li>
-              <li>- Minimizes estimated carbon output per serving</li>
-              <li>- Calculates cumulative grocery cost projections</li>
-            </ul>
           </div>
-
-          <div className="rounded-lg border border-line bg-card p-6 space-y-3">
-            <span className="text-xs font-mono text-terracotta uppercase tracking-wider">
-              Module 02 / Logistics
-            </span>
-            <h3 className="font-serif text-xl font-medium text-text">
-              Normalized Aisle Deduplication
+          <div className="rounded-2xl border border-line bg-card p-5">
+            <p className="text-sm font-semibold text-brand-700">2. Plan once</p>
+            <h3 className="mt-2 font-serif text-lg font-semibold text-ink">
+              See the whole week
             </h3>
-            <p className="text-xs leading-relaxed text-text-muted">
-              Ingredients are aggregated across meals, minus what&apos;s
-              already in your pantry.
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              Fill breakfast, lunch, and dinner in one place, or let MealMate
+              draft the week for you.
             </p>
-            <DismissibleHint hintKey="home-grocery">
-              Recipe ingredients are converted to standard metric and
-              imperial units, aggregated across meals, and cross-referenced
-              with your live pantry. Ingredients already on your shelf are
-              suppressed, and the remainder is structured into store aisles
-              for efficient shopping.
-            </DismissibleHint>
-            <ul className="text-xs text-text-muted space-y-1.5 pt-2 border-t border-line font-mono">
-              <li>- Automated unit aggregation (grams, ounces, milliliters)</li>
-              <li>- Pantry shelf subtraction prior to checklist generation</li>
-              <li>- Printable PDF schedule and grocery checklist export</li>
-            </ul>
+          </div>
+          <div className="rounded-2xl border border-line bg-card p-5">
+            <p className="text-sm font-semibold text-brand-700">3. Shop once</p>
+            <h3 className="mt-2 font-serif text-lg font-semibold text-ink">
+              Buy only the gaps
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              Ingredients are combined across meals and pantry items are
+              removed before you shop.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* ──────── Academic Context & Team Attribution ──────── */}
-      <section className="border-t border-line pt-10 pb-6">
-        <div className="rounded-lg border border-line bg-canvas p-6 text-center space-y-3">
-          <p className="font-serif text-lg italic text-text max-w-2xl mx-auto">
-            "Developed as an applied research project studying constraint optimization and
-            transparent recommendation systems in household food planning."
+      <section className="border-t border-line pb-4 pt-10">
+        <div className="rounded-2xl border border-line bg-canvas-soft p-6 text-center">
+          <p className="mx-auto max-w-2xl font-serif text-lg italic text-ink">
+            Built as an applied research project on practical, transparent
+            household meal planning.
           </p>
-          <p className="text-xs font-mono uppercase tracking-wider text-text-muted">
+          <p className="mt-3 text-xs font-medium uppercase tracking-wider text-ink-mute">
             CS628 Software Architecture · City University of Seattle
           </p>
         </div>

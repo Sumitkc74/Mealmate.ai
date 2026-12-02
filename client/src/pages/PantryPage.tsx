@@ -12,6 +12,7 @@ import { DietaryPreferencesSection } from '@/components/pantry/DietaryPreference
 import { AllergiesSection } from '@/components/pantry/AllergiesSection';
 import { CookingHistorySection } from '@/components/pantry/CookingHistorySection';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
 import type { PantryItem } from '@/types';
 
 export function PantryPage() {
@@ -162,24 +163,37 @@ export function PantryPage() {
   }
 
   return (
-    <div className="space-y-7 pb-10">
-      {/* ─── Page Header ─── */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+    <div className="space-y-6 pb-10">
+      <WorkflowSteps current="pantry" />
+
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div>
-          <h1 className="font-serif text-3xl font-bold text-ink">Pantry &amp; preferences</h1>
-          <p className="mt-1 text-sm text-ink-soft">
-            Manage your kitchen inventory, dietary lifestyle, and allergen safety guardrails.
+          <p className="mm-eyebrow">Step 1 of 4</p>
+          <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
+            Pantry &amp; preferences
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
+            Add what you already have. MealMate uses it to suggest recipes and
+            keep those ingredients off your grocery list.
           </p>
         </div>
-        {savedFlash && (
-          <span className="inline-flex items-center rounded border border-line bg-canvas px-3 py-1 text-xs font-mono font-medium text-text animate-fadeIn">
-            <span>{isAuthed ? 'Saved to profile' : 'Saved in this browser'}</span>
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {savedFlash && (
+            <span className="inline-flex min-h-[40px] items-center rounded-full border border-line bg-card px-3 text-xs font-medium text-ink-soft">
+              {isAuthed ? 'Saved to profile' : 'Saved in this browser'}
+            </span>
+          )}
+          <Link
+            to="/recipes"
+            className="inline-flex min-h-[44px] items-center rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-canvas transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+          >
+            {pantry.length > 0 ? 'Find recipes' : 'Browse recipes'}
+          </Link>
+        </div>
       </header>
 
       {!isAuthed && (
-        <div className="rounded-md border border-line bg-card px-4 py-3 text-sm text-ink-soft">
+        <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
           You&apos;re trying MealMate as a guest — items you add here are saved
           in this browser only, and move to your account when you{' '}
           <Link to="/login" className="font-medium text-brand-700 hover:underline">
@@ -189,73 +203,15 @@ export function PantryPage() {
         </div>
       )}
 
-      {/* ─── Informational Benefit Note (Calm & Minimal) ─── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-card px-4 py-2.5 text-xs text-text-muted">
-        <div>
-          <span>
-            <strong className="text-text">Pantry-first intelligence:</strong> Items in your pantry are automatically deducted from grocery lists and prioritized by our AI meal planner to minimize household food waste.
-          </span>
-        </div>
-      </div>
-
       {error && (
-        <div role="alert" className="rounded bg-canvas border border-terracotta px-4 py-3 text-sm text-terracotta">
+        <div
+          role="alert"
+          className="rounded-xl border border-brand-300 bg-brand-50 px-4 py-3 text-sm text-brand-900"
+        >
           {error}
         </div>
       )}
 
-      {/* ─── Smart Ingestion: AI Paste & Vision Photo Uploader ─── */}
-      {isAuthed ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <SmartPantryPaste
-            existing={pantry}
-            onAdd={async (next) => {
-              await update.mutateAsync({ pantry: next });
-              flashSaved();
-            }}
-          />
-          <FridgePhotoUploader
-            existing={pantry}
-            onAdd={async (next) => {
-              await update.mutateAsync({ pantry: next });
-              flashSaved();
-            }}
-          />
-        </div>
-      ) : (
-        <div className="rounded border border-line bg-card px-4 py-3 text-sm text-text-muted">
-          Smart import and photo capture need an account —{' '}
-          <Link to="/login" className="font-medium text-brand-700 hover:underline">
-            sign in
-          </Link>{' '}
-          to add pantry items from text or a photo.
-        </div>
-      )}
-
-      {/* ─── Zero-Waste Chef Expiry Alert ─── */}
-      {(() => {
-        const expiringSoon = pantry.filter((p) => {
-          if (!p.expiresAt) return false;
-          const daysLeft = (new Date(p.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24);
-          return daysLeft <= 3 && daysLeft >= 0;
-        });
-        if (expiringSoon.length === 0) return null;
-        return (
-          <div className="rounded border border-line bg-canvas p-4 text-text flex flex-wrap items-center justify-between gap-3 animate-fadeIn">
-            <div>
-              <p className="font-serif font-bold text-sm text-text">
-                Zero-Waste Alert: {expiringSoon.length} {expiringSoon.length === 1 ? 'item is' : 'items are'} nearing expiration
-              </p>
-              <p className="text-xs text-text-muted leading-relaxed mt-1">
-                Use them up soon: <span className="font-semibold text-text">{expiringSoon.map((p) => p.ingredient).join(', ')}</span>.
-                MealMate suggests prioritizing these in your next meal plan to eliminate household waste!
-              </p>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* ─── Redesigned "In Your Pantry" Section ─── */}
       <PantryInventorySection
         items={pantry}
         onAdd={handleAddPantryItem}
@@ -264,27 +220,6 @@ export function PantryPage() {
         isUpdating={update.isPending}
       />
 
-      {/* ─── RAG Recipe Suggester ("What can I make with my pantry?") ─── */}
-      {isAuthed ? (
-        <RagRecipeSuggester
-          pantry={pantry}
-          dietaryPreferences={dietaryPreferences}
-          allergies={allergies}
-        />
-      ) : (
-        <div className="rounded border border-line bg-card px-4 py-3 text-sm text-text-muted">
-          AI recipe suggestions need an account —{' '}
-          <Link to="/login" className="font-medium text-brand-700 hover:underline">
-            sign in
-          </Link>{' '}
-          to see what you can make with your pantry.
-        </div>
-      )}
-
-      {/* ─── Cooking History & Notes Log ─── */}
-      <CookingHistorySection history={cookingHistory} />
-
-      {/* ─── Redesigned Dietary Preferences & Allergies Grid ─── */}
       <div className="grid gap-6 lg:grid-cols-2">
         <DietaryPreferencesSection
           preferences={dietaryPreferences}
@@ -302,6 +237,57 @@ export function PantryPage() {
           isUpdating={update.isPending}
         />
       </div>
+
+      <section aria-labelledby="pantry-shortcuts-heading" className="space-y-4">
+        <div>
+          <h2
+            id="pantry-shortcuts-heading"
+            className="font-serif text-xl font-semibold text-ink"
+          >
+            Optional shortcuts
+          </h2>
+          <p className="mt-1 text-sm text-ink-soft">
+            Add several items at once, or get recipe ideas from what you have.
+          </p>
+        </div>
+
+        {isAuthed ? (
+          <>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <SmartPantryPaste
+                existing={pantry}
+                onAdd={async (next) => {
+                  await update.mutateAsync({ pantry: next });
+                  flashSaved();
+                }}
+              />
+              <FridgePhotoUploader
+                existing={pantry}
+                onAdd={async (next) => {
+                  await update.mutateAsync({ pantry: next });
+                  flashSaved();
+                }}
+              />
+            </div>
+            <RagRecipeSuggester
+              pantry={pantry}
+              dietaryPreferences={dietaryPreferences}
+              allergies={allergies}
+            />
+          </>
+        ) : (
+          <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
+            Smart import and photo capture need an account. AI recipe
+            suggestions need an account too —{' '}
+            <Link to="/login" className="font-medium text-brand-700 hover:underline">
+              sign in
+            </Link>{' '}
+            to use them. Everything above works as a guest.
+          </div>
+        )}
+      </section>
+
+      <CookingHistorySection history={cookingHistory} />
     </div>
   );
 }

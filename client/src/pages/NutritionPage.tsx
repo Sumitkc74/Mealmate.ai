@@ -77,7 +77,7 @@ export function NutritionPage() {
         action={
           <Link
             to="/planner"
-            className="inline-block rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+            className="inline-flex min-h-[44px] items-center rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-canvas transition-colors hover:bg-brand-700"
           >
             Open planner
           </Link>
@@ -90,13 +90,13 @@ export function NutritionPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Nutrition</h1>
-          <p className="text-sm text-gray-600">Weekly macros across your meal plan.</p>
+          <h1 className="font-serif text-3xl font-semibold text-ink">Nutrition</h1>
+          <p className="mt-1 text-sm text-ink-soft">A simple weekly view of the meals you planned.</p>
         </div>
         <select
           value={planId}
           onChange={(e) => setPlanId(e.target.value)}
-          className="h-10 rounded-md border border-gray-300 bg-white px-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+          className="h-11 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
           aria-label="Select meal plan"
         >
           {plans.map((p) => (
@@ -110,7 +110,7 @@ export function NutritionPage() {
       <MedicalDisclaimerBanner compact />
 
       {!isAuthed && (
-        <div className="rounded-md border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">
+        <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
           Guest view — these numbers come from the nutrition saved on your
           recipes, computed in this browser. Sign in for AI nutrition
           estimates.
@@ -122,55 +122,57 @@ export function NutritionPage() {
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <SummaryCard label="Total calories" value={nutrition.total.calories} unit="kcal" />
-            <SummaryCard label="Avg / day" value={nutrition.average.calories} unit="kcal" />
-            <SummaryCard label="Total protein" value={nutrition.total.protein} unit="g" />
-            <SummaryCard label="Avg protein / day" value={nutrition.average.protein} unit="g" />
-            <SummaryCard label="Total carbs" value={nutrition.total.carbs} unit="g" />
-            <SummaryCard label="Avg carbs / day" value={nutrition.average.carbs} unit="g" />
-            <SummaryCard label="Total fat" value={nutrition.total.fat} unit="g" />
-            <SummaryCard label="Avg fat / day" value={nutrition.average.fat} unit="g" />
+            <SummaryCard label="Calories / day" value={nutrition.average.calories} unit="kcal" />
+            <SummaryCard label="Protein / day" value={nutrition.average.protein} unit="g" />
+            <SummaryCard label="Carbs / day" value={nutrition.average.carbs} unit="g" />
+            <SummaryCard label="Fat / day" value={nutrition.average.fat} unit="g" />
           </div>
+          <p className="text-sm text-ink-soft">
+            Week total: {Math.round(nutrition.total.calories)} kcal ·{' '}
+            {Math.round(nutrition.total.protein)} g protein ·{' '}
+            {Math.round(nutrition.total.carbs)} g carbs ·{' '}
+            {Math.round(nutrition.total.fat)} g fat
+          </p>
 
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-gray-900">Calories per day</h2>
+          <section className="rounded-2xl border border-line bg-card p-5 shadow-soft">
+            <h2 className="font-serif text-lg font-semibold text-ink">Calories per day</h2>
             <div className="mt-3 h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5dfd3" />
                   <XAxis dataKey="day" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 12 }} />
                   <Tooltip />
-                  <Bar dataKey="Calories" fill="#16a34a" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Calories" fill="#a85638" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </section>
 
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-gray-900">Macros per day (g)</h2>
+          <section className="rounded-2xl border border-line bg-card p-5 shadow-soft">
+            <h2 className="font-serif text-lg font-semibold text-ink">Macros per day (g)</h2>
             <div className="mt-3 h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5dfd3" />
                   <XAxis dataKey="day" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 12 }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="Protein" stackId="m" fill="#0ea5e9" />
-                  <Bar dataKey="Carbs" stackId="m" fill="#f59e0b" />
-                  <Bar dataKey="Fat" stackId="m" fill="#ef4444" />
+                  <Bar dataKey="Protein" stackId="m" fill="#5f7752" />
+                  <Bar dataKey="Carbs" stackId="m" fill="#cc8662" />
+                  <Bar dataKey="Fat" stackId="m" fill="#6e3520" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </section>
 
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-gray-900">Daily breakdown</h2>
+          <section className="rounded-2xl border border-line bg-card p-5 shadow-soft">
+            <h2 className="font-serif text-lg font-semibold text-ink">Daily breakdown</h2>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs uppercase text-gray-500">
+                  <tr className="text-left text-xs uppercase text-ink-mute">
                     <th className="py-2 font-semibold">Day</th>
                     <th className="py-2 font-semibold">Calories</th>
                     <th className="py-2 font-semibold">Protein</th>
@@ -180,12 +182,12 @@ export function NutritionPage() {
                 </thead>
                 <tbody>
                   {nutrition.days.map((d) => (
-                    <tr key={d.day} className="border-t border-gray-100">
-                      <td className="py-2 font-medium text-gray-900">{d.day}</td>
-                      <td className="py-2 text-gray-700">{Math.round(d.nutrition.calories)}</td>
-                      <td className="py-2 text-gray-700">{Math.round(d.nutrition.protein)} g</td>
-                      <td className="py-2 text-gray-700">{Math.round(d.nutrition.carbs)} g</td>
-                      <td className="py-2 text-gray-700">{Math.round(d.nutrition.fat)} g</td>
+                    <tr key={d.day} className="border-t border-line">
+                      <td className="py-2 font-medium text-ink">{d.day}</td>
+                      <td className="py-2 text-ink-soft">{Math.round(d.nutrition.calories)}</td>
+                      <td className="py-2 text-ink-soft">{Math.round(d.nutrition.protein)} g</td>
+                      <td className="py-2 text-ink-soft">{Math.round(d.nutrition.carbs)} g</td>
+                      <td className="py-2 text-ink-soft">{Math.round(d.nutrition.fat)} g</td>
                     </tr>
                   ))}
                 </tbody>
@@ -206,11 +208,11 @@ interface SummaryCardProps {
 
 function SummaryCard({ label, value, unit }: SummaryCardProps) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-      <p className="text-xs uppercase tracking-wide text-gray-500">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-gray-900">
+    <div className="rounded-2xl border border-line bg-card p-5 shadow-soft">
+      <p className="text-xs uppercase tracking-wide text-ink-mute">{label}</p>
+      <p className="mt-1 font-serif text-2xl font-semibold text-ink">
         {Math.round(value)}
-        <span className="ml-1 text-sm font-normal text-gray-500">{unit}</span>
+        <span className="ml-1 text-sm font-normal text-ink-mute">{unit}</span>
       </p>
     </div>
   );

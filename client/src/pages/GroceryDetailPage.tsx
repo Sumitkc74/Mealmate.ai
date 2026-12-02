@@ -95,27 +95,27 @@ function GroceryItemRow({ item, onToggle, showCategoryBadge = false }: GroceryIt
   return (
     <li
       key={item._id}
-      className="flex items-start justify-between gap-3 border-b border-gray-100 px-4 py-2.5 last:border-b-0 hover:bg-gray-50/60 transition-colors"
+      className="flex items-start justify-between gap-3 border-b border-line px-4 py-2.5 last:border-b-0 hover:bg-canvas transition-colors"
     >
       <label className="flex flex-1 items-start gap-3 cursor-pointer">
         <input
           type="checkbox"
           checked={item.checked}
           onChange={() => onToggle(item)}
-          className="mt-1 h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
+          className="mt-1 h-4 w-4 rounded border-line-strong accent-brand-600 cursor-pointer"
         />
         <span className="flex flex-1 flex-col gap-1">
           <span className="flex items-center gap-2 flex-wrap">
             <span
               className={cn(
                 'capitalize font-medium transition',
-                item.checked ? 'text-gray-400 line-through' : 'text-gray-900'
+                item.checked ? 'text-ink-mute line-through' : 'text-ink'
               )}
             >
               {item.ingredient}
             </span>
             {showCategoryBadge && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+              <span className="inline-flex items-center gap-1 rounded-md bg-canvas-soft px-2 py-0.5 text-[11px] font-medium text-ink-soft">
                 <span aria-hidden>{meta.icon}</span>
                 <span>{meta.label}</span>
               </span>
@@ -123,7 +123,7 @@ function GroceryItemRow({ item, onToggle, showCategoryBadge = false }: GroceryIt
           </span>
           {item.sources && item.sources.length > 0 && (
             <span className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] uppercase tracking-wide text-gray-400">
+              <span className="text-[11px] uppercase tracking-wide text-ink-mute">
                 for
               </span>
               {item.sources.map((s, idx) => {
@@ -136,7 +136,7 @@ function GroceryItemRow({ item, onToggle, showCategoryBadge = false }: GroceryIt
                 const chipClasses = cn(
                   'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition',
                   item.checked
-                    ? 'bg-gray-100 text-gray-400'
+                    ? 'bg-canvas-soft text-ink-mute'
                     : 'bg-brand-50 text-brand-700 hover:bg-brand-100'
                 );
                 const content = (
@@ -169,7 +169,7 @@ function GroceryItemRow({ item, onToggle, showCategoryBadge = false }: GroceryIt
           )}
         </span>
       </label>
-      <span className="shrink-0 pt-0.5 text-sm font-medium text-gray-600">
+      <span className="shrink-0 pt-0.5 text-sm font-medium text-ink-soft">
         {typeof item.quantity === 'number' ? Math.round(item.quantity * 10) / 10 : (item.quantity ?? '')}
         {item.unit ? ` ${item.unit}` : ''}
       </span>
@@ -295,10 +295,10 @@ export function GroceryDetailPage() {
 
   if (isError || !list || !id) {
     return (
-      <div className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+      <div className="rounded-md bg-brand-50 px-4 py-3 text-sm text-brand-900" role="alert">
         {extractErrorMessage(error, 'Grocery list not found')}
         <div className="mt-2">
-          <Link to="/grocery" className="font-medium text-red-800 underline">
+          <Link to="/grocery" className="font-medium text-brand-900 underline">
             ← Back to grocery lists
           </Link>
         </div>
@@ -345,25 +345,27 @@ export function GroceryDetailPage() {
 
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Grocery list</h1>
-          <p className="text-sm text-gray-600">
-            {done} of {total} items purchased ({pct}%)
+          <h1 className="font-serif text-3xl font-semibold text-ink">Grocery list</h1>
+          <p className="mt-1 text-sm text-ink-soft">
+            {total - done === 0
+              ? 'Everything is purchased.'
+              : `${total - done} item${total - done === 1 ? '' : 's'} left to buy`}{' '}
+            · {done} of {total} purchased ({pct}%)
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {done > 0 && (
             <Button
-              variant="secondary"
               size="sm"
               loading={transfer.isPending}
               onClick={handleTransfer}
               title="Add all checked items into your pantry with smart shelf-life expiration dates"
             >
-              Add {done} to Pantry
+              Add {done} checked to pantry
             </Button>
           )}
           <ExportGroceryPdfButton items={flatSortedItems} title="Grocery list" />
-          <Button variant="danger" size="sm" loading={del.isPending} onClick={handleDelete}>
+          <Button variant="ghost" size="sm" loading={del.isPending} onClick={handleDelete} className="text-brand-800 hover:bg-brand-50">
             Delete
           </Button>
         </div>
@@ -380,115 +382,123 @@ export function GroceryDetailPage() {
         </div>
       )}
 
-      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+      <div className="h-2 w-full overflow-hidden rounded-full bg-canvas-soft">
         <div className="h-full bg-brand-500 transition-all" style={{ width: `${pct}%` }} />
       </div>
 
-      {/* Controls: Sorting, Grouping, Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm">
-        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-          <div className="flex items-center gap-2">
-            <label htmlFor="grocery-sort" className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Sort items:
-            </label>
-            <select
-              id="grocery-sort"
-              value={sortBy}
-              onChange={(e) => {
-                const val = e.target.value as GrocerySortOption;
-                setSortBy(val);
-                try {
-                  localStorage.setItem('mealmate_grocery_sort', val);
-                } catch {
-                  // Private mode / storage unavailable — the sort choice just isn't persisted.
-                }
-              }}
-              className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-sm font-medium text-gray-700 shadow-sm transition hover:border-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer"
-            >
-              <option value="category">Category (Aisle Order)</option>
-              <option value="name-asc">Item Name (A → Z)</option>
-              <option value="name-desc">Item Name (Z → A)</option>
-              <option value="status">Status (Unchecked First)</option>
-              <option value="quantity-desc">Quantity (High to Low)</option>
-              <option value="default">Original / Added Order</option>
-            </select>
-          </div>
-
-          <div className="hidden h-4 w-px bg-gray-200 sm:block" />
-
-          <label className="flex items-center gap-1.5 text-sm text-gray-700 cursor-pointer select-none">
+      <section
+        aria-label="Grocery list controls"
+        className="rounded-2xl border border-line bg-card p-4 shadow-soft"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
             <input
-              type="checkbox"
-              checked={groupByCategory}
-              onChange={(e) => {
-                const val = e.target.checked;
-                setGroupByCategory(val);
-                try {
-                  localStorage.setItem('mealmate_grocery_group', String(val));
-                } catch {
-                  // Private mode / storage unavailable — the grouping choice just isn't persisted.
-                }
-              }}
-              className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
+              type="text"
+              placeholder="Search this list…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search grocery items"
+              className="h-11 w-full rounded-xl border border-line-strong bg-card px-3.5 pr-16 text-sm text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
             />
-            <span className="font-medium">Group by category</span>
-          </label>
-
-          <label className="flex items-center gap-1.5 text-sm text-gray-700 cursor-pointer select-none">
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 min-h-[36px] -translate-y-1/2 rounded-full px-2 text-xs font-medium text-ink-mute hover:bg-canvas-soft hover:text-ink"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-canvas px-3 text-sm font-medium text-ink">
             <input
               type="checkbox"
               checked={hideChecked}
               onChange={(e) => setHideChecked(e.target.checked)}
-              className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
+              className="h-4 w-4 rounded border-line-strong accent-brand-600"
             />
-            <span className="font-medium">Hide checked</span>
+            Hide checked
           </label>
         </div>
 
-        <div className="relative w-full sm:w-60">
-          <input
-            type="text"
-            placeholder="Search items..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Search grocery items"
-            className="w-full rounded border border-line bg-card px-3 pr-7 py-1.5 text-xs text-text placeholder:text-text-muted focus:border-terracotta focus:outline-none"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text px-1 py-0.5 text-xs font-mono"
-            >
-              ×
-            </button>
-          )}
-        </div>
-      </div>
+        <details className="mt-3 border-t border-line pt-3">
+          <summary className="cursor-pointer text-sm font-medium text-ink-soft hover:text-ink">
+            Display options
+          </summary>
+          <div className="mt-3 flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="grocery-sort"
+                className="text-xs font-semibold uppercase tracking-wider text-ink-mute"
+              >
+                Sort
+              </label>
+              <select
+                id="grocery-sort"
+                value={sortBy}
+                onChange={(e) => {
+                  const val = e.target.value as GrocerySortOption;
+                  setSortBy(val);
+                  try {
+                    localStorage.setItem('mealmate_grocery_sort', val);
+                  } catch {
+                    // Private mode / storage unavailable — the sort choice just isn't persisted.
+                  }
+                }}
+                className="h-10 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              >
+                <option value="category">Store section</option>
+                <option value="name-asc">Name (A → Z)</option>
+                <option value="name-desc">Name (Z → A)</option>
+                <option value="status">Unchecked first</option>
+                <option value="quantity-desc">Quantity (high to low)</option>
+                <option value="default">Original order</option>
+              </select>
+            </div>
+            <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-sm font-medium text-ink">
+              <input
+                type="checkbox"
+                checked={groupByCategory}
+                onChange={(e) => {
+                  const val = e.target.checked;
+                  setGroupByCategory(val);
+                  try {
+                    localStorage.setItem('mealmate_grocery_group', String(val));
+                  } catch {
+                    // Private mode / storage unavailable — the grouping choice just isn't persisted.
+                  }
+                }}
+                className="h-4 w-4 rounded border-line-strong accent-brand-600"
+              />
+              Group by store section
+            </label>
+          </div>
+        </details>
+      </section>
 
       {total === 0 ? (
         <EmptyState
           title="This grocery list is empty"
-          description="Add items manually using the input above or generate ingredients from your weekly meal planner."
+          description="Your plan and pantry already cover everything, or no meals were planned yet. Add meals in the planner to build a list."
           action={
             <Link
               to="/planner"
-              className="inline-block rounded-md bg-ink px-4 py-2 text-xs font-semibold text-canvas hover:bg-terracotta transition-colors"
+              className="inline-flex min-h-[44px] items-center rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-canvas transition-colors hover:bg-brand-700"
             >
               Open weekly planner
             </Link>
           }
         />
       ) : filteredItems.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
-          <p className="font-semibold text-gray-800">No items match your active filters.</p>
-          <p className="mt-1 text-gray-500">Try adjusting your search query or unchecking &quot;Hide checked&quot;.</p>
+        <div className="rounded-xl border border-line bg-card p-8 text-center text-sm text-ink-mute">
+          <p className="font-semibold text-ink">No items match your active filters.</p>
+          <p className="mt-1 text-ink-mute">Try adjusting your search query or unchecking &quot;Hide checked&quot;.</p>
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="mt-3 inline-block rounded-md bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-200"
+              className="mt-3 inline-block rounded-md bg-canvas-soft px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-canvas-soft"
             >
               Clear search
             </button>
@@ -503,16 +513,16 @@ export function GroceryDetailPage() {
             return (
               <section
                 key={category}
-                className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+                className="overflow-hidden rounded-xl border border-line bg-card shadow-soft"
               >
-                <header className="flex items-center justify-between border-b border-gray-100 bg-gray-50 px-4 py-2.5">
-                  <h2 className="text-sm font-semibold text-gray-700">
+                <header className="flex items-center justify-between border-b border-line bg-canvas-soft px-4 py-2.5">
+                  <h2 className="text-sm font-semibold text-ink-soft">
                     <span aria-hidden className="mr-1.5">
                       {meta.icon}
                     </span>
                     {meta.label}
                   </h2>
-                  <span className="text-xs font-medium text-gray-500">
+                  <span className="text-xs font-medium text-ink-mute">
                     {categoryChecked}/{items.length}
                   </span>
                 </header>
@@ -531,12 +541,12 @@ export function GroceryDetailPage() {
           })}
         </div>
       ) : (
-        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <header className="flex items-center justify-between border-b border-gray-100 bg-gray-50 px-4 py-2.5">
-            <h2 className="text-sm font-semibold text-gray-700">
+        <section className="overflow-hidden rounded-xl border border-line bg-card shadow-soft">
+          <header className="flex items-center justify-between border-b border-line bg-canvas-soft px-4 py-2.5">
+            <h2 className="text-sm font-semibold text-ink-soft">
               All Items ({flatSortedItems.length})
             </h2>
-            <span className="text-xs font-medium text-gray-500">
+            <span className="text-xs font-medium text-ink-mute">
               {flatSortedItems.filter((i) => i.checked).length}/{flatSortedItems.length} purchased
             </span>
           </header>
