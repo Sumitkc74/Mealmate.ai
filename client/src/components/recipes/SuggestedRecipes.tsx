@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useRecommendations } from '@/hooks/useRecommendations';
 import type { RecommendStrategy } from '@/hooks/useAiPlanner';
 import { extractErrorMessage } from '@/lib/api';
-import { AddRecipeModal } from './AddRecipeModal';
+const AddRecipeModal = lazy(() =>
+  import('./AddRecipeModal').then((m) => ({ default: m.AddRecipeModal }))
+);
 
 const STRATEGIES: { value: RecommendStrategy; label: string; hint: string }[] = [
   { value: 'hybrid', label: 'Best match', hint: 'Recommended' },
@@ -441,11 +443,15 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
       )}
 
       {/* Autonomous AddRecipeModal instance for self-contained operation */}
-      <AddRecipeModal
-        open={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        initialPrompt={modalPrompt}
-      />
+      {isModalOpen && (
+        <Suspense fallback={null}>
+          <AddRecipeModal
+            open={isModalOpen}
+            onClose={() => setIsModalOpen(false)}
+            initialPrompt={modalPrompt}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

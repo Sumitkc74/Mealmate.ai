@@ -1,7 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { Outlet, useLocation, Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Navbar } from './Navbar';
-import { AiAssistant } from '@/components/ai/AiAssistant';
+const AiAssistant = lazy(() =>
+  import('@/components/ai/AiAssistant').then((m) => ({ default: m.AiAssistant }))
+);
 import { CookieConsentBanner } from '@/components/ui/CookieConsentBanner';
 import { ScheduledDeletionBanner } from '@/components/ui/ScheduledDeletionBanner';
 import { openCookiePreferencesModal } from '@/components/ui/cookiePreferences';
@@ -74,7 +77,9 @@ export function AppLayout() {
 
       {/* The assistant renders for guests too: chat and Q&A show a sign-in
           notice, while the Swaps tab works without an account. */}
-      <AiAssistant />
+      <Suspense fallback={null}>
+        <AiAssistant />
+      </Suspense>
       <CookieConsentBanner />
     </div>
   );

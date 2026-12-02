@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -6,8 +6,16 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { RecipeCardSkeleton } from '@/components/ui/Skeleton';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
 import { SuggestedRecipes } from '@/components/recipes/SuggestedRecipes';
-import { RecipeImportModal } from '@/components/recipes/RecipeImportModal';
-import { AddRecipeModal } from '@/components/recipes/AddRecipeModal';
+const RecipeImportModal = lazy(() =>
+  import('@/components/recipes/RecipeImportModal').then((m) => ({
+    default: m.RecipeImportModal,
+  }))
+);
+const AddRecipeModal = lazy(() =>
+  import('@/components/recipes/AddRecipeModal').then((m) => ({
+    default: m.AddRecipeModal,
+  }))
+);
 import { useRecipes, type ListRecipesParams } from '@/hooks/useRecipes';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useAuthStore } from '@/stores/authStore';
@@ -366,16 +374,24 @@ export function RecipesPage() {
         />
       )}
 
-      <AddRecipeModal
-        open={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        onOpenImport={() => setIsImportModalOpen(true)}
-      />
+      {isAddModalOpen && (
+        <Suspense fallback={null}>
+          <AddRecipeModal
+            open={isAddModalOpen}
+            onClose={() => setIsAddModalOpen(false)}
+            onOpenImport={() => setIsImportModalOpen(true)}
+          />
+        </Suspense>
+      )}
 
-      <RecipeImportModal
-        open={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-      />
+      {isImportModalOpen && (
+        <Suspense fallback={null}>
+          <RecipeImportModal
+            open={isImportModalOpen}
+            onClose={() => setIsImportModalOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

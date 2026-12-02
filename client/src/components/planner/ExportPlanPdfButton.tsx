@@ -1,6 +1,5 @@
 import { Button } from '@/components/ui/Button';
 import type { MealPlanResponse } from '@/hooks/useAiPlanner';
-import { generateWeekPlanPdf } from '@/lib/pdf';
 
 interface Props {
   plan: MealPlanResponse | null | undefined;
@@ -16,7 +15,11 @@ export function ExportPlanPdfButton({ plan, weekLabel, disabled }: Props) {
       size="sm"
       disabled={disabled || !plan}
       onClick={() => {
-        if (plan) generateWeekPlanPdf(plan, weekLabel);
+        if (plan) {
+          void import('@/lib/pdf').then((m) =>
+            m.generateWeekPlanPdf(plan, weekLabel)
+          );
+        }
       }}
       aria-label="Download weekly meal plan as PDF"
     >

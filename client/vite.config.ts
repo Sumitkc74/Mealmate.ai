@@ -32,9 +32,34 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Heavy on-demand chunks (PDF export, recipe import, nutrition
+        // charts, AI assistant) are not precached; they runtime-cache
+        // below after first use, so offline still works for features
+        // already opened once.
+        globIgnores: [
+          '**/pdf-*.js',
+          '**/html2canvas*.js',
+          '**/index.es-*.js',
+          '**/RecipeImportModal-*.js',
+          '**/AddRecipeModal-*.js',
+          '**/NutritionCharts-*.js',
+          '**/AiAssistant-*.js',
+          '**/*.js.map',
+        ],
         // Cache GET responses for read-only API endpoints so the planner UI is
         // still usable offline (week plans, recipes, capabilities).
         runtimeCaching: [
+          {
+            // Hashed build assets: cache-first is safe (new deploy =
+            // new filenames) and keeps lazy chunks available offline
+            // after their first load.
+            urlPattern: ({ url }) => url.pathname.startsWith('/assets/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'mealmate-assets',
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
           {
             urlPattern: ({ url }) =>
               url.pathname.startsWith('/api/recipes') || url.pathname.startsWith('/api/ai/capabilities'),
@@ -73,6 +98,19 @@ export default defineConfig({
   build: {
     outDir: 'build',
     sourcemap: true,
+    rollupOptions: {
+      output: {
+        // Stable vendor chunks: app-code deploys no longer bust the
+        // cache for React/router/query/motion.
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-router': ['react-router-dom'],
+          'vendor-query': ['@tanstack/react-query'],
+          'vendor-motion': ['framer-motion'],
+          'vendor-http': ['axios'],
+        },
+      },
+    },
   },
   // `vite preview` serves the production build locally; mirror the dev
   // proxy so the same-origin /api the production code uses still reaches

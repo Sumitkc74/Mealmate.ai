@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -15,7 +15,11 @@ import {
   type RecipeInput,
   type VerifyRecipeResponse,
 } from '@/hooks/useRecipes';
-import { RecipeImportModal } from '@/components/recipes/RecipeImportModal';
+const RecipeImportModal = lazy(() =>
+  import('@/components/recipes/RecipeImportModal').then((m) => ({
+    default: m.RecipeImportModal,
+  }))
+);
 import { RecipeVerificationModal } from '@/components/recipes/RecipeVerificationModal';
 import {
   extractErrorDetails,
@@ -768,11 +772,15 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       recipeTitle={form.title}
     />
 
-    <RecipeImportModal
-      open={isImportModalOpen}
-      onClose={() => setIsImportModalOpen(false)}
-      onSuccess={() => navigate('/recipes')}
-    />
+    {isImportModalOpen && (
+      <Suspense fallback={null}>
+        <RecipeImportModal
+          open={isImportModalOpen}
+          onClose={() => setIsImportModalOpen(false)}
+          onSuccess={() => navigate('/recipes')}
+        />
+      </Suspense>
+    )}
   </>
   );
 }
