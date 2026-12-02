@@ -84,6 +84,62 @@ describe('chatActions', () => {
     expect(saved?.imageUrl).toBe('https://example.com/images/turkey-burger.jpg');
   });
 
+  it('stores the gatekeeper verification record on a generated save', async () => {
+    const saved = await saveGeneratedRecipe('507f191e810c19729de860ea', {
+      title: 'Grilled Chicken Salad',
+      description: 'A fresh salad.',
+      cuisine: 'american',
+      tags: ['dinner'],
+      ingredients: [
+        { name: 'chicken', quantity: 200, unit: 'g' },
+        { name: 'lettuce', quantity: 100, unit: 'g' },
+        { name: 'tomato', quantity: 1, unit: 'piece' },
+      ],
+      instructions: ['grill the chicken', 'toss with lettuce and tomato'],
+      prep_time: 10,
+      cook_time: 15,
+      servings: 2,
+      nutrition: { calories: 350, protein: 30, carbs: 10, fat: 12, fiber: 3, sugar: 4, sodium: 400 },
+      difficulty: 'easy',
+      source: 'ai-generated',
+      image_url: 'https://example.com/images/chicken-salad.jpg',
+    });
+
+    expect(saved).not.toBeNull();
+    expect(saved?.verification).toBeDefined();
+    expect(typeof saved?.verification?.score).toBe('number');
+    expect(['verified', 'needs_review']).toContain(saved?.verification?.verdict);
+    expect(saved?.verification?.checkedAt).toBeInstanceOf(Date);
+    // needs_review publishes tagged, same as the create path.
+    if (saved?.verification?.verdict === 'needs_review') {
+      expect(saved?.tags).toContain('needs-review');
+    }
+    const stored = await Recipe.findById(saved?._id).lean();
+    expect(stored?.verification?.verdict).toBe(saved?.verification?.verdict);
+  });
+
+  it('does not persist a generated recipe the gatekeeper rejects', async () => {
+    const saved = await saveGeneratedRecipe('507f191e810c19729de860ea', {
+      title: 'Bleach Soup',
+      description: 'Not food.',
+      cuisine: 'american',
+      tags: ['dinner'],
+      ingredients: [{ name: 'bleach', quantity: 100, unit: 'ml' }],
+      instructions: ['boil the bleach'],
+      prep_time: 5,
+      cook_time: 10,
+      servings: 1,
+      nutrition: { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0 },
+      difficulty: 'easy',
+      source: 'ai-generated',
+      image_url: 'https://example.com/images/bleach-soup.jpg',
+    });
+
+    // Same outcome as a rejected create: nothing is saved.
+    expect(saved).toBeNull();
+    expect(await Recipe.countDocuments({ title: 'Bleach Soup' })).toBe(0);
+  });
+
   describe('allergy screening on add_to_plan', () => {
     const userId = '507f191e810c19729de860ea';
     const ctx = { dietaryPreferences: [], allergies: ['dairy'] };

@@ -25,6 +25,11 @@ import { broadcastMealPlan } from './realtime';
 import { cacheRemoteImage } from './imageCache';
 import { deriveImageSource } from '../utils/imageSource';
 import { generateRecipe, type GeneratedRecipe } from './aiClient';
+import {
+  assertRecipeSafe,
+  applyVerificationTag,
+  toStoredVerification,
+} from './recipeVerifier';
 import { logger } from '../config/logger';
 
 const DAY_SET = new Set<DayOfWeek>(DAYS_OF_WEEK);
@@ -400,21 +405,53 @@ export async function saveGeneratedRecipe(
     // Recipes without images are not accepted: if no image could be
     // produced, the generate fails instead of saving imageless.
     if (!imageUrl) return null;
+
+    const title = gen.title.trim().slice(0, 200);
+    const description = (gen.description ?? '').slice(0, 2000);
+    const ingredients = (gen.ingredients ?? []).map((i) => ({
+      name: String(i.name ?? '').toLowerCase().trim().slice(0, 100),
+      quantity: typeof i.quantity === 'number' && i.quantity >= 0 ? i.quantity : undefined,
+      unit: i.unit ? String(i.unit).toLowerCase().trim().slice(0, 20) : undefined,
+    }));
+    const instructions = (gen.instructions ?? []).map((s) => String(s)).filter(Boolean);
+    const cuisine = gen.cuisine
+      ? String(gen.cuisine).toLowerCase().trim().slice(0, 50)
+      : undefined;
+    const tags = (gen.tags ?? []).map((t) => String(t).toLowerCase()).slice(0, 20);
+    const prepTime = Math.max(0, Math.min(1440, Math.trunc(gen.prep_time ?? 0)));
+    const cookTime = Math.max(0, Math.min(1440, Math.trunc(gen.cook_time ?? 0)));
+    const servings = Math.max(1, Math.min(100, Math.trunc(gen.servings ?? 2)));
+
+    // Same gatekeeper as createRecipe: a rejected generated recipe is not
+    // persisted (assertRecipeSafe throws; the catch below returns null,
+    // this helper's existing failure contract), needs_review publishes
+    // tagged, and an unavailable AI check caps at needs_review with
+    // aiReviewPending set for the reverify sweep.
+    const verification = await assertRecipeSafe({
+      title,
+      description,
+      cuisine,
+      ingredients,
+      instructions,
+      prepTime,
+      cookTime,
+      servings,
+      imageUrl,
+    });
+
     const doc = await Recipe.create({
-      title: gen.title.trim().slice(0, 200),
+      title,
       slug,
-      description: (gen.description ?? '').slice(0, 2000),
-      ingredients: (gen.ingredients ?? []).map((i) => ({
-        name: String(i.name ?? '').toLowerCase().trim().slice(0, 100),
-        quantity: typeof i.quantity === 'number' && i.quantity >= 0 ? i.quantity : undefined,
-        unit: i.unit ? String(i.unit).toLowerCase().trim().slice(0, 20) : undefined,
-      })),
-      instructions: (gen.instructions ?? []).map((s) => String(s)).filter(Boolean),
-      cuisine: gen.cuisine ? String(gen.cuisine).toLowerCase().trim().slice(0, 50) : undefined,
-      tags: (gen.tags ?? []).map((t) => String(t).toLowerCase()).slice(0, 20),
-      prepTime: Math.max(0, Math.min(1440, Math.trunc(gen.prep_time ?? 0))),
-      cookTime: Math.max(0, Math.min(1440, Math.trunc(gen.cook_time ?? 0))),
-      servings: Math.max(1, Math.min(100, Math.trunc(gen.servings ?? 2))),
+      description,
+      ingredients,
+      instructions,
+      cuisine,
+      tags: applyVerificationTag(tags, verification.verdict),
+      prepTime,
+      cookTime,
+      servings,
+      aiReviewPending: verification.aiUnavailable === true,
+      verification: toStoredVerification(verification),
       nutrition: {
         calories: gen.nutrition?.calories ?? undefined,
         protein: gen.nutrition?.protein ?? undefined,

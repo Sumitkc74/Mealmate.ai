@@ -448,16 +448,21 @@ export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
 /**
  * Save / unsave a recipe as a favorite. Idempotent both ways: saving an
  * already-saved recipe and unsaving one that was never saved both succeed
- * and return the current list. 404 when the recipe does not exist.
+ * and return the current list. Saving a missing recipe 404s. Unsaving a
+ * missing recipe still succeeds when its ID is in the user's favorites —
+ * the recipe was deleted after being favorited, and the dangling ID must
+ * be clearable; unsaving a missing, never-favorited ID keeps the 404.
  */
 async function setFavorite(req: { user?: { sub: string }; params: { id: string } }, save: boolean) {
   if (!req.user) throw AppError.unauthorized();
   const recipeId = new Types.ObjectId(req.params.id);
-  const exists = await Recipe.exists({ _id: recipeId });
-  if (!exists) throw AppError.notFound('Recipe not found');
   const user = await User.findById(req.user.sub);
   if (!user) throw AppError.notFound('User not found');
   const current = (user.favoriteRecipes ?? []).map(String);
+  const exists = await Recipe.exists({ _id: recipeId });
+  if (!exists && (save || !current.includes(String(recipeId)))) {
+    throw AppError.notFound('Recipe not found');
+  }
   const next = save
     ? [...new Set([...current, String(recipeId)])]
     : current.filter((id) => id !== String(recipeId));

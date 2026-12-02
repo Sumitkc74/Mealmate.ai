@@ -108,6 +108,33 @@ describe('favorite recipes', () => {
     expect(unsave.status).toBe(404);
   });
 
+  it('clears a dangling favorite whose recipe was deleted', async () => {
+    const cookie = await registerCookie();
+    const id = await makeRecipe();
+    await request(app).post(`/api/recipes/${id}/favorite`).set('Cookie', cookie);
+    await Recipe.deleteOne({ _id: id });
+
+    const removed = await request(app)
+      .delete(`/api/recipes/${id}/favorite`)
+      .set('Cookie', cookie);
+    expect(removed.status).toBe(200);
+    expect(removed.body.favoriteRecipes).toEqual([]);
+
+    const user = await User.findOne({ email: 'chef@example.com' });
+    expect((user?.favoriteRecipes ?? []).map(String)).toEqual([]);
+
+    // Once cleared, the missing recipe is a plain 404 again, and saving
+    // a missing recipe still 404s.
+    const again = await request(app)
+      .delete(`/api/recipes/${id}/favorite`)
+      .set('Cookie', cookie);
+    expect(again.status).toBe(404);
+    const save = await request(app)
+      .post(`/api/recipes/${id}/favorite`)
+      .set('Cookie', cookie);
+    expect(save.status).toBe(404);
+  });
+
   it('exposes favoriteRecipes on the profile payload', async () => {
     const cookie = await registerCookie();
     const id = await makeRecipe();
