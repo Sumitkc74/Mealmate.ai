@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AdminNav } from '@/components/admin/AdminNav';
 import { Link, Navigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
@@ -128,15 +129,15 @@ export function AdminOperationsPage() {
   }
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-2xl">
-      <div className="rounded-2xl border border-line bg-card p-8 shadow-soft">
+    <div className="mx-auto mt-6 w-full max-w-4xl">
+      <AdminNav />
+      <div className="rounded-2xl border border-line bg-card p-5 shadow-soft sm:p-8">
         <p className="mm-eyebrow">Admin</p>
         <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink">
           Operations
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          Background jobs: what ran last, and run the RAG sync or the
-          deletion sweep now.
+          Background jobs: what ran last, and run one now if needed.
         </p>
         <DismissibleHint hintKey="admin-operations-intro" className="mt-3">
           Jobs that run on a schedule record their last run here. Link
@@ -202,7 +203,7 @@ function OpsJobList({
   onRunDeletionSweep,
 }: OpsJobListProps) {
   return (
-    <ul className="mt-6 flex flex-col gap-4">
+    <ul className="mt-6 grid gap-4 lg:grid-cols-2">
       <li className="rounded-xl border border-line bg-canvas-soft px-4 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-ink">RAG sync</p>

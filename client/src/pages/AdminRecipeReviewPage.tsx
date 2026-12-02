@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AdminNav } from '@/components/admin/AdminNav';
 import { Link, Navigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
@@ -154,15 +155,16 @@ export function AdminRecipeReviewPage() {
   }
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-2xl">
-      <div className="rounded-2xl border border-line bg-card p-8 shadow-soft">
+    <div className="mx-auto mt-6 w-full max-w-4xl">
+      <AdminNav />
+      <div className="rounded-2xl border border-line bg-card p-5 shadow-soft sm:p-8">
         <p className="mm-eyebrow">Admin</p>
         <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink">
           Review queue
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          Recipes published with a needs-review verdict or a pending AI
-          check, newest first.
+          Recipes flagged for review or waiting on an AI check, newest
+          first.
         </p>
         <DismissibleHint hintKey="admin-review-queue-intro" className="mt-3">
           Approving a recipe here is your judgment — no AI check runs

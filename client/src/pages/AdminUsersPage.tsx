@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AdminNav } from '@/components/admin/AdminNav';
 import { Link, Navigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
@@ -168,8 +169,9 @@ export function AdminUsersPage() {
   }
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-2xl">
-      <div className="rounded-2xl border border-line bg-card p-8 shadow-soft">
+    <div className="mx-auto mt-6 w-full max-w-4xl">
+      <AdminNav />
+      <div className="rounded-2xl border border-line bg-card p-5 shadow-soft sm:p-8">
         <p className="mm-eyebrow">Admin</p>
         <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink">
           Users

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { AdminNav } from '@/components/admin/AdminNav';
 import { Link, Navigate } from 'react-router-dom';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -230,14 +231,15 @@ export function AdminDeletionSettingsPage() {
   }
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-2xl">
-      <div className="rounded-2xl border border-line bg-card p-8 shadow-soft">
+    <div className="mx-auto mt-6 w-full max-w-4xl">
+      <AdminNav />
+      <div className="rounded-2xl border border-line bg-card p-5 shadow-soft sm:p-8">
         <p className="mm-eyebrow">Admin</p>
         <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink">
           Deletion <span className="italic text-brand-700">settings</span>
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          The deletion policy value.
+          Deletion grace period, sign-in lockout, and backup download.
         </p>
         <DismissibleHint hintKey="deletion-settings-intro" className="mt-3">
           Changes apply to new deletions right away; accounts already
