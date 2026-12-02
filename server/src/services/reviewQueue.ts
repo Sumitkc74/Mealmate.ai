@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
+import { Recipe, COMMUNITY_OWNER_ID, type IRecipeVerification } from '../models/Recipe';
 import { User } from '../models/User';
 import { NEEDS_REVIEW_TAG, applyVerificationTag } from './recipeVerifier';
 import { AppError } from '../utils/AppError';
@@ -7,14 +7,15 @@ import { AppError } from '../utils/AppError';
 /**
  * One recipe awaiting admin review (audit item #3).
  *
- * The verification verdict, score, issues and suggestions are NOT
- * stored on the recipe — verifyRecipe returns them transiently and
- * only two facts persist: the 'needs-review' tag (applied when the
- * last verification verdict was needs_review, removed on 'verified')
- * and aiReviewPending (true when the AI check was unavailable at the
- * last verification). So the queue is derived from those two stored
- * facts, and the verdict is 'needs_review' for every queued recipe
- * by definition. `reason` says which of the two facts queued it.
+ * Queue membership is derived from two stored facts: the
+ * 'needs-review' tag (applied when the last verification verdict was
+ * needs_review, removed on 'verified') and aiReviewPending (true when
+ * the AI check was unavailable at the last verification). The verdict
+ * is 'needs_review' for every queued recipe by definition; `reason`
+ * says which of the two facts queued it. The last gatekeeper result
+ * is also persisted on the recipe (`verification`) and carried here
+ * so the admin sees the score and issues — null for recipes verified
+ * before that was stored.
  */
 export interface ReviewQueueItem {
   id: string;
@@ -27,6 +28,21 @@ export interface ReviewQueueItem {
   /** Which stored fact queued the recipe. */
   reason: 'ai-unavailable' | 'needs-review';
   aiReviewPending: boolean;
+  /** Last stored gatekeeper result; null for legacy recipes. */
+  verification: {
+    score: number;
+    verdict: 'verified' | 'needs_review' | 'rejected';
+    summary: string;
+    issues: Array<{
+      severity: 'error' | 'warning' | 'info';
+      category: string;
+      message: string;
+      field?: string;
+    }>;
+    aiUnavailable: boolean;
+    /** ISO date string. */
+    checkedAt: string;
+  } | null;
   /** ISO date string. */
   createdAt: string;
 }
@@ -38,6 +54,7 @@ interface QueuedRecipeLean {
   createdBy?: Types.ObjectId;
   tags?: string[];
   aiReviewPending?: boolean;
+  verification?: IRecipeVerification;
   createdAt: Date;
 }
 
@@ -66,6 +83,21 @@ function toItem(
     reason:
       recipe.aiReviewPending === true ? 'ai-unavailable' : 'needs-review',
     aiReviewPending: recipe.aiReviewPending === true,
+    verification: recipe.verification
+      ? {
+          score: recipe.verification.score,
+          verdict: recipe.verification.verdict,
+          summary: recipe.verification.summary,
+          issues: recipe.verification.issues.map((issue) => ({
+            severity: issue.severity,
+            category: issue.category,
+            message: issue.message,
+            ...(issue.field ? { field: issue.field } : {}),
+          })),
+          aiUnavailable: recipe.verification.aiUnavailable === true,
+          checkedAt: new Date(recipe.verification.checkedAt).toISOString(),
+        }
+      : null,
     createdAt: recipe.createdAt.toISOString(),
   };
 }
@@ -145,6 +177,8 @@ export async function approveReviewQueueItem(
       createdBy: recipe.createdBy,
       tags: recipe.tags,
       aiReviewPending: recipe.aiReviewPending,
+      // Approval keeps the stored verification as history.
+      verification: recipe.verification ?? undefined,
       createdAt: recipe.createdAt,
     },
     owners

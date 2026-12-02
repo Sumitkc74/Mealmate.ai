@@ -11,12 +11,13 @@ vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
   return {
     ...actual,
-    api: { get: vi.fn(), post: vi.fn() },
+    api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
   };
 });
 
 const mockedGet = api.get as unknown as ReturnType<typeof vi.fn>;
 const mockedPost = api.post as unknown as ReturnType<typeof vi.fn>;
+const mockedDelete = api.delete as unknown as ReturnType<typeof vi.fn>;
 
 function makeRecipe(id: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -55,6 +56,8 @@ describe('RecipesPage', () => {
   beforeEach(() => {
     mockedGet.mockReset();
     mockedPost.mockReset();
+    mockedDelete.mockReset();
+    localStorage.clear();
     // SuggestedRecipes calls POST /ai/recipes/recommend; resolve to empty so the
     // panel renders quietly without affecting other assertions.
     mockedPost.mockResolvedValue({ data: { success: true, count: 0, results: [] } });
@@ -118,6 +121,43 @@ describe('RecipesPage', () => {
       { timeout: 2000 }
     );
   });
+  it('saves a favorite with the heart toggle and filters to favorites only', async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        success: true,
+        page: 1,
+        limit: 12,
+        total: 2,
+        pages: 1,
+        items: [makeRecipe('a', { title: 'Pancakes' }), makeRecipe('b', { title: 'Spaghetti' })],
+      },
+    });
+    mockedPost.mockImplementation((url: string) =>
+      url === '/recipes/a/favorite'
+        ? Promise.resolve({ data: { success: true, favoriteRecipes: ['a'] } })
+        : Promise.resolve({ data: { success: true, count: 0, results: [] } })
+    );
+    renderPage();
+    const user = userEvent.setup();
+
+    const heart = await screen.findByRole('button', {
+      name: /save pancakes to favorites/i,
+    });
+    expect(heart).toHaveAttribute('aria-pressed', 'false');
+    await user.click(heart);
+    expect(mockedPost).toHaveBeenCalledWith('/recipes/a/favorite');
+    expect(
+      await screen.findByRole('button', {
+        name: /remove pancakes from favorites/i,
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(useAuthStore.getState().user?.favoriteRecipes).toEqual(['a']);
+
+    await user.click(screen.getByRole('button', { name: /favorites only/i }));
+    expect(screen.getByText('Pancakes')).toBeInTheDocument();
+    expect(screen.queryByText('Spaghetti')).not.toBeInTheDocument();
+  });
+
 });
 
 describe('RecipesPage guest browsing', () => {
@@ -181,5 +221,32 @@ describe('RecipesPage guest browsing', () => {
 
     await screen.findByRole('heading', { name: /no recipes yet/i });
     expect(screen.queryByLabelText('Suggested for you')).not.toBeInTheDocument();
+  });
+
+  it('lets guests save favorites locally without an account', async () => {
+    localStorage.clear();
+    mockedPost.mockClear();
+    mockedGet.mockResolvedValue({
+      data: {
+        success: true,
+        page: 1,
+        limit: 12,
+        total: 1,
+        pages: 1,
+        items: [makeRecipe('a', { title: 'Pancakes' })],
+      },
+    });
+    renderPageAsGuest();
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: /save pancakes to favorites/i })
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: /remove pancakes from favorites/i,
+      })
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(JSON.parse(localStorage.getItem('mealmate.guestFavorites') ?? '[]')).toEqual(['a']);
+    expect(mockedPost).not.toHaveBeenCalledWith('/recipes/a/favorite');
   });
 });

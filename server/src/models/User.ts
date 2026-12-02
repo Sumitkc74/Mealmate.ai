@@ -1,4 +1,4 @@
-import mongoose, { Schema, Model, HydratedDocument } from 'mongoose';
+import mongoose, { Schema, Model, HydratedDocument, Types } from 'mongoose';
 import bcrypt from 'bcryptjs';
 
 export interface IPantryItem {
@@ -28,6 +28,8 @@ export interface IUser {
   cookingHistory: ICookingHistoryEntry[];
   dietaryPreferences: string[];
   allergies: string[];
+  /** Recipes this user saved with the heart toggle. */
+  favoriteRecipes: Types.ObjectId[];
   termsAcceptedAt?: Date;
   dietaryConsentAt?: Date;
   marketingOptIn?: boolean;
@@ -120,6 +122,7 @@ const UserSchema = new Schema<IUser, UserModel, IUserMethods>(
       },
     },
     allergies: { type: [String], default: [] },
+    favoriteRecipes: { type: [{ type: Schema.Types.ObjectId, ref: 'Recipe' }], default: [] },
     termsAcceptedAt: { type: Date, default: Date.now },
     dietaryConsentAt: { type: Date },
     marketingOptIn: { type: Boolean, default: false },

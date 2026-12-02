@@ -40,6 +40,7 @@ const ITEMS = [
     verdict: 'needs_review' as const,
     reason: 'needs-review' as const,
     aiReviewPending: false,
+    verification: null,
     createdAt: '2026-11-28T12:00:00.000Z',
   },
   {
@@ -50,6 +51,21 @@ const ITEMS = [
     verdict: 'needs_review' as const,
     reason: 'ai-unavailable' as const,
     aiReviewPending: true,
+    verification: {
+      score: 55,
+      verdict: 'needs_review' as const,
+      summary: 'Title and ingredients do not line up.',
+      issues: [
+        {
+          severity: 'warning' as const,
+          category: 'coherence',
+          message: 'Title mentions chicken but no chicken is listed.',
+          field: 'title',
+        },
+      ],
+      aiUnavailable: true,
+      checkedAt: '2026-11-27T12:00:00.000Z',
+    },
     createdAt: '2026-11-27T12:00:00.000Z',
   },
 ];
@@ -174,6 +190,25 @@ describe('AdminRecipeReviewPage', () => {
     expect(screen.getByText(/regular@example\.com/)).toBeInTheDocument();
     expect(screen.getByText(/Community/)).toBeInTheDocument();
     expect(screen.getByText(/Nov 28, 2026/)).toBeInTheDocument();
+  });
+
+  it('shows the stored gatekeeper score, summary and issues; legacy rows show none', async () => {
+    renderPage();
+    await screen.findByText('Pending Soup');
+    // Score chip on the row with a stored verification only.
+    expect(screen.getByText('Score 55/100')).toBeInTheDocument();
+    expect(screen.getAllByText(/score \d+\/100/i)).toHaveLength(1);
+    // Details expand to the summary and issue messages.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Details' })[1]!);
+    expect(
+      await screen.findByText(/gatekeeper score 55\/100/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Title and ingredients do not line up.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/title mentions chicken but no chicken is listed/i)
+    ).toBeInTheDocument();
   });
 
   it('approves a recipe and removes it from the queue', async () => {

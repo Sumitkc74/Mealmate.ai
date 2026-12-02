@@ -16,6 +16,7 @@ import { extractErrorMessage } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
+import { useFavorites } from '@/hooks/useFavorites';
 
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 const SORTS = [
@@ -84,6 +85,8 @@ export function RecipesPage() {
   const hasFilters = Boolean(cuisine || tag || difficulty || maxPrepTimeRaw || debouncedSearch);
 
   const [showFilters, setShowFilters] = useState(false);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const { favoriteIds } = useFavorites();
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
@@ -97,6 +100,7 @@ export function RecipesPage() {
   const guestRecipes = useGuestStore((s) => s.recipes);
   const visibleGuestRecipes = useMemo(() => {
     return guestRecipes.filter((r) => {
+      if (favoritesOnly && !favoriteIds.includes(r.id)) return false;
       if (debouncedSearch) {
         const q = debouncedSearch.toLowerCase();
         const hay = `${r.title} ${r.cuisine ?? ''} ${(r.tags ?? []).join(' ')}`.toLowerCase();
@@ -107,7 +111,7 @@ export function RecipesPage() {
       if (difficulty && r.difficulty !== difficulty) return false;
       return true;
     });
-  }, [guestRecipes, debouncedSearch, cuisine, tag, difficulty]);
+  }, [guestRecipes, debouncedSearch, cuisine, tag, difficulty, favoritesOnly, favoriteIds]);
 
   function requireAuth(message: string) {
     if (isAuthed) return true;
@@ -175,6 +179,14 @@ export function RecipesPage() {
               aria-label="Search recipes"
             />
           </div>
+          <Button
+            type="button"
+            variant={favoritesOnly ? 'primary' : 'secondary'}
+            aria-pressed={favoritesOnly}
+            onClick={() => setFavoritesOnly((on) => !on)}
+          >
+            Favorites only
+          </Button>
           <Button
             type="button"
             variant="secondary"
@@ -280,7 +292,7 @@ export function RecipesPage() {
             <RecipeCardSkeleton key={i} />
           ))}
         </div>
-      ) : data && data.items.length > 0 ? (
+      ) : data && data.items.filter((r) => !favoritesOnly || favoriteIds.includes(r.id)).length > 0 ? (
         <>
           <div
             className={cn(
@@ -288,7 +300,9 @@ export function RecipesPage() {
               isFetching && 'opacity-70'
             )}
           >
-            {data.items.map((recipe) => (
+            {data.items
+              .filter((r) => !favoritesOnly || favoriteIds.includes(r.id))
+              .map((recipe) => (
               <RecipeCard key={recipe.id} recipe={recipe} />
             ))}
           </div>
@@ -319,11 +333,13 @@ export function RecipesPage() {
         </>
       ) : (
         <EmptyState
-          title="No recipes yet"
+          title={favoritesOnly ? 'No favorites here yet' : 'No recipes yet'}
           description={
-            hasFilters
-              ? 'Try clearing your filters or use a different search term.'
-              : 'Be the first to add a recipe to MealMate.'
+            favoritesOnly
+              ? 'Tap the heart on a recipe to save it here.'
+              : hasFilters
+                ? 'Try clearing your filters or use a different search term.'
+                : 'Be the first to add a recipe to MealMate.'
           }
           action={
             hasFilters ? (

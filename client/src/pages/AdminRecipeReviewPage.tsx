@@ -311,6 +311,11 @@ function ReviewQueueRow({
           <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
             Needs review
           </span>
+          {item.verification && (
+            <span className="rounded-full border border-line bg-canvas px-2.5 py-0.5 text-xs font-semibold text-ink-soft">
+              Score {item.verification.score}/100
+            </span>
+          )}
           {item.aiReviewPending && (
             <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
               AI check pending
@@ -327,6 +332,35 @@ function ReviewQueueRow({
           <p className="text-sm text-ink-soft">
             {REASON_TEXT[item.reason]}
           </p>
+          {item.verification && (
+            <div className="mt-3 rounded-lg border border-line bg-card px-3 py-3">
+              <p className="text-sm font-semibold text-ink">
+                Gatekeeper score {item.verification.score}/100
+                {item.verification.aiUnavailable
+                  ? ' (AI check was unavailable)'
+                  : ''}
+              </p>
+              <p className="mt-1 text-sm text-ink-soft">
+                {item.verification.summary}
+              </p>
+              {item.verification.issues.length > 0 && (
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-soft">
+                  {item.verification.issues.map((issue, index) => (
+                    <li key={index}>
+                      <span className="font-medium capitalize">
+                        {issue.severity}
+                      </span>
+                      {': '}
+                      {issue.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-2 text-xs text-ink-mute">
+                Checked {formatDate(item.verification.checkedAt)}
+              </p>
+            </div>
+          )}
           <p className="mt-2 text-sm">
             <Link
               to={`/recipes/${item.id}`}

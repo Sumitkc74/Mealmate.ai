@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, hasGuestData } from '@/stores/guestStore';
 import { migrateGuestData } from '@/lib/guestMigration';
+import { getGuestFavorites } from '@/lib/favorites';
 
 /**
  * Single trigger for guest-data migration. Runs once when a user is present
@@ -30,7 +31,7 @@ export function useGuestMigrationOnSignIn() {
       ranRef.current = false;
       return;
     }
-    if (!guestHasData || ranRef.current) return;
+    if ((!guestHasData && getGuestFavorites().length === 0) || ranRef.current) return;
     ranRef.current = true;
     void migrateGuestData(qc)
       .then(() => {

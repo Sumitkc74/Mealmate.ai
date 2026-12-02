@@ -6,6 +6,7 @@
  */
 
 import { AppError } from '../utils/AppError';
+import type { IRecipeVerification } from '../models/Recipe';
 import { logger } from '../config/logger';
 import {
   verifyRecipeWithAiService,
@@ -360,6 +361,25 @@ export function applyVerificationTag(
     if (idx !== -1) next.splice(idx, 1);
   }
   return next;
+}
+
+/** Build the persisted verification subdocument from a verify result. */
+export function toStoredVerification(
+  result: VerifyRecipeResponse
+): IRecipeVerification {
+  return {
+    score: result.score,
+    verdict: result.verdict,
+    summary: result.summary,
+    issues: result.issues.map((issue) => ({
+      severity: issue.severity,
+      category: issue.category,
+      message: issue.message,
+      ...(issue.field ? { field: issue.field } : {}),
+    })),
+    aiUnavailable: result.aiUnavailable === true,
+    checkedAt: new Date(),
+  };
 }
 
 /**

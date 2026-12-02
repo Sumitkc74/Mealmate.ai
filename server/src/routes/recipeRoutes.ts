@@ -11,6 +11,8 @@ import {
   verifyRecipeController,
   estimateNutritionController,
   reverifyPendingRecipesController,
+  addFavoriteRecipe,
+  removeFavoriteRecipe,
 } from '../controllers/recipeController';
 import { validate } from '../middleware/validate';
 import { protect, requireRole } from '../middleware/authMiddleware';
@@ -56,5 +58,7 @@ router.patch(
   updateRecipe
 );
 router.delete('/:id', protect, validate({ params: recipeIdParamSchema }), deleteRecipe);
+router.post('/:id/favorite', protect, validate({ params: recipeIdParamSchema }), addFavoriteRecipe);
+router.delete('/:id/favorite', protect, validate({ params: recipeIdParamSchema }), removeFavoriteRecipe);
 
 export default router;

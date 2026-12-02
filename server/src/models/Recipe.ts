@@ -14,6 +14,23 @@ export interface IRecipeIngredient {
   unit?: string;
 }
 
+export interface IRecipeVerificationIssue {
+  severity: 'error' | 'warning' | 'info';
+  category: string;
+  message: string;
+  field?: string;
+}
+
+/** The last gatekeeper verification result, persisted for the review queue. */
+export interface IRecipeVerification {
+  score: number;
+  verdict: 'verified' | 'needs_review' | 'rejected';
+  summary: string;
+  issues: IRecipeVerificationIssue[];
+  aiUnavailable: boolean;
+  checkedAt: Date;
+}
+
 export interface INutrition {
   calories?: number;
   protein?: number;
@@ -49,6 +66,8 @@ export interface IRecipe {
   createdBy?: Types.ObjectId;
   /** True when the recipe was published while the AI check was unavailable, so it still needs an AI review once the service is back. */
   aiReviewPending?: boolean;
+  /** Last gatekeeper result; absent on recipes verified before this was stored. */
+  verification?: IRecipeVerification;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -134,6 +153,33 @@ const RecipeSchema = new Schema<IRecipe, RecipeModel, Record<string, never>, Rec
     difficulty: { type: String, enum: ['easy', 'medium', 'hard'], default: 'medium' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
     aiReviewPending: { type: Boolean, default: false },
+    verification: {
+      type: new Schema<IRecipeVerification>(
+        {
+          score: { type: Number, required: true, min: 0, max: 100 },
+          verdict: { type: String, enum: ['verified', 'needs_review', 'rejected'], required: true },
+          summary: { type: String, required: true },
+          issues: {
+            type: [
+              new Schema<IRecipeVerificationIssue>(
+                {
+                  severity: { type: String, enum: ['error', 'warning', 'info'], required: true },
+                  category: { type: String, required: true },
+                  message: { type: String, required: true },
+                  field: { type: String },
+                },
+                { _id: false }
+              ),
+            ],
+            default: [],
+          },
+          aiUnavailable: { type: Boolean, default: false },
+          checkedAt: { type: Date, required: true },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
   },
   {
     timestamps: true,

@@ -4,6 +4,7 @@ import type { Recipe } from '@/types';
 import { cn } from '@/lib/cn';
 import { resolveImageUrl } from '@/lib/api';
 import { getImageAttribution } from '@/lib/imageAttribution';
+import { FavoriteButton } from '@/components/recipes/FavoriteButton';
 
 interface RecipeCardProps {
   recipe: Recipe;
@@ -23,13 +24,16 @@ export function RecipeCard({ recipe, className }: RecipeCardProps) {
   const isAiGenerated = recipe.source === 'ai-generated';
 
   return (
-    <Link
-      to={`/recipes/${recipe.id}`}
-      className={cn(
-        'group flex flex-col overflow-hidden rounded-lg border border-line bg-card transition-colors hover:border-terracotta',
-        className
-      )}
-    >
+    <div className={cn('group relative flex flex-col', className)}>
+      <FavoriteButton
+        recipeId={recipe.id}
+        recipeTitle={recipe.title}
+        className="absolute right-2.5 top-2.5 z-10 shadow-soft"
+      />
+      <Link
+        to={`/recipes/${recipe.id}`}
+        className="flex flex-1 flex-col overflow-hidden rounded-lg border border-line bg-card transition-colors hover:border-terracotta"
+      >
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-canvas">
         {showImage ? (
           <img
@@ -110,7 +114,8 @@ export function RecipeCard({ recipe, className }: RecipeCardProps) {
               <p className="pt-1 text-[10px] text-text-muted">{attribution.label}</p>
             );
           })()}
-      </div>
-    </Link>
+        </div>
+      </Link>
+    </div>
   );
 }

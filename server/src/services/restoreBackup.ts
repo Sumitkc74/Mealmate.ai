@@ -514,6 +514,9 @@ const OBJECT_ID_KEYS = new Set([
   // every later lookup by ObjectId misses.
   'mealPlan',
   'recipe',
+  // Users' saved favorites: an array of recipe ObjectIds (array items
+  // inherit this key during revival).
+  'favoriteRecipes',
 ]);
 
 /**

@@ -59,6 +59,23 @@ describe('Recipe routes', () => {
     expect(res.body.recipe.totalTime).toBe(15);
   });
 
+  it('persists the gatekeeper verification result on create', async () => {
+    const res = await request(app)
+      .post('/api/recipes')
+      .set('Authorization', `Bearer ${token}`)
+      .send(baseRecipe);
+    expect(res.status).toBe(201);
+    const stored = await Recipe.findById(res.body.recipe.id);
+    expect(stored?.verification).toBeTruthy();
+    expect(typeof stored?.verification?.score).toBe('number');
+    expect(['verified', 'needs_review', 'rejected']).toContain(
+      stored?.verification?.verdict
+    );
+    expect(stored?.verification?.summary).toBeTruthy();
+    expect(Array.isArray(stored?.verification?.issues)).toBe(true);
+    expect(stored?.verification?.checkedAt).toBeInstanceOf(Date);
+  });
+
   it('records the image source from the image URL host', async () => {
     const wikimedia = await request(app)
       .post('/api/recipes')

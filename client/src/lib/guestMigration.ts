@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, isGuestId } from '@/stores/guestStore';
+import { getGuestFavorites, setGuestFavorites } from '@/lib/favorites';
 import type { MealPlan, Recipe, User } from '@/types';
 import type { RecipeInput } from '@/hooks/useRecipes';
 
@@ -126,12 +127,14 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
   const guest = useGuestStore.getState();
   const user = useAuthStore.getState().user;
   if (!user) return { ...EMPTY_RESULT };
+  const guestFavorites = getGuestFavorites();
   if (
     guest.pantry.length === 0 &&
     guest.recipes.length === 0 &&
     guest.mealPlans.length === 0 &&
     guest.groceryLists.length === 0 &&
-    guest.allergies.length === 0
+    guest.allergies.length === 0 &&
+    guestFavorites.length === 0
   ) {
     return { ...EMPTY_RESULT };
   }
@@ -325,6 +328,45 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
       result.listsFailed += 1;
       failures.push(`grocery list ${list.id}: ${err instanceof Error ? err.message : 'failed'}`);
     }
+  }
+
+  // 5. Favorite recipes: save each into the account. Guest recipes
+  // remap through the migrated id map; a favorite whose guest recipe
+  // did not migrate stays local for a later retry. A 404 means the
+  // recipe is gone — the dangling id is dropped. Only ids the server
+  // accepted (or confirmed gone) leave the local list.
+  if (guestFavorites.length > 0) {
+    const remaining: string[] = [];
+    for (const favoriteId of guestFavorites) {
+      const serverId = isGuestId(favoriteId)
+        ? recipeIdMap.get(favoriteId)
+        : favoriteId;
+      if (!serverId) {
+        remaining.push(favoriteId);
+        continue;
+      }
+      try {
+        const { data } = await api.post<{ favoriteRecipes: string[] }>(
+          `/recipes/${serverId}/favorite`
+        );
+        const latest = useAuthStore.getState().user;
+        if (latest) {
+          useAuthStore
+            .getState()
+            .setUser({ ...latest, favoriteRecipes: data.favoriteRecipes });
+        }
+      } catch (err) {
+        const status = (err as { response?: { status?: number } })?.response
+          ?.status;
+        if (status !== 404) {
+          remaining.push(favoriteId);
+          failures.push(
+            `favorite ${favoriteId}: ${err instanceof Error ? err.message : 'failed'}`
+          );
+        }
+      }
+    }
+    setGuestFavorites(remaining);
   }
 
   // Remove ONLY the items that were actually migrated. Failed items stay

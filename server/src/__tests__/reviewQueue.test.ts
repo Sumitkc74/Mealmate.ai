@@ -230,3 +230,67 @@ describe('POST /api/admin/review-queue/:id/approve', () => {
     expect(list.body.items).toEqual([]);
   });
 });
+
+describe('stored gatekeeper verification in the review queue', () => {
+  const verification = {
+    score: 55,
+    verdict: 'needs_review' as const,
+    summary: 'Title and ingredients do not line up.',
+    issues: [
+      {
+        severity: 'warning' as const,
+        category: 'coherence',
+        message: 'Title mentions chicken but no chicken is listed.',
+        field: 'title',
+      },
+    ],
+    aiUnavailable: false,
+    checkedAt: new Date('2026-12-01T12:00:00.000Z'),
+  };
+
+  it('carries the stored score, summary and issues; legacy rows get null', async () => {
+    await Recipe.create(
+      recipeAttrs({
+        title: 'Checked Soup',
+        tags: ['needs-review'],
+        verification,
+        createdAt: new Date('2026-11-28T12:00:00.000Z'),
+      })
+    );
+    await Recipe.create(
+      recipeAttrs({
+        title: 'Legacy Soup',
+        tags: ['needs-review'],
+        createdAt: new Date('2026-11-27T12:00:00.000Z'),
+      })
+    );
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .get('/api/admin/review-queue')
+      .set('Cookie', cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.items[0].verification).toEqual({
+      score: 55,
+      verdict: 'needs_review',
+      summary: 'Title and ingredients do not line up.',
+      issues: verification.issues,
+      aiUnavailable: false,
+      checkedAt: '2026-12-01T12:00:00.000Z',
+    });
+    expect(res.body.items[1].verification).toBeNull();
+  });
+
+  it('keeps the stored verification as history after approval', async () => {
+    const recipe = await Recipe.create(
+      recipeAttrs({ title: 'Checked Soup', tags: ['needs-review'], verification })
+    );
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post(`/api/admin/review-queue/${recipe._id}/approve`)
+      .set('Cookie', cookie);
+    expect(res.status).toBe(200);
+    const fresh = await Recipe.findById(recipe._id);
+    expect(fresh?.verification?.score).toBe(55);
+    expect(fresh?.verification?.summary).toBe(verification.summary);
+  });
+});

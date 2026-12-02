@@ -13,6 +13,21 @@ export interface ReviewQueueItem {
   /** Which stored fact queued the recipe. */
   reason: 'ai-unavailable' | 'needs-review';
   aiReviewPending: boolean;
+  /** Last stored gatekeeper result; null for legacy recipes. */
+  verification: {
+    score: number;
+    verdict: 'verified' | 'needs_review' | 'rejected';
+    summary: string;
+    issues: Array<{
+      severity: 'error' | 'warning' | 'info';
+      category: string;
+      message: string;
+      field?: string;
+    }>;
+    aiUnavailable: boolean;
+    /** ISO date string. */
+    checkedAt: string;
+  } | null;
   /** ISO date string. */
   createdAt: string;
 }

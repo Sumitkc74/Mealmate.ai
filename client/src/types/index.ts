@@ -20,6 +20,8 @@ export interface User {
   cookingHistory?: CookingHistoryEntry[];
   dietaryPreferences: string[];
   allergies: string[];
+  /** Saved recipe ids (heart toggle). Absent for older sessions. */
+  favoriteRecipes?: string[];
   /** Keys of first-time hints dismissed on this account (see
    * useDismissibleHint). Absent for older sessions. */
   dismissedHints?: string[];

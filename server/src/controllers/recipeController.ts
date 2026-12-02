@@ -12,7 +12,7 @@ import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import { User } from '../models/User';
 import { generateRecipeWithRetry, saveGeneratedRecipe } from '../services/chatActions';
-import { verifyRecipe, assertRecipeSafe, estimateNutrition, applyVerificationTag } from '../services/recipeVerifier';
+import { verifyRecipe, assertRecipeSafe, estimateNutrition, applyVerificationTag, toStoredVerification } from '../services/recipeVerifier';
 import { recordReverifyRun } from '../services/reverifyStatus';
 import { deriveImageSource } from '../utils/imageSource';
 import { findCachedImagePath, isAllowedImageUrl } from '../services/imageCache';
@@ -154,6 +154,7 @@ export const createRecipe = asyncHandler<unknown, unknown, CreateRecipeInput>(
       tags: applyVerificationTag(req.body.tags, verification.verdict),
       source: 'user',
       aiReviewPending: verification.aiUnavailable === true,
+      verification: toStoredVerification(verification),
       createdBy: req.user.sub,
     });
     res.status(201).json({ success: true, recipe, warnings });
@@ -214,6 +215,7 @@ export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipe
         tags: applyVerificationTag(r.tags, verification?.verdict),
         source: 'user',
         aiReviewPending: verification?.aiUnavailable === true,
+        verification: verification ? toStoredVerification(verification) : undefined,
         createdBy: req.user.sub,
       });
       createdRecipes.push(doc);
@@ -392,6 +394,7 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
     // The AI has now reviewed this edit (or was unavailable again): the flag
     // reflects the latest check, so a successful AI review clears it.
     recipe.aiReviewPending = verification.aiUnavailable === true;
+    recipe.verification = toStoredVerification(verification);
     recipe.tags = applyVerificationTag(recipe.tags, verification.verdict);
     await recipe.save();
     res.json({ success: true, recipe });
@@ -430,6 +433,37 @@ export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
   await recipe.deleteOne();
   res.json({ success: true, message: 'Recipe deleted' });
   void syncRecipesToRag();
+});
+
+/**
+ * Save / unsave a recipe as a favorite. Idempotent both ways: saving an
+ * already-saved recipe and unsaving one that was never saved both succeed
+ * and return the current list. 404 when the recipe does not exist.
+ */
+async function setFavorite(req: { user?: { sub: string }; params: { id: string } }, save: boolean) {
+  if (!req.user) throw AppError.unauthorized();
+  const recipeId = new Types.ObjectId(req.params.id);
+  const exists = await Recipe.exists({ _id: recipeId });
+  if (!exists) throw AppError.notFound('Recipe not found');
+  const user = await User.findById(req.user.sub);
+  if (!user) throw AppError.notFound('User not found');
+  const current = (user.favoriteRecipes ?? []).map(String);
+  const next = save
+    ? [...new Set([...current, String(recipeId)])]
+    : current.filter((id) => id !== String(recipeId));
+  user.favoriteRecipes = next.map((id) => new Types.ObjectId(id));
+  await user.save();
+  return next;
+}
+
+export const addFavoriteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
+  const favoriteRecipes = await setFavorite(req, true);
+  res.json({ success: true, favoriteRecipes });
+});
+
+export const removeFavoriteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
+  const favoriteRecipes = await setFavorite(req, false);
+  res.json({ success: true, favoriteRecipes });
 });
 
 /**
@@ -482,6 +516,7 @@ export async function reverifyPendingRecipes(): Promise<{
     // The AI has now reviewed it: clear the pending flag either way, and let
     // the tag reflect the latest verdict.
     recipe.aiReviewPending = false;
+    recipe.verification = toStoredVerification(result);
     recipe.tags = applyVerificationTag(recipe.tags, result.verdict);
     await recipe.save();
     checked++;

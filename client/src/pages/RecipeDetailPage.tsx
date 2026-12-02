@@ -8,6 +8,7 @@ import { extractErrorMessage, resolveImageUrl } from '@/lib/api';
 import { getImageAttribution } from '@/lib/imageAttribution';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SimilarRecipes } from '@/components/recipes/SimilarRecipes';
+import { FavoriteButton } from '@/components/recipes/FavoriteButton';
 import { IngredientSubstituteModal } from '@/components/recipes/IngredientSubstituteModal';
 import { KitchenModeModal } from '@/components/recipes/KitchenModeModal';
 import { CookedDeductModal } from '@/components/recipes/CookedDeductModal';
@@ -306,6 +307,7 @@ export function RecipeDetailPage() {
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
+          <FavoriteButton recipeId={recipe.id} recipeTitle={recipe.title} />
           {/* I Cooked This button */}
           <Button
             type="button"

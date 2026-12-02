@@ -63,6 +63,7 @@ function buildFixtureBackup(): Record<string, unknown> {
     pantry: [],
     dietaryPreferences: [],
     allergies: [],
+    favoriteRecipes: [recipeId],
     dismissedHints: [],
     createdAt: twoDaysAgo,
     updatedAt: twoDaysAgo,
@@ -335,6 +336,14 @@ describe('POST /api/admin/restore', () => {
     );
     expect(monday.dinner).not.toBeNull();
     expect(monday.dinner.title).toBe('Restored Soup');
+
+    // (3) Favorite recipes revive as native ObjectIds, not strings.
+    const rawUser = await mongoose.connection
+      .collection('users')
+      .findOne({ email: 'restored@example.com' });
+    expect(rawUser?.favoriteRecipes).toHaveLength(1);
+    expect(rawUser?.favoriteRecipes[0]).toBeInstanceOf(Types.ObjectId);
+    expect(String(rawUser?.favoriteRecipes[0])).toBe(String(plan!.days[0]!.dinner));
   });
 
   it('a restore never re-arms a deletion the owner already cancelled', async () => {
