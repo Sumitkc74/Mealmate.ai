@@ -123,11 +123,11 @@ export function AdminDeletionRequestsPage() {
       await cancelDeletion.mutateAsync(requestId);
       setConfirmingCancel(null);
       setNotice(
-        `Scheduled deletion cancelled for ${accountEmail ?? 'this request'} — the account will not be deleted.`
+        `Deletion cancelled for ${accountEmail ?? 'this request'} — the account will not be deleted.`
       );
     } catch (err) {
       setActionError(
-        extractErrorMessage(err, 'Could not cancel the scheduled deletion.')
+        extractErrorMessage(err, 'Could not cancel the deletion.')
       );
     }
   }
@@ -405,7 +405,7 @@ function RequestGroup({
                   )}
                   {confirmingCancel === item.id && (
                     <p className="text-sm text-ink-soft">
-                      Cancel the scheduled deletion for{' '}
+                      Cancel the deletion for{' '}
                       {item.accountEmail ?? 'this request'}? The account will
                       not be deleted.
                     </p>
@@ -420,7 +420,10 @@ function RequestGroup({
                         Release
                       </Button>
                     )}
-                    {item.status === 'scheduled' &&
+                    {(item.status === 'scheduled' ||
+                      (item.status === 'deleting' &&
+                        item.heldForReview &&
+                        !item.claimed)) &&
                       (confirmingCancel === item.id ? (
                         <>
                           <Button

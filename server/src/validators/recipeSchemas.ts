@@ -77,6 +77,12 @@ export const listRecipesQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
   sort: z.enum(['recent', 'fastest', 'relevance']).default('recent'),
+  // 'true' only: signed-in callers get their favorites, filtered before
+  // pagination. Unauthenticated + favoritesOnly returns an empty page.
+  favoritesOnly: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
 });
 
 export const recipeIdParamSchema = z.object({

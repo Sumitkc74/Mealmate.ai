@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, newGuestId } from '@/stores/guestStore';
 import { migrateGuestData } from '@/lib/guestMigration';
+import { getGuestFavorites, setGuestFavorites } from '@/lib/favorites';
 import type { User } from '@/types';
 import type { RecipeInput } from '@/hooks/useRecipes';
 
@@ -485,5 +486,30 @@ describe('migrateGuestData', () => {
       expect(call[1]).not.toHaveProperty('allergies');
     }
     expect(useGuestStore.getState().allergies).toEqual([]);
+  });
+
+  it('keeps the mapped server id when saving a guest favorite fails, so retry works', async () => {
+    const recipe = useGuestStore.getState().addRecipe(soupInput);
+    setGuestFavorites([recipe.id]);
+    let favoriteAttempts = 0;
+    mockedPost.mockImplementation(async (url: string) => {
+      if (url === '/recipes') return { data: { recipe: { id: 'server-recipe-1' } } };
+      if (url === '/recipes/server-recipe-1/favorite') {
+        favoriteAttempts += 1;
+        if (favoriteAttempts === 1) throw new Error('temporary failure');
+        return { data: { success: true, favoriteRecipes: ['server-recipe-1'] } };
+      }
+      throw new Error(`unexpected POST ${url}`);
+    });
+    mockedPatch.mockResolvedValue({ data: { user: testUser } });
+
+    await migrateGuestData();
+    // Guest recipe is cleaned up; the retry list must carry the server
+    // id, not the now-unresolvable guest id.
+    expect(getGuestFavorites()).toEqual(['server-recipe-1']);
+
+    await migrateGuestData();
+    expect(favoriteAttempts).toBe(2);
+    expect(getGuestFavorites()).toEqual([]);
   });
 });

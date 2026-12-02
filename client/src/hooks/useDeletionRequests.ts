@@ -23,6 +23,7 @@ export interface DeletionRequestItem {
    * request until an admin releases it.
    */
   heldForReview: boolean;
+  claimed: boolean;
 }
 
 /** The four request statuses, plus "all" for the unfiltered list. */

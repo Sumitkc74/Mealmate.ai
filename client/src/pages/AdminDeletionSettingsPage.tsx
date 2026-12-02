@@ -91,6 +91,7 @@ export function AdminDeletionSettingsPage() {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloadedName, setDownloadedName] = useState<string | null>(null);
+  const [downloadTooLarge, setDownloadTooLarge] = useState(false);
 
   // Fill the form once the saved values load. Local state after that, so
   // typing never fights a refetch.
@@ -215,10 +216,12 @@ export function AdminDeletionSettingsPage() {
   async function handleDownloadBackup() {
     setDownloadError(null);
     setDownloadedName(null);
+    setDownloadTooLarge(false);
     setDownloading(true);
     try {
-      const filename = await downloadBackupFile();
-      setDownloadedName(filename);
+      const result = await downloadBackupFile();
+      setDownloadedName(result.filename);
+      setDownloadTooLarge(result.exceedsRestoreLimit);
     } catch (err) {
       setDownloadError(
         extractErrorStatus(err) === 401
@@ -374,6 +377,13 @@ export function AdminDeletionSettingsPage() {
           {downloadedName && (
                         <Alert variant="success" className="mt-4">
               Downloaded {downloadedName}.
+            </Alert>
+          )}
+          {downloadTooLarge && (
+            <Alert variant="warning" className="mt-4">
+              This backup is larger than the restore limit, so it cannot
+              be restored through the app. Keep it anyway, and plan a
+              direct database import if you ever need it.
             </Alert>
           )}
 

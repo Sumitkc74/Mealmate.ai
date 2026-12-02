@@ -90,6 +90,13 @@ describe('GET /api/admin/backup', () => {
     const res = await request(app).get('/api/admin/backup').set('Cookie', cookie);
     expect(res.status).toBe(200);
     expect(res.headers['content-disposition']).toMatch(/mealmate-backup-.*\.json/);
+    // Size headers: export size vs the shared restore cap, no warning
+    // while the export fits.
+    expect(Number(res.headers['x-backup-size-bytes'])).toBeGreaterThan(0);
+    expect(res.headers['x-backup-restore-limit-bytes']).toBe(
+      String(50 * 1024 * 1024)
+    );
+    expect(res.headers['x-backup-warning']).toBeUndefined();
     expect(res.body.success).toBe(true);
     expect(res.body.formatVersion).toBe(1);
     expect(res.body.exportedAt).toBeDefined();

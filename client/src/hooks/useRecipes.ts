@@ -9,6 +9,7 @@ export interface ListRecipesParams {
   maxPrepTime?: number;
   difficulty?: Difficulty;
   sort?: 'recent' | 'fastest' | 'relevance';
+  favoritesOnly?: boolean;
   page?: number;
   limit?: number;
 }

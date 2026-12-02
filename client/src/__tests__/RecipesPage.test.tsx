@@ -122,15 +122,14 @@ describe('RecipesPage', () => {
     );
   });
   it('saves a favorite with the heart toggle and filters to favorites only', async () => {
-    mockedGet.mockResolvedValue({
-      data: {
-        success: true,
-        page: 1,
-        limit: 12,
-        total: 2,
-        pages: 1,
-        items: [makeRecipe('a', { title: 'Pancakes' }), makeRecipe('b', { title: 'Spaghetti' })],
-      },
+    // The server filters favorites before pagination: honor the param.
+    mockedGet.mockImplementation((_url: string, config?: { params?: { favoritesOnly?: boolean } }) => {
+      const items = config?.params?.favoritesOnly
+        ? [makeRecipe('a', { title: 'Pancakes' })]
+        : [makeRecipe('a', { title: 'Pancakes' }), makeRecipe('b', { title: 'Spaghetti' })];
+      return Promise.resolve({
+        data: { success: true, page: 1, limit: 12, total: items.length, pages: 1, items },
+      });
     });
     mockedPost.mockImplementation((url: string) =>
       url === '/recipes/a/favorite'
@@ -154,8 +153,12 @@ describe('RecipesPage', () => {
     expect(useAuthStore.getState().user?.favoriteRecipes).toEqual(['a']);
 
     await user.click(screen.getByRole('button', { name: /favorites only/i }));
-    expect(screen.getByText('Pancakes')).toBeInTheDocument();
-    expect(screen.queryByText('Spaghetti')).not.toBeInTheDocument();
+    expect(await screen.findByText('Pancakes')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText('Spaghetti')).not.toBeInTheDocument()
+    );
+    const lastCall = mockedGet.mock.calls[mockedGet.mock.calls.length - 1];
+    expect(lastCall?.[1]?.params?.favoritesOnly).toBe(true);
   });
 
 });

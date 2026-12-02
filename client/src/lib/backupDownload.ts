@@ -28,7 +28,17 @@ export function fallbackBackupFilename(): string {
  * Blob + temporary-link approach as the recipe-import template
  * downloads.
  */
-export async function downloadBackupFile(): Promise<string> {
+/** Restore cap mirrored from the server's shared backupLimits constant. */
+export const BACKUP_RESTORE_LIMIT_BYTES = 50 * 1024 * 1024;
+
+export interface BackupDownloadResult {
+  filename: string;
+  sizeBytes: number;
+  /** True when the file is too large to restore through the API. */
+  exceedsRestoreLimit: boolean;
+}
+
+export async function downloadBackupFile(): Promise<BackupDownloadResult> {
   const res = await api.get('/admin/backup', { responseType: 'blob' });
   const filename =
     filenameFromContentDisposition(res.headers?.['content-disposition']) ??
@@ -45,5 +55,9 @@ export async function downloadBackupFile(): Promise<string> {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  return filename;
+  return {
+    filename,
+    sizeBytes: blob.size,
+    exceedsRestoreLimit: blob.size > BACKUP_RESTORE_LIMIT_BYTES,
+  };
 }

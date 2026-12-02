@@ -56,6 +56,9 @@ export function RecipesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch]);
 
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const isAuthedForFavorites = useAuthStore((s) => Boolean(s.user));
+
   const params: ListRecipesParams = {
     q: debouncedSearch || undefined,
     cuisine: cuisine || undefined,
@@ -63,8 +66,11 @@ export function RecipesPage() {
     difficulty: difficulty || undefined,
     maxPrepTime: maxPrepTimeRaw ? Number(maxPrepTimeRaw) : undefined,
     sort,
-    page,
-    limit: 12,
+    // Signed-in favorites filter on the server, before pagination.
+    // Guests keep theirs locally: fetch a wide page and filter below.
+    favoritesOnly: favoritesOnly && isAuthedForFavorites ? true : undefined,
+    page: favoritesOnly && !isAuthedForFavorites ? 1 : page,
+    limit: favoritesOnly && !isAuthedForFavorites ? 100 : 12,
   };
 
   const { data, isLoading, isError, error, isFetching } = useRecipes(params);
@@ -85,7 +91,6 @@ export function RecipesPage() {
   const hasFilters = Boolean(cuisine || tag || difficulty || maxPrepTimeRaw || debouncedSearch);
 
   const [showFilters, setShowFilters] = useState(false);
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const { favoriteIds } = useFavorites();
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -183,7 +188,10 @@ export function RecipesPage() {
             type="button"
             variant={favoritesOnly ? 'primary' : 'secondary'}
             aria-pressed={favoritesOnly}
-            onClick={() => setFavoritesOnly((on) => !on)}
+            onClick={() => {
+              setFavoritesOnly((on) => !on);
+              updateParam('page', '1');
+            }}
           >
             Favorites only
           </Button>
@@ -292,7 +300,7 @@ export function RecipesPage() {
             <RecipeCardSkeleton key={i} />
           ))}
         </div>
-      ) : data && data.items.filter((r) => !favoritesOnly || favoriteIds.includes(r.id)).length > 0 ? (
+      ) : data && data.items.filter((r) => !favoritesOnly || isAuthed || favoriteIds.includes(r.id)).length > 0 ? (
         <>
           <div
             className={cn(
@@ -301,7 +309,7 @@ export function RecipesPage() {
             )}
           >
             {data.items
-              .filter((r) => !favoritesOnly || favoriteIds.includes(r.id))
+              .filter((r) => !favoritesOnly || isAuthed || favoriteIds.includes(r.id))
               .map((recipe) => (
               <RecipeCard key={recipe.id} recipe={recipe} />
             ))}

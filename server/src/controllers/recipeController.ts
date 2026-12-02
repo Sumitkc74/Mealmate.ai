@@ -28,7 +28,7 @@ import type {
 } from '../validators/recipeSchemas';
 
 export const listRecipes = asyncHandler(async (req, res) => {
-    const { q, cuisine, tag, maxPrepTime, difficulty, page, limit, sort } =
+    const { q, cuisine, tag, maxPrepTime, difficulty, page, limit, sort, favoritesOnly } =
       req.query as unknown as ListRecipesQuery;
 
     const filter: FilterQuery<IRecipe> = {};
@@ -36,6 +36,16 @@ export const listRecipes = asyncHandler(async (req, res) => {
     if (tag) filter.tags = tag;
     if (typeof maxPrepTime === 'number') filter.prepTime = { $lte: maxPrepTime };
     if (difficulty) filter.difficulty = difficulty;
+
+    if (favoritesOnly) {
+      // Filter before pagination so favorites on later pages are
+      // reachable. Signed-out callers have no server favorites: empty
+      // page, total 0 (guests filter their local list client-side).
+      const user = req.user
+        ? await User.findById(req.user.sub).select('favoriteRecipes').lean()
+        : null;
+      filter._id = { $in: user?.favoriteRecipes ?? [] };
+    }
 
     let sortSpec: Record<string, SortOrder> | { score: { $meta: 'textScore' } } = { createdAt: -1 };
     let projection: Record<string, unknown> | undefined;

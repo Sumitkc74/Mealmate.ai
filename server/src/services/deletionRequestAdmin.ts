@@ -16,6 +16,8 @@ export interface DeletionRequestSummary {
   deleteRecipes: boolean;
   /** True while the restore hold is in force: the sweep skips the request until an admin releases it. */
   heldForReview: boolean;
+  /** True once a sweep worker has claimed the request — past cancelling. */
+  claimed: boolean;
 }
 
 /**
@@ -45,5 +47,6 @@ export async function listDeletionRequests(
     deleteAt: r.deleteAt ? r.deleteAt.toISOString() : null,
     deleteRecipes: r.deleteRecipes,
     heldForReview: r.heldForReview ?? false,
+    claimed: r.claimedAt != null,
   }));
 }

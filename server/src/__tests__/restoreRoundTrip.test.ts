@@ -649,7 +649,7 @@ describe('live-scale restore round-trip', () => {
   });
 
   it('answers a body over the restore limit with 413, not a generic 500', async () => {
-    const oversized = `{"collections":{},"padding":"${'x'.repeat(11 * 1024 * 1024)}"}`;
+    const oversized = `{"collections":{},"padding":"${'x'.repeat(51 * 1024 * 1024)}"}`;
     const res = await request(app)
       .post('/api/admin/restore')
       .set('Content-Type', 'application/json')

@@ -15,7 +15,7 @@ import {
   removeFavoriteRecipe,
 } from '../controllers/recipeController';
 import { validate } from '../middleware/validate';
-import { protect, requireRole } from '../middleware/authMiddleware';
+import { protect, optionalProtect, requireRole } from '../middleware/authMiddleware';
 import { aiCostLimiter } from '../middleware/aiCostLimiter';
 import {
   createRecipeSchema,
@@ -31,7 +31,7 @@ import {
 
 const router = Router();
 
-router.get('/', validate({ query: listRecipesQuerySchema }), listRecipes);
+router.get('/', optionalProtect, validate({ query: listRecipesQuerySchema }), listRecipes);
 // The image proxy must come before `/:id` or "image" would be read as a
 // recipe id/slug.
 router.get('/image', getRecipeImage);

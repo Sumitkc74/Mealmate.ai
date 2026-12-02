@@ -117,4 +117,29 @@ describe('favorite recipes', () => {
     expect(me.status).toBe(200);
     expect(me.body.user.favoriteRecipes).toEqual([id]);
   });
+
+  it('filters favorites before pagination; signed-out gets an empty page', async () => {
+    const cookie = await registerCookie();
+    const favId = await makeRecipe('Old Favorite');
+    await makeRecipe('Newer One');
+    await makeRecipe('Newer Two');
+    await request(app).post(`/api/recipes/${favId}/favorite`).set('Cookie', cookie);
+
+    // Favorite is oldest, so page 1 of 1-per-page unfiltered would miss it.
+    const res = await request(app)
+      .get('/api/recipes?favoritesOnly=true&limit=1&page=1')
+      .set('Cookie', cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBe(1);
+    expect(res.body.items.map((r: { title: string }) => r.title)).toEqual([
+      'Old Favorite',
+    ]);
+
+    const signedOut = await request(app).get(
+      '/api/recipes?favoritesOnly=true'
+    );
+    expect(signedOut.status).toBe(200);
+    expect(signedOut.body.total).toBe(0);
+    expect(signedOut.body.items).toEqual([]);
+  });
 });

@@ -59,16 +59,21 @@ export const releaseDeletionHandler = asyncHandler(async (req, res) => {
   });
 });
 /**
- * Cancel a scheduled deletion (admin only). The owner can also cancel it
- * themselves by signing in and recovering (POST /api/auth/cancel-deletion).
- * Anything that is not scheduled cannot be cancelled this way.
+ * Cancel a deletion (admin only). The owner can also cancel a scheduled
+ * deletion themselves by signing in and recovering
+ * (POST /api/auth/cancel-deletion).
  *
- * The cancel is ONE atomic update filtered on status 'scheduled' — the
- * same race as the owner recover: a read-then-save could overwrite the
- * sweep's 'deleting' claim and report success while the account is
- * still deleted. A null result is answered from the live state: 404
- * when the request does not exist, 400 naming the actual status
- * otherwise.
+ * Two states are cancellable: 'scheduled', and a restore-held
+ * 'deleting' request no worker has claimed (heldForReview with no
+ * claimedAt — an imported request the backup may have predated a
+ * cancellation of). A claimed 'deleting' request is the sweep's point
+ * of no return and is never cancellable here.
+ *
+ * The cancel is ONE atomic update whose filter carries both guards —
+ * the same race as the owner recover: a read-then-save could overwrite
+ * the sweep's claim and report success while the account is still
+ * deleted. A null result is answered from the live state: 404 when the
+ * request does not exist, 400 otherwise.
  */
 export const cancelDeletionHandler = asyncHandler<
   unknown,
@@ -76,14 +81,26 @@ export const cancelDeletionHandler = asyncHandler<
   AdminRequestIdInput
 >(async (req, res) => {
   const request = await DeletionRequest.findOneAndUpdate(
-    { _id: req.body.requestId, status: 'scheduled' },
-    { $set: { status: 'cancelled' } },
+    {
+      _id: req.body.requestId,
+      $or: [
+        { status: 'scheduled' },
+        {
+          status: 'deleting',
+          heldForReview: true,
+          $or: [{ claimedAt: { $exists: false } }, { claimedAt: null }],
+        },
+      ],
+    },
+    { $set: { status: 'cancelled', heldForReview: false } },
     { new: true }
   );
   if (!request) {
     const existing = await DeletionRequest.findById(req.body.requestId);
     if (!existing) throw AppError.notFound('No deletion request with that id.');
-    throw AppError.badRequest('Only a scheduled deletion can be cancelled.');
+    throw AppError.badRequest(
+      'Only a scheduled deletion, or a held deleting request no worker has claimed, can be cancelled.'
+    );
   }
   res.json({
     success: true,

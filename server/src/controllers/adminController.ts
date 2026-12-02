@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { asyncHandler } from '../utils/asyncHandler';
+import { RESTORE_LIMIT_BYTES } from '../utils/backupLimits';
 
 /**
  * Full-database backup download (owner-only, see `backupAuth`).
@@ -53,9 +54,7 @@ export const downloadBackup = asyncHandler(async (_req: Request, res: Response) 
   }
 
   const date = new Date().toISOString().slice(0, 10);
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Content-Disposition', `attachment; filename="mealmate-backup-${date}.json"`);
-  res.json({
+  const body = JSON.stringify({
     success: true,
     // Export format version: a restore must refuse a file whose shape it
     // does not understand, instead of importing it blindly.
@@ -64,4 +63,18 @@ export const downloadBackup = asyncHandler(async (_req: Request, res: Response) 
     counts,
     collections,
   });
+  // Size headers so a backup that has outgrown the restore limit is
+  // visible at export time, not discovered during a disaster recovery.
+  const sizeBytes = Buffer.byteLength(body, 'utf8');
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Content-Disposition', `attachment; filename="mealmate-backup-${date}.json"`);
+  res.setHeader('X-Backup-Size-Bytes', String(sizeBytes));
+  res.setHeader('X-Backup-Restore-Limit-Bytes', String(RESTORE_LIMIT_BYTES));
+  if (sizeBytes > RESTORE_LIMIT_BYTES) {
+    res.setHeader(
+      'X-Backup-Warning',
+      'This backup exceeds the restore limit and cannot be restored through the API.'
+    );
+  }
+  res.send(body);
 });

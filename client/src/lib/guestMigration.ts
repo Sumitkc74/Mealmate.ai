@@ -359,7 +359,10 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
         const status = (err as { response?: { status?: number } })?.response
           ?.status;
         if (status !== 404) {
-          remaining.push(favoriteId);
+          // Keep the mapped server id: guest cleanup removes the guest
+          // recipe and its id mapping, so retrying with the guest id
+          // could never resolve again.
+          remaining.push(serverId);
           failures.push(
             `favorite ${favoriteId}: ${err instanceof Error ? err.message : 'failed'}`
           );

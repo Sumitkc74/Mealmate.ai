@@ -233,7 +233,7 @@ describe('AdminDeletionRequestsPage', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /Cancel deletion/i })[0]!);
     // The confirm step appears first; nothing is sent yet.
     expect(
-      await screen.findByText(/Cancel the scheduled deletion for victim@example.com/i)
+      await screen.findByText(/Cancel the deletion for victim@example.com/i)
     ).toBeInTheDocument();
     expect(mockedPost).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Confirm cancel/i }));
@@ -243,7 +243,7 @@ describe('AdminDeletionRequestsPage', () => {
       })
     );
     expect(
-      await screen.findByText(/Scheduled deletion cancelled for victim@example.com/i)
+      await screen.findByText(/Deletion cancelled for victim@example.com/i)
     ).toBeInTheDocument();
   });
 

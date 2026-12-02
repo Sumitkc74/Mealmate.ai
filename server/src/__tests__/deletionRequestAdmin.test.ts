@@ -223,7 +223,55 @@ describe('POST /api/admin/cancel-deletion', () => {
       .set('Cookie', cookie)
       .send({ requestId: String(req._id) });
     expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/Only a scheduled deletion can be cancelled/i);
+    expect(res.body.message).toMatch(/can be cancelled/i);
+    expect((await DeletionRequest.findById(req._id))!.status).toBe('deleting');
+  });
+
+  it('cancels a held, unclaimed deleting request and clears the hold', async () => {
+    const req = await makeRequest({
+      status: 'deleting',
+      heldForReview: true,
+      deleteAt: new Date(Date.now() - 1000),
+    });
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post('/api/admin/cancel-deletion')
+      .set('Cookie', cookie)
+      .send({ requestId: String(req._id) });
+    expect(res.status).toBe(200);
+    const after = await DeletionRequest.findById(req._id);
+    expect(after!.status).toBe('cancelled');
+    expect(after!.heldForReview).toBe(false);
+  });
+
+  it('refuses a held deleting request a worker has claimed', async () => {
+    const req = await makeRequest({
+      status: 'deleting',
+      heldForReview: true,
+      claimedAt: new Date(),
+      deleteAt: new Date(Date.now() - 1000),
+    });
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post('/api/admin/cancel-deletion')
+      .set('Cookie', cookie)
+      .send({ requestId: String(req._id) });
+    expect(res.status).toBe(400);
+    expect((await DeletionRequest.findById(req._id))!.status).toBe('deleting');
+  });
+
+  it('refuses a non-held deleting request', async () => {
+    const req = await makeRequest({
+      status: 'deleting',
+      heldForReview: false,
+      deleteAt: new Date(Date.now() - 1000),
+    });
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post('/api/admin/cancel-deletion')
+      .set('Cookie', cookie)
+      .send({ requestId: String(req._id) });
+    expect(res.status).toBe(400);
     expect((await DeletionRequest.findById(req._id))!.status).toBe('deleting');
   });
 });
