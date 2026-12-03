@@ -8,6 +8,7 @@ const AiAssistant = lazy(() =>
 import { CookieConsentBanner } from '@/components/ui/CookieConsentBanner';
 import { ScheduledDeletionBanner } from '@/components/ui/ScheduledDeletionBanner';
 import { openCookiePreferencesModal } from '@/components/ui/cookiePreferences';
+import { GuidedTour, TOUR_REPLAY_EVENT } from '@/components/ui/GuidedTour';
 
 export function AppLayout() {
   const location = useLocation();
@@ -69,6 +70,14 @@ export function AppLayout() {
           >
             Cookie Preferences
           </button>
+          <span className="text-line-strong">·</span>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event(TOUR_REPLAY_EVENT))}
+            className="hover:text-ink hover:underline text-xs"
+          >
+            How it works
+          </button>
         </div>
 
         <div className="mx-auto max-w-2xl text-xs text-ink-soft flex flex-wrap items-center justify-center gap-3">
@@ -96,6 +105,7 @@ export function AppLayout() {
         <AiAssistant />
       </Suspense>
       <CookieConsentBanner />
+      <GuidedTour />
     </div>
   );
 }

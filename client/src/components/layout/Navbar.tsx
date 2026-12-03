@@ -157,6 +157,7 @@ export function Navbar() {
             <li key={l.to}>
               <NavLink
                 to={l.to}
+                data-tour={l.to}
                 className={({ isActive }) =>
                   cn(
                     'rounded-full px-3.5 py-2 text-sm font-medium transition-colors min-h-[44px] inline-flex items-center',
@@ -374,6 +375,7 @@ export function Navbar() {
             <li key={l.to}>
               <NavLink
                 to={l.to}
+                data-tour={l.to}
                 className={({ isActive }) =>
                   cn(
                     'flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-medium transition-colors',

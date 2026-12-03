@@ -12,6 +12,7 @@ import { FavoriteButton } from '@/components/recipes/FavoriteButton';
 import { IngredientSubstituteModal } from '@/components/recipes/IngredientSubstituteModal';
 import { KitchenModeModal } from '@/components/recipes/KitchenModeModal';
 import { CookedDeductModal } from '@/components/recipes/CookedDeductModal';
+import { AddIngredientsToPantryModal } from '@/components/recipes/AddIngredientsToPantryModal';
 import { MedicalDisclaimerBanner } from '@/components/ui/MedicalDisclaimerBanner';
 import {
   formatQuantity,
@@ -56,6 +57,7 @@ export function RecipeDetailPage() {
   const [subModalOpen, setSubModalOpen] = useState(false);
   const [kitchenModeOpen, setKitchenModeOpen] = useState(false);
   const [cookedModalOpen, setCookedModalOpen] = useState(false);
+  const [addToPantryOpen, setAddToPantryOpen] = useState(false);
   const [selectedIng, setSelectedIng] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -320,6 +322,15 @@ export function RecipeDetailPage() {
             title="Records that you cooked this and can remove the used ingredients from your pantry."
           >
             <span>Mark as cooked</span>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setAddToPantryOpen(true)}
+            className="flex items-center gap-1.5"
+            title="Add this recipe's ingredients to your pantry"
+          >
+            <span>Add ingredients to pantry</span>
           </Button>
 
           {/* Kitchen Mode launch button */}
@@ -679,6 +690,14 @@ export function RecipeDetailPage() {
         isOpen={kitchenModeOpen}
         onClose={() => setKitchenModeOpen(false)}
         recipe={displayRecipe}
+      />
+
+      <AddIngredientsToPantryModal
+        isOpen={addToPantryOpen}
+        onClose={() => setAddToPantryOpen(false)}
+        recipeTitle={recipe.title}
+        ingredients={displayRecipe.ingredients}
+        servings={currentServings}
       />
 
       <CookedDeductModal

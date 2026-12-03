@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GroceryDetailPage } from '../pages/GroceryDetailPage';
+import { groupGroceryItemsByRecipe } from '@/lib/groceryGrouping';
 import { useAuthStore } from '@/stores/authStore';
 import { api } from '@/lib/api';
 
@@ -33,6 +34,7 @@ function renderAt(id: string) {
 
 describe('GroceryDetailPage', () => {
   beforeEach(() => {
+    localStorage.clear();
     get.mockReset();
     patch.mockReset();
     useAuthStore.setState({
@@ -108,8 +110,8 @@ describe('GroceryDetailPage', () => {
     await user.selectOptions(sortSelect, 'name-asc');
     expect(sortSelect).toHaveValue('name-asc');
 
-    const groupCheckbox = screen.getByLabelText(/group by store section/i);
-    await user.click(groupCheckbox);
+    const groupSelect = screen.getByLabelText(/group by/i);
+    await user.selectOptions(groupSelect, 'none');
 
     expect(screen.getByText(/All Items \(3\)/i)).toBeInTheDocument();
 
@@ -117,6 +119,40 @@ describe('GroceryDetailPage', () => {
     expect(labels[0]).toHaveTextContent(/chicken/i);
     expect(labels[1]).toHaveTextContent(/milk/i);
     expect(labels[2]).toHaveTextContent(/tomato/i);
+  });
+
+  it('groups items by recipe, with manual items under "Added by you" last', async () => {
+    const sourcedList = {
+      ...sampleList,
+      items: [
+        { _id: 'i1', ingredient: 'tomato', category: 'produce', checked: false, quantity: 4, sources: [{ recipe: 'r1', title: 'Pasta Night' }] },
+        { _id: 'i2', ingredient: 'chicken', category: 'meat', checked: false, quantity: 300, unit: 'g', sources: [{ recipe: 'r2', title: 'Chicken Curry' }, { recipe: 'r1', title: 'Pasta Night' }] },
+        { _id: 'i3', ingredient: 'milk', category: 'dairy', checked: true, quantity: 1, unit: 'l' },
+        { _id: 'i4', ingredient: 'basil', category: 'produce', checked: false, sources: [{ recipe: 'r1', title: 'Pasta Night' }] },
+      ],
+    };
+    get.mockResolvedValueOnce({ data: { list: sourcedList } });
+    const user = userEvent.setup();
+
+    renderAt('g1');
+    expect(await screen.findByText('tomato')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(/group by/i), 'recipe');
+
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(['Chicken Curry', 'Pasta Night', 'Added by you']);
+    // Choice persists for next visit.
+    expect(localStorage.getItem('mealmate_grocery_group_mode')).toBe('recipe');
+  });
+
+  it('groupGroceryItemsByRecipe handles guest items without sources', () => {
+    const groups = groupGroceryItemsByRecipe([
+      { _id: 'a', ingredient: 'rice', category: 'pantry', checked: false },
+      { _id: 'b', ingredient: 'egg', category: 'dairy', checked: false, sources: [] },
+    ] as never);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.title).toBe('Added by you');
+    expect(groups[0]!.items).toHaveLength(2);
   });
 
   it('select all / deselect all call the bulk endpoint and reflect state', async () => {

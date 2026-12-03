@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RecipeDetailPage } from '@/pages/RecipeDetailPage';
 import { useAuthStore } from '@/stores/authStore';
+import { useGuestStore } from '@/stores/guestStore';
 import { api } from '@/lib/api';
 
 vi.mock('@/lib/api', async () => {
@@ -215,6 +216,66 @@ describe('RecipeDetailPage Enhancements', () => {
         ]),
       })
     );
+  });
+
+  it('adds selected ingredients to pantry, skipping ones already there', async () => {
+    const user = userEvent.setup();
+    mockedPatch.mockResolvedValue({
+      data: {
+        user: {
+          id: 'u1',
+          name: 'Chef Tester',
+          email: 'tester@example.com',
+          role: 'user',
+          pantry: [],
+          cookingHistory: [],
+          dietaryPreferences: [],
+          allergies: [],
+        },
+      },
+    });
+
+    renderPage();
+    await screen.findByText('Garlic Butter Pasta');
+
+    await user.click(screen.getByRole('button', { name: /add ingredients to pantry/i }));
+    const dialog = screen.getByRole('dialog', { name: /add ingredients to pantry/i });
+
+    // Garlic cloves + butter are already in the pantry: marked + disabled.
+    expect(within(dialog).getAllByText(/already in pantry/i)).toHaveLength(2);
+    const pastaBox = within(dialog).getByRole('checkbox', { name: /pasta/i });
+    expect(pastaBox).toBeChecked();
+
+    await user.click(within(dialog).getByRole('button', { name: /add 1 to pantry/i }));
+
+    await waitFor(() => expect(mockedPatch).toHaveBeenCalled());
+    const body = mockedPatch.mock.calls[0]![1];
+    expect(body.pantry).toHaveLength(4);
+    expect(body.pantry[3]).toEqual(
+      expect.objectContaining({ ingredient: 'Pasta', quantity: '200', unit: 'g', category: 'pantry' })
+    );
+    expect(await within(dialog).findByText(/added 1 item to your pantry/i)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: /view pantry/i })).toHaveAttribute('href', '/pantry');
+  });
+
+  it('guest adds ingredients to the local pantry', async () => {
+    const user = userEvent.setup();
+    useAuthStore.setState({ user: null });
+    useGuestStore.setState({ pantry: [{ ingredient: 'butter', quantity: '1', unit: 'block' }] });
+
+    renderPage();
+    await screen.findByText('Garlic Butter Pasta');
+
+    await user.click(screen.getByRole('button', { name: /add ingredients to pantry/i }));
+    const dialog = screen.getByRole('dialog', { name: /add ingredients to pantry/i });
+    expect(within(dialog).getAllByText(/already in pantry/i)).toHaveLength(1);
+
+    await user.click(within(dialog).getByRole('button', { name: /add 2 to pantry/i }));
+
+    expect(await within(dialog).findByText(/added 2 items to your pantry/i)).toBeInTheDocument();
+    const names = useGuestStore.getState().pantry.map((i) => i.ingredient);
+    expect(names).toEqual(['butter', 'Pasta', 'Garlic cloves']);
+    expect(mockedPatch).not.toHaveBeenCalled();
   });
 });
 

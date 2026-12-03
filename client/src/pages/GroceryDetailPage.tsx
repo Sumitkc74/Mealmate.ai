@@ -17,6 +17,7 @@ import { extractErrorMessage } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import type { GroceryCategory, GroceryItem } from '@/types';
 import { cn } from '@/lib/cn';
+import { groupGroceryItemsByRecipe } from '@/lib/groceryGrouping';
 
 const CATEGORY_LABELS: Record<GroceryCategory, { label: string; icon: string }> = {
   produce: { label: 'Produce', icon: '' },
@@ -45,6 +46,8 @@ const CATEGORY_ORDER: GroceryCategory[] = [
   'spices',
   'other',
 ];
+
+export type GroceryGroupMode = 'category' | 'recipe' | 'none';
 
 export type GrocerySortOption =
   | 'category'
@@ -218,11 +221,18 @@ export function GroceryDetailPage() {
     }
   });
 
-  const [groupByCategory, setGroupByCategory] = useState<boolean>(() => {
+  const [groupMode, setGroupMode] = useState<GroceryGroupMode>(() => {
     try {
-      return localStorage.getItem('mealmate_grocery_group') !== 'false';
+      const saved = localStorage.getItem('mealmate_grocery_group_mode');
+      if (saved === 'category' || saved === 'recipe' || saved === 'none') {
+        return saved;
+      }
+      // Migrate the old boolean "group by store section" choice.
+      return localStorage.getItem('mealmate_grocery_group') === 'false'
+        ? 'none'
+        : 'category';
     } catch {
-      return true;
+      return 'category';
     }
   });
 
@@ -284,6 +294,15 @@ export function GroceryDetailPage() {
       items: (map.get(c) ?? []).sort((a, b) => compareGroceryItems(a, b, sortBy)),
     }));
   }, [filteredItems, sortBy]);
+
+  const groupedByRecipe = useMemo(
+    () =>
+      groupGroceryItemsByRecipe(filteredItems).map((group) => ({
+        ...group,
+        items: [...group.items].sort((a, b) => compareGroceryItems(a, b, sortBy)),
+      })),
+    [filteredItems, sortBy]
+  );
 
   if (isLoading) {
     return (
@@ -490,23 +509,32 @@ export function GroceryDetailPage() {
                 <option value="default">Original order</option>
               </select>
             </div>
-            <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-sm font-medium text-ink">
-              <input
-                type="checkbox"
-                checked={groupByCategory}
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="grocery-group"
+                className="text-xs font-semibold uppercase tracking-wider text-ink-mute"
+              >
+                Group by
+              </label>
+              <select
+                id="grocery-group"
+                value={groupMode}
                 onChange={(e) => {
-                  const val = e.target.checked;
-                  setGroupByCategory(val);
+                  const val = e.target.value as GroceryGroupMode;
+                  setGroupMode(val);
                   try {
-                    localStorage.setItem('mealmate_grocery_group', String(val));
+                    localStorage.setItem('mealmate_grocery_group_mode', val);
                   } catch {
                     // Private mode / storage unavailable — the grouping choice just isn't persisted.
                   }
                 }}
-                className="h-4 w-4 rounded border-line-strong accent-brand-600"
-              />
-              Group by store section
-            </label>
+                className="h-10 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              >
+                <option value="category">Store section</option>
+                <option value="recipe">Recipe</option>
+                <option value="none">No grouping</option>
+              </select>
+            </div>
           </div>
         </details>
       </section>
@@ -538,7 +566,7 @@ export function GroceryDetailPage() {
             </button>
           )}
         </div>
-      ) : groupByCategory ? (
+      ) : groupMode === 'category' ? (
         <div className="space-y-5">
           {grouped.map(({ category, items }) => {
             if (items.length === 0) return null;
@@ -567,6 +595,36 @@ export function GroceryDetailPage() {
                       item={item}
                       onToggle={toggle}
                       showCategoryBadge={false}
+                    />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      ) : groupMode === 'recipe' ? (
+        <div className="space-y-5">
+          {groupedByRecipe.map(({ title, items }) => {
+            if (items.length === 0) return null;
+            const groupChecked = items.filter((i) => i.checked).length;
+            return (
+              <section
+                key={title}
+                className="overflow-hidden rounded-xl border border-line bg-card shadow-soft"
+              >
+                <header className="flex items-center justify-between border-b border-line bg-canvas-soft px-4 py-2.5">
+                  <h2 className="text-sm font-semibold text-ink-soft">{title}</h2>
+                  <span className="text-xs font-medium text-ink-mute">
+                    {groupChecked}/{items.length}
+                  </span>
+                </header>
+                <ul>
+                  {items.map((item) => (
+                    <GroceryItemRow
+                      key={item._id}
+                      item={item}
+                      onToggle={toggle}
+                      showCategoryBadge={true}
                     />
                   ))}
                 </ul>
