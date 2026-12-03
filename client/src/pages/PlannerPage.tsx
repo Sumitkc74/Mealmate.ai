@@ -463,36 +463,6 @@ export function PlannerPage() {
                   )}
                 </div>
               </div>
-
-              <div
-                role="group"
-                aria-label="Use this plan"
-                className="min-w-0 rounded-xl border border-line bg-canvas p-3"
-              >
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-mute">
-                  Use this plan
-                </p>
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <Button
-                    onClick={handleGenerateGrocery}
-                    loading={genGrocery.isPending}
-                    disabled={!plan || filledCount === 0}
-                    title={
-                      filledCount === 0
-                        ? 'Add at least one meal first'
-                        : 'Create a grocery list from this plan'
-                    }
-                    className="max-w-full whitespace-nowrap"
-                  >
-                    Generate grocery list
-                  </Button>
-                  <ExportPlanPdfButton
-                    plan={planToExport}
-                    weekLabel={formatWeekRange(weekStart)}
-                    disabled={!planToExport}
-                  />
-                </div>
-              </div>
             </div>
           </div>
         </section>
@@ -588,6 +558,36 @@ export function PlannerPage() {
 
               </>
             )}
+
+            <div
+              role="group"
+              aria-label="Use this plan"
+              className="mt-4 min-w-0 rounded-xl border border-line bg-canvas p-3"
+            >
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-mute">
+                Use this plan
+              </p>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <Button
+                  onClick={handleGenerateGrocery}
+                  loading={genGrocery.isPending}
+                  disabled={!plan || filledCount === 0}
+                  title={
+                    filledCount === 0
+                      ? 'Add at least one meal first'
+                      : 'Create a grocery list from this plan'
+                  }
+                  className="max-w-full whitespace-nowrap"
+                >
+                  Generate grocery list
+                </Button>
+                <ExportPlanPdfButton
+                  plan={planToExport}
+                  weekLabel={formatWeekRange(weekStart)}
+                  disabled={!planToExport}
+                />
+              </div>
+            </div>
           </div>
           </div>
 

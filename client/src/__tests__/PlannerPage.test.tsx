@@ -220,6 +220,15 @@ describe('PlannerPage', () => {
     expect(
       within(useGroup).getByRole('button', { name: /download weekly meal plan as pdf/i })
     ).toBeInTheDocument();
+
+    // Use this plan sits below the week calendar, not in the top controls card.
+    const topCard = screen.getByLabelText(/week progress and actions/i);
+    expect(topCard.contains(useGroup)).toBe(false);
+    const weekHeading = screen.getByRole('heading', { name: /week of/i });
+    expect(
+      weekHeading.compareDocumentPosition(useGroup) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   describe('manual add allergy warn-and-confirm', () => {
