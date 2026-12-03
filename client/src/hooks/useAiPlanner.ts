@@ -417,6 +417,85 @@ export function useRecipeFootprint(slug: string | undefined) {
   });
 }
 
+/** One planned meal, reduced to what footprint scoring needs. */
+export interface PlannedMealFootprintInput {
+  day: string;
+  recipeId: string;
+  title: string;
+  ingredients: string[];
+}
+
+export interface PlanSustainability {
+  summary: SustainabilitySummary;
+  days: { day: string; co2_kg: number; cost_usd: number }[];
+}
+
+/**
+ * Sustainability for the meals currently in the plan (saved, manual,
+ * generated, or guest-local). Library recipes mostly aren't in the AI
+ * dataset, so each unique recipe's ingredients are scored in one batch
+ * request; repeats in the week count per occurrence. Cached by the
+ * recipe+ingredients signature, so reordering slots doesn't refetch.
+ */
+export function usePlanSustainability(meals: PlannedMealFootprintInput[]) {
+  const unique = new Map<string, PlannedMealFootprintInput>();
+  for (const m of meals) {
+    if (m.ingredients.length > 0 && !unique.has(m.recipeId)) unique.set(m.recipeId, m);
+  }
+  const uniqueList = [...unique.values()];
+  const signature = uniqueList
+    .map((m) => `${m.recipeId}:${m.ingredients.join(',')}`)
+    .sort()
+    .join('|');
+
+  return useQuery({
+    queryKey: ['ai', 'plan-footprint', signature],
+    enabled: uniqueList.length > 0,
+    retry: false,
+    staleTime: 60 * 60_000,
+    queryFn: async (): Promise<PlanSustainability | null> => {
+      const { data } = await api.post<{ footprints: RecipeFootprintResponse[] }>(
+        '/ai/recipes/footprint/batch',
+        {
+          recipes: uniqueList.map((m) => ({
+            recipe_id: m.recipeId,
+            title: m.title,
+            ingredients: m.ingredients,
+          })),
+        },
+        { timeout: 35_000 }
+      );
+      const byId = new Map(data.footprints.map((f) => [f.recipe_id, f]));
+      const scored = meals.filter((m) => byId.has(m.recipeId));
+      if (scored.length === 0) return null;
+
+      const dayTotals = new Map<string, { co2_kg: number; cost_usd: number }>();
+      let co2 = 0;
+      let cost = 0;
+      let eco = 0;
+      for (const m of scored) {
+        const f = byId.get(m.recipeId)!;
+        co2 += f.co2_kg;
+        cost += f.cost_usd;
+        eco += f.eco_score;
+        const day = dayTotals.get(m.day) ?? { co2_kg: 0, cost_usd: 0 };
+        day.co2_kg += f.co2_kg;
+        day.cost_usd += f.cost_usd;
+        dayTotals.set(m.day, day);
+      }
+      return {
+        summary: {
+          co2_kg: co2,
+          cost_usd: cost,
+          eco_score: eco / scored.length,
+          meals: scored.length,
+        },
+        days: [...dayTotals.entries()].map(([day, totals]) => ({ day, ...totals })),
+      };
+    },
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Collaborative-filtering interaction signal
 // ---------------------------------------------------------------------------

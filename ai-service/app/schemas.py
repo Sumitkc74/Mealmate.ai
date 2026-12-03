@@ -361,6 +361,24 @@ class RecipeFootprintResponse(BaseModel):
     breakdown: list[IngredientFootprintOut]
 
 
+class FootprintRecipeIn(BaseModel):
+    """A recipe supplied by the caller (e.g. from the user's saved plan),
+    so footprints work for library recipes outside the AI dataset."""
+
+    recipe_id: str = Field(..., min_length=1, max_length=200)
+    title: str = Field(default="", max_length=300)
+    ingredients: list[str] = Field(..., min_length=1, max_length=100)
+
+
+class FootprintBatchRequest(BaseModel):
+    recipes: list[FootprintRecipeIn] = Field(..., min_length=1, max_length=21)
+
+
+class FootprintBatchResponse(BaseModel):
+    success: bool = True
+    footprints: list[RecipeFootprintResponse]
+
+
 # ---------------------------------------------------------------------------
 # Interaction tracking (powers collaborative filter)
 # ---------------------------------------------------------------------------

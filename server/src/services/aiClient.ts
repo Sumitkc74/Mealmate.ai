@@ -421,6 +421,32 @@ export async function getRecipeFootprint(recipeId: string): Promise<RecipeFootpr
   }
 }
 
+export interface FootprintRecipeInput {
+  recipe_id: string;
+  title: string;
+  ingredients: string[];
+}
+
+/**
+ * Footprints for caller-supplied recipes (the meals in a saved plan).
+ * Library recipes mostly aren't in the AI dataset, so the slug lookup
+ * above can't score them; this sends their ingredients instead.
+ */
+export async function computeRecipeFootprints(
+  recipes: FootprintRecipeInput[]
+): Promise<{ success: boolean; footprints: RecipeFootprintResponse[] }> {
+  try {
+    const { data } = await getClient().post<{
+      success: boolean;
+      footprints: RecipeFootprintResponse[];
+    }>('/recipes/footprint/batch', { recipes }, { timeout: 30000 });
+    return data;
+  } catch (err) {
+    logger.error({ err }, 'AI service footprint batch call failed');
+    throw err;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Interaction recording (powers the collaborative model)
 // ---------------------------------------------------------------------------

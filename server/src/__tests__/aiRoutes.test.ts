@@ -17,6 +17,7 @@ jest.mock('../services/aiClient', () => ({
   getKnowledgeSubstitutes: jest.fn(),
   getKnowledgePairings: jest.fn(),
   getRecipeFootprint: jest.fn(),
+  computeRecipeFootprints: jest.fn(),
 }));
 
 import { createApp } from '../app';
@@ -31,6 +32,7 @@ import {
   getKnowledgePairings,
   getKnowledgeSubstitutes,
   getRecipeFootprint,
+  computeRecipeFootprints,
   getRecommendations,
   getSimilarRecipes,
   parsePantryText,
@@ -47,6 +49,9 @@ const mockedSubstitutes = getKnowledgeSubstitutes as jest.MockedFunction<
 >;
 const mockedPairings = getKnowledgePairings as jest.MockedFunction<typeof getKnowledgePairings>;
 const mockedFootprint = getRecipeFootprint as jest.MockedFunction<typeof getRecipeFootprint>;
+const mockedFootprintBatch = computeRecipeFootprints as jest.MockedFunction<
+  typeof computeRecipeFootprints
+>;
 
 const app = createApp();
 
@@ -722,6 +727,43 @@ describe('AI routes', () => {
       const res = await request(app).get('/api/ai/recipes/pho/footprint');
       expect(res.status).toBe(200);
       expect(mockedFootprint).toHaveBeenCalledWith('pho');
+    });
+  });
+
+  describe('POST /api/ai/recipes/footprint/batch', () => {
+    it('serves guests and forwards plan recipes with ingredients', async () => {
+      mockedFootprintBatch.mockResolvedValueOnce({
+        success: true,
+        footprints: [
+          {
+            success: true,
+            recipe_id: 'r1',
+            title: 'Thukpa',
+            co2_kg: 1.4,
+            cost_usd: 3.1,
+            eco_score: 0.7,
+            categories: [],
+            breakdown: [],
+          },
+        ],
+      });
+      const recipes = [
+        { recipe_id: 'r1', title: 'Thukpa', ingredients: ['noodles', 'chicken breast'] },
+      ];
+      const res = await request(app)
+        .post('/api/ai/recipes/footprint/batch')
+        .send({ recipes });
+      expect(res.status).toBe(200);
+      expect(res.body.footprints[0].co2_kg).toBe(1.4);
+      expect(mockedFootprintBatch).toHaveBeenCalledWith(recipes);
+    });
+
+    it('rejects recipes without ingredients', async () => {
+      const res = await request(app)
+        .post('/api/ai/recipes/footprint/batch')
+        .send({ recipes: [{ recipe_id: 'r1', title: 'Thukpa', ingredients: [] }] });
+      expect(res.status).toBe(400);
+      expect(mockedFootprintBatch).not.toHaveBeenCalled();
     });
   });
 });

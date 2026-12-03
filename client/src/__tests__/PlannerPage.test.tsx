@@ -255,6 +255,224 @@ describe('PlannerPage', () => {
     ).toContain('rounded-full');
   });
 
+  describe('sustainability panel', () => {
+    const weekIso = toIsoDate(startOfWeekMondayUTC());
+    const pancakes = {
+      id: 'r1',
+      slug: 'pancakes',
+      title: 'Pancakes',
+      ingredients: [{ name: 'flour' }, { name: 'milk' }, { name: 'egg' }],
+      prepTime: 5,
+      cookTime: 5,
+      servings: 2,
+    };
+    const pasta = {
+      id: 'r2',
+      slug: 'pasta',
+      title: 'Pasta',
+      ingredients: [{ name: 'pasta' }, { name: 'tomato' }],
+      prepTime: 5,
+      cookTime: 10,
+      servings: 2,
+    };
+    const footprints = {
+      data: {
+        success: true,
+        footprints: [
+          { recipe_id: 'r1', title: 'Pancakes', co2_kg: 1.0, cost_usd: 2.5, eco_score: 0.8, categories: [], breakdown: [] },
+          { recipe_id: 'r2', title: 'Pasta', co2_kg: 2.0, cost_usd: 4.0, eco_score: 0.6, categories: [], breakdown: [] },
+        ],
+      },
+    };
+
+    function mockGets(plan: unknown) {
+      get.mockImplementation((url: string) => {
+        if (url === '/ai/capabilities') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              llm: { provider: 'gemini', model: 'gemini-1.5-flash', available: true },
+              features: { recommend: true, similar: true, plan_week: true, chat: true, pantry_parse: true },
+            },
+          });
+        }
+        if (url === '/mealplans') {
+          return Promise.resolve({ data: { items: plan ? [plan] : [] } });
+        }
+        if (url.startsWith('/mealplans/')) return Promise.resolve({ data: { plan } });
+        return Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 25 } });
+      });
+    }
+
+    it('always shows, with an empty state when nothing is planned', async () => {
+      mockGets(null);
+      renderPlanner();
+      expect(
+        await screen.findByRole('heading', { name: /sustainability/i })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/nothing planned yet — add meals to see your footprint/i)
+      ).toBeInTheDocument();
+      expect(post).not.toHaveBeenCalledWith(
+        '/ai/recipes/footprint/batch',
+        expect.anything(),
+        expect.anything()
+      );
+    });
+
+    it('shows values from the saved plan without a Generate response', async () => {
+      const plan = {
+        id: 'p1',
+        user: 'u1',
+        weekStartDate: weekIso,
+        days: [
+          { day: 'Monday', breakfast: pancakes, dinner: pasta },
+          { day: 'Tuesday', dinner: pancakes },
+          { day: 'Wednesday' },
+          { day: 'Thursday' },
+          { day: 'Friday' },
+          { day: 'Saturday' },
+          { day: 'Sunday' },
+        ],
+      };
+      mockGets(plan);
+      post.mockImplementation((url: string) => {
+        if (url === '/ai/recipes/footprint/batch') return Promise.resolve(footprints);
+        return Promise.resolve({ data: {} });
+      });
+
+      renderPlanner();
+      // Pancakes twice + pasta once: 1+2+1 kg, $2.50+$4+$2.50, eco avg 73%.
+      expect(await screen.findByText('4.0 kg')).toBeInTheDocument();
+      expect(screen.getByText('$9.00')).toBeInTheDocument();
+      expect(screen.getByText('73%')).toBeInTheDocument();
+      expect(screen.getByText(/3 meals/)).toBeInTheDocument();
+      // Daily breakdown: Monday 3.0 kg / $6.50, Tuesday 1.0 kg / $2.50.
+      expect(screen.getByText(/3\.0 kg CO₂ · \$6\.50/)).toBeInTheDocument();
+      expect(screen.getByText(/1\.0 kg CO₂ · \$2\.50/)).toBeInTheDocument();
+      // One batch request with each unique recipe's ingredients.
+      expect(post).toHaveBeenCalledWith(
+        '/ai/recipes/footprint/batch',
+        {
+          recipes: [
+            { recipe_id: 'r1', title: 'Pancakes', ingredients: ['flour', 'milk', 'egg'] },
+            { recipe_id: 'r2', title: 'Pasta', ingredients: ['pasta', 'tomato'] },
+          ],
+        },
+        expect.anything()
+      );
+    });
+
+    it('shows values for a guest plan too', async () => {
+      useAuthStore.setState({ user: null });
+      useGuestStore.setState({
+        recipes: [],
+        pantry: [],
+        groceryLists: [],
+        mealPlans: [
+          {
+            id: 'g1',
+            user: 'guest',
+            weekStartDate: weekIso,
+            days: [
+              { day: 'Monday', breakfast: pancakes as unknown as Recipe },
+              { day: 'Tuesday' },
+              { day: 'Wednesday' },
+              { day: 'Thursday' },
+              { day: 'Friday' },
+              { day: 'Saturday' },
+              { day: 'Sunday' },
+            ],
+          },
+        ],
+      });
+      mockGets(null);
+      post.mockImplementation((url: string) => {
+        if (url === '/ai/recipes/footprint/batch') return Promise.resolve(footprints);
+        return Promise.resolve({ data: {} });
+      });
+
+      renderPlanner();
+      expect(await screen.findByText('1.0 kg')).toBeInTheDocument();
+      expect(screen.getByText('$2.50')).toBeInTheDocument();
+      expect(screen.getByText('1 meals')).toBeInTheDocument();
+    });
+
+    it('still shows after Generate my week fills the plan', async () => {
+      const emptyPlan = {
+        id: 'p1',
+        user: 'u1',
+        weekStartDate: weekIso,
+        days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(
+          (day) => ({ day })
+        ),
+      };
+      const filledPlan = {
+        ...emptyPlan,
+        days: emptyPlan.days.map((d) =>
+          d.day === 'Monday' ? { day: 'Monday', dinner: pancakes } : d
+        ),
+      };
+      let currentPlan: unknown = emptyPlan;
+      get.mockImplementation((url: string) => {
+        if (url === '/ai/capabilities') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              llm: { provider: 'gemini', model: 'gemini-1.5-flash', available: true },
+              features: { recommend: true, similar: true, plan_week: true, chat: true, pantry_parse: true },
+            },
+          });
+        }
+        if (url === '/mealplans') return Promise.resolve({ data: { items: [currentPlan] } });
+        if (url.startsWith('/mealplans/')) {
+          return Promise.resolve({ data: { plan: currentPlan } });
+        }
+        return Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 25 } });
+      });
+      post.mockImplementation((url: string) => {
+        if (url === '/ai/plan/week') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              strategy: 'heuristic',
+              objective: 'balanced',
+              days: [
+                {
+                  // AI service sends lowercase day names.
+                  day: 'monday',
+                  meals: [
+                    { slot: 'dinner', recipe_id: 'pancakes', title: 'Pancakes', tags: [], _id: 'r1' },
+                  ],
+                },
+              ],
+              sustainability: { co2_kg: 1.0, cost_usd: 2.5, eco_score: 0.8, meals: 1 },
+            },
+          });
+        }
+        if (url === '/mealplans/p1/assign') {
+          currentPlan = filledPlan;
+          return Promise.resolve({ data: { plan: filledPlan } });
+        }
+        if (url === '/ai/recipes/footprint/batch') return Promise.resolve(footprints);
+        return Promise.resolve({ data: {} });
+      });
+
+      renderPlanner();
+      expect(
+        await screen.findByText(/nothing planned yet/i)
+      ).toBeInTheDocument();
+      const user = userEvent.setup();
+      await user.click(
+        await screen.findByRole('button', { name: /generate my week/i })
+      );
+      expect(await screen.findByText(/filled 1 meals/i)).toBeInTheDocument();
+      expect(await screen.findByText('1.0 kg')).toBeInTheDocument();
+      expect(screen.getByText('$2.50')).toBeInTheDocument();
+      expect(screen.queryByText(/nothing planned yet/i)).not.toBeInTheDocument();
+    });
+  });
+
   describe('manual add allergy warn-and-confirm', () => {
     const weekIso = toIsoDate(startOfWeekMondayUTC());
     const emptyPlan = {
@@ -582,7 +800,10 @@ describe('PlannerPage', () => {
       await waitFor(() => {
         expect(guestMondayBreakfast()).toBe('Fluffy Pancakes');
       });
-      expect(post).not.toHaveBeenCalled();
+      // No plan write hits the API (footprint scoring aside).
+      expect(
+        post.mock.calls.every(([url]) => url === '/ai/recipes/footprint/batch')
+      ).toBe(true);
     });
 
     it('adds a safe recipe to the guest plan with no warning', async () => {
@@ -593,7 +814,9 @@ describe('PlannerPage', () => {
         expect(guestMondayBreakfast()).toBe('Veggie Stir Fry');
       });
       expect(screen.queryByRole('dialog', { name: /allergy warning/i })).not.toBeInTheDocument();
-      expect(post).not.toHaveBeenCalled();
+      expect(
+        post.mock.calls.every(([url]) => url === '/ai/recipes/footprint/batch')
+      ).toBe(true);
     });
   });
 });

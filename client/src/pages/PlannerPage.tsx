@@ -25,7 +25,9 @@ import {
 } from '@/hooks/useMealPlans';
 import {
   useGenerateWeekPlan,
+  usePlanSustainability,
   type MealPlanResponse,
+  type PlannedMealFootprintInput,
   type PlannerObjective,
 } from '@/hooks/useAiPlanner';
 import { useAiStatus } from '@/hooks/useAiStatus';
@@ -252,7 +254,10 @@ export function PlannerPage() {
             skipped += 1;
             continue;
           }
-          const day = d.day.toLowerCase() as DayName;
+          // AI service sends lowercase day names; DayName is capitalized.
+          const rawDay = d.day.trim().toLowerCase();
+          const day = (rawDay.charAt(0).toUpperCase() +
+            rawDay.slice(1)) as DayName;
           const slot = m.slot.toLowerCase() as Slot;
           if (!DAYS_OF_WEEK.includes(day) || !SLOTS.includes(slot)) continue;
           await assignSlot.mutateAsync({ planId: target.id, day, slot, recipeId: m._id });
@@ -310,6 +315,29 @@ export function PlannerPage() {
       )
     : 0;
   const planProgress = Math.round((filledCount / 21) * 100);
+
+  // Sustainability follows the current plan (saved/manual/generated/guest),
+  // not just the last Generate response, so it survives reloads.
+  const plannedMeals = useMemo<PlannedMealFootprintInput[]>(() => {
+    if (!plan) return [];
+    return DAYS_OF_WEEK.flatMap((day) => {
+      const dayDoc = dayMap[day];
+      if (!dayDoc) return [];
+      return SLOTS.flatMap((slot) => {
+        const r = recipeFromSlot(dayDoc[slot]);
+        if (!r) return [];
+        return [
+          {
+            day,
+            recipeId: r.id,
+            title: r.title,
+            ingredients: (r.ingredients ?? []).map((i) => i.name).filter(Boolean),
+          },
+        ];
+      });
+    });
+  }, [plan, dayMap]);
+  const sustainability = usePlanSustainability(plannedMeals);
 
   return (
     <DndProvider backend={HTML5Backend}>
@@ -599,10 +627,14 @@ export function PlannerPage() {
         </div>
 
         {/* Full width below planner + sidebar: the stat cards were
-            cramped and clipping in the narrow sidebar. */}
-        {lastAiResponse?.sustainability && (
-          <SustainabilityPanel plan={lastAiResponse} />
-        )}
+            cramped and clipping in the narrow sidebar. Always shown —
+            empty state until meals are planned. */}
+        <SustainabilityPanel
+          summary={sustainability.data?.summary}
+          days={sustainability.data?.days}
+          mealsPlanned={filledCount}
+          isLoading={sustainability.isLoading}
+        />
 
         <RecipePickerModal
           open={Boolean(picker)}

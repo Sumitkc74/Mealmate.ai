@@ -223,16 +223,16 @@ export function GroceryDetailPage() {
 
   const [groupMode, setGroupMode] = useState<GroceryGroupMode>(() => {
     try {
-      const saved = localStorage.getItem('mealmate_grocery_group_mode');
+      // Versioned key: grouping by recipe is the default now, so a choice
+      // saved under the old key (when store section was the default) must
+      // not override it. Only choices made from here on persist.
+      const saved = localStorage.getItem('mealmate_grocery_group_mode_v2');
       if (saved === 'category' || saved === 'recipe' || saved === 'none') {
         return saved;
       }
-      // Migrate the old boolean "group by store section" choice.
-      return localStorage.getItem('mealmate_grocery_group') === 'false'
-        ? 'none'
-        : 'category';
+      return 'recipe';
     } catch {
-      return 'category';
+      return 'recipe';
     }
   });
 
@@ -475,68 +475,63 @@ export function GroceryDetailPage() {
           )}
         </div>
 
-        <details className="mt-3 border-t border-line pt-3">
-          <summary className="cursor-pointer text-sm font-medium text-ink-soft hover:text-ink">
-            Display options
-          </summary>
-          <div className="mt-3 flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
-              <label
-                htmlFor="grocery-sort"
-                className="text-xs font-semibold uppercase tracking-wider text-ink-mute"
-              >
-                Sort
-              </label>
-              <select
-                id="grocery-sort"
-                value={sortBy}
-                onChange={(e) => {
-                  const val = e.target.value as GrocerySortOption;
-                  setSortBy(val);
-                  try {
-                    localStorage.setItem('mealmate_grocery_sort', val);
-                  } catch {
-                    // Private mode / storage unavailable — the sort choice just isn't persisted.
-                  }
-                }}
-                className="h-10 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-              >
-                <option value="category">Store section</option>
-                <option value="name-asc">Name (A → Z)</option>
-                <option value="name-desc">Name (Z → A)</option>
-                <option value="status">Unchecked first</option>
-                <option value="quantity-desc">Quantity (high to low)</option>
-                <option value="default">Original order</option>
-              </select>
-            </div>
-            <div className="flex items-center gap-2">
-              <label
-                htmlFor="grocery-group"
-                className="text-xs font-semibold uppercase tracking-wider text-ink-mute"
-              >
-                Group by
-              </label>
-              <select
-                id="grocery-group"
-                value={groupMode}
-                onChange={(e) => {
-                  const val = e.target.value as GroceryGroupMode;
-                  setGroupMode(val);
-                  try {
-                    localStorage.setItem('mealmate_grocery_group_mode', val);
-                  } catch {
-                    // Private mode / storage unavailable — the grouping choice just isn't persisted.
-                  }
-                }}
-                className="h-10 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-              >
-                <option value="category">Store section</option>
-                <option value="recipe">Recipe</option>
-                <option value="none">No grouping</option>
-              </select>
-            </div>
+        <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-line pt-3">
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="grocery-sort"
+              className="text-xs font-semibold uppercase tracking-wider text-ink-mute"
+            >
+              Sort
+            </label>
+            <select
+              id="grocery-sort"
+              value={sortBy}
+              onChange={(e) => {
+                const val = e.target.value as GrocerySortOption;
+                setSortBy(val);
+                try {
+                  localStorage.setItem('mealmate_grocery_sort', val);
+                } catch {
+                  // Private mode / storage unavailable — the sort choice just isn't persisted.
+                }
+              }}
+              className="h-10 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            >
+              <option value="category">Store section</option>
+              <option value="name-asc">Name (A → Z)</option>
+              <option value="name-desc">Name (Z → A)</option>
+              <option value="status">Unchecked first</option>
+              <option value="quantity-desc">Quantity (high to low)</option>
+              <option value="default">Original order</option>
+            </select>
           </div>
-        </details>
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="grocery-group"
+              className="text-xs font-semibold uppercase tracking-wider text-ink-mute"
+            >
+              Group by
+            </label>
+            <select
+              id="grocery-group"
+              value={groupMode}
+              onChange={(e) => {
+                const val = e.target.value as GroceryGroupMode;
+                setGroupMode(val);
+                try {
+                  localStorage.setItem('mealmate_grocery_group_mode_v2', val);
+                } catch {
+                  // Private mode / storage unavailable — the grouping choice just isn't persisted.
+                }
+              }}
+              className="h-10 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            >
+              <option value="category">Store section</option>
+              <option value="recipe">Recipe</option>
+              <option value="none">No grouping</option>
+            </select>
+          </div>
+        </div>
       </section>
 
       {total === 0 ? (

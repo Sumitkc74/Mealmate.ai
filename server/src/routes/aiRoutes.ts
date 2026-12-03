@@ -15,6 +15,7 @@ import {
   getKnowledgePairings,
   getKnowledgeSubstitutes,
   getRecipeFootprint,
+  computeRecipeFootprints,
   getRecommendations,
   getSimilarRecipes,
   listExperiments,
@@ -892,6 +893,37 @@ router.get(
     } catch (err) {
       const status = (err as { response?: { status?: number } }).response?.status;
       if (status === 404) throw AppError.notFound('Recipe not found in AI dataset');
+      throw new AppError('AI service unavailable', 503);
+    }
+  })
+);
+
+const footprintBatchSchema = z.object({
+  recipes: z
+    .array(
+      z.object({
+        recipe_id: z.string().trim().min(1).max(200),
+        title: z.string().trim().max(300).default(''),
+        ingredients: z.array(z.string().trim().min(1).max(200)).min(1).max(100),
+      })
+    )
+    .min(1)
+    .max(21),
+});
+
+// Footprints for the meals in a saved plan, scored from their ingredients
+// (library recipes mostly aren't in the AI dataset). Cheap local math in
+// the AI service, so no aiCostLimiter — the global limiter still applies,
+// and guests get it too (their plan is local, ingredients come with it).
+router.post(
+  '/recipes/footprint/batch',
+  optionalProtect,
+  validate({ body: footprintBatchSchema }),
+  asyncHandler(async (req, res) => {
+    try {
+      const result = await computeRecipeFootprints(req.body.recipes);
+      res.json(result);
+    } catch {
       throw new AppError('AI service unavailable', 503);
     }
   })

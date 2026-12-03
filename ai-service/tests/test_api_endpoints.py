@@ -97,6 +97,37 @@ def test_recipe_footprint_404_for_unknown() -> None:
     assert r.status_code == 404
 
 
+def test_recipe_footprint_batch_scores_caller_supplied_recipes() -> None:
+    # Library recipes outside the AI dataset (e.g. Thukpa) score from
+    # their ingredients instead of 404ing on the slug lookup.
+    c = TestClient(app)
+    r = c.post(
+        "/recipes/footprint/batch",
+        json={
+            "recipes": [
+                {
+                    "recipe_id": "thukpa-id",
+                    "title": "Thukpa",
+                    "ingredients": ["noodles", "chicken breast", "tomato"],
+                },
+                {
+                    "recipe_id": "salad-id",
+                    "title": "Salad",
+                    "ingredients": ["lettuce", "tomato"],
+                },
+            ]
+        },
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert [f["recipe_id"] for f in body["footprints"]] == ["thukpa-id", "salad-id"]
+    for f in body["footprints"]:
+        assert f["co2_kg"] > 0
+        assert f["cost_usd"] > 0
+        assert 0.0 <= f["eco_score"] <= 1.0
+        assert len(f["breakdown"]) > 0
+
+
 def test_interactions_record_endpoint() -> None:
     c = TestClient(app)
     r = c.post(

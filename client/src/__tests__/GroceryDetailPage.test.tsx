@@ -61,13 +61,23 @@ describe('GroceryDetailPage', () => {
     ],
   };
 
-  it('groups items by category and shows progress', async () => {
+  it('shows Sort and Group by without expanding anything, grouped by recipe by default', async () => {
+    // A choice saved under the old key (store-section era) must not
+    // override the new Recipe default.
+    localStorage.setItem('mealmate_grocery_group_mode', 'category');
     get.mockResolvedValueOnce({ data: { list: sampleList } });
 
     renderAt('g1');
-    expect(await screen.findByText(/produce/i)).toBeInTheDocument();
-    expect(screen.getByText(/meat/i)).toBeInTheDocument();
-    expect(screen.getByText(/dairy/i)).toBeInTheDocument();
+    expect(await screen.findByText('tomato')).toBeInTheDocument();
+    // No disclosure to open first.
+    expect(screen.queryByText(/display options/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^sort$/i)).toBeVisible();
+    const groupSelect = screen.getByLabelText(/group by/i);
+    expect(groupSelect).toBeVisible();
+    expect(groupSelect).toHaveValue('recipe');
+    // Items have no recipe sources, so they sit under "Added by you".
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(['Added by you']);
     expect(screen.getByText(/2 items left to buy/i)).toBeInTheDocument();
     expect(screen.getByText(/33%/i)).toBeInTheDocument();
   });
@@ -137,12 +147,17 @@ describe('GroceryDetailPage', () => {
     renderAt('g1');
     expect(await screen.findByText('tomato')).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText(/group by/i), 'recipe');
-
+    // Recipe grouping is the default — no selection needed.
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(['Chicken Curry', 'Pasta Night', 'Added by you']);
-    // Choice persists for next visit.
-    expect(localStorage.getItem('mealmate_grocery_group_mode')).toBe('recipe');
+
+    // An explicit change still persists for the next visit (versioned key).
+    await user.selectOptions(screen.getByLabelText(/group by/i), 'category');
+    expect(localStorage.getItem('mealmate_grocery_group_mode_v2')).toBe('category');
+    const categoryHeadings = screen
+      .getAllByRole('heading', { level: 2 })
+      .map((h) => h.textContent?.trim());
+    expect(categoryHeadings).toEqual(['Produce', 'Meat', 'Dairy']);
   });
 
   it('groupGroceryItemsByRecipe handles guest items without sources', () => {

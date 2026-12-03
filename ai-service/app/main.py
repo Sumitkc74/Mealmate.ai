@@ -42,6 +42,8 @@ from .schemas import (
     ChatResponse,
     EstimateNutritionRequest,
     EstimateNutritionResponse,
+    FootprintBatchRequest,
+    FootprintBatchResponse,
     ExperimentConversionRequest,
     ExperimentConversionResponse,
     ExperimentListResponse,
@@ -462,6 +464,30 @@ def create_app() -> FastAPI:
         payload_dict = fp.to_dict()
         payload_dict["title"] = recipe.title
         return RecipeFootprintResponse(**payload_dict)
+
+    @app.post(
+        "/recipes/footprint/batch",
+        response_model=FootprintBatchResponse,
+        tags=["sustainability"],
+        summary="Footprints for caller-supplied recipes (saved-plan meals)",
+    )
+    def recipe_footprint_batch(payload: FootprintBatchRequest) -> FootprintBatchResponse:
+        # Library recipes mostly aren't in the AI dataset, so the planner
+        # sends each planned recipe's ingredients and we score those.
+        footprints = []
+        for item in payload.recipes:
+            recipe = Recipe(
+                recipe_id=item.recipe_id,
+                title=item.title,
+                ingredients=tuple(item.ingredients),
+                tags=(),
+                cuisine=None,
+            )
+            fp = compute_recipe_footprint(recipe)
+            payload_dict = fp.to_dict()
+            payload_dict["title"] = item.title
+            footprints.append(RecipeFootprintResponse(**payload_dict))
+        return FootprintBatchResponse(footprints=footprints)
 
     @app.post(
         "/interactions/record",
