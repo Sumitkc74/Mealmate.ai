@@ -178,6 +178,50 @@ describe('PlannerPage', () => {
     expect(await screen.findByText('Login page')).toBeInTheDocument();
   });
 
+  it('groups planner controls into Fill my week and Use this plan', async () => {
+    get.mockImplementation((url: string) => {
+      if (url === '/ai/capabilities') {
+        return Promise.resolve({
+          data: {
+            success: true,
+            llm: { provider: 'gemini', model: 'gemini-1.5-flash', available: true },
+            features: {
+              recommend: true,
+              similar: true,
+              plan_week: true,
+              chat: true,
+              pantry_parse: true,
+            },
+          },
+        });
+      }
+      if (url === '/mealplans') return Promise.resolve({ data: { items: [] } });
+      return Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 25 } });
+    });
+
+    renderPlanner();
+
+    const fillGroup = await screen.findByRole('group', { name: /fill my week/i });
+    expect(within(fillGroup).getByLabelText(/priority/i)).toBeInTheDocument();
+    expect(
+      await within(fillGroup).findByLabelText(/ai picks the meals/i)
+    ).toBeInTheDocument();
+    expect(
+      within(fillGroup).getByRole('button', { name: /generate my week/i })
+    ).toBeInTheDocument();
+    expect(
+      within(fillGroup).queryByRole('button', { name: /generate grocery list/i })
+    ).not.toBeInTheDocument();
+
+    const useGroup = screen.getByRole('group', { name: /use this plan/i });
+    expect(
+      within(useGroup).getByRole('button', { name: /generate grocery list/i })
+    ).toBeInTheDocument();
+    expect(
+      within(useGroup).getByRole('button', { name: /download weekly meal plan as pdf/i })
+    ).toBeInTheDocument();
+  });
+
   describe('manual add allergy warn-and-confirm', () => {
     const weekIso = toIsoDate(startOfWeekMondayUTC());
     const emptyPlan = {

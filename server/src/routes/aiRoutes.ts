@@ -28,6 +28,7 @@ import {
   type RecommendStrategy,
 } from '../services/aiClient';
 import { applyChatActions } from '../services/chatActions';
+import { findAllergyConflict } from '../utils/allergens';
 import { logger } from '../config/logger';
 import { aiCostLimiter } from '../middleware/aiCostLimiter';
 
@@ -562,11 +563,86 @@ router.post(
       });
       const allIds = plan.days.flatMap((d) => d.meals.map((m) => m.recipe_id));
       const hydrated = await hydrateBySlug(Array.from(new Set(allIds)));
+
+      // The AI dataset is much larger than the Mongo library, so most
+      // generated meals have no library document and the client cannot
+      // assign them ("filled 0 meals"). Substitute those slots with
+      // library recipes so a generated week actually fills: rotate
+      // through the library (repeats across the week are expected with
+      // ~10 recipes for 21 slots), never the same recipe in adjacent
+      // slots when the pool allows, and never a recipe that conflicts
+      // with the user's allergies. Dietary preferences order the pool
+      // (tagged matches first) rather than hard-filtering it, since
+      // library tags are sparse.
+      const needsSubstitution = plan.days.some((d) =>
+        d.meals.some((m) => !hydrated.get(m.recipe_id)?._id)
+      );
+      let pool: Array<{
+        _id: string;
+        slug?: string;
+        title: string;
+        tags: string[];
+      }> = [];
+      if (needsSubstitution) {
+        const library = await Recipe.find({})
+          .select('_id slug title tags ingredients')
+          .lean();
+        const prefSet = new Set(prefs.map((p) => p.toLowerCase().trim()));
+        pool = library
+          .filter(
+            (r) =>
+              !findAllergyConflict(
+                (r.ingredients ?? []).map((i) => i.name),
+                allergies
+              )
+          )
+          .map((r) => ({
+            _id: String(r._id),
+            slug: r.slug,
+            title: r.title,
+            tags: r.tags ?? [],
+          }))
+          .sort((a, b) => {
+            const aPref = a.tags.some((t) => prefSet.has(t.toLowerCase())) ? 0 : 1;
+            const bPref = b.tags.some((t) => prefSet.has(t.toLowerCase())) ? 0 : 1;
+            return aPref - bPref || a.title.localeCompare(b.title);
+          });
+      }
+
+      let rotation = 0;
+      let lastRecipeId: string | undefined;
       const enriched = {
         ...plan,
         days: plan.days.map((d) => ({
           ...d,
-          meals: d.meals.map((m) => ({ ...m, _id: hydrated.get(m.recipe_id)?._id })),
+          meals: d.meals.map((m) => {
+            const existingId = hydrated.get(m.recipe_id)?._id;
+            if (existingId) {
+              lastRecipeId = existingId;
+              return { ...m, _id: existingId };
+            }
+            if (pool.length === 0) return { ...m, _id: undefined };
+            let pick = pool[rotation % pool.length]!;
+            if (pool.length > 1 && pick._id === lastRecipeId) {
+              rotation += 1;
+              pick = pool[rotation % pool.length]!;
+            }
+            rotation += 1;
+            lastRecipeId = pick._id;
+            // Drop the AI recipe's footprint numbers; they described a
+            // different dish than the substituted library recipe.
+            const { co2_kg, cost_usd, eco_score, ...rest } = m;
+            void co2_kg;
+            void cost_usd;
+            void eco_score;
+            return {
+              ...rest,
+              recipe_id: pick.slug || pick._id,
+              title: pick.title,
+              tags: pick.tags,
+              _id: pick._id,
+            };
+          }),
         })),
       };
       res.json(enriched);

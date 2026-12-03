@@ -416,7 +416,11 @@ describe('AI routes', () => {
       expect(res.status).toBe(200);
       expect(res.body.strategy).toBe('heuristic');
       expect(res.body.days[0].meals[0]._id).toBe(String(seeded._id));
-      expect(res.body.days[0].meals[1]._id).toBeUndefined();
+      // The unseeded AI meal is substituted with a library recipe so the
+      // client can actually assign it.
+      expect(res.body.days[0].meals[1]._id).toBe(String(seeded._id));
+      expect(res.body.days[0].meals[1].title).toBe('Tomato Basil Pasta');
+      expect(res.body.days[0].meals[1].recipe_id).toBe('tomato-pasta');
       expect(mockedWeek).toHaveBeenCalledWith({
         ingredients: ['rice'],
         dietary_preferences: ['vegetarian'],
@@ -425,6 +429,118 @@ describe('AI routes', () => {
         objective: 'balanced',
         weights: undefined,
       });
+    });
+
+    it('substitutes unhydrated AI meals from the library, rotating without adjacent repeats', async () => {
+      const token = await authedToken();
+      const seed = (title: string, slug: string) =>
+        Recipe.create({
+          title,
+          slug,
+          ingredients: [{ name: 'rice' }],
+          instructions: ['cook'],
+          prepTime: 5,
+          cookTime: 5,
+          servings: 2,
+          difficulty: 'easy',
+        });
+      await seed('Alpha Bowl', 'alpha-bowl');
+      await seed('Beta Bowl', 'beta-bowl');
+      await seed('Gamma Bowl', 'gamma-bowl');
+
+      mockedWeek.mockResolvedValueOnce({
+        success: true,
+        strategy: 'llm',
+        days: [
+          {
+            day: 'monday',
+            meals: [
+              { slot: 'breakfast', recipe_id: 'ai-only-1', title: 'AI One', tags: [] },
+              { slot: 'lunch', recipe_id: 'ai-only-2', title: 'AI Two', tags: [] },
+              { slot: 'dinner', recipe_id: 'ai-only-3', title: 'AI Three', tags: [] },
+            ],
+          },
+          {
+            day: 'tuesday',
+            meals: [
+              { slot: 'breakfast', recipe_id: 'ai-only-4', title: 'AI Four', tags: [] },
+            ],
+          },
+        ],
+      });
+
+      const res = await request(app)
+        .post('/api/ai/plan/week')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ useProfile: true });
+
+      expect(res.status).toBe(200);
+      const meals = res.body.days.flatMap(
+        (d: { meals: Array<{ _id?: string; title: string; recipe_id: string }> }) => d.meals
+      );
+      expect(meals).toHaveLength(4);
+      for (const meal of meals) {
+        expect(meal._id).toBeTruthy();
+        // Title and recipe_id describe the substituted library recipe.
+        expect(['Alpha Bowl', 'Beta Bowl', 'Gamma Bowl']).toContain(meal.title);
+        expect(meal.recipe_id).toBe(meal.title.toLowerCase().replace(' ', '-'));
+      }
+      for (let i = 1; i < meals.length; i += 1) {
+        expect(meals[i]._id).not.toBe(meals[i - 1]._id);
+      }
+    });
+
+    it('never substitutes a library recipe that conflicts with user allergies', async () => {
+      const token = await authedToken();
+      await User.findOneAndUpdate(
+        { email: 'eve@example.com' },
+        { $set: { allergies: ['peanut'] } }
+      );
+      await Recipe.create({
+        title: 'Peanut Noodles',
+        slug: 'peanut-noodles',
+        ingredients: [{ name: 'peanut butter' }, { name: 'noodles' }],
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 2,
+        difficulty: 'easy',
+      });
+      const safe = await Recipe.create({
+        title: 'Rice Bowl',
+        slug: 'rice-bowl',
+        ingredients: [{ name: 'rice' }],
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 2,
+        difficulty: 'easy',
+      });
+
+      mockedWeek.mockResolvedValueOnce({
+        success: true,
+        strategy: 'heuristic',
+        days: [
+          {
+            day: 'monday',
+            meals: [
+              { slot: 'breakfast', recipe_id: 'ai-only-1', title: 'AI One', tags: [] },
+              { slot: 'lunch', recipe_id: 'ai-only-2', title: 'AI Two', tags: [] },
+            ],
+          },
+        ],
+      });
+
+      const res = await request(app)
+        .post('/api/ai/plan/week')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ useProfile: true });
+
+      expect(res.status).toBe(200);
+      for (const meal of res.body.days[0].meals) {
+        expect(meal._id).toBe(String(safe._id));
+        expect(meal.title).toBe('Rice Bowl');
+      }
     });
 
     it('returns 503 when AI service is unreachable', async () => {

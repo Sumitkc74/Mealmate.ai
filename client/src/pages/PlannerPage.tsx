@@ -262,7 +262,7 @@ export function PlannerPage() {
       const strategyLabel = ai.strategy === 'llm' ? 'AI' : 'MealMate';
       setAiNote(
         skipped > 0
-          ? `${strategyLabel} filled ${assigned} meals; ${skipped} could not be added.`
+          ? `${strategyLabel} filled ${assigned} meals. ${skipped} slots stayed empty — no matching recipe in the library.`
           : `${strategyLabel} filled ${assigned} meals based on your pantry and preferences.`
       );
     } catch (err) {
@@ -398,73 +398,101 @@ export function PlannerPage() {
               </div>
             </div>
 
-            <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
-              <label className="sr-only" htmlFor="planner-priority">
-                Plan priority
-              </label>
-              <select
-                id="planner-priority"
-                value={objective}
-                onChange={(e) => setObjective(e.target.value as PlannerObjective)}
-                className="h-11 w-full min-w-0 max-w-full rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
-                aria-label="Plan priority"
-                title="What MealMate should prioritize when drafting your week"
+            <div className="flex w-full min-w-0 flex-wrap items-stretch gap-3">
+              <div
+                role="group"
+                aria-label="Fill my week"
+                className="min-w-0 rounded-xl border border-line bg-canvas p-3"
               >
-                {OBJECTIVES.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}: {o.hint}
-                  </option>
-                ))}
-              </select>
-              {llmAvailable && serviceOnline && (
-                <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-canvas px-3 text-sm font-medium text-ink transition hover:bg-canvas-soft">
-                  <input
-                    type="checkbox"
-                    checked={useLlm}
-                    onChange={(e) => setUseLlm(e.target.checked)}
-                    className="h-4 w-4 accent-brand-600"
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-mute">
+                  Fill my week
+                </p>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <label
+                    htmlFor="planner-priority"
+                    className="text-sm font-medium text-ink"
+                  >
+                    Priority
+                  </label>
+                  <select
+                    id="planner-priority"
+                    value={objective}
+                    onChange={(e) => setObjective(e.target.value as PlannerObjective)}
+                    className="h-11 w-full min-w-0 max-w-full rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
+                    title="What to prioritize when filling your week"
+                  >
+                    {OBJECTIVES.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}: {o.hint}
+                      </option>
+                    ))}
+                  </select>
+                  {llmAvailable && serviceOnline && (
+                    <label
+                      className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3 text-sm font-medium text-ink transition hover:bg-canvas-soft"
+                      title="On: AI picks the meals. Off: MealMate picks them for you."
+                    >
+                      <input
+                        type="checkbox"
+                        checked={useLlm}
+                        onChange={(e) => setUseLlm(e.target.checked)}
+                        className="h-4 w-4 accent-brand-600"
+                      />
+                      AI picks the meals
+                    </label>
+                  )}
+                  {serviceOnline || !isAuthed ? (
+                    <Button
+                      variant="secondary"
+                      onClick={handleAiGenerate}
+                      loading={genWeek.isPending || assignSlot.isPending}
+                      disabled={createPlan.isPending}
+                      title="Fill the week using your pantry, preferences and allergies"
+                      className="max-w-full whitespace-nowrap"
+                    >
+                      Generate my week
+                    </Button>
+                  ) : aiStatus.loading ? (
+                    <p className="rounded-full border border-line bg-canvas-soft px-3 py-2 text-xs text-ink-soft">
+                      Waking up the AI service…
+                    </p>
+                  ) : (
+                    <p className="rounded-full border border-brand-200 bg-brand-50 px-3 py-2 text-xs text-brand-900">
+                      AI planner offline — add meals manually.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Use this plan"
+                className="min-w-0 rounded-xl border border-line bg-canvas p-3"
+              >
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-mute">
+                  Use this plan
+                </p>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Button
+                    onClick={handleGenerateGrocery}
+                    loading={genGrocery.isPending}
+                    disabled={!plan || filledCount === 0}
+                    title={
+                      filledCount === 0
+                        ? 'Add at least one meal first'
+                        : 'Create a grocery list from this plan'
+                    }
+                    className="max-w-full whitespace-nowrap"
+                  >
+                    Generate grocery list
+                  </Button>
+                  <ExportPlanPdfButton
+                    plan={planToExport}
+                    weekLabel={formatWeekRange(weekStart)}
+                    disabled={!planToExport}
                   />
-                  Let AI choose
-                </label>
-              )}
-              {serviceOnline || !isAuthed ? (
-                <Button
-                  variant="secondary"
-                  onClick={handleAiGenerate}
-                  loading={genWeek.isPending || assignSlot.isPending}
-                  disabled={createPlan.isPending}
-                  title="Draft the week using your pantry, preferences and allergies"
-                  className="max-w-full whitespace-nowrap"
-                >
-                  Generate my week
-                </Button>
-              ) : aiStatus.loading ? (
-                <p className="rounded-full border border-line bg-canvas-soft px-3 py-2 text-xs text-ink-soft">
-                  Waking up the AI service…
-                </p>
-              ) : (
-                <p className="rounded-full border border-brand-200 bg-brand-50 px-3 py-2 text-xs text-brand-900">
-                  AI planner offline — add meals manually.
-                </p>
-              )}
-              <ExportPlanPdfButton
-                plan={planToExport}
-                weekLabel={formatWeekRange(weekStart)}
-                disabled={!planToExport}
-              />
-              <Button
-                onClick={handleGenerateGrocery}
-                loading={genGrocery.isPending}
-                disabled={!plan || filledCount === 0}
-                title={
-                  filledCount === 0
-                    ? 'Add at least one meal first'
-                    : 'Create a grocery list from this plan'
-                }
-                className="max-w-full whitespace-nowrap"
-              >
-                Generate grocery list
-              </Button>
+                </div>
+              </div>
             </div>
           </div>
         </section>
