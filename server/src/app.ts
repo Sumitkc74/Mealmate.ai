@@ -32,7 +32,7 @@ export function createApp(): Express {
     cors({
       origin: env.CORS_ORIGIN.split(',').map((s) => s.trim()),
       credentials: true,
-      exposedHeaders: ['X-Correlation-ID', 'X-Backup-Size-Bytes', 'X-Backup-Restore-Limit-Bytes', 'X-Backup-Warning'],
+      exposedHeaders: ['X-Correlation-ID', 'X-Backup-Size-Bytes', 'X-Backup-Gzip-Size-Bytes', 'X-Backup-Restore-Limit-Bytes', 'X-Backup-Warning'],
     })
   );
   app.use(compression());

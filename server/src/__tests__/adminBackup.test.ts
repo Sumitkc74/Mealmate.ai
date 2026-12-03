@@ -93,6 +93,7 @@ describe('GET /api/admin/backup', () => {
     // Size headers: export size vs the shared restore cap, no warning
     // while the export fits.
     expect(Number(res.headers['x-backup-size-bytes'])).toBeGreaterThan(0);
+    expect(Number(res.headers['x-backup-gzip-size-bytes'])).toBeGreaterThan(0);
     expect(res.headers['x-backup-restore-limit-bytes']).toBe(
       String(50 * 1024 * 1024)
     );

@@ -381,9 +381,10 @@ export function AdminDeletionSettingsPage() {
           )}
           {downloadTooLarge && (
             <Alert variant="warning" className="mt-4">
-              This backup is larger than the restore limit, so it cannot
-              be restored through the app. Keep it anyway, and plan a
-              direct database import if you ever need it.
+              This backup is larger than the restore limit even
+              gzipped, so the gzip restore path cannot take it either.
+              Keep it anyway, and plan a direct database import if you
+              ever need it.
             </Alert>
           )}
 

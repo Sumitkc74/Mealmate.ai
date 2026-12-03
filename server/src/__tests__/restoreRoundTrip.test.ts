@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import mongoose, { Types } from 'mongoose';
 import request from 'supertest';
+import { createGzip, gzipSync } from 'node:zlib';
+import type { AddressInfo } from 'node:net';
 import { createApp } from '../app';
 import {
   connectReplicaSetDB,
@@ -294,14 +296,14 @@ function buildLiveScaleBackup(): Record<string, unknown> {
  */
 const OVERSIZED_RECIPE_COUNT = 500;
 
-function buildOversizedBackup(): {
+function buildOversizedBackup(instructionRepeat = 100): {
   fixture: Record<string, unknown>;
   recipeCount: number;
 } {
   const now = Date.now();
   const twoDaysAgo = new Date(now - 2 * 24 * 60 * 60 * 1000);
   const userId = new Types.ObjectId();
-  const longStep = `Preheat the oven. ${'Stir slowly until the sauce thickens. '.repeat(100)}`;
+  const longStep = `Preheat the oven. ${'Stir slowly until the sauce thickens. '.repeat(instructionRepeat)}`;
   const recipes = Array.from({ length: OVERSIZED_RECIPE_COUNT }, (_, i) => ({
     _id: new Types.ObjectId(),
     title: `Oversized Recipe ${i + 1}`,
@@ -420,6 +422,65 @@ function expectedAfterRestore(fixture: Record<string, unknown>): {
     });
   }
   return { expected, statusChangedIds };
+}
+
+/** Gzip `mebibytes` of one repeated byte without holding it all. */
+async function gzipRepeatedByte(mebibytes: number): Promise<Buffer> {
+  const gzip = createGzip();
+  const chunks: Buffer[] = [];
+  gzip.on('data', (chunk: Buffer) => chunks.push(chunk));
+  const done = new Promise<void>((resolve, reject) => {
+    gzip.on('end', resolve);
+    gzip.on('error', reject);
+  });
+  const chunk = Buffer.alloc(1024 * 1024, 'x');
+  for (let i = 0; i < mebibytes; i += 1) {
+    if (!gzip.write(chunk)) {
+      await new Promise<void>((resolve) => gzip.once('drain', resolve));
+    }
+  }
+  gzip.end();
+  await done;
+  return Buffer.concat(chunks);
+}
+
+/**
+ * POST a raw restore body over real HTTP. Supertest JSON-stringifies
+ * a Buffer when Content-Type is application/json, which would not
+ * exercise the Content-Encoding: gzip path a real client sends.
+ */
+interface RawRestoreResponseBody {
+  imported?: Record<string, number>;
+  verified?: Record<
+    string,
+    { expected: number; landed: number; upserted: number; modified: number }
+  >;
+  message?: string;
+}
+
+async function postRestoreRaw(
+  cookie: string,
+  body: Buffer,
+  headers: Record<string, string>
+): Promise<{ status: number; body: RawRestoreResponseBody }> {
+  const server = app.listen(0, '127.0.0.1');
+  try {
+    await new Promise<void>((resolve) => server.once('listening', resolve));
+    const { port } = server.address() as AddressInfo;
+    const res = await fetch(`http://127.0.0.1:${port}/api/admin/restore`, {
+      method: 'POST',
+      headers: { Cookie: cookie, ...headers },
+      body: new Uint8Array(body),
+    });
+    return {
+      status: res.status,
+      body: (await res.json()) as RawRestoreResponseBody,
+    };
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve()))
+    );
+  }
 }
 
 async function readCollection(
@@ -625,8 +686,8 @@ describe('live-scale restore round-trip', () => {
       .set('Cookie', cookie)
       .send(fixture);
     expect(res.status).toBe(200);
-    expect(res.body.imported.recipes).toBe(recipeCount);
-    expect(res.body.verified.recipes).toMatchObject({
+    expect(res.body.imported?.recipes).toBe(recipeCount);
+    expect(res.body.verified?.recipes).toMatchObject({
       expected: recipeCount,
       landed: recipeCount,
     });
@@ -671,6 +732,71 @@ describe('live-scale restore round-trip', () => {
     const res = await request(app)
       .post('/api/admin/restore')
       .set('Content-Type', 'application/json')
+      .send(invalid);
+    expect(res.status).toBe(401);
+  });
+
+  it('restores a gzipped backup whose JSON is over the plain 50 MiB limit', async () => {
+    const cookie = await adminCookie();
+    // 500 recipes with ~117 KB instructions: >50 MiB of JSON that
+    // compresses to a fraction of the cap.
+    const { fixture, recipeCount } = buildOversizedBackup(3000);
+    const wire = JSON.stringify(fixture);
+    expect(Buffer.byteLength(wire)).toBeGreaterThan(50 * 1024 * 1024);
+    const gzipped = gzipSync(wire);
+    expect(gzipped.byteLength).toBeLessThan(50 * 1024 * 1024);
+
+    const res = await postRestoreRaw(cookie, gzipped, {
+      'Content-Type': 'application/json',
+      'Content-Encoding': 'gzip',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.imported?.recipes).toBe(recipeCount);
+    expect(res.body.verified?.recipes).toMatchObject({
+      expected: recipeCount,
+      landed: recipeCount,
+    });
+    expect(
+      await mongoose.connection.db!.collection('recipes').countDocuments()
+    ).toBe(recipeCount);
+  });
+
+  it('answers a gzip bomb over the decompressed cap with 413', async () => {
+    const cookie = await adminCookie();
+    // 501 MiB of one repeated byte: tiny compressed, over the
+    // 500 MiB decompressed cap.
+    const bomb = await gzipRepeatedByte(501);
+    expect(bomb.byteLength).toBeLessThan(50 * 1024 * 1024);
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .set('Content-Type', 'application/gzip')
+      .send(bomb);
+    expect(res.status).toBe(413);
+    expect(res.body.message).toMatch(/too large/i);
+  });
+
+  it('answers an invalid gzip body with 400', async () => {
+    const cookie = await adminCookie();
+    const res = await postRestoreRaw(
+      cookie,
+      Buffer.from('this is not gzip data'),
+      {
+        'Content-Type': 'application/json',
+        'Content-Encoding': 'gzip',
+      }
+    );
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/invalid gzip/i);
+  });
+
+  it('rejects an unauthenticated gzip restore body at auth, before decompression', async () => {
+    // Invalid gzip over the global 1mb limit: if decompression ran
+    // before auth this would be a 400; auth-first answers 401.
+    const invalid = Buffer.alloc(2 * 1024 * 1024, 'x');
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Content-Type', 'application/gzip')
       .send(invalid);
     expect(res.status).toBe(401);
   });

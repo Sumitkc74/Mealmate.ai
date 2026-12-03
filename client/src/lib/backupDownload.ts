@@ -34,8 +34,19 @@ export const BACKUP_RESTORE_LIMIT_BYTES = 50 * 1024 * 1024;
 export interface BackupDownloadResult {
   filename: string;
   sizeBytes: number;
-  /** True when the file is too large to restore through the API. */
+  /** Gzipped size reported by the server, when it sends the header. */
+  gzipSizeBytes?: number;
+  /**
+   * True when the backup is too large to restore through the API
+   * even gzipped. A plain export over the limit whose gzip fits is
+   * restorable via the gzip restore path, so it does not warn.
+   */
   exceedsRestoreLimit: boolean;
+}
+
+function headerSizeBytes(value: unknown): number | undefined {
+  const parsed = typeof value === 'string' ? Number(value) : NaN;
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
 export async function downloadBackupFile(): Promise<BackupDownloadResult> {
@@ -55,9 +66,15 @@ export async function downloadBackupFile(): Promise<BackupDownloadResult> {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  const gzipSizeBytes = headerSizeBytes(
+    res.headers?.['x-backup-gzip-size-bytes']
+  );
   return {
     filename,
     sizeBytes: blob.size,
-    exceedsRestoreLimit: blob.size > BACKUP_RESTORE_LIMIT_BYTES,
+    gzipSizeBytes,
+    exceedsRestoreLimit:
+      Math.min(blob.size, gzipSizeBytes ?? blob.size) >
+      BACKUP_RESTORE_LIMIT_BYTES,
   };
 }
