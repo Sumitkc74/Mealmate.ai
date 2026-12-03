@@ -29,7 +29,7 @@ export function RecipeDrawer() {
   const hasAny = matchingGuests.length > 0 || (data?.items.length ?? 0) > 0;
 
   return (
-    <aside className="flex h-full flex-col rounded-2xl border border-line bg-card p-4 shadow-soft">
+    <aside className="flex flex-col rounded-2xl border border-line bg-card p-4 shadow-soft">
       <h2 className="font-serif text-lg font-semibold text-ink">Choose a recipe</h2>
       <p className="mt-0.5 text-xs leading-relaxed text-ink-mute">
         Drag one into a meal slot, or tap + Add in the calendar.

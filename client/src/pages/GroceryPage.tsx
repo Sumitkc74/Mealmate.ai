@@ -6,7 +6,6 @@ import { useGroceryLists } from '@/hooks/useGrocery';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
-import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
 
 type GroceryListSortOption = 'newest' | 'oldest' | 'items-desc' | 'items-asc' | 'progress';
 
@@ -54,11 +53,9 @@ export function GroceryPage() {
 
   return (
     <div className="space-y-6">
-      <WorkflowSteps current="grocery" />
 
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div>
-          <p className="mm-eyebrow">Step 4 of 4</p>
           <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
             Shop for what&apos;s missing
           </h1>

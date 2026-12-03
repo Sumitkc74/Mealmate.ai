@@ -7,16 +7,18 @@ import {
 } from './Recipe';
 
 /**
- * A duplicate recipe submission, held for the admin instead of becoming
- * a second public recipe.
+ * A recipe change held for the admin: either a duplicate submission
+ * (instead of a second public recipe) or a regular user's edit to an
+ * existing recipe (only the admin edits the library directly).
  *
  * When a signed-in user submits a recipe whose title already exists,
- * createRecipe does NOT create a recipe: it stores the full submitted
- * payload here (targetRecipeId points at the existing recipe) and
- * returns the suggestion. The admin reviews it at
- * /admin/recipe-suggestions and either applies it — copying the
- * content fields onto the existing recipe, keeping its title, slug,
- * _id and createdBy — or discards it. Either decision is terminal.
+ * createRecipe does NOT create a recipe; when a non-admin edits a
+ * recipe, updateRecipe does NOT apply it. Both store the full proposed
+ * payload here (targetRecipeId points at the existing recipe). The
+ * admin reviews it at /admin/recipe-suggestions and either applies it
+ * — copying the fields, title included, onto the existing recipe,
+ * keeping its slug, _id and createdBy — or discards it. Either
+ * decision is terminal.
  *
  * Bulk imports never create suggestions: a duplicate in an import is
  * skipped and reported instead (see bulkCreateRecipes).
@@ -24,9 +26,9 @@ import {
 export type RecipeSuggestionStatus = 'pending' | 'applied' | 'discarded';
 
 export interface IRecipeSuggestion {
-  /** The existing recipe this submission duplicates. */
+  /** The existing recipe this suggestion would change. */
   targetRecipeId: Types.ObjectId;
-  /** Who submitted the duplicate version. */
+  /** Who submitted the suggested version. */
   suggestedBy: Types.ObjectId;
   status: RecipeSuggestionStatus;
   /** The submitted recipe, exactly as the user sent it. */

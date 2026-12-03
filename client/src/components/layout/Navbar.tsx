@@ -5,9 +5,9 @@ import { useLogout } from '@/hooks/useAuth';
 import { cn } from '@/lib/cn';
 
 const links = [
-  { to: '/pantry', label: 'Pantry' },
   { to: '/recipes', label: 'Recipes' },
   { to: '/planner', label: 'Planner' },
+  { to: '/pantry', label: 'Pantry' },
   { to: '/grocery', label: 'Grocery' },
   { to: '/nutrition', label: 'Nutrition' },
 ];

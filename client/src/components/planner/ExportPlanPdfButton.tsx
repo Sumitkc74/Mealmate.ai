@@ -12,7 +12,7 @@ export function ExportPlanPdfButton({ plan, weekLabel, disabled }: Props) {
     <Button
       type="button"
       variant="secondary"
-      size="sm"
+      className="max-w-full whitespace-nowrap"
       disabled={disabled || !plan}
       onClick={() => {
         if (plan) {

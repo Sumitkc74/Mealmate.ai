@@ -19,6 +19,7 @@ mockedVerify.mockRejectedValue(new Error('ai-service unavailable'));
 const app = createApp();
 
 let token: string;
+let adminToken: string;
 
 const validRecipe = {
   title: 'Creamy Garlic Butter Pasta',
@@ -51,6 +52,17 @@ beforeEach(async () => {
     .post('/api/auth/register')
     .send({ name: 'Chef Alex', email: 'alex@example.com', password: 'securepassword123' , termsAccepted: true, dietaryConsent: true });
   token = tokenFromCookie(reg);
+  // Direct edits are admin-only now; edit-verification tests use this.
+  await User.create({
+    name: 'Admin',
+    email: 'admin@example.com',
+    password: 'adminpass123',
+    role: 'admin',
+  });
+  const login = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'admin@example.com', password: 'adminpass123' });
+  adminToken = tokenFromCookie(login);
 });
 
 afterEach(async () => {
@@ -309,7 +321,7 @@ describe('Recipe Verification and Safety Guardrails', () => {
       mockedVerify.mockResolvedValueOnce(verifiedResult);
       const updated = await request(app)
         .patch(`/api/recipes/${recipeId}`)
-        .set('Authorization', `Bearer ${token}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({ title: 'Creamy Garlic Butter Pasta' });
 
       expect(updated.status).toBe(200);
@@ -328,7 +340,7 @@ describe('Recipe Verification and Safety Guardrails', () => {
       mockedVerify.mockResolvedValueOnce(needsReviewResult);
       const updated = await request(app)
         .patch(`/api/recipes/${recipeId}`)
-        .set('Authorization', `Bearer ${token}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({ title: 'Chicken Garlic Butter Pasta' });
 
       expect(updated.status).toBe(200);
@@ -339,20 +351,6 @@ describe('Recipe Verification and Safety Guardrails', () => {
   describe('Pending AI re-verification', () => {
     // Re-verify is admin-only (audit item #4): the trigger tests use
     // an admin session, not the regular user from the outer beforeEach.
-    let adminToken: string;
-
-    beforeEach(async () => {
-      await User.create({
-        name: 'Admin',
-        email: 'admin@example.com',
-        password: 'adminpass123',
-        role: 'admin',
-      });
-      const login = await request(app)
-        .post('/api/auth/login')
-        .send({ email: 'admin@example.com', password: 'adminpass123' });
-      adminToken = tokenFromCookie(login);
-    });
 
     const verifiedResult = {
       success: true,
@@ -435,7 +433,7 @@ describe('Recipe Verification and Safety Guardrails', () => {
       mockedVerify.mockResolvedValueOnce(verifiedResult);
       const updated = await request(app)
         .patch(`/api/recipes/${recipeId}`)
-        .set('Authorization', `Bearer ${token}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({ title: 'Creamy Garlic Butter Pasta' });
 
       expect(updated.status).toBe(200);

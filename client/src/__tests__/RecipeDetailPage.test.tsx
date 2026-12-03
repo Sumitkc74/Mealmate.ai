@@ -163,7 +163,7 @@ describe('RecipeDetailPage Enhancements', () => {
     expect(screen.getByRole('dialog', { name: /Kitchen Cooking Mode/i })).toBeInTheDocument();
   });
 
-  it('opens "I Cooked This!" modal and logs cooking history and deducts pantry items', async () => {
+  it('opens "Mark as cooked" modal and saves history and removes pantry items', async () => {
     const user = userEvent.setup();
     mockedPatch.mockResolvedValue({
       data: {
@@ -184,11 +184,11 @@ describe('RecipeDetailPage Enhancements', () => {
 
     await screen.findByText('Garlic Butter Pasta');
 
-    const cookedBtn = screen.getByRole('button', { name: /I Cooked This!/i });
+    const cookedBtn = screen.getByRole('button', { name: /mark as cooked/i });
     await user.click(cookedBtn);
 
     // Check modal opened
-    const dialog = screen.getByRole('dialog', { name: /I Cooked This Recipe!/i });
+    const dialog = screen.getByRole('dialog', { name: /mark as cooked/i });
     expect(dialog).toBeInTheDocument();
 
     // Check detected matching pantry items inside modal
@@ -199,7 +199,7 @@ describe('RecipeDetailPage Enhancements', () => {
     const notesInput = within(dialog).getByPlaceholderText(/Added extra garlic/i);
     await user.type(notesInput, 'Added extra parmesan on top');
 
-    const deductBtn = within(dialog).getByRole('button', { name: /Deduct 2 Items & Log/i });
+    const deductBtn = within(dialog).getByRole('button', { name: /remove 2 pantry items & save/i });
     await user.click(deductBtn);
 
     expect(mockedPatch).toHaveBeenCalledWith(
@@ -215,6 +215,63 @@ describe('RecipeDetailPage Enhancements', () => {
         ]),
       })
     );
+  });
+});
+
+describe('RecipeDetailPage edit/delete permissions', () => {
+  beforeEach(() => {
+    mockedGet.mockReset();
+    mockedGet.mockResolvedValue({
+      data: { recipe: { ...mockRecipe, createdBy: 'u1' } },
+    });
+    useAuthStore.setState({
+      user: {
+        id: 'u1',
+        name: 'Chef Tester',
+        email: 'tester@example.com',
+        role: 'user',
+        pantry: [],
+        cookingHistory: [],
+        dietaryPreferences: [],
+        allergies: [],
+      },
+    });
+  });
+
+  it('shows a back arrow to all recipes', async () => {
+    renderPage();
+    const back = await screen.findByRole('link', { name: /← all recipes/i });
+    expect(back).toHaveAttribute('href', '/recipes');
+  });
+
+  it('offers a regular user (even the owner) Suggest an edit, not Edit/Delete', async () => {
+    renderPage();
+    expect(
+      await screen.findByRole('button', { name: /suggest an edit/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^edit$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^delete$/i })).not.toBeInTheDocument();
+  });
+
+  it('offers the admin direct Edit and Delete', async () => {
+    useAuthStore.setState({
+      user: {
+        id: 'admin1',
+        name: 'Admin',
+        email: 'admin@example.com',
+        role: 'admin',
+        pantry: [],
+        cookingHistory: [],
+        dietaryPreferences: [],
+        allergies: [],
+      },
+    });
+    renderPage();
+    expect(await screen.findByRole('button', { name: /^edit$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^delete$/i })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /suggest an edit/i })
+    ).not.toBeInTheDocument();
   });
 });
 

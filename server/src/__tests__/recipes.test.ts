@@ -3,6 +3,7 @@ import { createApp } from '../app';
 import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
+import { RecipeSuggestion } from '../models/RecipeSuggestion';
 import { User } from '../models/User';
 
 const app = createApp();
@@ -172,7 +173,7 @@ describe('Recipe routes', () => {
     expect(res.body.total).toBe(1);
   });
 
-  it('updates and deletes own recipe', async () => {
+  it('holds an owner edit as an admin suggestion and forbids owner delete', async () => {
     const create = await request(app)
       .post('/api/recipes')
       .set('Authorization', `Bearer ${token}`)
@@ -184,18 +185,27 @@ describe('Recipe routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ servings: 4 });
     expect(update.status).toBe(200);
-    expect(update.body.recipe.servings).toBe(4);
+    expect(update.body.suggestion).toBe(true);
+    expect(update.body.suggestionId).toBeTruthy();
+
+    // The library recipe is untouched until the admin applies.
+    const fetch = await request(app).get(`/api/recipes/${id}`);
+    expect(fetch.status).toBe(200);
+    expect(fetch.body.recipe.servings).toBe(2);
+
+    const suggestion = await RecipeSuggestion.findById(update.body.suggestionId).lean();
+    expect(suggestion?.status).toBe('pending');
+    expect(String(suggestion?.targetRecipeId)).toBe(id);
+    expect(suggestion?.servings).toBe(4);
 
     const del = await request(app)
       .delete(`/api/recipes/${id}`)
       .set('Authorization', `Bearer ${token}`);
-    expect(del.status).toBe(200);
-
-    const fetch = await request(app).get(`/api/recipes/${id}`);
-    expect(fetch.status).toBe(404);
+    expect(del.status).toBe(403);
+    expect(await Recipe.findById(id)).not.toBeNull();
   });
 
-  it('forbids editing another user\'s recipe', async () => {
+  it('lets another user suggest an edit instead of applying it', async () => {
     const create = await request(app)
       .post('/api/recipes')
       .set('Authorization', `Bearer ${token}`)
@@ -210,62 +220,37 @@ describe('Recipe routes', () => {
       .patch(`/api/recipes/${id}`)
       .set('Authorization', `Bearer ${tokenFromCookie(reg2)}`)
       .send({ servings: 99 });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
+    expect(res.body.suggestion).toBe(true);
+    const stored = await Recipe.findById(id).lean();
+    expect(stored?.servings).toBe(2);
   });
 
-  it('lets any signed-in user edit a community recipe and transfers ownership to them', async () => {
+  it('holds a community-recipe edit as a suggestion and keeps community ownership', async () => {
     const create = await request(app)
       .post('/api/recipes')
       .set('Authorization', `Bearer ${token}`)
       .send(baseRecipe);
     const id = create.body.recipe.id ?? create.body.recipe._id;
 
-    // Simulate the recipe becoming a community recipe (owner account deleted).
     await Recipe.findByIdAndUpdate(id, { createdBy: COMMUNITY_OWNER_ID });
 
     const reg2 = await request(app)
       .post('/api/auth/register')
       .send({ name: 'Eve', email: 'eve@example.com', password: 'longpass123' , termsAccepted: true, dietaryConsent: true });
-    const eve = await User.findOne({ email: 'eve@example.com' });
 
     const res = await request(app)
       .patch(`/api/recipes/${id}`)
       .set('Authorization', `Bearer ${tokenFromCookie(reg2)}`)
       .send({ servings: 6 });
     expect(res.status).toBe(200);
-    expect(res.body.recipe.servings).toBe(6);
-    // Ownership moved from the community owner to the editor.
-    expect(String(res.body.recipe.createdBy)).toBe(String(eve!._id));
+    expect(res.body.suggestion).toBe(true);
+    const stored = await Recipe.findById(id).lean();
+    expect(stored?.servings).toBe(2);
+    expect(String(stored?.createdBy)).toBe(String(COMMUNITY_OWNER_ID));
   });
 
-  it('treats a recipe whose owner was deleted outside the app as community-owned', async () => {
-    const create = await request(app)
-      .post('/api/recipes')
-      .set('Authorization', `Bearer ${token}`)
-      .send(baseRecipe);
-    const id = create.body.recipe.id ?? create.body.recipe._id;
-
-    // Simulate a direct database delete of the owner account: the recipe
-    // still points at the deleted user instead of the community owner.
-    const owner = await User.findOne({ email: 'chef@example.com' });
-    await User.deleteOne({ _id: owner!._id });
-
-    const reg2 = await request(app)
-      .post('/api/auth/register')
-      .send({ name: 'Eve', email: 'eve@example.com', password: 'longpass123' , termsAccepted: true, dietaryConsent: true });
-    const eve = await User.findOne({ email: 'eve@example.com' });
-
-    const res = await request(app)
-      .patch(`/api/recipes/${id}`)
-      .set('Authorization', `Bearer ${tokenFromCookie(reg2)}`)
-      .send({ servings: 6 });
-    expect(res.status).toBe(200);
-    expect(res.body.recipe.servings).toBe(6);
-    // Ownership moved from the deleted owner to the editor.
-    expect(String(res.body.recipe.createdBy)).toBe(String(eve!._id));
-  });
-
-  it('lets any signed-in user delete a community recipe', async () => {
+  it('forbids a signed-in user deleting a community recipe', async () => {
     const create = await request(app)
       .post('/api/recipes')
       .set('Authorization', `Bearer ${token}`)
@@ -281,6 +266,40 @@ describe('Recipe routes', () => {
     const del = await request(app)
       .delete(`/api/recipes/${id}`)
       .set('Authorization', `Bearer ${tokenFromCookie(reg2)}`);
+    expect(del.status).toBe(403);
+    expect(await Recipe.findById(id)).not.toBeNull();
+  });
+
+  it('lets the admin edit and delete a recipe directly', async () => {
+    const create = await request(app)
+      .post('/api/recipes')
+      .set('Authorization', `Bearer ${token}`)
+      .send(baseRecipe);
+    const id = create.body.recipe.id ?? create.body.recipe._id;
+
+    await User.create({
+      name: 'Admin',
+      email: 'admin@example.com',
+      password: 'adminpass123',
+      role: 'admin',
+    });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@example.com', password: 'adminpass123' });
+    const adminToken = tokenFromCookie(login);
+
+    const update = await request(app)
+      .patch(`/api/recipes/${id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ servings: 4 });
+    expect(update.status).toBe(200);
+    expect(update.body.suggestion).toBeUndefined();
+    expect(update.body.recipe.servings).toBe(4);
+    expect(await RecipeSuggestion.countDocuments()).toBe(0);
+
+    const del = await request(app)
+      .delete(`/api/recipes/${id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
     expect(del.status).toBe(200);
 
     const fetch = await request(app).get(`/api/recipes/${id}`);

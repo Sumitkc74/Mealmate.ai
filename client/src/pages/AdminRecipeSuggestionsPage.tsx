@@ -33,11 +33,11 @@ function statusLabel(status: string): string {
 }
 
 /**
- * Admin-only recipe-suggestion list. A duplicate submission never
- * becomes a second public recipe — it lands here, and the admin either
- * applies it (copying its content onto the existing recipe, which keeps
- * its title, slug and id) or discards it. Either decision is terminal
- * and needs an explicit confirm step.
+ * Admin-only recipe-suggestion list. Duplicate submissions and
+ * regular users' edits land here; the admin either applies one
+ * (copying its fields, title included, onto the existing recipe,
+ * which keeps its slug and id) or discards it. Either decision is
+ * terminal and needs an explicit confirm step.
  *
  * Guard mirrors the other admin pages: a signed-out visitor goes to
  * sign in, and a signed-in non-admin is told the page needs the admin
@@ -46,7 +46,7 @@ function statusLabel(status: string): string {
 export function AdminRecipeSuggestionsPage() {
   usePageMetadata({
     title: 'Recipe suggestions | MealMate',
-    description: 'Admin review of duplicate recipe submissions.',
+    description: 'Admin review of recipe edit suggestions and duplicate submissions.',
   });
 
   const user = useAuthStore((s) => s.user);
@@ -129,9 +129,9 @@ export function AdminRecipeSuggestionsPage() {
           Recipe suggestions
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          Duplicate submissions held for your decision. Applying one
-          copies its ingredients, instructions and details onto the
-          existing recipe; the title stays the same.
+          Edit suggestions and duplicate submissions held for your
+          decision. Applying one copies its title, ingredients,
+          instructions and details onto the existing recipe.
         </p>
 
         <div className="mt-6 sm:w-56">
@@ -201,7 +201,7 @@ export function AdminRecipeSuggestionsPage() {
                             : ''}
                         </p>
                         <p className="mt-0.5 text-sm text-ink-soft">
-                          Duplicates{' '}
+                          For{' '}
                           {item.targetRecipe ? (
                             <Link
                               to={`/recipes/${item.targetRecipe._id}`}
@@ -285,8 +285,8 @@ export function AdminRecipeSuggestionsPage() {
                       <p className="mt-2 text-sm text-ink-soft">
                         Apply this version onto{' '}
                         {item.targetRecipe?.title ?? 'the existing recipe'}?
-                        Its ingredients, instructions and details replace
-                        what is there — the title stays the same.
+                        Its title, ingredients, instructions and details
+                        replace what is there.
                       </p>
                     )}
                     {confirmingDiscard === item.id && (

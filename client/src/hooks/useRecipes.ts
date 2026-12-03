@@ -168,12 +168,31 @@ export function useBulkCreateRecipes() {
   });
 }
 
+export type UpdateRecipeResult =
+  | { suggestion: true; suggestionId: string; message: string; recipe: Recipe }
+  | { suggestion: false; recipe: Recipe };
+
 export function useUpdateRecipe(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: Partial<RecipeInput>): Promise<Recipe> => {
-      const { data } = await api.patch<{ recipe: Recipe }>(`/recipes/${id}`, input);
-      return normalize(data.recipe);
+    mutationFn: async (input: Partial<RecipeInput>): Promise<UpdateRecipeResult> => {
+      const { data } = await api.patch<{
+        suggestion?: boolean;
+        suggestionId?: string;
+        message?: string;
+        recipe: Recipe;
+      }>(`/recipes/${id}`, input);
+      // A non-admin edit is held as a suggestion for the admin; the
+      // recipe in the response is the unchanged library recipe.
+      if (data.suggestion) {
+        return {
+          suggestion: true,
+          suggestionId: data.suggestionId as string,
+          message: data.message ?? 'Your edit was sent to the admin for review.',
+          recipe: normalize(data.recipe),
+        };
+      }
+      return { suggestion: false, recipe: normalize(data.recipe) };
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['recipes'] });

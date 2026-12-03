@@ -1,7 +1,7 @@
 import { syncRecipesToRag } from '../services/ragSync';
 import type { FilterQuery, SortOrder } from 'mongoose';
 import { Types } from 'mongoose';
-import { Recipe, COMMUNITY_OWNER_ID, slugifyRecipeTitle, type IRecipe } from '../models/Recipe';
+import { Recipe, slugifyRecipeTitle, type IRecipe } from '../models/Recipe';
 import { RecipeSuggestion } from '../models/RecipeSuggestion';
 import {
   findDuplicateRecipe,
@@ -332,35 +332,16 @@ export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput
   }
 );
 
-/**
- * A recipe is community-owned when its createdBy is the community owner,
- * or when the owner account no longer exists (deleted outside the app, so
- * the delete endpoint's reassignment never ran). A recipe with no createdBy
- * at all is still denied by default — an absent owner must never mean
- * "open to all".
- */
-async function isCommunityOwned(recipe: IRecipe): Promise<boolean> {
-  if (!recipe.createdBy) return false;
-  if (String(recipe.createdBy) === String(COMMUNITY_OWNER_ID)) return true;
-  const owner = await User.exists({ _id: recipe.createdBy });
-  return !owner;
-}
-
 export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeInput>(
   async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
     const recipe = await Recipe.findById(req.params.id);
     if (!recipe) throw AppError.notFound('Recipe not found');
 
-    // Community recipes (createdBy is the community owner) may be edited by
-    // any signed-in user; editing transfers ownership to the editor.
-    // Deny by default: a recipe with no createdBy is NOT editable by anyone
-    // (an absent owner must never mean "open to all").
-    const isCommunity = await isCommunityOwned(recipe);
-    const isOwner = recipe.createdBy && String(recipe.createdBy) === req.user.sub;
-    if (!isCommunity && !isOwner && req.user.role !== 'admin') {
-      throw AppError.forbidden('You may only edit your own recipes');
-    }
+    // Only the admin edits a library recipe directly. A regular user's
+    // edit is held as a suggestion for the admin (see below), whoever
+    // owns the recipe — including community recipes.
+    const isAdmin = req.user.role === 'admin';
 
     // Editing a recipe to a title that already belongs to another recipe
     // stays blocked (unlike create, which becomes a suggestion): the
@@ -391,15 +372,45 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
     };
     const verification = await assertRecipeSafe(candidate);
 
+    if (!isAdmin) {
+      // Hold the edit as a suggestion: the full merged recipe (the
+      // submitted fields over the current ones) so the admin sees the
+      // complete proposed version, exactly like a duplicate submission.
+      // The library recipe itself is untouched until the admin applies.
+      const suggestion = await RecipeSuggestion.create({
+        title: candidate.title,
+        description: candidate.description,
+        ingredients: candidate.ingredients,
+        instructions: candidate.instructions,
+        cuisine: candidate.cuisine,
+        tags: req.body.tags ?? recipe.tags ?? [],
+        prepTime: candidate.prepTime,
+        cookTime: candidate.cookTime,
+        servings: candidate.servings,
+        nutrition: req.body.nutrition ?? recipe.nutrition,
+        imageUrl: candidate.imageUrl,
+        imageSource: deriveImageSource(candidate.imageUrl),
+        difficulty: req.body.difficulty ?? recipe.difficulty ?? 'medium',
+        targetRecipeId: recipe._id,
+        suggestedBy: req.user.sub,
+        status: 'pending',
+      });
+      res.status(200).json({
+        success: true,
+        suggestion: true,
+        suggestionId: String(suggestion._id),
+        message: 'Your edit was sent to the admin for review.',
+        recipe,
+      });
+      return;
+    }
+
     Object.assign(recipe, req.body);
     // Re-derive the image source when the image changed; a new remote URL
     // carries its origin. (Legacy `/static/...` values can no longer be
     // written — the validator only accepts https URLs.)
     if (req.body.imageUrl !== undefined) {
       recipe.imageSource = deriveImageSource(req.body.imageUrl) ?? recipe.imageSource;
-    }
-    if (isCommunity) {
-      recipe.createdBy = new Types.ObjectId(req.user.sub);
     }
     // The AI has now reviewed this edit (or was unavailable again): the flag
     // reflects the latest check, so a successful AI review clears it.
@@ -428,17 +439,15 @@ export const estimateNutritionController = asyncHandler<unknown, unknown, Estima
 
 export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
+  // Deleting a library recipe is admin-only — not the owner, not any
+  // signed-in user for a community recipe. (Deleting your own recipes
+  // as part of deleting your account is a separate flow and still
+  // works.) Checked before the lookup so non-admins cannot probe ids.
+  if (req.user.role !== 'admin') {
+    throw AppError.forbidden('Only an admin can delete recipes');
+  }
   const recipe = await Recipe.findById(req.params.id);
   if (!recipe) throw AppError.notFound('Recipe not found');
-
-  // Community recipes belong to the shared library, so any signed-in user
-  // may delete one; other recipes are owner-only. Deny by default: a recipe
-  // with no createdBy is NOT deletable by anyone.
-  const isCommunity = await isCommunityOwned(recipe);
-  const isOwner = recipe.createdBy && String(recipe.createdBy) === req.user.sub;
-  if (!isCommunity && !isOwner && req.user.role !== 'admin') {
-    throw AppError.forbidden('You may only delete your own recipes');
-  }
 
   await recipe.deleteOne();
   res.json({ success: true, message: 'Recipe deleted' });

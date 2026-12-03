@@ -23,7 +23,6 @@ import { useGuestStore } from '@/stores/guestStore';
 import { extractErrorMessage } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
-import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
 import { useFavorites } from '@/hooks/useFavorites';
 
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
@@ -142,11 +141,9 @@ export function RecipesPage() {
 
   return (
     <div className="space-y-6">
-      <WorkflowSteps current="recipes" />
 
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div>
-          <p className="mm-eyebrow">Step 2 of 4</p>
           <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
             Choose recipes
           </h1>
@@ -196,12 +193,28 @@ export function RecipesPage() {
             type="button"
             variant={favoritesOnly ? 'primary' : 'secondary'}
             aria-pressed={favoritesOnly}
+            title="Show only recipes you saved with the heart"
             onClick={() => {
               setFavoritesOnly((on) => !on);
               updateParam('page', '1');
             }}
+            className="flex items-center gap-1.5"
           >
-            Favorites only
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="h-4 w-4"
+              fill={favoritesOnly ? 'currentColor' : 'none'}
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"
+              />
+            </svg>
+            Favorites only{favoriteIds.length > 0 ? ` (${favoriteIds.length})` : ''}
           </Button>
           <Button
             type="button"

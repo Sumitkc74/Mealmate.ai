@@ -7,11 +7,14 @@ import {
 } from '../models/RecipeSuggestion';
 import { listRecipeSuggestions } from '../services/recipeSuggestionAdmin';
 import { deriveImageSource } from '../utils/imageSource';
+import { findDuplicateRecipe } from '../services/recipeDuplicates';
+import { syncRecipesToRag } from '../services/ragSync';
 
 /**
  * Admin recipe-suggestion list. A duplicate submission never becomes a
- * second public recipe — it lands here, and the admin either applies it
- * onto the existing recipe or discards it.
+ * second public recipe, and a regular user's edit never applies
+ * directly — both land here, and the admin either applies the
+ * suggestion onto the existing recipe or discards it.
  */
 export const getRecipeSuggestions = asyncHandler(async (req, res) => {
   const query = req.query as Record<string, string | undefined>;
@@ -33,11 +36,12 @@ async function loadPendingSuggestion(id: string) {
 }
 
 /**
- * Apply a pending suggestion: copy its content fields onto the target
- * existing recipe. The target keeps its title, slug, _id and createdBy —
- * only the content (ingredients, instructions, image, times, cuisine,
- * difficulty, servings, description, tags, nutrition) is replaced.
- * Fields the suggestion left empty do not overwrite what is there.
+ * Apply a pending suggestion: copy its fields onto the target existing
+ * recipe, title included (an edit suggestion may rename it). The target
+ * keeps its slug, _id and createdBy so links and ownership stay stable.
+ * A suggested title that another recipe has since taken is a 409, the
+ * same guard as a direct edit. Fields the suggestion left empty do not
+ * overwrite what is there.
  */
 export const applyRecipeSuggestionHandler = asyncHandler<{ id: string }>(
   async (req, res) => {
@@ -46,6 +50,15 @@ export const applyRecipeSuggestionHandler = asyncHandler<{ id: string }>(
   if (!target) {
     throw AppError.notFound('The recipe this suggestion was for no longer exists.');
   }
+
+  const collision = await findDuplicateRecipe(suggestion.title, String(target._id));
+  if (collision) {
+    throw AppError.conflict(
+      `A recipe with this title already exists: ${collision.title}.`,
+      { existingRecipe: collision }
+    );
+  }
+  target.title = suggestion.title;
 
   if (suggestion.ingredients.length > 0) {
     target.ingredients = suggestion.ingredients;
@@ -70,6 +83,7 @@ export const applyRecipeSuggestionHandler = asyncHandler<{ id: string }>(
 
   suggestion.status = 'applied';
   await suggestion.save();
+  void syncRecipesToRag();
   res.json({
     success: true,
     suggestion: { id: String(suggestion._id), status: suggestion.status },

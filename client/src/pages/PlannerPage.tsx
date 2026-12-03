@@ -39,7 +39,6 @@ import {
 } from '@/lib/week';
 import { extractErrorMessage } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
-import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
 import type { DayName, Recipe, Slot, MealPlan } from '@/types';
 
 const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner'];
@@ -315,10 +314,8 @@ export function PlannerPage() {
   return (
     <DndProvider backend={HTML5Backend}>
       <div className="space-y-6">
-        <WorkflowSteps current="planner" />
 
         <header className="border-b border-line pb-5">
-          <p className="mm-eyebrow">Step 3 of 4</p>
           <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
             Plan your week
           </h1>
@@ -368,8 +365,8 @@ export function PlannerPage() {
           aria-label="Week progress and actions"
           className="rounded-2xl border border-line bg-card p-4 shadow-soft"
         >
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="min-w-[220px] flex-1">
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="w-full min-w-0">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm font-semibold text-ink">
                   {filledCount} of 21 meals planned
@@ -397,7 +394,7 @@ export function PlannerPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
               <label className="sr-only" htmlFor="planner-priority">
                 Plan priority
               </label>
@@ -405,7 +402,7 @@ export function PlannerPage() {
                 id="planner-priority"
                 value={objective}
                 onChange={(e) => setObjective(e.target.value as PlannerObjective)}
-                className="h-11 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                className="h-11 w-full min-w-0 max-w-full rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
                 aria-label="Plan priority"
                 title="What MealMate should prioritize when drafting your week"
               >
@@ -433,6 +430,7 @@ export function PlannerPage() {
                   loading={genWeek.isPending || assignSlot.isPending}
                   disabled={createPlan.isPending}
                   title="Draft the week using your pantry, preferences and allergies"
+                  className="max-w-full whitespace-nowrap"
                 >
                   Generate my week
                 </Button>
@@ -459,6 +457,7 @@ export function PlannerPage() {
                     ? 'Add at least one meal first'
                     : 'Create a grocery list from this plan'
                 }
+                className="max-w-full whitespace-nowrap"
               >
                 Generate grocery list
               </Button>
@@ -466,8 +465,8 @@ export function PlannerPage() {
           </div>
         </section>
 
-        <div className="grid gap-4 lg:grid-cols-[1fr,260px]">
-          <div className="rounded-2xl border border-line bg-card p-4 shadow-soft">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr),260px]">
+          <div className="min-w-0 rounded-2xl border border-line bg-card p-4 shadow-soft">
             {/* The week date sits on top of the calendar, next to the week
                 navigation — its heading lines up with the recipe library
                 heading in the drawer beside it. */}
@@ -560,7 +559,7 @@ export function PlannerPage() {
             )}
           </div>
 
-          <div className="hidden lg:block space-y-4">
+          <div className="hidden min-w-0 space-y-4 self-start lg:block">
             <RecipeDrawer />
             {lastAiResponse?.sustainability && <SustainabilityPanel plan={lastAiResponse} />}
           </div>

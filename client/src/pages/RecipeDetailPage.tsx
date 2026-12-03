@@ -161,15 +161,15 @@ export function RecipeDetailPage() {
     );
   }
 
-  const isOwner =
-    user && recipe.createdBy && (String(recipe.createdBy) === user.id || user.role === 'admin');
-  // Community recipes (owner is the community sentinel) may be edited or
-  // deleted by any signed-in user; editing transfers ownership to the editor.
+  const isAdmin = user?.role === 'admin';
   const COMMUNITY_OWNER_ID = '000000000000000000000000';
   const isCommunity = recipe.createdBy && String(recipe.createdBy) === COMMUNITY_OWNER_ID;
-  // Guest recipes are the viewer's own local recipes — they can edit/delete
-  // them. Guests can never edit/delete server recipes they don't own.
-  const canEdit = Boolean(isOwner || (user && isCommunity) || isGuestRecipe);
+  // Library recipes: only the admin edits or deletes directly. Everyone
+  // else can suggest an edit, which the admin reviews. Guest recipes are
+  // the viewer's own local recipes — they can edit/delete those freely.
+  const canEditDirectly = Boolean(isGuestRecipe || isAdmin);
+  const canDelete = canEditDirectly;
+  const canSuggestEdit = !isGuestRecipe && !isAdmin;
   const total = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
   const showImage = Boolean(recipe.imageUrl) && imageOk;
 
@@ -272,7 +272,7 @@ export function RecipeDetailPage() {
 
       <div>
         <Link to="/recipes" className="text-sm text-terracotta hover:underline font-medium">
-          All recipes
+          ← All recipes
         </Link>
       </div>
 
@@ -291,7 +291,7 @@ export function RecipeDetailPage() {
             {isCommunity && (
               <span
                 className="inline-flex items-center rounded border border-line bg-canvas px-2.5 py-0.5 text-xs font-mono text-text-muted"
-                title="This recipe belongs to the community — editing it makes you its owner."
+                title="This recipe belongs to the community. Suggested edits go to the admin for review."
               >
                 Community recipe
               </span>
@@ -303,19 +303,23 @@ export function RecipeDetailPage() {
             )}
           </div>
           {recipe.description && <p className="mt-2 text-sm text-text-muted leading-relaxed">{recipe.description}</p>}
+          <p className="mt-2 text-xs text-text-muted">
+            Cooked this? Use “Mark as cooked” to save it to your history and
+            remove the used ingredients from your pantry.
+          </p>
         </div>
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
           <FavoriteButton recipeId={recipe.id} recipeTitle={recipe.title} />
-          {/* I Cooked This button */}
           <Button
             type="button"
             variant="secondary"
             onClick={handleCookedClick}
             className="flex items-center gap-1.5"
+            title="Records that you cooked this and can remove the used ingredients from your pantry."
           >
-            <span>I Cooked This!</span>
+            <span>Mark as cooked</span>
           </Button>
 
           {/* Kitchen Mode launch button */}
@@ -327,17 +331,40 @@ export function RecipeDetailPage() {
             <span>Kitchen Mode</span>
           </Button>
 
-          {canEdit && (
+          {canEditDirectly && (
             <div className="flex gap-2">
               <Link to={`/recipes/${recipe.id}/edit`}>
                 <Button variant="secondary" size="sm">
                   Edit
                 </Button>
               </Link>
-              <Button variant="danger" size="sm" loading={del.isPending} onClick={handleDelete}>
-                Delete
-              </Button>
+              {canDelete && (
+                <Button variant="danger" size="sm" loading={del.isPending} onClick={handleDelete}>
+                  Delete
+                </Button>
+              )}
             </div>
+          )}
+          {canSuggestEdit && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                if (!isAuthed) {
+                  navigate('/login', {
+                    state: {
+                      from: `/recipes/${recipe.id}/edit`,
+                      message: 'Sign in to suggest an edit to this recipe.',
+                    },
+                  });
+                  return;
+                }
+                navigate(`/recipes/${recipe.id}/edit`);
+              }}
+            >
+              Suggest an edit
+            </Button>
           )}
         </div>
       </header>
@@ -664,8 +691,8 @@ export function RecipeDetailPage() {
         onDeducted={(count) => {
           showToast(
             count > 0
-              ? `Awesome cooking! ${count} items were deducted and logged to your history.`
-              : 'Meal logged to your cooking history!'
+              ? `Saved to your cooking history — ${count} pantry items removed.`
+              : 'Saved to your cooking history!'
           );
         }}
       />

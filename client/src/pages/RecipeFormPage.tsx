@@ -91,8 +91,20 @@ interface RecipeFormPageProps {
 }
 
 export function RecipeFormPage({ mode }: RecipeFormPageProps) {
+  const userRole = useAuthStore((s) => s.user?.role);
+  const { id: routeId } = useParams<{ id: string }>();
+  const isSuggestEdit =
+    mode === 'edit' &&
+    Boolean(userRole) &&
+    userRole !== 'admin' &&
+    !(routeId && isGuestId(routeId));
   usePageMetadata({
-    title: mode === 'edit' ? 'Edit Recipe | MealMate' : 'New Recipe | MealMate',
+    title:
+      mode === 'edit'
+        ? isSuggestEdit
+          ? 'Suggest an edit | MealMate'
+          : 'Edit Recipe | MealMate'
+        : 'New Recipe | MealMate',
     description:
       'Create or edit your recipe details, ingredient quantities, preparation times, and step-by-step kitchen instructions with automated nutrition analysis.',
   });
@@ -106,14 +118,14 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
   // A guest opening the edit route for a server recipe is asked to sign in.
   const isGuestRecipeEdit = isEdit && !!id && isGuestId(id);
   const { data: serverExisting, isLoading: loadingExisting } = useRecipe(
-    isAuthed && isEdit ? id : undefined
+    isAuthed && isEdit && !isGuestRecipeEdit ? id : undefined
   );
   const guestExisting = useGuestStore((s) =>
     isGuestRecipeEdit && id ? s.recipes.find((r) => r.id === id) : undefined
   );
   const guestAddRecipe = useGuestStore((s) => s.addRecipe);
   const guestUpdateRecipe = useGuestStore((s) => s.updateRecipe);
-  const existing = isAuthed ? serverExisting : guestExisting;
+  const existing = isGuestRecipeEdit ? guestExisting : serverExisting;
   const guestEditBlocked = !isAuthed && isEdit && !isGuestRecipeEdit;
   const create = useCreateRecipe();
   const update = useUpdateRecipe(id ?? '');
@@ -136,6 +148,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
     recipeId: string;
     warnings: ExistingRecipeRef[];
   } | null>(null);
+  const [suggestionSent, setSuggestionSent] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isVerificationModalOpen, setIsVerificationModalOpen] = useState(false);
   const [verificationResult, setVerificationResult] = useState<VerifyRecipeResponse | null>(null);
@@ -260,7 +273,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
   async function executeSave(payload: RecipeInput) {
     // Guests save locally, with no AI verification (it runs after sign-in).
     // The store builds the guest Recipe (id + slug) from the payload.
-    if (!isAuthed) {
+    if (!isAuthed || isGuestRecipeEdit) {
       if (isEdit && id) {
         guestUpdateRecipe(id, payload);
         navigate(`/recipes/${id}`);
@@ -272,8 +285,12 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
     }
     try {
       if (isEdit) {
-        const recipe = await update.mutateAsync(payload);
-        navigate(`/recipes/${recipe.id}`);
+        const result = await update.mutateAsync(payload);
+        if (result.suggestion) {
+          setSuggestionSent(true);
+          return;
+        }
+        navigate(`/recipes/${result.recipe.id}`);
       } else {
         const result = await create.mutateAsync(payload);
         if (result.duplicate) {
@@ -352,6 +369,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
     setError(null);
     setExistingRecipeNotice(null);
     setSaveNotice(null);
+    setSuggestionSent(false);
     const payload = buildPayload();
     if (!payload) return;
     setPendingPayload(payload);
@@ -403,6 +421,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
     setError(null);
     setExistingRecipeNotice(null);
     setSaveNotice(null);
+    setSuggestionSent(false);
 
     const payload = buildPayload();
     if (!payload) return;
@@ -421,11 +440,11 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
   if (guestEditBlocked) {
     return (
       <div className="space-y-3 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h1 className="text-2xl font-bold text-gray-900">Sign in to edit this recipe</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Sign in to suggest an edit</h1>
         <p className="text-sm text-gray-600">
-          This recipe lives in the shared library, so editing it needs an
-          account. Guests can add and edit their own recipes, saved in this
-          browser.
+          This recipe lives in the shared library. Signed-in users can
+          suggest an edit and the admin reviews it. Guests can add and
+          edit their own recipes, saved in this browser.
         </p>
         <Link to="/login" className="inline-block rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
           Sign in
@@ -448,9 +467,28 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
           ← Cancel
         </Link>
         <h1 className="mt-1 text-3xl font-bold text-gray-900">
-          {isEdit ? 'Edit recipe' : 'New recipe'}
+          {isSuggestEdit ? 'Suggest an edit' : isEdit ? 'Edit recipe' : 'New recipe'}
         </h1>
+        {isSuggestEdit && (
+          <p className="mt-1 text-sm text-gray-600">
+            Change what you like below. Your suggestion goes to the admin
+            for review — the recipe stays as it is until they approve it.
+          </p>
+        )}
       </div>
+
+      {suggestionSent && (
+        <Alert variant="success">
+          <span>
+            Your edit was sent to the admin for review.{' '}
+            {id && (
+              <Link to={`/recipes/${id}`} className="font-semibold underline">
+                Back to the recipe
+              </Link>
+            )}
+          </span>
+        </Alert>
+      )}
 
       {existingRecipeNotice && (
         <Alert variant={existingRecipeNotice.variant}>
@@ -727,9 +765,11 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
         <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400">
           <ShieldCheckIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <span>
-            {isAuthed
-              ? 'Food safety and recipe verification active before publishing'
-              : 'Saved in this browser only — AI verification runs after you sign in'}
+            {isSuggestEdit
+              ? 'Your suggestion is checked, then sent to the admin for review'
+              : isAuthed
+                ? 'Food safety and recipe verification active before publishing'
+                : 'Saved in this browser only — AI verification runs after you sign in'}
           </span>
         </div>
 
@@ -752,7 +792,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
             </Button>
           )}
           <Button type="submit" loading={submitting || verify.isPending}>
-            {isEdit ? 'Save changes' : 'Create recipe'}
+            {isSuggestEdit ? 'Send suggestion' : isEdit ? 'Save changes' : 'Create recipe'}
           </Button>
         </div>
       </div>
@@ -768,6 +808,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
         }
       }}
       isLoading={verify.isPending}
+      confirmLabel={isSuggestEdit ? 'Send to admin' : undefined}
       verification={verificationResult}
       recipeTitle={form.title}
     />

@@ -5,6 +5,7 @@ interface RecipeVerificationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirmPublish: () => void;
+  confirmLabel?: string;
   isLoading: boolean;
   verification: VerifyRecipeResponse | null;
   recipeTitle?: string;
@@ -14,6 +15,7 @@ export function RecipeVerificationModal({
   isOpen,
   onClose,
   onConfirmPublish,
+  confirmLabel,
   isLoading,
   verification,
   recipeTitle,
@@ -187,7 +189,7 @@ export function RecipeVerificationModal({
               size="sm"
               className="bg-ink hover:bg-terracotta text-canvas"
             >
-              {isReview ? 'Publish Anyway' : 'Confirm & Publish'}
+              {confirmLabel ?? (isReview ? 'Publish Anyway' : 'Confirm & Publish')}
             </Button>
           )}
         </div>

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { SuggestedRecipes } from '@/components/recipes/SuggestedRecipes';
-import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 interface InteractiveRecipe {
@@ -104,7 +103,6 @@ export function HomePage() {
           </p>
         )}
 
-        <WorkflowSteps className="mt-10" />
       </header>
 
       <section

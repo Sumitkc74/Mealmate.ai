@@ -143,10 +143,10 @@ export function CookedDeductModal({
         <div className="flex items-center justify-between border-b border-line pb-4">
           <div>
             <h2 id="cooked-modal-title" className="font-serif text-lg font-bold text-text">
-              I Cooked This Recipe!
+              Mark as cooked
             </h2>
             <p className="text-xs text-text-muted mt-0.5">
-              Log cooking and update your pantry for <span className="font-medium text-text">{recipeTitle}</span>
+              Save <span className="font-medium text-text">{recipeTitle}</span> to your cooking history, and remove the ingredients you used from your pantry if you want.
             </p>
           </div>
           <button
@@ -164,7 +164,7 @@ export function CookedDeductModal({
           {!user ? (
             <div className="p-4 rounded border border-line bg-canvas text-center space-y-3">
               <p className="text-sm text-text-muted">
-                Sign in to log your cooking history and automatically deduct ingredients from your pantry!
+                Sign in to save this to your cooking history and remove used ingredients from your pantry.
               </p>
               <Link to="/login">
                 <Button size="sm">Sign In</Button>
@@ -216,7 +216,7 @@ export function CookedDeductModal({
                 <div className="rounded border border-line bg-canvas p-3.5">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-text">
-                      Pantry Items Used ({matchedItems.length})
+                      Pantry items you used ({matchedItems.length})
                     </h3>
                     <button
                       type="button"
@@ -233,7 +233,7 @@ export function CookedDeductModal({
                     </button>
                   </div>
                   <p className="text-xs text-text-muted mt-1">
-                    Selected items will be deducted from your pantry inventory.
+                    Checked items will be removed from your pantry.
                   </p>
 
                   <div className="mt-3 space-y-1.5 max-h-40 overflow-y-auto">
@@ -275,7 +275,7 @@ export function CookedDeductModal({
                     No matching ingredients currently in your pantry.
                   </p>
                   <p className="text-[11px] text-text-muted">
-                    Your cooking session will still be logged to your cooking history.
+                    You can still save this to your cooking history.
                   </p>
                 </div>
               )}
@@ -310,7 +310,7 @@ export function CookedDeductModal({
                   loading={updateProfile.isPending}
                   onClick={() => handleConfirm(false)}
                 >
-                  Log Without Deducting
+                  Save without removing
                 </Button>
               )}
               <Button
@@ -322,8 +322,8 @@ export function CookedDeductModal({
                 className="bg-ink hover:bg-terracotta text-canvas"
               >
                 {matchedItems.length > 0
-                  ? `Deduct ${selectedIndices.size} Items & Log`
-                  : 'Log to Cooking History'}
+                  ? `Remove ${selectedIndices.size} pantry items & save`
+                  : 'Save to cooking history'}
               </Button>
             </>
           )}

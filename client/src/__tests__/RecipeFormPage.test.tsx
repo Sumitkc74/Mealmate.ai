@@ -217,8 +217,8 @@ describe('RecipeFormPage duplicate handling (signed in)', () => {
     const user = userEvent.setup();
 
     await screen.findByDisplayValue('Thukpa');
-    await user.click(screen.getByRole('button', { name: /save changes/i }));
-    await user.click(await screen.findByRole('button', { name: /confirm & publish/i }));
+    await user.click(screen.getByRole('button', { name: /send suggestion/i }));
+    await user.click(await screen.findByRole('button', { name: /send to admin/i }));
 
     expect(
       await screen.findByText('A recipe with this title already exists: Momo.')
@@ -228,5 +228,63 @@ describe('RecipeFormPage duplicate handling (signed in)', () => {
       '/recipes/momo1'
     );
     await waitFor(() => expect(mockedPatch).toHaveBeenCalled());
+  });
+
+  it('sends a non-admin edit as a suggestion and confirms it went to the admin', async () => {
+    const existingRecipe = {
+      id: 'r1',
+      title: 'Thukpa',
+      description: '',
+      cuisine: '',
+      tags: [],
+      difficulty: 'medium',
+      prepTime: 10,
+      cookTime: 20,
+      servings: 2,
+      imageUrl: 'https://example.com/thukpa.jpg',
+      ingredients: [{ name: 'noodles', quantity: 200, unit: 'g' }],
+      instructions: ['Boil'],
+      nutrition: {},
+    };
+    mockedGet.mockResolvedValue({ data: { recipe: existingRecipe } });
+    mockedPatch.mockResolvedValue({
+      data: {
+        success: true,
+        suggestion: true,
+        suggestionId: 'sugg9',
+        message: 'Your edit was sent to the admin for review.',
+        recipe: existingRecipe,
+      },
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter
+          initialEntries={['/recipes/r1/edit']}
+          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        >
+          <Routes>
+            <Route path="/recipes/:id/edit" element={<RecipeFormPage mode="edit" />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByRole('heading', { name: /suggest an edit/i })
+    ).toBeInTheDocument();
+    await screen.findByDisplayValue('Thukpa');
+    await user.click(screen.getByRole('button', { name: /send suggestion/i }));
+    await user.click(await screen.findByRole('button', { name: /send to admin/i }));
+
+    expect(
+      await screen.findByText(/your edit was sent to the admin for review/i)
+    ).toBeInTheDocument();
+    expect(mockedPatch).toHaveBeenCalledWith(
+      '/recipes/r1',
+      expect.objectContaining({ title: 'Thukpa' })
+    );
   });
 });

@@ -161,7 +161,7 @@ describe('duplicate recipes on PATCH', () => {
     expect(res.status).toBe(409);
   });
 
-  it('allows an edit that keeps its own title', async () => {
+  it('allows an edit suggestion that keeps its own title', async () => {
     await createRecipe(baseRecipe);
     const b = await createRecipe({ ...baseRecipe, title: 'Thukpa' });
     const res = await request(app)
@@ -169,7 +169,31 @@ describe('duplicate recipes on PATCH', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ description: 'Noodle soup.' });
     expect(res.status).toBe(200);
-    expect(res.body.recipe.description).toBe('Noodle soup.');
+    expect(res.body.suggestion).toBe(true);
+    // Not applied yet — the admin decides.
+    const stored = await Recipe.findById(b.body.recipe.id).lean();
+    expect(stored?.description).toBe('Steamed dumplings.');
+  });
+
+  it('applies an edit suggestion onto the target, title included', async () => {
+    const first = await createRecipe(baseRecipe);
+    const res = await request(app)
+      .patch(`/api/recipes/${first.body.recipe.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: 'Momo (steamed)', description: 'Better dumplings.', servings: 6 });
+    expect(res.status).toBe(200);
+    expect(res.body.suggestion).toBe(true);
+
+    const applied = await request(app)
+      .post(`/api/admin/recipe-suggestions/${res.body.suggestionId}/apply`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(applied.status).toBe(200);
+
+    const target = await Recipe.findById(first.body.recipe.id).lean();
+    expect(target?.title).toBe('Momo (steamed)');
+    expect(target?.description).toBe('Better dumplings.');
+    expect(target?.servings).toBe(6);
+    expect(await Recipe.countDocuments()).toBe(1);
   });
 });
 

@@ -12,7 +12,6 @@ import { DietaryPreferencesSection } from '@/components/pantry/DietaryPreference
 import { AllergiesSection } from '@/components/pantry/AllergiesSection';
 import { CookingHistorySection } from '@/components/pantry/CookingHistorySection';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
-import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
 import type { PantryItem } from '@/types';
 
 export function PantryPage() {
@@ -164,11 +163,9 @@ export function PantryPage() {
 
   return (
     <div className="space-y-6 pb-10">
-      <WorkflowSteps current="pantry" />
 
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div>
-          <p className="mm-eyebrow">Step 1 of 4</p>
           <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
             Pantry &amp; preferences
           </h1>
