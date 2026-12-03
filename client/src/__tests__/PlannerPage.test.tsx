@@ -229,6 +229,30 @@ describe('PlannerPage', () => {
       weekHeading.compareDocumentPosition(useGroup) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+
+    // Week navigation stays only at the top of the calendar card.
+    expect(screen.getAllByRole('button', { name: /previous week/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /next week/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^today$/i })).toHaveLength(1);
+    expect(
+      within(useGroup).queryByRole('button', { name: /next week/i })
+    ).not.toBeInTheDocument();
+
+    // Grocery/PDF pills sit bottom-right of the planner card.
+    const pillRow = within(useGroup)
+      .getByRole('button', { name: /generate grocery list/i })
+      .closest('div');
+    expect(pillRow?.className).toContain('ml-auto');
+    expect(pillRow?.className).toContain('justify-end');
+    expect(
+      within(useGroup).getByRole('button', { name: /generate grocery list/i })
+        .className
+    ).toContain('rounded-full');
+    expect(
+      within(useGroup).getByRole('button', {
+        name: /download weekly meal plan as pdf/i,
+      }).className
+    ).toContain('rounded-full');
   });
 
   describe('manual add allergy warn-and-confirm', () => {
@@ -417,9 +441,11 @@ describe('PlannerPage', () => {
       ).toBeTruthy();
       // The week navigation lives with the date, not in the page header.
       expect(
-        screen.getByRole('button', { name: /previous week/i })
+        screen.getAllByRole('button', { name: /previous week/i })[0]
       ).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /next week/i })).toBeInTheDocument();
+      expect(
+        screen.getAllByRole('button', { name: /next week/i })[0]
+      ).toBeInTheDocument();
     });
 
     it('keeps the recipe list scrollable', async () => {

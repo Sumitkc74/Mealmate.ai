@@ -5,13 +5,15 @@ interface Props {
   plan: MealPlanResponse | null | undefined;
   weekLabel?: string;
   disabled?: boolean;
+  size?: 'sm' | 'md' | 'lg';
 }
 
-export function ExportPlanPdfButton({ plan, weekLabel, disabled }: Props) {
+export function ExportPlanPdfButton({ plan, weekLabel, disabled, size }: Props) {
   return (
     <Button
       type="button"
       variant="secondary"
+      size={size}
       className="max-w-full whitespace-nowrap"
       disabled={disabled || !plan}
       onClick={() => {

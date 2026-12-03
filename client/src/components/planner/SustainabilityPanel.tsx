@@ -20,7 +20,7 @@ export function SustainabilityPanel({ plan }: Props) {
   const eco = s.eco_score;
 
   return (
-    <section className="rounded-lg border border-line bg-card p-5">
+    <section className="min-w-0 rounded-lg border border-line bg-card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-serif font-semibold text-text">
           Sustainability
@@ -34,9 +34,9 @@ export function SustainabilityPanel({ plan }: Props) {
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Metric label="CO₂ footprint" value={`${s.co2_kg.toFixed(1)} kg`} subtitle="per week" />
         <Metric label="Estimated cost" value={`$${s.cost_usd.toFixed(2)}`} subtitle="per week" />
-        <div className={`rounded-lg p-3 ring-1 ${ecoColor(eco)}`}>
+        <div className={`min-w-0 rounded-lg p-3 ring-1 ${ecoColor(eco)}`}>
           <p className="text-xs uppercase tracking-wide">Eco score</p>
-          <p className="mt-1 text-2xl font-semibold">{(eco * 100).toFixed(0)}%</p>
+          <p className="mt-1 whitespace-nowrap text-2xl font-semibold">{(eco * 100).toFixed(0)}%</p>
           <p className="text-xs">0 = high impact, 100 = low impact</p>
         </div>
       </div>
@@ -80,9 +80,9 @@ function Metric({
   subtitle?: string;
 }) {
   return (
-    <div className="rounded-lg bg-gray-50 p-3 ring-1 ring-gray-200">
+    <div className="min-w-0 rounded-lg bg-gray-50 p-3 ring-1 ring-gray-200">
       <p className="text-xs uppercase tracking-wide text-gray-500">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-gray-900">{value}</p>
+      <p className="mt-1 whitespace-nowrap text-2xl font-semibold text-gray-900">{value}</p>
       {subtitle && <p className="text-xs text-gray-500">{subtitle}</p>}
     </div>
   );

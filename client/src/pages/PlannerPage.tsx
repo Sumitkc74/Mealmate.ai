@@ -562,13 +562,14 @@ export function PlannerPage() {
             <div
               role="group"
               aria-label="Use this plan"
-              className="mt-4 min-w-0 rounded-xl border border-line bg-canvas p-3"
+              className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-2"
             >
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-mute">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-mute">
                 Use this plan
               </p>
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
                 <Button
+                  size="sm"
                   onClick={handleGenerateGrocery}
                   loading={genGrocery.isPending}
                   disabled={!plan || filledCount === 0}
@@ -585,6 +586,7 @@ export function PlannerPage() {
                   plan={planToExport}
                   weekLabel={formatWeekRange(weekStart)}
                   disabled={!planToExport}
+                  size="sm"
                 />
               </div>
             </div>
@@ -593,9 +595,14 @@ export function PlannerPage() {
 
           <div className="hidden min-w-0 space-y-4 self-start lg:block">
             <RecipeDrawer />
-            {lastAiResponse?.sustainability && <SustainabilityPanel plan={lastAiResponse} />}
           </div>
         </div>
+
+        {/* Full width below planner + sidebar: the stat cards were
+            cramped and clipping in the narrow sidebar. */}
+        {lastAiResponse?.sustainability && (
+          <SustainabilityPanel plan={lastAiResponse} />
+        )}
 
         <RecipePickerModal
           open={Boolean(picker)}
