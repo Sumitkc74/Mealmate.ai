@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProfilePrivacyPage } from '@/pages/ProfilePrivacyPage';
 import { useAuthStore } from '@/stores/authStore';
@@ -107,8 +107,8 @@ describe('ProfilePrivacyPage delete-account recipe choice', () => {
       screen.getByText(new RegExp(`permanently deleted on ${expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i'))
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/you can recover it any time before then by signing in/i)
-    ).toBeInTheDocument();
+      screen.getAllByText(/signing in alone does not cancel the deletion/i).length
+    ).toBeGreaterThan(0);
   });
 
   it('shows the scheduled state with a Recover button instead of a delete button', async () => {
@@ -133,6 +133,44 @@ describe('ProfilePrivacyPage delete-account recipe choice', () => {
     });
     expect(
       await screen.findByText(/scheduled deletion was cancelled/i)
+    ).toBeInTheDocument();
+  });
+
+  it('lands on login with a deletion-scheduled confirmation', async () => {
+    mockedDelete.mockResolvedValue({
+      data: { success: true, deleteAt: '2027-01-01T12:00:00.000Z' },
+    });
+    function LoginProbe() {
+      const location = useLocation();
+      const message = (location.state as { message?: string } | null)?.message;
+      return <div>{message ?? 'Login page'}</div>;
+    }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter
+          initialEntries={['/privacy/manage']}
+          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        >
+          <Routes>
+            <Route path="/privacy/manage" element={<ProfilePrivacyPage />} />
+            <Route path="/login" element={<LoginProbe />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /delete my account/i }));
+    await user.type(screen.getByLabelText(/type leave to confirm/i), 'LEAVE');
+    await user.click(screen.getByRole('button', { name: /schedule deletion/i }));
+    expect(
+      await screen.findByText(/your account deletion is scheduled/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/permanently deleted on January 1, 2027/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/signing in alone does not cancel it/i)
     ).toBeInTheDocument();
   });
 });

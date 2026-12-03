@@ -245,12 +245,14 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                           <h3 className="font-semibold text-sm text-ink transition-colors group-hover:text-brand-700">
                             {r.title}
                           </h3>
-                          <span
-                            className="shrink-0 rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900 border border-emerald-200"
-                            title="Pantry match score"
-                          >
-                            {Math.round(r.score * 100)}%
-                          </span>
+                          {r.score !== null && (
+                            <span
+                              className="shrink-0 rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900 border border-emerald-200"
+                              title="Pantry match score"
+                            >
+                              {Math.round(r.score * 100)}%
+                            </span>
+                          )}
                         </div>
                         <p className="mt-1 text-[11px] text-ink-mute">
                           {totalTime > 0 && <span>⏱️ {totalTime}m</span>}
@@ -366,12 +368,14 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                               </p>
                             )}
                           </div>
-                          <span
-                            className="shrink-0 rounded border border-line bg-canvas px-2 py-0.5 text-xs font-mono font-semibold text-text"
-                            title="AI match score"
-                          >
-                            {Math.round(r.score * 100)}%
-                          </span>
+                          {r.score !== null && (
+                            <span
+                              className="shrink-0 rounded border border-line bg-canvas px-2 py-0.5 text-xs font-mono font-semibold text-text"
+                              title="AI match score"
+                            >
+                              {Math.round(r.score * 100)}%
+                            </span>
+                          )}
                         </div>
 
                         {r.reason && (

@@ -66,7 +66,8 @@ function starterResults(
     _id: String(d._id),
     recipe_id: d.slug || String(d._id),
     title: d.title,
-    score: 0.85,
+    // No match was computed for starters: null, not a placeholder score.
+    score: null,
     matched_ingredients: [] as string[],
     reason: 'Popular recipe from your database',
     imageUrl: d.imageUrl,

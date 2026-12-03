@@ -99,9 +99,20 @@ export function ProfilePrivacyPage() {
     setDeleteLoading(true);
     setErrorMessage(null);
     try {
-      await api.delete('/auth/me', { data: { deleteRecipes } });
+      const { data } = await api.delete<{ deleteAt?: string }>('/auth/me', {
+        data: { deleteRecipes },
+      });
+      const deleteOn = data.deleteAt ? formatDate(data.deleteAt) : scheduledDeleteAt;
       logout();
-      navigate('/', { replace: true });
+      navigate('/login', {
+        replace: true,
+        state: {
+          message:
+            `Your account deletion is scheduled` +
+            (deleteOn ? ` — it will be permanently deleted on ${deleteOn}.` : '.') +
+            ' To cancel, sign in and choose Recover my account; signing in alone does not cancel it.',
+        },
+      });
     } catch (err) {
       setErrorMessage(extractErrorMessage(err, 'Could not delete your account. Please try again.'));
       setDeleteLoading(false);
@@ -215,7 +226,8 @@ export function ProfilePrivacyPage() {
           <p className="text-xs text-red-900/80 leading-relaxed">
             Permanently deletes your profile, credentials, pantry, and meal
             plans after a grace period. You can recover your account any
-            time before then by signing in.
+            time before then by signing in and choosing Recover my
+            account — signing in alone does not cancel the deletion.
           </p>
           <DismissibleHint hintKey="profile-delete-account" className="mt-2">
             Your recipes stay in the shared library as community recipes
@@ -271,7 +283,9 @@ export function ProfilePrivacyPage() {
               <p className="mt-2 text-xs text-ink-soft leading-relaxed">
                 Your account will be permanently deleted{' '}
                 {scheduledDeleteAt ? `on ${scheduledDeleteAt}` : 'after the grace period ends'}. You can
-                recover it any time before then by signing in. Your recipes
+                recover it any time before then by signing in and choosing
+                Recover my account — signing in alone does not cancel the
+                deletion. Your recipes
                 stay in the shared library as community recipes unless you
                 choose to delete them below.
               </p>

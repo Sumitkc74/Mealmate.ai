@@ -31,7 +31,7 @@ const FIELDS: Array<{
   {
     key: 'graceDays',
     label: 'Deletion delay (days)',
-    hint: 'How long after a user deletes their account before it is permanently deleted. The owner can sign in any time before then to recover it.',
+    hint: 'How long after a user deletes their account before it is permanently deleted. The owner can sign in any time before then and choose Recover my account to cancel it; signing in alone does not cancel it.',
     min: 1,
     max: 365,
   },

@@ -9,7 +9,8 @@ export interface RecommendedRecipe {
   _id?: string;
   recipe_id: string;
   title: string;
-  score: number;
+  /** Null when no match was computed (popular starters). */
+  score: number | null;
   matched_ingredients: string[];
   missing_ingredients?: string[];
   total_ingredients?: number;

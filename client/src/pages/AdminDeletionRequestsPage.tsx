@@ -59,7 +59,7 @@ function matchesSearch(
 /**
  * Admin-only deletion-request list. Every entry is a self-service
  * deletion scheduled from the account's Privacy page: the owner can
- * still recover it by signing in, and the admin can cancel it here.
+ * still cancel it by signing in and choosing Recover my account, and the admin can cancel it here.
  * The list is visibility plus that one action — there is no public
  * request flow anymore, so nothing here needs a review email.
  *
@@ -173,7 +173,7 @@ export function AdminDeletionRequestsPage() {
         </p>
         <DismissibleHint hintKey="deletion-requests-intro" className="mt-3">
           These are self-service deletions scheduled from the Privacy page.
-          Cancel one here, or the owner can recover it by signing in.
+          Cancel one here, or the owner can cancel it by signing in and choosing Recover my account.
           Requests restored from a backup are held until released here —
           the sweep will not touch them before then.
         </DismissibleHint>

@@ -116,6 +116,8 @@ describe('AI routes', () => {
       expect(res.body.strategy).toBe('starter');
       expect(res.body.results.length).toBeGreaterThan(0);
       expect(res.body.results[0].title).toBe('Quick Oats');
+      // Starters have no computed match: no placeholder score.
+      expect(res.body.results[0].score).toBeNull();
       expect(mockedRecommend).not.toHaveBeenCalled();
     });
 

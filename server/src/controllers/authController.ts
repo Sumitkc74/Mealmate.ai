@@ -329,7 +329,7 @@ export const deleteAccount = asyncHandler(async (req: Request, res: Response) =>
   res.json({
     success: true,
     message:
-      'Your account deletion is scheduled. You can recover your account any time before the deletion date by signing in.',
+      'Your account deletion is scheduled. You can cancel it any time before the deletion date by signing in and choosing Recover my account — signing in alone does not cancel it.',
     deleteAt: scheduled.deleteAt?.toISOString(),
   });
 });

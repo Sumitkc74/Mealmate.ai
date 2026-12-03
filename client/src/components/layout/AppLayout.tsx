@@ -24,7 +24,22 @@ export function AppLayout() {
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
           >
-            <Outlet />
+            {/* Inner boundary: a lazy route chunk loading must not
+                unmount the navbar/footer shell (the root boundary in
+                App would blank the whole page until the chunk lands). */}
+            <Suspense
+              fallback={
+                <div
+                  className="flex h-64 w-full items-center justify-center gap-3 text-sm text-ink-soft"
+                  aria-label="Loading page"
+                >
+                  <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600" />
+                  Loading…
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </main>

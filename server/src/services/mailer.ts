@@ -76,8 +76,8 @@ function formatDate(d: Date): string {
 
 /**
  * Tell the account owner their account is scheduled for deletion. WITH a
- * sign-in link: signing in before the date is how the deletion is
- * recovered. The recipes line states the choice made at scheduling, so
+ * sign-in link: signing in and choosing Recover my account before the
+ * date is how the deletion is cancelled (signing in alone does not). The recipes line states the choice made at scheduling, so
  * there is no surprise at the end of the grace period. Throws on failure
  * — callers treat it as best-effort.
  */
@@ -96,13 +96,13 @@ export async function sendDeletionScheduledToAccountOwner(
     text:
       `You asked to delete your MealMate account.\n\n` +
       `It will be permanently deleted on ${formatDate(deleteAt)}. ${recipesLine}\n\n` +
-      `If you change your mind, sign in before then to recover it:\n${signInUrl}\n\n` +
-      `If this wasn't you, sign in now — recovering the account cancels the deletion.`,
+      `If you change your mind, sign in before then and choose Recover my account to cancel it — signing in alone does not cancel the deletion:\n${signInUrl}\n\n` +
+      `If this wasn't you, sign in now and choose Recover my account.`,
     html:
       `<p>You asked to delete your MealMate account.</p>` +
       `<p>It will be permanently deleted on ${formatDate(deleteAt)}. ${recipesLine}</p>` +
-      `<p>If you change your mind, <a href="${signInUrl}">sign in before then to recover it</a>.</p>` +
-      `<p>If this wasn't you, sign in now — recovering the account cancels the deletion.</p>`,
+      `<p>If you change your mind, <a href="${signInUrl}">sign in before then</a> and choose Recover my account to cancel it — signing in alone does not cancel the deletion.</p>` +
+      `<p>If this wasn't you, sign in now and choose Recover my account.</p>`,
   });
   logger.info({ to }, 'account deletion scheduled email sent to account owner');
 }
@@ -129,11 +129,11 @@ export async function sendDeletionScheduledToAdmin(
     text:
       `${accountEmail} scheduled their MealMate account for deletion.\n\n` +
       `It will be permanently deleted on ${formatDate(deleteAt)}. ${recipesLine}\n\n` +
-      `The owner can recover it by signing in before then; you can also cancel it from the deletion-requests list in the app.`,
+      `The owner can cancel it by signing in before then and choosing Recover my account (signing in alone does not cancel it); you can also cancel it from the deletion-requests list in the app.`,
     html:
       `<p>${accountEmail} scheduled their MealMate account for deletion.</p>` +
       `<p>It will be permanently deleted on ${formatDate(deleteAt)}. ${recipesLine}</p>` +
-      `<p>The owner can recover it by signing in before then; you can also cancel it from the deletion-requests list in the app.</p>`,
+      `<p>The owner can cancel it by signing in before then and choosing Recover my account (signing in alone does not cancel it); you can also cancel it from the deletion-requests list in the app.</p>`,
   });
   logger.info({ to, accountEmail }, 'account deletion scheduled email sent to admin');
 }

@@ -252,4 +252,28 @@ describe('RecipesPage guest browsing', () => {
     expect(JSON.parse(localStorage.getItem('mealmate.guestFavorites') ?? '[]')).toEqual(['a']);
     expect(mockedPost).not.toHaveBeenCalledWith('/recipes/a/favorite');
   });
+
+  it('shows guests the Favorites only control and filters to local favorites', async () => {
+    localStorage.clear();
+    localStorage.setItem('mealmate.guestFavorites', JSON.stringify(['a']));
+    mockedGet.mockResolvedValue({
+      data: {
+        success: true,
+        page: 1,
+        limit: 100,
+        total: 2,
+        pages: 1,
+        items: [
+          makeRecipe('a', { title: 'Pancakes' }),
+          makeRecipe('b', { title: 'Waffles' }),
+        ],
+      },
+    });
+    renderPageAsGuest();
+    const user = userEvent.setup();
+    expect(await screen.findByText('Waffles')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /favorites only/i }));
+    expect(screen.getByText('Pancakes')).toBeInTheDocument();
+    expect(screen.queryByText('Waffles')).not.toBeInTheDocument();
+  });
 });

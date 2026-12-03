@@ -181,7 +181,7 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
           {
             recipe_id: 'herb-garlic-bread',
             title: 'Herb Garlic Bread',
-            score: 0.85,
+            score: null,
             matched_ingredients: [],
             reason: 'Popular recipe from your database',
           },
@@ -194,6 +194,8 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     expect(await screen.findByText('Herb Garlic Bread')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /suggested for you/i })).toBeInTheDocument();
     expect(screen.queryByText(/sign in to view suggestions/i)).not.toBeInTheDocument();
+    // No computed match for starters: no percentage badge.
+    expect(screen.queryByText(/%$/)).not.toBeInTheDocument();
   });
 
   it('sends guests to sign in when they try to generate recipes with AI', async () => {
@@ -207,7 +209,7 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
           {
             recipe_id: 'herb-garlic-bread',
             title: 'Herb Garlic Bread',
-            score: 0.85,
+            score: null,
             matched_ingredients: [],
             reason: 'Popular recipe from your database',
           },

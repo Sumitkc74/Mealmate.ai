@@ -188,7 +188,7 @@ export function PrivacyPolicyPage() {
       <section id="retention" className="space-y-3">
         <h2 className="font-serif text-2xl font-semibold text-ink">6. Data Retention &amp; Automated Deletion</h2>
         <p className="text-sm text-ink-soft leading-relaxed">
-          We retain your personal data only as long as your account remains active. When you delete your account via the <Link to="/privacy/manage" className="text-brand-700 underline font-medium">Privacy Management Dashboard</Link>, the deletion is scheduled — not immediate. Your account is permanently deleted after a grace period (30 days by default; the exact date is shown when you delete it). You can recover your account any time before then by signing in. If you have lost access to your registered email as well and cannot sign in, email <code className="text-xs bg-canvas-soft px-1.5 py-0.5 rounded">mealmate.ai1@gmail.com</code> and the admin will delete the account for you. The admin will first verify that the account is yours before acting. Because this deletion is carried out by the admin, it takes effect immediately — it does not go through the 30-day grace period, and it cannot be recovered afterward. Once the grace period ends, our backend automatically executes a cascade deletion:
+          We retain your personal data only as long as your account remains active. When you delete your account via the <Link to="/privacy/manage" className="text-brand-700 underline font-medium">Privacy Management Dashboard</Link>, the deletion is scheduled — not immediate. Your account is permanently deleted after a grace period (30 days by default; the exact date is shown when you delete it). You can recover your account any time before then by signing in and choosing Recover my account — signing in alone does not cancel the deletion. If you have lost access to your registered email as well and cannot sign in, email <code className="text-xs bg-canvas-soft px-1.5 py-0.5 rounded">mealmate.ai1@gmail.com</code> and the admin will delete the account for you. The admin will first verify that the account is yours before acting. Because this deletion is carried out by the admin, it takes effect immediately — it does not go through the 30-day grace period, and it cannot be recovered afterward. Once the grace period ends, our backend automatically executes a cascade deletion:
         </p>
         <ul className="list-disc pl-5 space-y-1 text-xs text-ink-soft">
           <li>Your user account record and authentication credentials are permanently deleted.</li>
@@ -212,7 +212,7 @@ export function PrivacyPolicyPage() {
           </div>
           <div className="border border-line rounded-xl p-3 bg-card">
             <h4 className="font-semibold text-ink">Right to Erasure (Be Forgotten)</h4>
-            <p className="mt-1">Delete your account from the Privacy page — the deletion takes effect after a grace period, and you can recover your account any time before then by signing in.</p>
+            <p className="mt-1">Delete your account from the Privacy page — the deletion takes effect after a grace period, and you can recover your account any time before then by signing in and choosing Recover my account — signing in alone does not cancel the deletion.</p>
           </div>
           <div className="border border-line rounded-xl p-3 bg-card">
             <h4 className="font-semibold text-ink">Right to Rectification</h4>
