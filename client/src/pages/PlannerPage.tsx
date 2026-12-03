@@ -361,17 +361,21 @@ export function PlannerPage() {
           )}
         </AnimatePresence>
 
+        {/* Two columns from the same top: controls + calendar on the left
+            (same width), recipe sidebar on the right. */}
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr),260px]">
+          <div className="min-w-0 space-y-4">
         <section
           aria-label="Week progress and actions"
           className="rounded-2xl border border-line bg-card p-4 shadow-soft"
         >
           <div className="flex min-w-0 flex-col gap-4">
             <div className="w-full min-w-0">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
                 <p className="text-sm font-semibold text-ink">
                   {filledCount} of 21 meals planned
                 </p>
-                <p className="text-xs text-ink-mute">
+                <p className="mt-0.5 text-xs text-ink-mute">
                   {filledCount === 0
                     ? 'Add one meal to start your grocery list.'
                     : filledCount === 21
@@ -465,7 +469,6 @@ export function PlannerPage() {
           </div>
         </section>
 
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr),260px]">
           <div className="min-w-0 rounded-2xl border border-line bg-card p-4 shadow-soft">
             {/* The week date sits on top of the calendar, next to the week
                 navigation — its heading lines up with the recipe library
@@ -557,6 +560,7 @@ export function PlannerPage() {
 
               </>
             )}
+          </div>
           </div>
 
           <div className="hidden min-w-0 space-y-4 self-start lg:block">

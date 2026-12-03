@@ -133,6 +133,14 @@ describe('guestStore', () => {
     expect(useGuestStore.getState().groceryLists).toHaveLength(1);
 
     s.updateGroceryItem(listId, 'i2', { checked: true });
+    s.setAllGroceryItemsChecked(listId, false);
+    expect(
+      useGuestStore.getState().groceryLists[0]?.items.every((i) => !i.checked)
+    ).toBe(true);
+    s.setAllGroceryItemsChecked(listId, true);
+    expect(
+      useGuestStore.getState().groceryLists[0]?.items.every((i) => i.checked)
+    ).toBe(true);
     const { count } = s.transferCheckedToPantry(listId);
     expect(count).toBe(2);
     const state = useGuestStore.getState();

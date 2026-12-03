@@ -152,7 +152,7 @@ describe('RecipesPage', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     expect(useAuthStore.getState().user?.favoriteRecipes).toEqual(['a']);
 
-    await user.click(screen.getByRole('button', { name: /favorites only/i }));
+    await user.click(screen.getByRole('button', { name: /^favorites$/i }));
     expect(await screen.findByText('Pancakes')).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.queryByText('Spaghetti')).not.toBeInTheDocument()
@@ -272,7 +272,7 @@ describe('RecipesPage guest browsing', () => {
     renderPageAsGuest();
     const user = userEvent.setup();
     expect(await screen.findByText('Waffles')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /favorites only/i }));
+    await user.click(screen.getByRole('button', { name: /^favorites$/i }));
     expect(screen.getByText('Pancakes')).toBeInTheDocument();
     expect(screen.queryByText('Waffles')).not.toBeInTheDocument();
   });

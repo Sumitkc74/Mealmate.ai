@@ -154,6 +154,7 @@ interface GuestState {
     patch: { checked?: boolean; quantity?: number; unit?: string; category?: GroceryCategory }
   ) => void;
   deleteGroceryList: (listId: string) => void;
+  setAllGroceryItemsChecked: (listId: string, checked: boolean) => void;
   transferCheckedToPantry: (listId: string) => { count: number };
 
   // Recipes
@@ -261,6 +262,14 @@ export const useGuestStore = create<GuestState>()(
         })),
       deleteGroceryList: (listId) =>
         set((s) => ({ groceryLists: s.groceryLists.filter((l) => l.id !== listId) })),
+      setAllGroceryItemsChecked: (listId, checked) =>
+        set((s) => ({
+          groceryLists: s.groceryLists.map((l) =>
+            l.id === listId
+              ? { ...l, items: l.items.map((it) => ({ ...it, checked })) }
+              : l
+          ),
+        })),
       transferCheckedToPantry: (listId) => {
         const state = get();
         const list = state.groceryLists.find((l) => l.id === listId);

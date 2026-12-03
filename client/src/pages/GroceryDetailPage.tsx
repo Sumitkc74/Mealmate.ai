@@ -6,6 +6,7 @@ import {
   useDeleteGroceryList,
   useGroceryList,
   useUpdateGroceryItem,
+  useSetAllGroceryItemsChecked,
   useTransferToPantry,
 } from '@/hooks/useGrocery';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -199,11 +200,13 @@ export function GroceryDetailPage() {
   const guestUpdateItem = useGuestStore((s) => s.updateGroceryItem);
   const guestDeleteList = useGuestStore((s) => s.deleteGroceryList);
   const guestTransfer = useGuestStore((s) => s.transferCheckedToPantry);
+  const guestSetAllChecked = useGuestStore((s) => s.setAllGroceryItemsChecked);
   const list = isAuthed ? serverList : guestList;
   const isLoading = isAuthed ? serverLoading : false;
   const isError = isAuthed ? serverError : false;
   const error = serverErrorObj;
   const update = useUpdateGroceryItem();
+  const setAllChecked = useSetAllGroceryItemsChecked();
   const del = useDeleteGroceryList();
   const transfer = useTransferToPantry();
 
@@ -319,6 +322,15 @@ export function GroceryDetailPage() {
     update.mutate({ listId: id, itemId: item._id, patch: { checked: !item.checked } });
   }
 
+  function setAll(checked: boolean) {
+    if (!id) return;
+    if (!isAuthed) {
+      guestSetAllChecked(id, checked);
+      return;
+    }
+    setAllChecked.mutate({ listId: id, checked });
+  }
+
   async function handleDelete() {
     if (!list) return;
     if (!confirm('Delete this grocery list?')) return;
@@ -420,6 +432,28 @@ export function GroceryDetailPage() {
             />
             Hide checked
           </label>
+          {total > 0 && (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={done === total || setAllChecked.isPending}
+                onClick={() => setAll(true)}
+              >
+                Select all
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={done === 0 || setAllChecked.isPending}
+                onClick={() => setAll(false)}
+              >
+                Deselect all
+              </Button>
+            </>
+          )}
         </div>
 
         <details className="mt-3 border-t border-line pt-3">

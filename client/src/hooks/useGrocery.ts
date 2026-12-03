@@ -108,6 +108,48 @@ export function useUpdateGroceryItem() {
   });
 }
 
+export function useSetAllGroceryItemsChecked() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      listId,
+      checked,
+    }: {
+      listId: string;
+      checked: boolean;
+    }): Promise<GroceryList> => {
+      const { data } = await api.patch<{ list: GroceryList }>(
+        `/grocery/${listId}/items/bulk`,
+        { checked }
+      );
+      cacheGroceryList(data.list);
+      return data.list;
+    },
+    // Optimistic update so Select all / Deselect all feels instant.
+    onMutate: async ({ listId, checked }) => {
+      await qc.cancelQueries({ queryKey: ['grocery', listId] });
+      const prev = qc.getQueryData<GroceryList>(['grocery', listId]);
+      if (prev) {
+        const updated: GroceryList = {
+          ...prev,
+          items: prev.items.map((it) => ({ ...it, checked })),
+        };
+        qc.setQueryData<GroceryList>(['grocery', listId], updated);
+        cacheGroceryList(updated);
+      }
+      return { prev };
+    },
+    onError: (_err, vars, context) => {
+      if (context?.prev) {
+        qc.setQueryData(['grocery', vars.listId], context.prev);
+      }
+    },
+    onSettled: (_data, _err, vars) => {
+      qc.invalidateQueries({ queryKey: ['grocery', vars.listId] });
+    },
+  });
+}
+
 export function useDeleteGroceryList() {
   const qc = useQueryClient();
   return useMutation({

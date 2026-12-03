@@ -305,7 +305,7 @@ export function RecipeDetailPage() {
           {recipe.description && <p className="mt-2 text-sm text-text-muted leading-relaxed">{recipe.description}</p>}
           <p className="mt-2 text-xs text-text-muted">
             Cooked this? Use “Mark as cooked” to save it to your history and
-            remove the used ingredients from your pantry.
+            remove the used ingredients from your pantry if they're there.
           </p>
         </div>
 

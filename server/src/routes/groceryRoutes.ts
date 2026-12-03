@@ -4,6 +4,8 @@ import {
   getGroceryList,
   generateFromPlan,
   updateGroceryItem,
+  setAllGroceryItemsChecked,
+  transferCheckedToPantry,
   deleteGroceryList,
 } from '../controllers/groceryController';
 import { protect } from '../middleware/authMiddleware';
@@ -11,6 +13,7 @@ import { validate } from '../middleware/validate';
 import {
   generateFromPlanSchema,
   updateGroceryItemSchema,
+  setAllGroceryItemsCheckedSchema,
   idParamSchema,
 } from '../validators/grocerySchemas';
 
@@ -24,6 +27,16 @@ router.patch(
   '/:id/items',
   validate({ params: idParamSchema, body: updateGroceryItemSchema }),
   updateGroceryItem
+);
+router.patch(
+  '/:id/items/bulk',
+  validate({ params: idParamSchema, body: setAllGroceryItemsCheckedSchema }),
+  setAllGroceryItemsChecked
+);
+router.post(
+  '/:id/transfer-to-pantry',
+  validate({ params: idParamSchema }),
+  transferCheckedToPantry
 );
 router.delete('/:id', validate({ params: idParamSchema }), deleteGroceryList);
 

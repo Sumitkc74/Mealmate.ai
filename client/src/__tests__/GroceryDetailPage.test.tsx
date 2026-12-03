@@ -119,6 +119,52 @@ describe('GroceryDetailPage', () => {
     expect(labels[2]).toHaveTextContent(/tomato/i);
   });
 
+  it('select all / deselect all call the bulk endpoint and reflect state', async () => {
+    get.mockResolvedValue({ data: { list: sampleList } });
+    patch.mockImplementation((_url: string, body: { checked: boolean }) =>
+      Promise.resolve({
+        data: {
+          list: {
+            ...sampleList,
+            items: sampleList.items.map((i) => ({ ...i, checked: body.checked })),
+          },
+        },
+      })
+    );
+    const user = userEvent.setup();
+
+    renderAt('g1');
+    const selectAll = await screen.findByRole('button', { name: /^select all$/i });
+    const deselectAll = screen.getByRole('button', { name: /^deselect all$/i });
+    // 1 of 3 checked: both actions available.
+    expect(selectAll).toBeEnabled();
+    expect(deselectAll).toBeEnabled();
+
+    await user.click(selectAll);
+    await waitFor(() => {
+      expect(patch).toHaveBeenCalledWith('/grocery/g1/items/bulk', { checked: true });
+    });
+
+    await user.click(deselectAll);
+    await waitFor(() => {
+      expect(patch).toHaveBeenCalledWith('/grocery/g1/items/bulk', { checked: false });
+    });
+  });
+
+  it('disables select all when everything is checked and deselect all when nothing is', async () => {
+    get.mockResolvedValueOnce({
+      data: {
+        list: {
+          ...sampleList,
+          items: sampleList.items.map((i) => ({ ...i, checked: true })),
+        },
+      },
+    });
+    renderAt('g1');
+    expect(await screen.findByRole('button', { name: /^select all$/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^deselect all$/i })).toBeEnabled();
+  });
+
   it('filters grocery items by search query', async () => {
     get.mockResolvedValueOnce({ data: { list: sampleList } });
     const user = userEvent.setup();

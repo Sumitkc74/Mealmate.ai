@@ -8,6 +8,7 @@ import { broadcastGrocery } from '../services/realtime';
 import { aggregateGroceryItems, collectRecipesFromPlan } from '../utils/groceryAggregator';
 import type {
   GenerateFromPlanInput,
+  SetAllGroceryItemsCheckedInput,
   UpdateGroceryItemInput,
 } from '../validators/grocerySchemas';
 
@@ -103,6 +104,29 @@ export const updateGroceryItem = asyncHandler<{ id: string }, unknown, UpdateGro
     res.json({ success: true, list });
   }
 );
+
+export const setAllGroceryItemsChecked = asyncHandler<
+  { id: string },
+  unknown,
+  SetAllGroceryItemsCheckedInput
+>(async (req, res) => {
+  if (!req.user) throw AppError.unauthorized();
+  const list = await GroceryList.findOneAndUpdate(
+    { _id: req.params.id, user: req.user.sub },
+    { $set: { 'items.$[].checked': req.body.checked } },
+    { new: true }
+  );
+  if (!list) throw AppError.notFound('Grocery list not found');
+
+  broadcastGrocery({
+    type: 'grocery:updated',
+    listId: list._id.toString(),
+    payload: list,
+    actorId: req.user.sub,
+  });
+
+  res.json({ success: true, list });
+});
 
 export const deleteGroceryList = asyncHandler<{ id: string }>(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();

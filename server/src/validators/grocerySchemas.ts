@@ -17,7 +17,14 @@ export const updateGroceryItemSchema = z.object({
   category: z.enum(GROCERY_CATEGORIES).optional(),
 });
 
+export const setAllGroceryItemsCheckedSchema = z.object({
+  checked: z.boolean(),
+});
+
 export const idParamSchema = z.object({ id: objectId });
 
 export type GenerateFromPlanInput = z.infer<typeof generateFromPlanSchema>;
 export type UpdateGroceryItemInput = z.infer<typeof updateGroceryItemSchema>;
+export type SetAllGroceryItemsCheckedInput = z.infer<
+  typeof setAllGroceryItemsCheckedSchema
+>;
