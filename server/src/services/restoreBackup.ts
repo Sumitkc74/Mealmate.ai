@@ -161,6 +161,8 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
       status: string;
       user: Types.ObjectId;
       deleteRecipes: boolean;
+      /** Live whole document kept (status differed from the backup). */
+      preserved: boolean;
     }> = [];
     for (const [name, docs] of Object.entries(collections)) {
       if (name.startsWith('system.')) {
@@ -304,6 +306,7 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
               preservedStatus.get(String(doc._id)) ?? String(doc.status ?? ''),
             user: doc.user as Types.ObjectId,
             deleteRecipes: Boolean(doc.deleteRecipes),
+            preserved: preservedStatus.has(String(doc._id)),
           });
         }
       }
@@ -355,9 +358,10 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
     // cancel a held `scheduled` request, and the admin can cancel or
     // release it. Legacy requests are already cancelled above, and
     // completed ones are done, so only live work is held.
-    const heldIds = restoredRequests
-      .filter((req) => req.status === 'scheduled' || req.status === 'deleting')
-      .map((req) => req._id);
+    const heldRequests = restoredRequests.filter(
+      (req) => req.status === 'scheduled' || req.status === 'deleting'
+    );
+    const heldIds = heldRequests.map((req) => req._id);
     if (heldIds.length > 0) {
       await db
         .collection('deletionrequests')
@@ -366,6 +370,25 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
           { $set: { heldForReview: true } },
           { session }
         );
+      // An imported request can carry a historical claimedAt from the
+      // source database; no worker here owns that claim, and leaving
+      // it would block the admin cancel path (held + unclaimed only),
+      // leaving release as the only action. Clear it on imported
+      // rows — the sweep skips held requests, and after a release it
+      // claims fresh. Preserved live rows keep their claimedAt: a
+      // real local worker may own it.
+      const importedHeldIds = heldRequests
+        .filter((req) => !req.preserved)
+        .map((req) => req._id);
+      if (importedHeldIds.length > 0) {
+        await db
+          .collection('deletionrequests')
+          .updateMany(
+            { _id: { $in: importedHeldIds } },
+            { $unset: { claimedAt: '' } },
+            { session }
+          );
+      }
       report.reconciled.heldForReview = heldIds.length;
     }
     const deletingCount = restoredRequests.filter(

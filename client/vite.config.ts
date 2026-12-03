@@ -61,8 +61,12 @@ export default defineConfig({
             },
           },
           {
+            // Favorites are account-specific: never serve one account's
+            // favoritesOnly response to another from the shared SW cache.
             urlPattern: ({ url }) =>
-              url.pathname.startsWith('/api/recipes') || url.pathname.startsWith('/api/ai/capabilities'),
+              (url.pathname.startsWith('/api/recipes') &&
+                url.searchParams.get('favoritesOnly') !== 'true') ||
+              url.pathname.startsWith('/api/ai/capabilities'),
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'mealmate-api',

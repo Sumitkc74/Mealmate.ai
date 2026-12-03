@@ -411,7 +411,10 @@ function expectedAfterRestore(fixture: Record<string, unknown>): {
       } else if (copy.status === 'scheduled' || copy.status === 'deleting') {
         // Held for an admin to release (the missing-account request
         // above is completed, not held; legacy requests are cancelled).
+        // A historical claimedAt from the source database is cleared:
+        // no local worker owns it, and it would block admin cancel.
         copy.heldForReview = true;
+        delete copy.claimedAt;
       }
       return copy;
     });
@@ -648,13 +651,95 @@ describe('live-scale restore round-trip', () => {
     }
   });
 
-  it('answers a body over the restore limit with 413, not a generic 500', async () => {
+  it('answers an authorized body over the restore limit with 413, not a generic 500', async () => {
+    const cookie = await adminCookie();
     const oversized = `{"collections":{},"padding":"${'x'.repeat(51 * 1024 * 1024)}"}`;
     const res = await request(app)
       .post('/api/admin/restore')
+      .set('Cookie', cookie)
       .set('Content-Type', 'application/json')
       .send(oversized);
     expect(res.status).toBe(413);
     expect(res.body.message).toMatch(/too large/i);
+  });
+
+  it('rejects an unauthenticated large restore body at auth, before the large parser', async () => {
+    // Invalid JSON over the global 1mb limit: if any body parser ran
+    // before auth this would be a 400/413 parse failure; auth-first
+    // answers 401 without parsing.
+    const invalid = `{"collections":${'x'.repeat(2 * 1024 * 1024)}`;
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Content-Type', 'application/json')
+      .send(invalid);
+    expect(res.status).toBe(401);
+  });
+
+  it('holds an imported deleting request, clears its historical claimedAt, and lets the admin cancel it', async () => {
+    const cookie = await adminCookie();
+    const userId = new Types.ObjectId();
+    const requestId = new Types.ObjectId();
+    const now = new Date();
+    const fixture = JSON.parse(
+      JSON.stringify({
+        success: true,
+        formatVersion: 1,
+        exportedAt: now.toISOString(),
+        counts: { users: 1, deletionrequests: 1 },
+        collections: {
+          users: [
+            {
+              _id: userId,
+              name: 'Imported User',
+              email: 'imported@example.com',
+              password: bcrypt.hashSync('imported-pass-123', 10),
+              role: 'user',
+              tokenVersion: 0,
+              pantry: [],
+              dietaryPreferences: [],
+              allergies: [],
+              dismissedHints: [],
+              createdAt: now,
+              updatedAt: now,
+            },
+          ],
+          deletionrequests: [
+            {
+              _id: requestId,
+              user: userId,
+              email: 'imported@example.com',
+              status: 'deleting',
+              deleteRecipes: false,
+              deleteAt: now,
+              claimedAt: now,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ],
+        },
+      })
+    ) as Record<string, unknown>;
+
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(200);
+
+    const held = await mongoose.connection
+      .db!.collection('deletionrequests')
+      .findOne({ _id: requestId });
+    expect(held?.heldForReview).toBe(true);
+    expect(held?.claimedAt ?? null).toBeNull();
+
+    const cancel = await request(app)
+      .post('/api/admin/cancel-deletion')
+      .set('Cookie', cookie)
+      .send({ requestId: String(requestId) });
+    expect(cancel.status).toBe(200);
+    const after = await mongoose.connection
+      .db!.collection('deletionrequests')
+      .findOne({ _id: requestId });
+    expect(after?.status).toBe('cancelled');
   });
 });

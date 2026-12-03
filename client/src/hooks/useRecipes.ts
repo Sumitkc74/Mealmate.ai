@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { useAuthStore } from '@/stores/authStore';
 import type { Recipe, Difficulty } from '@/types';
 
 export interface ListRecipesParams {
@@ -29,9 +30,22 @@ function normalize<T extends { _id?: string; id?: string }>(doc: T): T & { id: s
   return { ...doc, id };
 }
 
+/** Favorites lists are account-specific, so their cache key carries the
+ * signed-in user id (an account switch can never read the previous
+ * account's favorites). Public lists share one key. The leading
+ * 'recipes' segment keeps prefix invalidations matching both. */
+export function recipesQueryKey(params: ListRecipesParams, userId: string | undefined) {
+  return [
+    'recipes',
+    params.favoritesOnly ? `user:${userId ?? 'guest'}` : 'public',
+    params,
+  ] as const;
+}
+
 export function useRecipes(params: ListRecipesParams) {
+  const userId = useAuthStore((s) => s.user?.id);
   return useQuery({
-    queryKey: ['recipes', params],
+    queryKey: recipesQueryKey(params, userId),
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<ListRecipesResponse> => {
       const cleaned: Record<string, string | number> = {};

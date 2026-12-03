@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, json } from 'express';
 import { downloadBackup } from '../controllers/adminController';
 import { restoreBackupHandler } from '../controllers/restoreAdminController';
 import {
@@ -58,6 +58,7 @@ import {
 import { protect, requireRole } from '../middleware/authMiddleware';
 import { validate } from '../middleware/validate';
 import { backupAuth } from '../middleware/backupAuth';
+import { RESTORE_LIMIT_LABEL } from '../utils/backupLimits';
 import { authLimiter } from './authRoutes';
 
 const router = Router();
@@ -68,8 +69,17 @@ router.get('/backup', backupAuth, downloadBackup);
 
 // Restore a backup file (admin session only — no token fallback: the
 // backup token is for the unattended script, not for importing data).
-// The body is the backup JSON; the service validates it first.
-router.post('/restore', protect, requireRole('admin'), restoreBackupHandler);
+// The body is the backup JSON; the service validates it first. The
+// large-body parser sits AFTER auth (and after the global /api rate
+// limiter in app.ts): only an authorized admin restore pays the 50mb
+// parse cost — see backupLimits for the memory tradeoff.
+router.post(
+  '/restore',
+  protect,
+  requireRole('admin'),
+  json({ limit: RESTORE_LIMIT_LABEL }),
+  restoreBackupHandler
+);
 
 // Deletion-flow policy values (admin session only — no token fallback:
 // the backup token is for the unattended script, not for policy changes).

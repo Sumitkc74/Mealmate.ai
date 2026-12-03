@@ -12,7 +12,6 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { correlationId } from './middleware/correlationId';
 import { metricsHandler, metricsMiddleware } from './middleware/metrics';
 import { installSwagger } from './utils/swagger';
-import { RESTORE_LIMIT_LABEL } from './utils/backupLimits';
 import authRoutes from './routes/authRoutes';
 import recipeRoutes from './routes/recipeRoutes';
 import mealPlanRoutes from './routes/mealPlanRoutes';
@@ -39,16 +38,22 @@ export function createApp(): Express {
   app.use(compression());
   // Parse cookies so the auth middleware can read the httpOnly JWT cookie.
   app.use(cookieParser());
-  // Scoped body parsing: 10mb for fridge photo vision analysis, and the
-  // shared restore limit (50mb, admin-only route — see backupLimits for
-  // the memory tradeoff) for the admin backup restore; 1mb globally to
-  // prevent memory exhaustion DoS.
-  // The scoped parsers run first: once one has parsed the body, the
-  // global parser below sees it is already parsed and skips it.
+  // Scoped body parsing: 10mb for fridge photo vision analysis; 1mb
+  // globally to prevent memory exhaustion DoS. The admin restore route
+  // parses its own (50mb) body AFTER the rate limiter and admin auth
+  // (see adminRoutes), so the global parsers skip that path entirely —
+  // an unauthenticated caller never gets a large body parsed.
   app.use('/api/ai/pantry/vision', express.json({ limit: '10mb' }));
-  app.use('/api/admin/restore', express.json({ limit: RESTORE_LIMIT_LABEL }));
-  app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  const globalJson = express.json({ limit: '1mb' });
+  const globalUrlencoded = express.urlencoded({ extended: true, limit: '1mb' });
+  app.use((req, res, next) => {
+    if (req.path === '/api/admin/restore') return next();
+    return globalJson(req, res, next);
+  });
+  app.use((req, res, next) => {
+    if (req.path === '/api/admin/restore') return next();
+    return globalUrlencoded(req, res, next);
+  });
 
   // Observability: correlation IDs first so logs + metrics can reference them.
   app.use(correlationId());
