@@ -148,11 +148,24 @@ interface GuestState {
 
   // Grocery lists
   addGroceryList: (list: GroceryList) => void;
+  /**
+   * Insert a generated list, or update the existing list for the same
+   * meal plan (keeping its id/createdAt and dropping duplicate lists for
+   * that plan). Returns the id to navigate to.
+   */
+  upsertGroceryList: (list: GroceryList) => string;
   updateGroceryItem: (
     listId: string,
     itemId: string,
-    patch: { checked?: boolean; quantity?: number; unit?: string; category?: GroceryCategory }
+    patch: {
+      checked?: boolean;
+      quantity?: number;
+      unit?: string;
+      category?: GroceryCategory;
+      portions?: number;
+    }
   ) => void;
+  addGroceryItem: (listId: string, item: GroceryList['items'][number]) => void;
   deleteGroceryList: (listId: string) => void;
   setAllGroceryItemsChecked: (listId: string, checked: boolean) => void;
   transferCheckedToPantry: (listId: string) => { count: number };
@@ -247,17 +260,64 @@ export const useGuestStore = create<GuestState>()(
         }),
 
       addGroceryList: (list) => set((s) => ({ groceryLists: [...s.groceryLists, list] })),
+      upsertGroceryList: (list) => {
+        const existing = get().groceryLists.filter((l) => l.mealPlan === list.mealPlan);
+        if (existing.length === 0) {
+          set((s) => ({ groceryLists: [...s.groceryLists, list] }));
+          return list.id;
+        }
+        const keep = existing[0]!;
+        const updated: GroceryList = {
+          ...list,
+          id: keep.id,
+          createdAt: keep.createdAt,
+          updatedAt: new Date().toISOString(),
+        };
+        set((s) => ({
+          groceryLists: [
+            ...s.groceryLists.filter((l) => l.mealPlan !== list.mealPlan),
+            updated,
+          ],
+        }));
+        return keep.id;
+      },
       updateGroceryItem: (listId, itemId, patch) =>
         set((s) => ({
           groceryLists: s.groceryLists.map((l) =>
             l.id === listId
               ? {
                   ...l,
-                  items: l.items.map((it) =>
-                    it._id === itemId ? { ...it, ...patch } : it
-                  ),
+                  items: l.items.map((it) => {
+                    if (it._id !== itemId) return it;
+                    if (patch.portions === undefined) return { ...it, ...patch };
+                    // Scale quantity from per-portion amounts, mirroring
+                    // the server PATCH portions behaviour.
+                    const oldPortions = it.portions ?? 1;
+                    const portionAmounts =
+                      it.portionAmounts && it.portionAmounts.length > 0
+                        ? it.portionAmounts
+                        : it.quantity !== undefined
+                          ? [{ quantity: it.quantity / oldPortions, unit: it.unit }]
+                          : undefined;
+                    const primary = [...(portionAmounts ?? [])].sort(
+                      (a, b) => b.quantity - a.quantity
+                    )[0];
+                    return {
+                      ...it,
+                      ...patch,
+                      portionAmounts,
+                      quantity: primary ? primary.quantity * patch.portions : it.quantity,
+                      unit: primary?.unit ?? it.unit,
+                    };
+                  }),
                 }
               : l
+          ),
+        })),
+      addGroceryItem: (listId, item) =>
+        set((s) => ({
+          groceryLists: s.groceryLists.map((l) =>
+            l.id === listId ? { ...l, items: [...l.items, item] } : l
           ),
         })),
       deleteGroceryList: (listId) =>

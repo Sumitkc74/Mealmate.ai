@@ -5,6 +5,7 @@ import {
   collectPlanRecipes,
   filterSafeGuestRecipes,
   findGuestRecipeAllergyConflict,
+  mergeRegeneratedGroceryItems,
 } from '@/lib/guestPlan';
 import { emptyGuestPlan } from '@/stores/guestStore';
 import type { MealPlan, PantryItem, Recipe } from '@/types';
@@ -62,11 +63,19 @@ describe('guestPlan helpers', () => {
   it('aggregates ingredients, normalises units, and skips pantry items', () => {
     const pantry: PantryItem[] = [{ ingredient: 'onion', category: 'produce' }];
     const items = aggregateGuestGrocery(makePlan(), pantry);
-    const tomato = items.find((i) => i.ingredient === 'tomato');
-    // 500g (Mon lunch) + 200g (Mon dinner) + 500g (Tue lunch) = 1200g.
-    expect(tomato?.quantity).toBe(1200);
-    expect(tomato?.unit).toBe('g');
-    expect(tomato?.sources).toHaveLength(3);
+    // Tomato stays separate per recipe: Soup 500g x2 slots = 1000g,
+    // Pasta 200g on its own line.
+    const tomatoes = items.filter((i) => i.ingredient === 'tomato');
+    expect(tomatoes).toHaveLength(2);
+    const byRecipe = Object.fromEntries(
+      tomatoes.map((i) => [i.sources?.[0]?.title, i.quantity])
+    );
+    expect(byRecipe).toEqual({ 'Tomato Soup': 1000, Pasta: 200 });
+    // Soup planned twice => 2 portions; pasta once => 1.
+    expect(
+      Object.fromEntries(tomatoes.map((i) => [i.sources?.[0]?.title, i.portions]))
+    ).toEqual({ 'Tomato Soup': 2, Pasta: 1 });
+    expect(tomatoes.every((i) => i.unit === 'g')).toBe(true);
     // Onion is already in the pantry, so it is skipped.
     expect(items.some((i) => i.ingredient === 'onion')).toBe(false);
     // 2 tbsp olive oil, in two slots (Mon + Tue lunch) = 4 tbsp = 60 ml.
@@ -74,6 +83,62 @@ describe('guestPlan helpers', () => {
     expect(oil?.quantity).toBe(60);
     expect(oil?.unit).toBe('ml');
     expect(items.every((i) => !i.checked)).toBe(true);
+  });
+
+  it('merges variants within a recipe but keeps recipes separate', () => {
+    const thukpa = makeRecipe({
+      title: 'Thukpa',
+      ingredients: [
+        { name: 'Chicken', quantity: 300, unit: 'g' },
+        { name: 'fresh onions', quantity: 2, unit: 'pcs' },
+        { name: 'Garlic', quantity: 4, unit: 'cloves' },
+        { name: 'garlic', quantity: 1, unit: 'tsp' },
+      ],
+    });
+    const momo = makeRecipe({
+      title: 'Momo',
+      ingredients: [
+        { name: 'chicken breast', quantity: 500, unit: 'g' },
+        { name: 'Coconut milk', quantity: 400, unit: 'ml' },
+        { name: 'Milk', quantity: 200, unit: 'ml' },
+      ],
+    });
+    const plan = emptyGuestPlan('2026-11-23');
+    const monday = plan.days.find((d) => d.day === 'Monday')!;
+    monday.lunch = thukpa;
+    monday.dinner = momo;
+    const items = aggregateGuestGrocery(plan, []);
+    const chicken = items.filter((i) => i.ingredient === 'chicken');
+    expect(chicken).toHaveLength(2);
+    expect(
+      Object.fromEntries(chicken.map((i) => [i.sources?.[0]?.title, i.quantity]))
+    ).toEqual({ Thukpa: 300, Momo: 500 });
+    expect(items.filter((i) => i.ingredient === 'onion')).toHaveLength(1);
+    const garlic = items.filter((i) => i.ingredient === 'garlic');
+    expect(garlic).toHaveLength(1);
+    expect(garlic[0]?.sources).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ title: 'Thukpa', quantity: 4, unit: 'cloves' }),
+        expect.objectContaining({ title: 'Thukpa', quantity: 5, unit: 'ml' }),
+      ])
+    );
+    expect(items.some((i) => i.ingredient === 'coconut milk')).toBe(true);
+    expect(items.some((i) => i.ingredient === 'milk')).toBe(true);
+  });
+
+  it('mergeRegeneratedGroceryItems keeps checked per recipe and manual items', () => {
+    const fresh = [
+      { _id: '1', ingredient: 'chicken', category: 'meat' as const, checked: false, sources: [{ title: 'Thukpa' }] },
+      { _id: '2', ingredient: 'chicken', category: 'meat' as const, checked: false, sources: [{ title: 'Momo' }] },
+    ];
+    const previous = [
+      { _id: 'a', ingredient: 'chicken', category: 'meat' as const, checked: true, sources: [{ title: 'Thukpa' }] },
+      { _id: 'b', ingredient: 'coffee', category: 'beverages' as const, checked: false },
+    ];
+    const merged = mergeRegeneratedGroceryItems(fresh, previous);
+    expect(merged.find((i) => i.sources?.[0]?.title === 'Thukpa')?.checked).toBe(true);
+    expect(merged.find((i) => i.sources?.[0]?.title === 'Momo')?.checked).toBe(false);
+    expect(merged.some((i) => i.ingredient === 'coffee')).toBe(true);
   });
 
   it('computes weekly nutrition from stored per-recipe values only', () => {

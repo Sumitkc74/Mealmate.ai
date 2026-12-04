@@ -19,7 +19,12 @@ import { Types } from 'mongoose';
 import { MealPlan, DAYS_OF_WEEK, type DayOfWeek, type IDayPlan } from '../models/MealPlan';
 import { Recipe, type IRecipe, type IRecipeIngredient } from '../models/Recipe';
 import { GroceryList } from '../models/GroceryList';
-import { aggregateGroceryItems, collectRecipesFromPlan } from '../utils/groceryAggregator';
+import {
+  aggregateGroceryItems,
+  canonicalIngredientName,
+  collectRecipesFromPlan,
+} from '../utils/groceryAggregator';
+import type { IGroceryItem } from '../models/GroceryList';
 import { findAllergyConflict } from '../utils/allergens';
 import { broadcastMealPlan } from './realtime';
 import { cacheRemoteImage } from './imageCache';
@@ -499,26 +504,57 @@ async function upsertGroceryListForPlan(
   );
   if (recipes.length === 0) return;
 
-  const newItems = aggregateGroceryItems(recipes);
-  const existing = await GroceryList.findOne({
+  const freshItems = aggregateGroceryItems(recipes);
+  const existingLists = await GroceryList.find({
     user: new Types.ObjectId(userId),
     mealPlan: mealPlanId,
-  });
+  }).sort({ createdAt: 1 });
 
-  if (existing) {
-    const checkedMap = new Map<string, boolean>();
-    for (const item of existing.items) {
-      checkedMap.set(`${item.ingredient}::${item.unit ?? ''}`, item.checked);
+  if (existingLists.length > 0) {
+    // Same reuse rules as POST /grocery/generate: oldest list kept,
+    // checked matched by ingredient + recipe, manual items preserved,
+    // duplicate lists for the plan folded in and removed.
+    const previousItems = existingLists.flatMap((l) =>
+      l.items.map((i) => (i as unknown as { toObject(): IGroceryItem }).toObject())
+    );
+    const itemKey = (i: IGroceryItem) =>
+      `${canonicalIngredientName(i.ingredient)}::${(i.sources?.[0]?.title ?? '').toLowerCase()}`;
+    const checkedKeys = new Set(previousItems.filter((i) => i.checked).map(itemKey));
+    const prevByKey = new Map(previousItems.map((i) => [itemKey(i), i]));
+    const newItems: IGroceryItem[] = freshItems.map((item) => {
+      const next: IGroceryItem = { ...item, checked: checkedKeys.has(itemKey(item)) };
+      // Keep extra portions the user added beyond the planned count.
+      const prevPortions = prevByKey.get(itemKey(item))?.portions ?? 1;
+      if (prevPortions > (next.portions ?? 1)) {
+        const primary = [...(next.portionAmounts ?? [])].sort(
+          (a, b) => b.quantity - a.quantity
+        )[0];
+        next.portions = prevPortions;
+        if (primary) {
+          next.quantity = primary.quantity * prevPortions;
+          next.unit = primary.unit;
+        }
+      }
+      return next;
+    });
+    const seenManual = new Set<string>();
+    for (const prev of previousItems) {
+      if (prev.sources && prev.sources.length > 0) continue;
+      const key = itemKey(prev);
+      if (seenManual.has(key)) continue;
+      seenManual.add(key);
+      newItems.push(prev);
     }
-    for (const item of newItems) {
-      const key = `${item.ingredient}::${item.unit ?? ''}`;
-      if (checkedMap.has(key)) item.checked = checkedMap.get(key) ?? false;
-    }
+    const [existing, ...duplicates] = existingLists as [typeof existingLists[number], ...typeof existingLists];
     existing.set('items', newItems);
     existing.generatedAt = new Date();
     await existing.save();
+    if (duplicates.length > 0) {
+      await GroceryList.deleteMany({ _id: { $in: duplicates.map((d) => d._id) } });
+    }
     return;
   }
+  const newItems = freshItems;
 
   await GroceryList.create({
     user: new Types.ObjectId(userId),

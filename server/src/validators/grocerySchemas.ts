@@ -15,6 +15,14 @@ export const updateGroceryItemSchema = z.object({
   quantity: z.number().nonnegative().optional(),
   unit: z.string().trim().max(20).optional(),
   category: z.enum(GROCERY_CATEGORIES).optional(),
+  portions: z.number().int().min(1).max(99).optional(),
+});
+
+export const addGroceryItemSchema = z.object({
+  ingredient: z.string().trim().min(1).max(100),
+  quantity: z.number().nonnegative().optional(),
+  unit: z.string().trim().max(20).optional(),
+  category: z.enum(GROCERY_CATEGORIES).optional(),
 });
 
 export const setAllGroceryItemsCheckedSchema = z.object({
@@ -25,6 +33,7 @@ export const idParamSchema = z.object({ id: objectId });
 
 export type GenerateFromPlanInput = z.infer<typeof generateFromPlanSchema>;
 export type UpdateGroceryItemInput = z.infer<typeof updateGroceryItemSchema>;
+export type AddGroceryItemInput = z.infer<typeof addGroceryItemSchema>;
 export type SetAllGroceryItemsCheckedInput = z.infer<
   typeof setAllGroceryItemsCheckedSchema
 >;

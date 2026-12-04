@@ -27,10 +27,19 @@ export interface IGroceryItemSource {
   unit?: string;
 }
 
+export interface IGroceryPortionAmount {
+  quantity: number;
+  unit?: string;
+}
+
 export interface IGroceryItem {
   ingredient: string;
   quantity?: number;
   unit?: string;
+  /** How many portions of this line (recipe planned N times, or manual adds). */
+  portions?: number;
+  /** Per-portion amounts per unit, so portions can scale quantity exactly. */
+  portionAmounts?: IGroceryPortionAmount[];
   category: GroceryCategory;
   checked: boolean;
   estimatedPrice?: number;
@@ -65,6 +74,19 @@ const GroceryItemSchema = new Schema<IGroceryItem>(
     ingredient: { type: String, required: true, trim: true, lowercase: true, maxlength: 100 },
     quantity: { type: Number, min: 0 },
     unit: { type: String, trim: true, lowercase: true, maxlength: 20 },
+    portions: { type: Number, min: 1, default: 1 },
+    portionAmounts: {
+      type: [
+        new Schema<IGroceryPortionAmount>(
+          {
+            quantity: { type: Number, required: true, min: 0 },
+            unit: { type: String, trim: true, lowercase: true, maxlength: 20 },
+          },
+          { _id: false }
+        ),
+      ],
+      default: undefined,
+    },
     category: { type: String, enum: GROCERY_CATEGORIES, default: 'other' },
     checked: { type: Boolean, default: false },
     estimatedPrice: { type: Number, min: 0 },

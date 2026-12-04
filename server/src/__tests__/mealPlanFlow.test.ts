@@ -4,6 +4,7 @@ import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { Recipe } from '../models/Recipe';
 import { MealPlan } from '../models/MealPlan';
+import { GroceryList } from '../models/GroceryList';
 
 const app = createApp();
 
@@ -122,6 +123,118 @@ describe('Meal plan + grocery + nutrition flow', () => {
     expect(ingredients).toEqual(expect.arrayContaining(['chicken', 'tomato', 'garlic', 'broccoli', 'spaghetti']));
     // Each item should have a category
     expect(gen.body.list.items.every((i: { category: string }) => i.category)).toBe(true);
+  });
+
+  it('regenerating for the same plan reuses the list, keeping checked and manual items', async () => {
+    const create = await request(app)
+      .post('/api/mealplans')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ weekStartDate: '2026-01-19' });
+    const planId = create.body.plan.id ?? create.body.plan._id;
+    await request(app)
+      .post(`/api/mealplans/${planId}/assign`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ day: 'Monday', slot: 'dinner', recipeId });
+
+    const gen1 = await request(app)
+      .post('/api/grocery/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mealPlanId: planId });
+    expect(gen1.status).toBe(201);
+    const listId = gen1.body.list.id ?? gen1.body.list._id;
+    const chicken = gen1.body.list.items.find(
+      (i: { ingredient: string }) => i.ingredient === 'chicken'
+    );
+    await request(app)
+      .patch(`/api/grocery/${listId}/items`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ itemId: chicken._id ?? chicken.id, checked: true });
+    // A manual item (no recipe sources) added directly.
+    await GroceryList.updateOne(
+      { _id: listId },
+      { $push: { items: { ingredient: 'coffee', category: 'beverages', checked: false } } }
+    );
+    // A pre-existing duplicate list for the same plan (the reported bug).
+    const listDoc = await GroceryList.findById(listId);
+    await GroceryList.create({
+      user: listDoc!.user,
+      mealPlan: planId,
+      name: 'duplicate',
+      items: [{ ingredient: 'chicken', category: 'meat', checked: false }],
+    });
+
+    const gen2 = await request(app)
+      .post('/api/grocery/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mealPlanId: planId });
+    expect(gen2.status).toBe(200);
+    // The original list is reused; no new list is created.
+    expect(gen2.body.list.id ?? gen2.body.list._id).toBe(listId);
+    const lists = await request(app)
+      .get('/api/grocery')
+      .set('Authorization', `Bearer ${token}`);
+    expect(lists.body.items).toHaveLength(1);
+    const items = gen2.body.list.items as Array<{
+      ingredient: string;
+      checked: boolean;
+    }>;
+    expect(items.find((i) => i.ingredient === 'chicken')?.checked).toBe(true);
+    expect(items.some((i) => i.ingredient === 'coffee')).toBe(true);
+  });
+
+  it('manual add, duplicate 409, and portions add/keep-one scaling', async () => {
+    const create = await request(app)
+      .post('/api/mealplans')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ weekStartDate: '2026-02-09' });
+    const planId = create.body.plan.id ?? create.body.plan._id;
+    await request(app)
+      .post(`/api/mealplans/${planId}/assign`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ day: 'Monday', slot: 'dinner', recipeId });
+    const gen = await request(app)
+      .post('/api/grocery/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mealPlanId: planId });
+    const listId = gen.body.list.id ?? gen.body.list._id;
+
+    const add = await request(app)
+      .post(`/api/grocery/${listId}/items`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ingredient: 'Coffee', quantity: 200, unit: 'g' });
+    expect(add.status).toBe(201);
+    const coffee = add.body.list.items.find(
+      (i: { ingredient: string }) => i.ingredient === 'coffee'
+    );
+    expect(coffee.portions).toBe(1);
+    expect(coffee.portionAmounts).toEqual([{ quantity: 200, unit: 'g' }]);
+
+    const dup = await request(app)
+      .post(`/api/grocery/${listId}/items`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ingredient: 'coffee', quantity: 200, unit: 'g' });
+    expect(dup.status).toBe(409);
+
+    const coffeeId = coffee._id ?? coffee.id;
+    const two = await request(app)
+      .patch(`/api/grocery/${listId}/items`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ itemId: coffeeId, portions: 2 });
+    const coffee2 = two.body.list.items.find(
+      (i: { ingredient: string }) => i.ingredient === 'coffee'
+    );
+    expect(coffee2.portions).toBe(2);
+    expect(coffee2.quantity).toBe(400);
+
+    const one = await request(app)
+      .patch(`/api/grocery/${listId}/items`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ itemId: coffeeId, portions: 1 });
+    const coffee1 = one.body.list.items.find(
+      (i: { ingredient: string }) => i.ingredient === 'coffee'
+    );
+    expect(coffee1.portions).toBe(1);
+    expect(coffee1.quantity).toBe(200);
   });
 
   it('toggles a grocery item checked state', async () => {

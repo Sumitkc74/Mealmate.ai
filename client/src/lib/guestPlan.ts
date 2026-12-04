@@ -55,6 +55,78 @@ const CATEGORY_KEYWORDS: Array<{ category: GroceryCategory; words: string[] }> =
   { category: 'spices', words: ['pepper', 'cumin', 'paprika', 'oregano', 'thyme', 'cinnamon', 'turmeric', 'coriander', 'chili', 'cayenne', 'nutmeg', 'rosemary'] },
 ];
 
+// Mirror of the server groceryAggregator canonicalization — keep in sync.
+/**
+ * Prep/descriptor words that don't change what you buy. Stripped for
+ * matching (and display) so "fresh chopped cilantro" and "cilantro" are
+ * one grocery line. Deliberately NOT stripped: cooked, dried, frozen,
+ * ground, colors (red onion ≠ onion) — those are different purchases.
+ */
+const DESCRIPTOR_WORDS = new Set([
+  'fresh', 'chopped', 'diced', 'minced', 'sliced', 'grated', 'peeled',
+  'boneless', 'skinless', 'large', 'medium', 'small', 'ripe', 'organic',
+  'raw', 'finely', 'roughly', 'thinly', 'coarsely', 'extra', 'virgin',
+  'granulated',
+]);
+
+/** Words whose trailing "s" is not a plural. */
+const SINGULAR_EXCEPTIONS = new Set([
+  'hummus', 'asparagus', 'couscous', 'oats', 'molasses', 'swiss',
+]);
+
+function singularize(word: string): string {
+  if (word === 'leaves') return 'leaf';
+  if (SINGULAR_EXCEPTIONS.has(word) || word.length <= 2) return word;
+  if (word.endsWith('ies') && word.length > 3) return `${word.slice(0, -3)}y`;
+  if (word.endsWith('oes')) return word.slice(0, -2);
+  if (/(?:ses|xes|zes|ches|shes)$/.test(word)) return word.slice(0, -2);
+  if (word.endsWith('s') && !/(?:ss|us|is)$/.test(word)) return word.slice(0, -1);
+  return word;
+}
+
+/**
+ * Explicit same-food aliases (canonical form on the right). Kept small
+ * and conservative: never merge distinct foods (onion vs green onion,
+ * milk vs coconut milk, flour vs almond flour stay separate).
+ * "chicken breast" merges into "chicken" per user request that the same
+ * food appear once; the source recipe chips still show where it's used.
+ * "coriander" alone (the seed spice) is NOT aliased to cilantro.
+ */
+const INGREDIENT_ALIASES: Record<string, string> = {
+  'chicken breast': 'chicken',
+  scallion: 'green onion',
+  'spring onion': 'green onion',
+  'coriander leaf': 'cilantro',
+  'garlic clove': 'garlic',
+  'all purpose flour': 'flour',
+  'plain flour': 'flour',
+  'kosher salt': 'salt',
+  'sea salt': 'salt',
+  'table salt': 'salt',
+};
+
+/**
+ * Canonical ingredient name for grocery matching/display: lowercase,
+ * parentheticals and punctuation removed, descriptor words stripped,
+ * simple plurals singularized, known aliases folded.
+ */
+export function canonicalIngredientName(raw: string): string {
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .replace(/-/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  const words = cleaned
+    .split(' ')
+    .filter((w) => !DESCRIPTOR_WORDS.has(w))
+    .map(singularize);
+  const name = words.join(' ').trim() || cleaned;
+  return INGREDIENT_ALIASES[name] ?? name;
+}
+
 export function categorizeIngredient(ingredient: string): GroceryCategory {
   const name = ingredient.toLowerCase();
   for (const { category, words } of CATEGORY_KEYWORDS) {
@@ -127,54 +199,123 @@ export function filterSafeGuestRecipes(recipes: Recipe[], allergies: string[]): 
 /**
  * Aggregate a plan's recipe ingredients into deduplicated grocery items,
  * skipping anything already in the pantry. Mirrors the server's
- * aggregateGroceryItems (same unit normalisation and category keywords).
+ * aggregateGroceryItems: same canonical names, unit normalisation and
+ * category keywords. Ingredients stay SEPARATE per recipe (chicken for
+ * Thukpa vs chicken for Momo); duplicates merge only within the same
+ * recipe, including incompatible units there.
  */
 export function aggregateGuestGrocery(
   plan: MealPlan,
   pantry: PantryItem[]
 ): GroceryItem[] {
-  const pantrySet = new Set(pantry.map((p) => p.ingredient.toLowerCase().trim()));
-  const bucket = new Map<string, GroceryItem>();
+  const pantrySet = new Set(pantry.map((p) => canonicalIngredientName(p.ingredient)));
+  const bucket = new Map<
+    string,
+    { item: GroceryItem; amounts: Map<string, number>; instances: Set<number> }
+  >();
 
-  for (const recipe of collectPlanRecipes(plan)) {
+  collectPlanRecipes(plan).forEach((recipe, recipeIndex) => {
     const recipeTitle = (recipe.title ?? '').trim();
     for (const ing of recipe.ingredients) {
-      const name = ing.name.toLowerCase().trim();
+      const name = canonicalIngredientName(ing.name);
       if (!name) continue;
       if (pantrySet.has(name)) continue;
       const normalized = normalizeUnit(ing.quantity, ing.unit);
       const unitKey = normalized?.unit ?? '';
-      const key = `${name}::${unitKey}`;
-      const source = recipeTitle
-        ? {
+      const key = `${name}::${recipe.id ?? recipeTitle.toLowerCase()}`;
+      let entry = bucket.get(key);
+      if (!entry) {
+        entry = {
+          item: {
+            _id: newGuestId(),
+            ingredient: name,
+            category: categorizeIngredient(name),
+            checked: false,
+            sources: [],
+          },
+          amounts: new Map(),
+          instances: new Set(),
+        };
+        bucket.set(key, entry);
+      }
+      entry.instances.add(recipeIndex);
+      if (normalized) {
+        const total = (entry.amounts.get(unitKey) ?? 0) + normalized.quantity;
+        entry.amounts.set(unitKey, Math.round(total * 10) / 10);
+      }
+      if (recipeTitle) {
+        entry.item.sources = [
+          ...(entry.item.sources ?? []),
+          {
             recipe: recipe.id,
             title: recipeTitle,
             quantity: normalized?.quantity,
             unit: unitKey || undefined,
-          }
-        : null;
-      const existing = bucket.get(key);
-      if (existing) {
-        if (existing.quantity !== undefined && normalized) {
-          existing.quantity = Math.round((existing.quantity + normalized.quantity) * 10) / 10;
-        }
-        if (source) {
-          existing.sources = [...(existing.sources ?? []), source];
-        }
-      } else {
-        bucket.set(key, {
-          _id: newGuestId(),
-          ingredient: name,
-          quantity: normalized?.quantity,
-          unit: unitKey || undefined,
-          category: categorizeIngredient(name),
-          checked: false,
-          sources: source ? [source] : [],
-        });
+          },
+        ];
       }
     }
-  }
-  return [...bucket.values()];
+  });
+  return [...bucket.values()].map(({ item, amounts, instances }) => {
+    let primary: [string, number] | undefined;
+    for (const pair of amounts) {
+      if (!primary || pair[1] > primary[1]) primary = pair;
+    }
+    if (primary) {
+      item.quantity = primary[1];
+      item.unit = primary[0] || undefined;
+    }
+    item.portions = Math.max(1, instances.size);
+    if (amounts.size > 0) {
+      item.portionAmounts = [...amounts.entries()].map(([unit, qty]) => ({
+        quantity: qty / item.portions!,
+        unit: unit || undefined,
+      }));
+    }
+    return item;
+  });
+}
+
+/**
+ * Carry user state into a regenerated list: items that still exist keep
+ * their checked state (matched by canonical name + recipe, so old
+ * "onions (Thukpa)" matches new "onion (Thukpa)" but not Momo's), and
+ * manual items (no recipe sources) are preserved.
+ */
+export function mergeRegeneratedGroceryItems(
+  fresh: GroceryItem[],
+  previousItems: GroceryItem[]
+): GroceryItem[] {
+  const itemKey = (i: GroceryItem) =>
+    `${canonicalIngredientName(i.ingredient)}::${(i.sources?.[0]?.title ?? '').toLowerCase()}`;
+  const checkedKeys = new Set(previousItems.filter((i) => i.checked).map(itemKey));
+  const prevByKey = new Map(previousItems.map((i) => [itemKey(i), i]));
+  const merged = fresh.map((item) => {
+    let next = checkedKeys.has(itemKey(item)) ? { ...item, checked: true } : item;
+    // Keep extra portions the user added beyond the planned count.
+    const prevPortions = prevByKey.get(itemKey(item))?.portions ?? 1;
+    if (prevPortions > (next.portions ?? 1)) {
+      const primary = [...(next.portionAmounts ?? [])].sort(
+        (a, b) => b.quantity - a.quantity
+      )[0];
+      next = {
+        ...next,
+        portions: prevPortions,
+        quantity: primary ? primary.quantity * prevPortions : next.quantity,
+        unit: primary?.unit ?? next.unit,
+      };
+    }
+    return next;
+  });
+  const seenManual = new Set<string>();
+  const manual = previousItems.filter((i) => {
+    if (i.sources && i.sources.length > 0) return false;
+    const key = itemKey(i);
+    if (seenManual.has(key)) return false;
+    seenManual.add(key);
+    return true;
+  });
+  return [...merged, ...manual];
 }
 
 const EMPTY_NUTRITION: Required<Nutrition> = {

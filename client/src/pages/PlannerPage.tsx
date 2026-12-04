@@ -2,7 +2,11 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, newGuestId } from '@/stores/guestStore';
-import { aggregateGuestGrocery, findGuestRecipeAllergyConflict } from '@/lib/guestPlan';
+import {
+  aggregateGuestGrocery,
+  findGuestRecipeAllergyConflict,
+  mergeRegeneratedGroceryItems,
+} from '@/lib/guestPlan';
 import { api } from '@/lib/api';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
@@ -92,7 +96,8 @@ export function PlannerPage() {
   const guestAllergies = useGuestStore((s) => s.allergies);
   const guestCreatePlan = useGuestStore((s) => s.createMealPlan);
   const guestAssignSlot = useGuestStore((s) => s.assignSlot);
-  const guestAddGroceryList = useGuestStore((s) => s.addGroceryList);
+  const guestGroceryLists = useGuestStore((s) => s.groceryLists);
+  const guestUpsertGroceryList = useGuestStore((s) => s.upsertGroceryList);
 
   const { data: serverPlans, isLoading: loadingPlans } = useMealPlans(isAuthed);
   const plans = isAuthed ? serverPlans : guestPlans;
@@ -205,11 +210,16 @@ export function PlannerPage() {
     setError(null);
     try {
       if (!isAuthed) {
-        // Local-only: aggregate the plan's ingredients minus the guest pantry.
-        const items = aggregateGuestGrocery(plan, guestPantry);
-        const listId = newGuestId();
-        guestAddGroceryList({
-          id: listId,
+        // Local-only: aggregate the plan's ingredients minus the guest
+        // pantry. Regenerating updates the plan's existing list (checked
+        // and manual items carry over) instead of duplicating it.
+        const fresh = aggregateGuestGrocery(plan, guestPantry);
+        const previousItems = guestGroceryLists
+          .filter((l) => l.mealPlan === plan.id)
+          .flatMap((l) => l.items);
+        const items = mergeRegeneratedGroceryItems(fresh, previousItems);
+        const listId = guestUpsertGroceryList({
+          id: newGuestId(),
           user: 'guest',
           mealPlan: plan.id,
           items,

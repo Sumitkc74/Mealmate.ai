@@ -7,7 +7,7 @@ export interface PendingGroceryUpdate {
   id: string;
   listId: string;
   itemId: string;
-  patch: { checked?: boolean; quantity?: number; unit?: string; category?: string };
+  patch: { checked?: boolean; quantity?: number; unit?: string; category?: string; portions?: number };
   timestamp: number;
 }
 
@@ -87,7 +87,7 @@ export function saveOfflineGroceryQueue(queue: PendingGroceryUpdate[]): void {
 export function queueOfflineGroceryUpdate(
   listId: string,
   itemId: string,
-  patch: { checked?: boolean; quantity?: number; unit?: string; category?: string }
+  patch: { checked?: boolean; quantity?: number; unit?: string; category?: string; portions?: number }
 ): void {
   const queue = getOfflineGroceryQueue();
   // If an update for the same itemId is already in queue, merge patch.
@@ -246,7 +246,7 @@ export function useNetworkStatus() {
   const recordOfflineUpdate = (
     listId: string,
     itemId: string,
-    patch: { checked?: boolean; quantity?: number; unit?: string }
+    patch: { checked?: boolean; quantity?: number; unit?: string; portions?: number }
   ) => {
     queueOfflineGroceryUpdate(listId, itemId, patch);
     setPendingCount(getOfflineGroceryQueue().length);

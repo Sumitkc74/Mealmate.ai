@@ -4,17 +4,23 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GroceryDetailPage } from '../pages/GroceryDetailPage';
-import { groupGroceryItemsByRecipe } from '@/lib/groceryGrouping';
+import {
+  duplicateIngredientNames,
+  groceryAmountLabel,
+  groceryDisplayName,
+  groupGroceryItemsByRecipe,
+} from '@/lib/groceryGrouping';
 import { useAuthStore } from '@/stores/authStore';
 import { api } from '@/lib/api';
 
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
-  return { ...actual, api: { get: vi.fn(), patch: vi.fn(), delete: vi.fn() } };
+  return { ...actual, api: { get: vi.fn(), patch: vi.fn(), post: vi.fn(), delete: vi.fn() } };
 });
 
 const get = api.get as unknown as ReturnType<typeof vi.fn>;
 const patch = api.patch as unknown as ReturnType<typeof vi.fn>;
+const post = api.post as unknown as ReturnType<typeof vi.fn>;
 
 function renderAt(id: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -37,6 +43,7 @@ describe('GroceryDetailPage', () => {
     localStorage.clear();
     get.mockReset();
     patch.mockReset();
+    post.mockReset();
     useAuthStore.setState({
       user: {
         id: 'u1',
@@ -168,6 +175,201 @@ describe('GroceryDetailPage', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0]!.title).toBe('Added by you');
     expect(groups[0]!.items).toHaveLength(2);
+  });
+
+  it('groceryAmountLabel shows every unit total for merged items', () => {
+    expect(
+      groceryAmountLabel({
+        _id: 'g',
+        ingredient: 'garlic',
+        category: 'produce',
+        checked: false,
+        quantity: 5,
+        unit: 'ml',
+        sources: [
+          { title: 'Thukpa', quantity: 4, unit: 'cloves' },
+          { title: 'Sauce', quantity: 5, unit: 'ml' },
+        ],
+      })
+    ).toBe('5 ml + 4 cloves');
+    expect(
+      groceryAmountLabel({
+        _id: 'c',
+        ingredient: 'chicken',
+        category: 'meat',
+        checked: false,
+        quantity: 300,
+        unit: 'g',
+        sources: [{ title: 'Curry', quantity: 300, unit: 'g' }],
+      })
+    ).toBe('300 g');
+  });
+
+  it('shows the recipe in brackets when an ingredient repeats across recipes', () => {
+    const items = [
+      { _id: '1', ingredient: 'chicken', category: 'meat' as const, checked: false, sources: [{ title: 'Thukpa' }] },
+      { _id: '2', ingredient: 'chicken', category: 'meat' as const, checked: false, sources: [{ title: 'Momo' }] },
+      { _id: '3', ingredient: 'rice', category: 'pantry' as const, checked: false, sources: [{ title: 'Thukpa' }] },
+      { _id: '4', ingredient: 'coffee', category: 'beverages' as const, checked: false },
+    ];
+    const duplicates = duplicateIngredientNames(items);
+    expect(items.map((i) => groceryDisplayName(i, duplicates))).toEqual([
+      'chicken (Thukpa)',
+      'chicken (Momo)',
+      'rice',
+      'coffee',
+    ]);
+  });
+
+  it('duplicate manual add prompts with current portions; add another portion scales', async () => {
+    const list = {
+      ...sampleList,
+      items: [
+        {
+          _id: 'i1',
+          ingredient: 'chicken',
+          category: 'meat',
+          checked: false,
+          quantity: 600,
+          unit: 'g',
+          portions: 2,
+          portionAmounts: [{ quantity: 300, unit: 'g' }],
+          sources: [{ recipe: 'r1', title: 'Thukpa', quantity: 600, unit: 'g' }],
+        },
+        {
+          _id: 'i2',
+          ingredient: 'chicken',
+          category: 'meat',
+          checked: false,
+          quantity: 500,
+          unit: 'g',
+          portions: 1,
+          portionAmounts: [{ quantity: 500, unit: 'g' }],
+          sources: [{ recipe: 'r2', title: 'Momo', quantity: 500, unit: 'g' }],
+        },
+      ],
+    };
+    get.mockResolvedValue({ data: { list } });
+    patch.mockResolvedValue({ data: { list } });
+    const user = userEvent.setup();
+    renderAt('g1');
+    expect(await screen.findByText(/chicken \(Thukpa\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/×2 portions/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/new grocery item name/i), 'Chicken');
+    await user.click(screen.getByRole('button', { name: /add item/i }));
+
+    expect(
+      await screen.findByText(/already in your grocery list\. add another portion\?/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/currently 2 portions/i)).toBeInTheDocument();
+    expect(screen.getByText(/currently 1 portion/i)).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+
+    const addButtons = screen.getAllByRole('button', { name: /add another portion/i });
+    await user.click(addButtons[0]!);
+    await waitFor(() => {
+      expect(patch).toHaveBeenCalledWith(
+        '/grocery/g1/items',
+        expect.objectContaining({ itemId: 'i1', portions: 3, quantity: 900 })
+      );
+    });
+  });
+
+  it('keep one portion resets portions to 1', async () => {
+    const list = {
+      ...sampleList,
+      items: [
+        {
+          _id: 'i1',
+          ingredient: 'coffee',
+          category: 'beverages',
+          checked: false,
+          quantity: 600,
+          unit: 'g',
+          portions: 3,
+          portionAmounts: [{ quantity: 200, unit: 'g' }],
+        },
+      ],
+    };
+    get.mockResolvedValue({ data: { list } });
+    patch.mockResolvedValue({ data: { list } });
+    const user = userEvent.setup();
+    renderAt('g1');
+    expect(await screen.findByText('coffee')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/new grocery item name/i), 'coffee');
+    await user.click(screen.getByRole('button', { name: /add item/i }));
+    expect(await screen.findByText(/currently 3 portions/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /keep one portion/i }));
+    await waitFor(() => {
+      expect(patch).toHaveBeenCalledWith(
+        '/grocery/g1/items',
+        expect.objectContaining({ itemId: 'i1', portions: 1, quantity: 200 })
+      );
+    });
+  });
+
+  it('quantity toggle switches between total and 1-portion amounts', async () => {
+    const list = {
+      ...sampleList,
+      items: [
+        {
+          _id: 'i1',
+          ingredient: 'chicken',
+          category: 'meat',
+          checked: false,
+          quantity: 600,
+          unit: 'g',
+          portions: 2,
+          portionAmounts: [{ quantity: 300, unit: 'g' }],
+          sources: [{ recipe: 'r1', title: 'Thukpa', quantity: 600, unit: 'g' }],
+        },
+        {
+          _id: 'i2',
+          ingredient: 'rice',
+          category: 'pantry',
+          checked: false,
+          quantity: 200,
+          unit: 'g',
+          portions: 1,
+          portionAmounts: [{ quantity: 200, unit: 'g' }],
+          sources: [{ recipe: 'r1', title: 'Thukpa', quantity: 200, unit: 'g' }],
+        },
+      ],
+    };
+    get.mockResolvedValue({ data: { list } });
+    const user = userEvent.setup();
+    renderAt('g1');
+    expect(await screen.findByText('600 g')).toBeInTheDocument();
+    expect(screen.getByText(/×2 portions/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^1 portion$/i }));
+    expect(await screen.findByText('300 g')).toBeInTheDocument();
+    expect(screen.queryByText('600 g')).not.toBeInTheDocument();
+    // 1-portion items unchanged; portions count still visible.
+    expect(screen.getByText('200 g')).toBeInTheDocument();
+    expect(screen.getByText(/×2 portions/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /total \(all portions\)/i }));
+    expect(await screen.findByText('600 g')).toBeInTheDocument();
+  });
+
+  it('groceryAmountLabel scales multi-unit amounts by portion view', () => {
+    const garlic = {
+      _id: 'g',
+      ingredient: 'garlic',
+      category: 'produce' as const,
+      checked: false,
+      quantity: 10,
+      unit: 'ml',
+      portions: 2,
+      portionAmounts: [
+        { quantity: 4, unit: 'cloves' },
+        { quantity: 5, unit: 'ml' },
+      ],
+    };
+    expect(groceryAmountLabel(garlic, 'total')).toBe('10 ml + 8 cloves');
+    expect(groceryAmountLabel(garlic, 'one')).toBe('5 ml + 4 cloves');
   });
 
   it('select all / deselect all call the bulk endpoint and reflect state', async () => {

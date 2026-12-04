@@ -52,7 +52,13 @@ export function useGroceryList(id: string | undefined) {
 export interface UpdateGroceryItemInput {
   listId: string;
   itemId: string;
-  patch: { checked?: boolean; quantity?: number; unit?: string; category?: GroceryCategory };
+  patch: {
+    checked?: boolean;
+    quantity?: number;
+    unit?: string;
+    category?: GroceryCategory;
+    portions?: number;
+  };
 }
 
 export function useUpdateGroceryItem() {
@@ -185,6 +191,34 @@ export function useTransferToPantry() {
       }
       qc.invalidateQueries({ queryKey: ['grocery', listId] });
       qc.invalidateQueries({ queryKey: ['profile'] });
+    },
+  });
+}
+
+export function useAddGroceryItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      listId,
+      ingredient,
+      quantity,
+      unit,
+    }: {
+      listId: string;
+      ingredient: string;
+      quantity?: number;
+      unit?: string;
+    }): Promise<GroceryList> => {
+      const { data } = await api.post<{ list: GroceryList }>(`/grocery/${listId}/items`, {
+        ingredient,
+        quantity,
+        unit,
+      });
+      cacheGroceryList(data.list);
+      return data.list;
+    },
+    onSettled: (_data, _err, vars) => {
+      qc.invalidateQueries({ queryKey: ['grocery', vars.listId] });
     },
   });
 }

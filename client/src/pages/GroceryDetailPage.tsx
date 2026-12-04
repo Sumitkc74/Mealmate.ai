@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
-import { useGuestStore } from '@/stores/guestStore';
+import { newGuestId, useGuestStore } from '@/stores/guestStore';
 import {
+  useAddGroceryItem,
   useDeleteGroceryList,
   useGroceryList,
   useUpdateGroceryItem,
@@ -14,10 +15,17 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ExportGroceryPdfButton } from '@/components/grocery/ExportGroceryPdfButton';
 import { extractErrorMessage } from '@/lib/api';
+import { canonicalIngredientName, categorizeIngredient } from '@/lib/guestPlan';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import type { GroceryCategory, GroceryItem } from '@/types';
 import { cn } from '@/lib/cn';
-import { groupGroceryItemsByRecipe } from '@/lib/groceryGrouping';
+import {
+  duplicateIngredientNames,
+  groceryAmountLabel,
+  groceryDisplayName,
+  groupGroceryItemsByRecipe,
+  type GroceryPortionView,
+} from '@/lib/groceryGrouping';
 
 const CATEGORY_LABELS: Record<GroceryCategory, { label: string; icon: string }> = {
   produce: { label: 'Produce', icon: '' },
@@ -92,9 +100,18 @@ interface GroceryItemRowProps {
   item: GroceryItem;
   onToggle: (item: GroceryItem) => void;
   showCategoryBadge?: boolean;
+  /** Ingredient names appearing on multiple lines (shown with recipe in brackets). */
+  duplicateNames?: Set<string>;
+  portionView?: GroceryPortionView;
 }
 
-function GroceryItemRow({ item, onToggle, showCategoryBadge = false }: GroceryItemRowProps) {
+function GroceryItemRow({
+  item,
+  onToggle,
+  showCategoryBadge = false,
+  duplicateNames,
+  portionView = 'total',
+}: GroceryItemRowProps) {
   const meta = CATEGORY_LABELS[item.category] ?? { label: item.category, icon: '' };
   return (
     <li
@@ -116,8 +133,13 @@ function GroceryItemRow({ item, onToggle, showCategoryBadge = false }: GroceryIt
                 item.checked ? 'text-ink-mute line-through' : 'text-ink'
               )}
             >
-              {item.ingredient}
+              {groceryDisplayName(item, duplicateNames ?? new Set())}
             </span>
+            {(item.portions ?? 1) > 1 && (
+              <span className="inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">
+                ×{item.portions} portions
+              </span>
+            )}
             {showCategoryBadge && (
               <span className="inline-flex items-center gap-1 rounded-md bg-canvas-soft px-2 py-0.5 text-[11px] font-medium text-ink-soft">
                 <span aria-hidden>{meta.icon}</span>
@@ -174,8 +196,7 @@ function GroceryItemRow({ item, onToggle, showCategoryBadge = false }: GroceryIt
         </span>
       </label>
       <span className="shrink-0 pt-0.5 text-sm font-medium text-ink-soft">
-        {typeof item.quantity === 'number' ? Math.round(item.quantity * 10) / 10 : (item.quantity ?? '')}
-        {item.unit ? ` ${item.unit}` : ''}
+        {groceryAmountLabel(item, portionView)}
       </span>
     </li>
   );
@@ -204,6 +225,7 @@ export function GroceryDetailPage() {
   const guestDeleteList = useGuestStore((s) => s.deleteGroceryList);
   const guestTransfer = useGuestStore((s) => s.transferCheckedToPantry);
   const guestSetAllChecked = useGuestStore((s) => s.setAllGroceryItemsChecked);
+  const guestAddItem = useGuestStore((s) => s.addGroceryItem);
   const list = isAuthed ? serverList : guestList;
   const isLoading = isAuthed ? serverLoading : false;
   const isError = isAuthed ? serverError : false;
@@ -212,6 +234,7 @@ export function GroceryDetailPage() {
   const setAllChecked = useSetAllGroceryItemsChecked();
   const del = useDeleteGroceryList();
   const transfer = useTransferToPantry();
+  const addItem = useAddGroceryItem();
 
   const [sortBy, setSortBy] = useState<GrocerySortOption>(() => {
     try {
@@ -239,6 +262,11 @@ export function GroceryDetailPage() {
   const [hideChecked, setHideChecked] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [transferMsg, setTransferMsg] = useState<string | null>(null);
+  const [addName, setAddName] = useState('');
+  const [addQty, setAddQty] = useState('');
+  const [addUnit, setAddUnit] = useState('');
+  const [duplicateMatches, setDuplicateMatches] = useState<GroceryItem[] | null>(null);
+  const [portionView, setPortionView] = useState<GroceryPortionView>('total');
 
   async function handleTransfer() {
     if (!id) return;
@@ -277,6 +305,11 @@ export function GroceryDetailPage() {
     }
     return items;
   }, [list?.items, hideChecked, searchQuery]);
+
+  const duplicateNames = useMemo(
+    () => duplicateIngredientNames(filteredItems),
+    [filteredItems]
+  );
 
   const flatSortedItems = useMemo(() => {
     return [...filteredItems].sort((a, b) => compareGroceryItems(a, b, sortBy));
@@ -341,6 +374,69 @@ export function GroceryDetailPage() {
     update.mutate({ listId: id, itemId: item._id, patch: { checked: !item.checked } });
   }
 
+  function applyPortions(item: GroceryItem, portions: number) {
+    if (!id) return;
+    const primary = [...(item.portionAmounts ?? [])].sort(
+      (a, b) => b.quantity - a.quantity
+    )[0];
+    const quantity = primary ? primary.quantity * portions : item.quantity;
+    if (!isAuthed) {
+      guestUpdateItem(id, item._id, { portions, quantity });
+    } else {
+      update.mutate({ listId: id, itemId: item._id, patch: { portions, quantity } });
+    }
+    setDuplicateMatches(null);
+    setAddName('');
+    setAddQty('');
+    setAddUnit('');
+  }
+
+  async function handleAddItem() {
+    if (!id || !list) return;
+    const ingredient = canonicalIngredientName(addName);
+    if (!ingredient) return;
+    // Duplicate (same canonical name, any recipe line): prompt instead of
+    // silently duplicating or merging.
+    const matches = list.items.filter(
+      (i) => canonicalIngredientName(i.ingredient) === ingredient
+    );
+    if (matches.length > 0) {
+      setDuplicateMatches(matches);
+      return;
+    }
+    const quantity = addQty.trim() ? Number(addQty) : undefined;
+    const unit = addUnit.trim().toLowerCase() || undefined;
+    try {
+      if (!isAuthed) {
+        guestAddItem(id, {
+          _id: newGuestId(),
+          ingredient,
+          quantity: Number.isFinite(quantity) ? quantity : undefined,
+          unit,
+          portions: 1,
+          portionAmounts:
+            quantity !== undefined && Number.isFinite(quantity)
+              ? [{ quantity, unit }]
+              : undefined,
+          category: categorizeIngredient(ingredient),
+          checked: false,
+        });
+      } else {
+        await addItem.mutateAsync({
+          listId: id,
+          ingredient,
+          quantity: Number.isFinite(quantity) ? quantity : undefined,
+          unit,
+        });
+      }
+      setAddName('');
+      setAddQty('');
+      setAddUnit('');
+    } catch (err) {
+      alert(extractErrorMessage(err, 'Could not add item'));
+    }
+  }
+
   function setAll(checked: boolean) {
     if (!id) return;
     if (!isAuthed) {
@@ -395,7 +491,7 @@ export function GroceryDetailPage() {
               Add {done} checked to pantry
             </Button>
           )}
-          <ExportGroceryPdfButton items={flatSortedItems} title="Grocery list" />
+          <ExportGroceryPdfButton items={flatSortedItems} title="Grocery list" portionView={portionView} />
           <Button variant="ghost" size="sm" loading={del.isPending} onClick={handleDelete} className="text-brand-800 hover:bg-brand-50">
             Delete
           </Button>
@@ -532,6 +628,77 @@ export function GroceryDetailPage() {
             </select>
           </div>
         </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+          <span className="text-xs font-semibold uppercase tracking-wider text-ink-mute">
+            Quantities
+          </span>
+          <div className="flex overflow-hidden rounded-full border border-line-strong" role="group" aria-label="Quantity view">
+            <button
+              type="button"
+              aria-pressed={portionView === 'total'}
+              onClick={() => setPortionView('total')}
+              className={
+                portionView === 'total'
+                  ? 'min-h-[44px] bg-brand-600 px-3 text-sm font-semibold text-white'
+                  : 'min-h-[44px] bg-card px-3 text-sm font-medium text-ink hover:bg-canvas-soft'
+              }
+            >
+              Total (all portions)
+            </button>
+            <button
+              type="button"
+              aria-pressed={portionView === 'one'}
+              onClick={() => setPortionView('one')}
+              className={
+                portionView === 'one'
+                  ? 'min-h-[44px] bg-brand-600 px-3 text-sm font-semibold text-white'
+                  : 'min-h-[44px] bg-card px-3 text-sm font-medium text-ink hover:bg-canvas-soft'
+              }
+            >
+              1 portion
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+          <input
+            type="text"
+            placeholder="Add an item…"
+            value={addName}
+            onChange={(e) => setAddName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleAddItem();
+            }}
+            aria-label="New grocery item name"
+            className="h-11 min-w-40 flex-1 rounded-xl border border-line-strong bg-card px-3.5 text-base text-ink sm:text-sm placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+          />
+          <input
+            type="number"
+            min="0"
+            placeholder="Qty"
+            value={addQty}
+            onChange={(e) => setAddQty(e.target.value)}
+            aria-label="New grocery item quantity"
+            className="h-11 w-24 rounded-xl border border-line-strong bg-card px-3.5 text-base text-ink sm:text-sm placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+          />
+          <input
+            type="text"
+            placeholder="Unit"
+            value={addUnit}
+            onChange={(e) => setAddUnit(e.target.value)}
+            aria-label="New grocery item unit"
+            className="h-11 w-24 rounded-xl border border-line-strong bg-card px-3.5 text-base text-ink sm:text-sm placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+          />
+          <Button
+            type="button"
+            size="sm"
+            disabled={!addName.trim() || addItem.isPending}
+            onClick={() => void handleAddItem()}
+          >
+            Add item
+          </Button>
+        </div>
       </section>
 
       {total === 0 ? (
@@ -590,6 +757,8 @@ export function GroceryDetailPage() {
                       item={item}
                       onToggle={toggle}
                       showCategoryBadge={false}
+                      duplicateNames={duplicateNames}
+                      portionView={portionView}
                     />
                   ))}
                 </ul>
@@ -620,6 +789,8 @@ export function GroceryDetailPage() {
                       item={item}
                       onToggle={toggle}
                       showCategoryBadge={true}
+                      duplicateNames={duplicateNames}
+                      portionView={portionView}
                     />
                   ))}
                 </ul>
@@ -644,10 +815,71 @@ export function GroceryDetailPage() {
                 item={item}
                 onToggle={toggle}
                 showCategoryBadge={true}
+                duplicateNames={duplicateNames}
+                portionView={portionView}
               />
             ))}
           </ul>
         </section>
+      )}
+
+      {duplicateMatches && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Item already in your grocery list"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-soft">
+            <h2 className="text-base font-semibold text-ink">
+              This is already in your grocery list. Add another portion?
+            </h2>
+            <div className="mt-4 space-y-3">
+              {duplicateMatches.map((item) => (
+                <div
+                  key={item._id}
+                  className="rounded-xl border border-line p-3"
+                >
+                  <p className="text-sm font-medium capitalize text-ink">
+                    {groceryDisplayName(item, duplicateNames)}
+                  </p>
+                  <p className="mt-0.5 text-sm text-ink-soft">
+                    Currently {item.portions ?? 1} portion
+                    {(item.portions ?? 1) === 1 ? '' : 's'}
+                    {groceryAmountLabel(item) ? ` · ${groceryAmountLabel(item)}` : ''}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => applyPortions(item, (item.portions ?? 1) + 1)}
+                    >
+                      Add another portion
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => applyPortions(item, 1)}
+                    >
+                      Keep one portion
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setDuplicateMatches(null)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

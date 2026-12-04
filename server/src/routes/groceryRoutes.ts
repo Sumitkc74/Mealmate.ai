@@ -3,6 +3,7 @@ import {
   listGroceryLists,
   getGroceryList,
   generateFromPlan,
+  addGroceryItem,
   updateGroceryItem,
   setAllGroceryItemsChecked,
   transferCheckedToPantry,
@@ -12,6 +13,7 @@ import { protect } from '../middleware/authMiddleware';
 import { validate } from '../middleware/validate';
 import {
   generateFromPlanSchema,
+  addGroceryItemSchema,
   updateGroceryItemSchema,
   setAllGroceryItemsCheckedSchema,
   idParamSchema,
@@ -22,6 +24,7 @@ router.use(protect);
 
 router.get('/', listGroceryLists);
 router.post('/generate', validate({ body: generateFromPlanSchema }), generateFromPlan);
+router.post('/:id/items', validate({ params: idParamSchema, body: addGroceryItemSchema }), addGroceryItem);
 router.get('/:id', validate({ params: idParamSchema }), getGroceryList);
 router.patch(
   '/:id/items',

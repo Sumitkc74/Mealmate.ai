@@ -10,6 +10,12 @@
 import { jsPDF } from 'jspdf';
 import type { MealPlanResponse } from '@/hooks/useAiPlanner';
 import type { GroceryItem, MealPlan, Recipe, Slot } from '@/types';
+import {
+  duplicateIngredientNames,
+  groceryAmountLabel,
+  groceryDisplayName,
+  type GroceryPortionView,
+} from '@/lib/groceryGrouping';
 
 const PAGE_MARGIN = 14;
 const LINE_HEIGHT = 6;
@@ -107,10 +113,15 @@ export function generateWeekPlanPdf(plan: MealPlanResponse, weekLabel?: string):
   doc.save(`mealmate-plan-${weekLabel ?? 'week'}.pdf`);
 }
 
-export function generateGroceryListPdf(items: GroceryItem[], title = 'Grocery List'): void {
+export function generateGroceryListPdf(
+  items: GroceryItem[],
+  title = 'Grocery List',
+  portionView: GroceryPortionView = 'total'
+): void {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   let y = header(doc, title, `${items.length} items`);
 
+  const duplicates = duplicateIngredientNames(items);
   // group items by category
   const groups = new Map<string, GroceryItem[]>();
   items.forEach((item) => {
@@ -136,12 +147,12 @@ export function generateGroceryListPdf(items: GroceryItem[], title = 'Grocery Li
           y = 20;
         }
         const checkbox = item.checked ? '[x]' : '[ ]';
-        const qty = item.quantity
-          ? ` — ${item.quantity}${item.unit ? ' ' + item.unit : ''}`
-          : '';
+        const amount = groceryAmountLabel(item, portionView);
+        const qty = amount ? ` — ${amount}` : '';
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(10);
-        doc.text(`${checkbox} ${item.ingredient}${qty}`, PAGE_MARGIN + 2, y);
+        const portions = (item.portions ?? 1) > 1 ? ` ×${item.portions} portions` : '';
+        doc.text(`${checkbox} ${groceryDisplayName(item, duplicates)}${portions}${qty}`, PAGE_MARGIN + 2, y);
         y += LINE_HEIGHT;
       });
       y += 2;

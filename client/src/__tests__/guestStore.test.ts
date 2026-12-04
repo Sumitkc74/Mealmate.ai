@@ -153,6 +153,72 @@ describe('guestStore', () => {
     expect(useGuestStore.getState().groceryLists).toEqual([]);
   });
 
+  it('upsertGroceryList reuses the list for the same plan and drops duplicates', () => {
+    const s = useGuestStore.getState();
+    const now = new Date().toISOString();
+    const firstId = s.upsertGroceryList({
+      id: 'list-1',
+      user: 'guest',
+      mealPlan: 'plan-1',
+      items: [{ _id: 'i1', ingredient: 'chicken', category: 'meat', checked: false }],
+      createdAt: now,
+      updatedAt: now,
+    });
+    // A duplicate list for the same plan (the reported bug).
+    s.addGroceryList({
+      id: 'list-2',
+      user: 'guest',
+      mealPlan: 'plan-1',
+      items: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    const reusedId = s.upsertGroceryList({
+      id: 'list-3',
+      user: 'guest',
+      mealPlan: 'plan-1',
+      items: [{ _id: 'i2', ingredient: 'rice', category: 'pantry', checked: false }],
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(firstId).toBe('list-1');
+    expect(reusedId).toBe('list-1');
+    const lists = useGuestStore.getState().groceryLists;
+    expect(lists).toHaveLength(1);
+    expect(lists[0]?.items.map((i) => i.ingredient)).toEqual(['rice']);
+  });
+
+  it('manual add and portions scaling in the guest store', () => {
+    const s = useGuestStore.getState();
+    const now = new Date().toISOString();
+    s.addGroceryList({
+      id: 'list-1',
+      user: 'guest',
+      mealPlan: 'plan-1',
+      items: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    s.addGroceryItem('list-1', {
+      _id: 'coffee',
+      ingredient: 'coffee',
+      quantity: 200,
+      unit: 'g',
+      portions: 1,
+      portionAmounts: [{ quantity: 200, unit: 'g' }],
+      category: 'beverages',
+      checked: false,
+    });
+    s.updateGroceryItem('list-1', 'coffee', { portions: 3 });
+    let item = useGuestStore.getState().groceryLists[0]?.items[0];
+    expect(item?.portions).toBe(3);
+    expect(item?.quantity).toBe(600);
+    s.updateGroceryItem('list-1', 'coffee', { portions: 1 });
+    item = useGuestStore.getState().groceryLists[0]?.items[0];
+    expect(item?.portions).toBe(1);
+    expect(item?.quantity).toBe(200);
+  });
+
   it('persists the guest state shape to localStorage', () => {
     const s = useGuestStore.getState();
     s.addPantryItem(tomato);
