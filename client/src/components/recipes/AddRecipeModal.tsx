@@ -306,7 +306,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                           void handleGenerate();
                         }
                       }}
-                      className="flex-1 rounded border border-line bg-card px-3.5 py-2 text-sm text-ink placeholder-ink-soft shadow-xs focus:border-brand-500 focus:outline-none"
+                      className="flex-1 h-11 rounded border border-line bg-card px-3.5 text-base sm:text-sm text-ink placeholder-ink-soft shadow-xs focus:border-brand-500 focus:outline-none"
                       autoFocus
                     />
                     <Button
@@ -449,7 +449,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                     rows={2}
                     value={draft.description}
                     onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                    className="w-full rounded-lg border border-gray-300 p-2.5 text-sm text-gray-900 shadow-xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                    className="min-h-20 w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-base sm:text-sm text-gray-900 shadow-xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                     placeholder="Short description of this dish..."
                   />
                 </div>
@@ -466,7 +466,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                     <select
                       value={draft.difficulty}
                       onChange={(e) => setDraft({ ...draft, difficulty: e.target.value as Difficulty })}
-                      className="w-full rounded-lg border border-gray-300 bg-white p-2 text-sm text-gray-700 shadow-xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                      className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-base sm:text-sm text-gray-700 shadow-xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                     >
                       <option value="easy">Easy</option>
                       <option value="medium">Medium</option>
@@ -524,7 +524,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                             ),
                           });
                         }}
-                        className="w-16 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-900 shadow-xs"
+                        className="h-11 w-20 rounded-md border border-gray-300 px-3 text-base sm:text-sm text-gray-900 shadow-xs"
                       />
                       <input
                         type="text"
@@ -539,7 +539,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                             ),
                           });
                         }}
-                        className="w-24 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-900 shadow-xs"
+                        className="h-11 w-28 rounded-md border border-gray-300 px-3 text-base sm:text-sm text-gray-900 shadow-xs"
                       />
                       <input
                         type="text"
@@ -554,7 +554,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                             ),
                           });
                         }}
-                        className="flex-1 rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-900 shadow-xs"
+                        className="h-11 min-w-0 flex-1 rounded-md border border-gray-300 px-3 text-base sm:text-sm text-gray-900 shadow-xs"
                       />
                       <button
                         type="button"
@@ -608,7 +608,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                             instructions: draft.instructions.map((s, i) => (i === idx ? val : s)),
                           });
                         }}
-                        className="flex-1 rounded-md border border-gray-300 p-2 text-xs text-gray-900 shadow-xs focus:border-brand-500 focus:outline-none"
+                        className="min-h-20 min-w-0 flex-1 rounded-md border border-gray-300 px-3.5 py-2.5 text-base sm:text-sm text-gray-900 shadow-xs focus:border-brand-500 focus:outline-none"
                       />
                       <button
                         type="button"
@@ -638,7 +638,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                       type="number"
                       value={draft.calories}
                       onChange={(e) => setDraft({ ...draft, calories: e.target.value })}
-                      className="w-full rounded border border-gray-200 px-2 py-1 text-xs"
+                      className="h-11 w-full rounded border border-gray-200 px-3 text-base sm:text-sm"
                       placeholder="kcal"
                     />
                   </div>
@@ -648,7 +648,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                       type="number"
                       value={draft.protein}
                       onChange={(e) => setDraft({ ...draft, protein: e.target.value })}
-                      className="w-full rounded border border-gray-200 px-2 py-1 text-xs"
+                      className="h-11 w-full rounded border border-gray-200 px-3 text-base sm:text-sm"
                       placeholder="g"
                     />
                   </div>
@@ -658,7 +658,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                       type="number"
                       value={draft.carbs}
                       onChange={(e) => setDraft({ ...draft, carbs: e.target.value })}
-                      className="w-full rounded border border-gray-200 px-2 py-1 text-xs"
+                      className="h-11 w-full rounded border border-gray-200 px-3 text-base sm:text-sm"
                       placeholder="g"
                     />
                   </div>
@@ -668,7 +668,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                       type="number"
                       value={draft.fat}
                       onChange={(e) => setDraft({ ...draft, fat: e.target.value })}
-                      className="w-full rounded border border-gray-200 px-2 py-1 text-xs"
+                      className="h-11 w-full rounded border border-gray-200 px-3 text-base sm:text-sm"
                       placeholder="g"
                     />
                   </div>

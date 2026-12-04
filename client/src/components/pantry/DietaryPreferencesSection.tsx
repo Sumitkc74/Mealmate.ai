@@ -114,7 +114,7 @@ export function DietaryPreferencesSection({
             placeholder="Add custom preference (e.g. low-sodium, high-protein)..."
             value={customInput}
             onChange={(e) => setCustomInput(e.target.value)}
-            className="w-full rounded bg-card text-sm"
+            className="w-full rounded bg-card"
           />
         </div>
         <Button type="submit" loading={isUpdating} className="h-11 px-3 text-xs shrink-0 bg-ink hover:bg-terracotta text-canvas">

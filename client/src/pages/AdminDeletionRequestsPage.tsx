@@ -192,7 +192,7 @@ export function AdminDeletionRequestsPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by email…"
-              className="mt-1 h-11 w-full rounded-md border border-line bg-canvas px-3.5 text-sm text-ink outline-none transition placeholder:text-ink-mute focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+              className="mt-1 h-11 w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink sm:text-sm outline-none transition placeholder:text-ink-mute focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
             />
           </div>
           <div className="sm:w-56">
@@ -206,7 +206,7 @@ export function AdminDeletionRequestsPage() {
               id="status-filter"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink"
+              className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3 text-base text-ink sm:text-sm"
             >
               <option value="">All statuses</option>
               {DELETION_REQUEST_STATUSES.map((status) => (

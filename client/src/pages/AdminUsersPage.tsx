@@ -198,7 +198,7 @@ export function AdminUsersPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by email or name…"
-            className="mt-1 h-11 w-full rounded-md border border-line bg-canvas px-3.5 text-sm text-ink outline-none transition placeholder:text-ink-mute focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
+            className="mt-1 h-11 w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink sm:text-sm outline-none transition placeholder:text-ink-mute focus:border-brand-500 focus:ring-2 focus:ring-brand-200"
           />
         </div>
 
@@ -434,7 +434,7 @@ function AdminUserRow({
                       setPendingRole(e.target.value as Role)
                     }
                     disabled={isSelf}
-                    className="h-11 rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink disabled:opacity-50"
+                    className="h-11 rounded-xl border border-line bg-canvas px-3 text-base text-ink sm:text-sm disabled:opacity-50"
                   >
                     <option value="user">User</option>
                     <option value="admin">Admin</option>

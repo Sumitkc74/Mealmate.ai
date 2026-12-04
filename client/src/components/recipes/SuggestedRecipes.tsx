@@ -162,7 +162,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                 id="recommender-strategy-select"
                 value={strategy}
                 onChange={(e) => setStrategy(e.target.value as RecommendStrategy)}
-                className="rounded-md border border-brand-200 bg-card px-2 py-1 text-xs font-medium text-brand-800 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                className="h-11 rounded-md border border-brand-200 bg-card px-3 text-base font-medium sm:text-sm text-brand-800 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
                 aria-label="Matching style"
               >
                 {STRATEGIES.map((s) => (
@@ -433,7 +433,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                 placeholder="Or enter any custom craving (e.g. 15-min Lemon Herb Salmon, Thai Coconut Curry)..."
                 value={customPrompt}
                 onChange={(e) => setCustomPrompt(e.target.value)}
-                className="flex-1 rounded border border-line bg-canvas px-3 py-2 text-xs sm:text-sm text-text placeholder:text-text-muted focus:border-terracotta focus:outline-none"
+                className="flex-1 h-11 rounded border border-line bg-canvas px-3.5 text-base sm:text-sm text-text placeholder:text-text-muted focus:border-terracotta focus:outline-none"
               />
               <button
                 type="submit"

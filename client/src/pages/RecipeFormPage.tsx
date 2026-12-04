@@ -568,7 +568,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
             rows={3}
             value={form.description}
             onChange={(e) => update_('description', e.target.value)}
-            className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            className="min-h-24 w-full rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
           />
         </div>
         <Input
@@ -584,7 +584,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
             id="difficulty"
             value={form.difficulty}
             onChange={(e) => update_('difficulty', e.target.value as Difficulty)}
-            className="h-10 rounded-md border border-gray-300 bg-white px-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            className="h-11 rounded-md border border-gray-300 bg-white px-3 text-base sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
           >
             <option value="easy">Easy</option>
             <option value="medium">Medium</option>
@@ -688,7 +688,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
                 onChange={(e) => setInstruction(idx, e.target.value)}
                 aria-label={`Step ${idx + 1}`}
                 placeholder={`Step ${idx + 1}`}
-                className="w-full rounded border border-line bg-card px-3 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none"
+                className="min-h-20 w-full rounded border border-line bg-card px-3.5 py-2.5 text-base sm:text-sm text-ink focus:border-brand-500 focus:outline-none"
               />
               <Button
                 type="button"

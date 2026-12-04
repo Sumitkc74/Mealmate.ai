@@ -446,7 +446,7 @@ export function PlannerPage() {
                     id="planner-priority"
                     value={objective}
                     onChange={(e) => setObjective(e.target.value as PlannerObjective)}
-                    className="h-11 w-full min-w-0 max-w-full rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
+                    className="h-11 w-full min-w-0 max-w-full rounded-full border border-line-strong bg-card px-3 text-base font-medium text-ink focus:border-brand-500 sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
                     title="What to prioritize when filling your week"
                   >
                     {OBJECTIVES.map((o) => (

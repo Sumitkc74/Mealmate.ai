@@ -411,7 +411,7 @@ export function AiAssistant() {
                     placeholder="Ask the assistant…"
                     aria-label="Chat message"
                     disabled={!aiStatus.serviceOnline}
-                    className="flex-1 rounded-full border border-gray-200 px-3 py-2 text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                    className="flex-1 h-11 rounded-full border border-gray-200 px-3.5 text-base sm:text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
                   />
                   <button
                     type="submit"
@@ -505,7 +505,7 @@ export function AiAssistant() {
                     maxLength={500}
                     placeholder="Ask about our recipes…"
                     aria-label="Recipe question"
-                    className="flex-1 rounded-full border border-gray-200 px-3 py-2 text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                    className="flex-1 h-11 rounded-full border border-gray-200 px-3.5 text-base sm:text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
                   />
                   <button
                     type="submit"
@@ -593,7 +593,7 @@ export function AiAssistant() {
                     onChange={(e) => setSubQuery(e.target.value)}
                     placeholder="Search ingredient (e.g. buttermilk)…"
                     aria-label="Substitute search"
-                    className="flex-1 rounded-full border border-gray-200 px-3 py-2 text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                    className="flex-1 h-11 rounded-full border border-gray-200 px-3.5 text-base sm:text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
                   />
                   <button
                     type="submit"

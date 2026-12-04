@@ -429,7 +429,7 @@ export function GroceryDetailPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search grocery items"
-              className="h-11 w-full rounded-xl border border-line-strong bg-card px-3.5 pr-16 text-sm text-ink placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              className="h-11 w-full rounded-xl border border-line-strong bg-card px-3.5 pr-16 text-base text-ink sm:text-sm placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
             />
             {searchQuery && (
               <button
@@ -495,7 +495,7 @@ export function GroceryDetailPage() {
                   // Private mode / storage unavailable — the sort choice just isn't persisted.
                 }
               }}
-              className="h-10 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              className="h-11 rounded-full border border-line-strong bg-card px-3 text-base sm:text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
             >
               <option value="category">Store section</option>
               <option value="name-asc">Name (A → Z)</option>
@@ -524,7 +524,7 @@ export function GroceryDetailPage() {
                   // Private mode / storage unavailable — the grouping choice just isn't persisted.
                 }
               }}
-              className="h-10 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              className="h-11 rounded-full border border-line-strong bg-card px-3 text-base sm:text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
             >
               <option value="category">Store section</option>
               <option value="recipe">Recipe</option>

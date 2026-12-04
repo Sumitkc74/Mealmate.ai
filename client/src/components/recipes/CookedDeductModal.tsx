@@ -206,7 +206,7 @@ export function CookedDeductModal({
                     placeholder="e.g. Added extra garlic, cooked 2 mins less. Family loved it!"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    className="w-full rounded border border-line bg-card p-2 text-xs text-text placeholder:text-text-muted focus:outline-none focus:border-terracotta"
+                    className="min-h-20 w-full rounded border border-line bg-card px-3.5 py-2.5 text-base sm:text-sm text-text placeholder:text-text-muted focus:outline-none focus:border-terracotta"
                   />
                 </div>
               </div>

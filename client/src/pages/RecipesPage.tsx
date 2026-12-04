@@ -259,7 +259,7 @@ export function RecipesPage() {
                 id="difficulty-select"
                 value={difficulty}
                 onChange={(e) => updateParam('difficulty', e.target.value || null)}
-                className="h-11 rounded-xl border border-line-strong bg-card px-3 text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                className="h-11 rounded-xl border border-line-strong bg-card px-3 text-base text-ink sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
               >
                 <option value="">Any</option>
                 {DIFFICULTIES.map((d) => (
@@ -280,7 +280,7 @@ export function RecipesPage() {
                 id="sort-select"
                 value={sort}
                 onChange={(e) => updateParam('sort', e.target.value)}
-                className="h-11 rounded-xl border border-line-strong bg-card px-3 text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                className="h-11 rounded-xl border border-line-strong bg-card px-3 text-base text-ink sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
               >
                 {SORTS.map((s) => (
                   <option key={s.value} value={s.value}>

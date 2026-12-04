@@ -152,7 +152,7 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
 
       <input
         type="text"
-        className="mt-3 w-full rounded-md border border-gray-200 p-2 text-sm focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+        className="mt-3 h-11 w-full rounded-md border border-gray-200 px-3.5 text-base sm:text-sm focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-200"
         placeholder="Optional hint (e.g. 'leftovers from Sunday roast')"
         value={hint}
         onChange={(e) => setHint(e.target.value)}
@@ -257,7 +257,7 @@ function ManualEntryFallback({
       </p>
       <textarea
         rows={4}
-        className="w-full rounded border border-gray-200 bg-white p-2 text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
+        className="min-h-28 w-full rounded border border-gray-200 bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
         placeholder={`eggs, 6\nmilk, 1 litre\nbutter, 250 g`}
         value={text}
         onChange={(e) => setText(e.target.value)}

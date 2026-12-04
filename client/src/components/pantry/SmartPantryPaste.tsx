@@ -80,7 +80,7 @@ export function SmartPantryPaste({ existing, onAdd }: Props) {
 
       <textarea
         rows={3}
-        className="mt-3 w-full rounded-md border border-gray-200 bg-white p-2 text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
+        className="mt-3 min-h-24 w-full rounded-md border border-gray-200 bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
         placeholder="e.g. 2 tomatoes, half a red onion, 200g chicken breast, leftover rice and a clove of garlic"
         value={text}
         onChange={(e) => setText(e.target.value)}

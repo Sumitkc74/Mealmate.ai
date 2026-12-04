@@ -337,7 +337,7 @@ export function ProfilePrivacyPage() {
                 value={confirmInput}
                 onChange={(e) => setConfirmInput(e.target.value)}
                 placeholder={confirmWord}
-                className="w-full rounded-xl border border-line-strong px-3 py-2 text-sm text-ink focus:border-red-600 focus:outline-none focus:ring-2 focus:ring-red-100"
+                className="h-11 w-full rounded-xl border border-line-strong px-3.5 text-base sm:text-sm text-ink focus:border-red-600 focus:outline-none focus:ring-2 focus:ring-red-100"
               />
             </div>
 

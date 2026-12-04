@@ -145,7 +145,7 @@ export function AdminRecipeSuggestionsPage() {
             id="status-filter"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink"
+            className="mt-1 h-11 w-full rounded-xl border border-line bg-canvas px-3 text-base text-ink sm:text-sm"
           >
             <option value="">All statuses</option>
             {RECIPE_SUGGESTION_STATUSES.map((status) => (

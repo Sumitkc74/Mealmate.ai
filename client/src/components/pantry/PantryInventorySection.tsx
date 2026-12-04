@@ -275,13 +275,13 @@ export function PantryInventorySection({
             placeholder="Search your pantry ingredients..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded border border-line bg-card py-1.5 pl-3 pr-7 text-xs text-text placeholder:text-text-muted focus:border-terracotta focus:outline-none"
+            className="h-11 w-full rounded border border-line bg-card pl-3.5 pr-14 text-base sm:text-sm text-text placeholder:text-text-muted focus:border-terracotta focus:outline-none"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2 text-xs text-text-muted hover:text-text font-mono"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-muted hover:text-text font-mono"
               aria-label="Clear search"
             >
               Clear
@@ -332,21 +332,21 @@ export function PantryInventorySection({
             value={draft.ingredient}
             onChange={(e) => setDraft((d) => ({ ...d, ingredient: e.target.value }))}
             required
-            className="bg-card text-xs flex-1 h-9"
+            className="bg-card flex-1"
           />
           <Input
             aria-label="Quantity"
             placeholder="Qty"
             value={draft.quantity}
             onChange={(e) => setDraft((d) => ({ ...d, quantity: e.target.value }))}
-            className="bg-card text-xs sm:w-20 h-9"
+            className="bg-card sm:w-24"
           />
           <Input
             aria-label="Unit"
             placeholder="Unit"
             value={draft.unit}
             onChange={(e) => setDraft((d) => ({ ...d, unit: e.target.value }))}
-            className="bg-card text-xs sm:w-24 h-9"
+            className="bg-card sm:w-28"
           />
           <select
             aria-label="Category"
@@ -355,7 +355,7 @@ export function PantryInventorySection({
               setDraft((d) => ({ ...d, category: e.target.value }));
               setSelectedPresetDays(null);
             }}
-            className="h-9 rounded border border-line bg-card px-2.5 text-xs text-text focus:border-terracotta focus:outline-none"
+            className="h-11 rounded border border-line bg-card px-3 text-base sm:text-sm text-text focus:border-terracotta focus:outline-none"
           >
             <option value="produce">Produce</option>
             <option value="dairy">Dairy</option>

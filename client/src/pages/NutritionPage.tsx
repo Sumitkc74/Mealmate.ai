@@ -91,7 +91,7 @@ export function NutritionPage() {
         <select
           value={planId}
           onChange={(e) => setPlanId(e.target.value)}
-          className="h-11 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+          className="h-11 rounded-full border border-line-strong bg-card px-3 text-base font-medium sm:text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
           aria-label="Select meal plan"
         >
           {plans.map((p) => (

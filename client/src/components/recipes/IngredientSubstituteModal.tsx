@@ -106,7 +106,7 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="e.g. buttermilk, egg, butter, heavy cream..."
-            className="flex-1 rounded border border-line bg-card px-3.5 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none"
+            className="flex-1 h-11 rounded border border-line bg-card px-3.5 text-base sm:text-sm text-ink focus:border-brand-500 focus:outline-none"
           />
           <button
             type="submit"

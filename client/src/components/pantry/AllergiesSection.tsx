@@ -116,7 +116,7 @@ export function AllergiesSection({
             placeholder="Add custom allergy (e.g. strawberries, kiwi, nightshades)..."
             value={customInput}
             onChange={(e) => setCustomInput(e.target.value)}
-            className="w-full rounded bg-card text-sm focus:border-terracotta"
+            className="w-full rounded bg-card focus:border-terracotta"
           />
         </div>
         <Button

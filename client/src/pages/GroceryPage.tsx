@@ -76,7 +76,7 @@ export function GroceryPage() {
               id="grocery-list-sort"
               value={listSort}
               onChange={(e) => setListSort(e.target.value as GroceryListSortOption)}
-              className="h-11 rounded-full border border-line-strong bg-card px-3 text-sm font-medium text-ink transition hover:border-brand-300 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              className="h-11 rounded-full border border-line-strong bg-card px-3 text-base font-medium sm:text-sm text-ink transition hover:border-brand-300 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
             >
               <option value="newest">Newest first</option>
               <option value="oldest">Oldest first</option>
