@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/stores/authStore';
 import { useUpdateProfile } from '@/hooks/useProfile';
@@ -74,15 +74,26 @@ export function CookedDeductModal({
     return { matchedItems: matched, missingIngredients: missing };
   }, [user, recipeIngredients]);
 
-  // Selected pantry item indices to deduct (default: all matched)
-  const [selectedIndices, setSelectedIndices] = useState<Set<number>>(() => {
-    return new Set(matchedItems.map((m) => m.pantryIndex));
-  });
+  // Selected pantry item indices to deduct. Nothing is pre-checked:
+  // pantry items may be there for another recipe, so the user explicitly
+  // ticks what to remove (or saves without removing anything).
+  const [selectedIndices, setSelectedIndices] = useState<Set<number>>(
+    () => new Set()
+  );
+  const keepButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Re-sync selected items when matched items change
-  useMemo(() => {
-    setSelectedIndices(new Set(matchedItems.map((m) => m.pantryIndex)));
-  }, [matchedItems]);
+  // Start each opening with nothing ticked, focus the safe choice
+  // ("Save without removing"), and let Escape cancel.
+  useEffect(() => {
+    if (!isOpen) return;
+    setSelectedIndices(new Set());
+    keepButtonRef.current?.focus();
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -146,7 +157,7 @@ export function CookedDeductModal({
               Mark as cooked
             </h2>
             <p className="text-xs text-text-muted mt-0.5">
-              Save <span className="font-medium text-text">{recipeTitle}</span> to your cooking history, and remove the ingredients you used from your pantry if you want.
+              Save <span className="font-medium text-text">{recipeTitle}</span> to your cooking history. Do you want to remove its ingredients from your pantry too?
             </p>
           </div>
           <button
@@ -233,7 +244,8 @@ export function CookedDeductModal({
                     </button>
                   </div>
                   <p className="text-xs text-text-muted mt-1">
-                    Checked items will be removed from your pantry.
+                    Nothing is removed unless you tick it — tick only the
+                    items you used up.
                   </p>
 
                   <div className="mt-3 space-y-1.5 max-h-40 overflow-y-auto">
@@ -304,16 +316,18 @@ export function CookedDeductModal({
             <>
               {matchedItems.length > 0 && (
                 <Button
+                  ref={keepButtonRef}
                   type="button"
                   variant="secondary"
                   size="sm"
                   loading={updateProfile.isPending}
                   onClick={() => handleConfirm(false)}
                 >
-                  Save without removing
+                  Keep pantry as is — save without removing
                 </Button>
               )}
               <Button
+                ref={matchedItems.length === 0 ? keepButtonRef : undefined}
                 type="button"
                 size="sm"
                 loading={updateProfile.isPending}
@@ -322,7 +336,9 @@ export function CookedDeductModal({
                 className="bg-ink hover:bg-terracotta text-canvas"
               >
                 {matchedItems.length > 0
-                  ? `Remove ${selectedIndices.size} pantry items & save`
+                  ? selectedIndices.size > 0
+                    ? `Remove ${selectedIndices.size} ticked ${selectedIndices.size === 1 ? 'item' : 'items'} & save`
+                    : 'Remove ticked items & save'
                   : 'Save to cooking history'}
               </Button>
             </>

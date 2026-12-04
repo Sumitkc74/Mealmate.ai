@@ -9,6 +9,12 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Registration is done explicitly in src/main.tsx via
+      // virtual:pwa-register (periodic update checks + reload when a new
+      // SW takes control). The auto-injected registerSW.js only registers,
+      // so open tabs kept running the old build after a deploy and lazy
+      // route chunks 404'd once the old precache was cleaned up.
+      injectRegister: false,
       includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
       manifest: {
         name: 'MealMate',
@@ -32,6 +38,12 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // With injectRegister: false the plugin no longer implies these
+        // from registerType: 'autoUpdate'; without them a new SW would
+        // sit in "waiting" and never take control of open tabs.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         // Heavy on-demand chunks (PDF export, recipe import, nutrition
         // charts, AI assistant) are not precached; they runtime-cache
         // below after first use, so offline still works for features

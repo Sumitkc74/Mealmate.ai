@@ -196,11 +196,25 @@ describe('RecipeDetailPage Enhancements', () => {
     expect(within(dialog).getByText(/garlic cloves/i)).toBeInTheDocument();
     expect(within(dialog).getByText('butter')).toBeInTheDocument();
 
+    // Nothing is pre-checked: removal is opt-in, and the safe
+    // "keep pantry" choice is the default focus.
+    const boxes = within(dialog).getAllByRole('checkbox');
+    expect(boxes).toHaveLength(2);
+    boxes.forEach((box) => expect(box).not.toBeChecked());
+    expect(
+      within(dialog).getByRole('button', { name: /keep pantry as is/i })
+    ).toHaveFocus();
+    expect(
+      within(dialog).getByRole('button', { name: /remove ticked items & save/i })
+    ).toBeDisabled();
+
     // Enter personal notes
     const notesInput = within(dialog).getByPlaceholderText(/Added extra garlic/i);
     await user.type(notesInput, 'Added extra parmesan on top');
 
-    const deductBtn = within(dialog).getByRole('button', { name: /remove 2 pantry items & save/i });
+    // Explicitly tick both items to remove them.
+    for (const box of boxes) await user.click(box);
+    const deductBtn = within(dialog).getByRole('button', { name: /remove 2 ticked items & save/i });
     await user.click(deductBtn);
 
     expect(mockedPatch).toHaveBeenCalledWith(
@@ -216,6 +230,68 @@ describe('RecipeDetailPage Enhancements', () => {
         ]),
       })
     );
+  });
+
+  it('"Keep pantry as is" saves history without removing pantry items', async () => {
+    const user = userEvent.setup();
+    mockedPatch.mockResolvedValue({
+      data: {
+        user: {
+          id: 'u1',
+          name: 'Chef Tester',
+          email: 'tester@example.com',
+          role: 'user',
+          pantry: [],
+          cookingHistory: [],
+          dietaryPreferences: [],
+          allergies: [],
+        },
+      },
+    });
+
+    renderPage();
+    await screen.findByText('Garlic Butter Pasta');
+    await user.click(screen.getByRole('button', { name: /mark as cooked/i }));
+    const dialog = screen.getByRole('dialog', { name: /mark as cooked/i });
+
+    // Even with an item ticked, the keep choice removes nothing.
+    await user.click(within(dialog).getAllByRole('checkbox')[0]!);
+    await user.click(
+      within(dialog).getByRole('button', { name: /keep pantry as is/i })
+    );
+
+    expect(mockedPatch).toHaveBeenCalledWith(
+      '/auth/me',
+      expect.objectContaining({
+        pantry: [
+          { ingredient: 'garlic cloves', quantity: '10', unit: 'pcs' },
+          { ingredient: 'butter', quantity: '200', unit: 'g' },
+          { ingredient: 'soy sauce' },
+        ],
+        cookingHistory: expect.arrayContaining([
+          expect.objectContaining({ recipeId: 'r1' }),
+        ]),
+      })
+    );
+  });
+
+  it('cancel and Escape close the popup without saving', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Garlic Butter Pasta');
+
+    await user.click(screen.getByRole('button', { name: /mark as cooked/i }));
+    let dialog = screen.getByRole('dialog', { name: /mark as cooked/i });
+    await user.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+    expect(screen.queryByRole('dialog', { name: /mark as cooked/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /mark as cooked/i }));
+    dialog = screen.getByRole('dialog', { name: /mark as cooked/i });
+    expect(dialog).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: /mark as cooked/i })).not.toBeInTheDocument();
+
+    expect(mockedPatch).not.toHaveBeenCalled();
   });
 
   it('adds selected ingredients to pantry, skipping ones already there', async () => {
