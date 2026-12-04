@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { GuidedTour, TOUR_REPLAY_EVENT } from '@/components/ui/GuidedTour';
 import { useAuthStore } from '@/stores/authStore';
 import { api } from '@/lib/api';
@@ -16,26 +17,48 @@ vi.mock('@/lib/api', async () => {
 
 const mockedPatch = api.patch as unknown as ReturnType<typeof vi.fn>;
 
-function renderTour() {
+function NavButtons() {
+  const navigate = useNavigate();
+  return (
+    <>
+      {['/recipes', '/planner', '/pantry', '/grocery', '/nutrition'].map((to) => (
+        <button key={to} type="button" onClick={() => navigate(to)}>
+          go:{to}
+        </button>
+      ))}
+    </>
+  );
+}
+
+function renderTour(path = '/') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <nav>
-        {['/recipes', '/planner', '/pantry', '/grocery', '/nutrition'].map((to) => (
-          <a key={to} href={to} data-tour={to}>
-            {to}
-          </a>
-        ))}
-      </nav>
-      <button
-        type="button"
-        onClick={() => window.dispatchEvent(new Event(TOUR_REPLAY_EVENT))}
-      >
-        How it works
-      </button>
-      <GuidedTour />
+      <MemoryRouter initialEntries={[path]}>
+        <nav>
+          {['/recipes', '/planner', '/pantry', '/grocery', '/nutrition'].map((to) => (
+            <a key={to} href={to} data-tour={to}>
+              {to}
+            </a>
+          ))}
+        </nav>
+        <NavButtons />
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(TOUR_REPLAY_EVENT))}
+        >
+          How it works
+        </button>
+        <GuidedTour />
+      </MemoryRouter>
     </QueryClientProvider>
   );
+}
+
+/** A new user who already finished the main tour in an earlier visit. */
+function presetPageTourEligible() {
+  localStorage.setItem('mealmate.tourSeen', '1');
+  localStorage.setItem('mealmate.pageTours', '1');
 }
 
 describe('GuidedTour', () => {
@@ -127,5 +150,112 @@ describe('GuidedTour', () => {
     expect(mockedPatch).toHaveBeenCalledWith('/auth/me', {
       dismissedHints: ['guided-tour'],
     });
+  });
+
+  it('shows a page card on first visit to a page after the main tour, once', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderTour('/planner');
+
+    // Main tour first; the page card follows it.
+    await user.click(screen.getByRole('button', { name: /^skip$/i }));
+    expect(
+      screen.getByRole('dialog', { name: /about the planner page/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/fill my week/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /got it/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(localStorage.getItem('mealmate.pageTourSeen.planner')).toBe('1');
+
+    // Another page still gets its own first-visit card.
+    await user.click(screen.getByRole('button', { name: 'go:/pantry' }));
+    expect(
+      screen.getByRole('dialog', { name: /about the pantry page/i })
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /got it/i }));
+
+    unmount();
+    renderTour('/planner');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('does not give page cards to a user who saw the main tour before they existed', () => {
+    localStorage.setItem('mealmate.tourSeen', '1');
+    renderTour('/recipes');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(localStorage.getItem('mealmate.pageTours')).toBe('legacy');
+  });
+
+  it('skip all turns off every page card', async () => {
+    const user = userEvent.setup();
+    renderTour('/recipes');
+    await user.click(screen.getByRole('button', { name: /^skip$/i }));
+    expect(
+      screen.getByRole('dialog', { name: /about the recipes page/i })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /skip all/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(localStorage.getItem('mealmate.pageTourSeen.nutrition')).toBe('1');
+
+    await user.click(screen.getByRole('button', { name: 'go:/planner' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows the recipe card on a recipe page, not on the new-recipe form', () => {
+    presetPageTourEligible();
+    const { unmount } = renderTour('/recipes/abc123');
+    expect(
+      screen.getByRole('dialog', { name: /about the recipe page/i })
+    ).toBeInTheDocument();
+    unmount();
+    renderTour('/recipes/new');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('records a page-card dismissal on the account when signed in', async () => {
+    const user = userEvent.setup();
+    presetPageTourEligible();
+    useAuthStore.setState({
+      user: {
+        id: 'u1',
+        name: 'Test',
+        email: 't@x.com',
+        role: 'user',
+        pantry: [],
+        dietaryPreferences: [],
+        allergies: [],
+        dismissedHints: [],
+      },
+    });
+    renderTour('/pantry');
+    await user.click(screen.getByRole('button', { name: /got it/i }));
+    expect(mockedPatch).toHaveBeenCalledWith('/auth/me', {
+      dismissedHints: ['page-tour:pantry'],
+    });
+  });
+
+  it('page cards dismissed on the account stay hidden, others still show', async () => {
+    const user = userEvent.setup();
+    presetPageTourEligible();
+    useAuthStore.setState({
+      user: {
+        id: 'u1',
+        name: 'Test',
+        email: 't@x.com',
+        role: 'user',
+        pantry: [],
+        dietaryPreferences: [],
+        allergies: [],
+        dismissedHints: ['guided-tour', 'page-tour:recipes'],
+      },
+    });
+    renderTour('/recipes');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'go:/planner' }));
+    expect(
+      screen.getByRole('dialog', { name: /about the planner page/i })
+    ).toBeInTheDocument();
   });
 });

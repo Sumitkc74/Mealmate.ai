@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/stores/authStore';
 import { useUpdateProfile } from '@/hooks/useProfile';
@@ -8,6 +9,15 @@ export const TOUR_REPLAY_EVENT = 'mealmate:replay-tour';
 
 const TOUR_SEEN_KEY = 'mealmate.tourSeen';
 const TOUR_HINT_KEY = 'guided-tour';
+/**
+ * Page-tour eligibility, decided once: '1' = this browser started as a
+ * new visitor (page cards may show), 'legacy' = the main tour was
+ * already seen/dismissed before page cards existed, so an existing
+ * user is not suddenly given a popup on every page.
+ */
+const PAGE_TOURS_KEY = 'mealmate.pageTours';
+const pageTourSeenKey = (id: string) => `mealmate.pageTourSeen.${id}`;
+const pageTourHintKey = (id: string) => `page-tour:${id}`;
 
 const STEPS = [
   {
@@ -37,20 +47,82 @@ const STEPS = [
   },
 ] as const;
 
-function tourSeenLocally(): boolean {
+/**
+ * One short card on the first visit to each main page, in the same
+ * style as the navbar tour, so a new user learns what the page has
+ * without description paragraphs on the page itself. `target` is the
+ * navbar entry highlighted behind the card.
+ */
+const PAGE_TOURS = [
+  {
+    id: 'recipes',
+    target: '/recipes',
+    title: 'Recipes',
+    line: 'Search and filter the library, tap the heart to save Favorites, or add and import your own. “Suggested for you” sits at the top.',
+    match: (path: string) => path === '/recipes',
+  },
+  {
+    id: 'recipe',
+    target: '/recipes',
+    title: 'Recipe',
+    line: 'Ingredients, steps and nutrition for this dish. “Add ingredients to pantry” stocks what you need; “Mark as cooked” saves it to your history.',
+    match: (path: string) =>
+      /^\/recipes\/[^/]+$/.test(path) && path !== '/recipes/new',
+  },
+  {
+    id: 'planner',
+    target: '/planner',
+    title: 'Planner',
+    line: 'Tap a slot to add a recipe, or “Fill my week” to plan it for you. Then generate a grocery list or export the week as a PDF.',
+    match: (path: string) => path === '/planner',
+  },
+  {
+    id: 'pantry',
+    target: '/pantry',
+    title: 'Pantry',
+    line: 'Add what you already have at home. Suggestions and grocery lists use it, so you don’t buy duplicates.',
+    match: (path: string) => path === '/pantry',
+  },
+  {
+    id: 'grocery',
+    target: '/grocery',
+    title: 'Grocery',
+    line: 'Shopping lists made from your planner live here. Open one to check items off as you shop, then add the checked items to your pantry.',
+    match: (path: string) => path === '/grocery' || /^\/grocery\/[^/]+$/.test(path),
+  },
+  {
+    id: 'nutrition',
+    target: '/nutrition',
+    title: 'Nutrition',
+    line: 'Pick a planned week to see its calories, protein, carbs and fat per day, with a daily breakdown.',
+    match: (path: string) => path === '/nutrition',
+  },
+] as const;
+
+type PageTour = (typeof PAGE_TOURS)[number];
+
+function storageGet(key: string): string | null {
   try {
-    return localStorage.getItem(TOUR_SEEN_KEY) === '1';
+    return localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
   }
 }
 
-function markTourSeenLocally() {
+function storageSet(key: string, value: string) {
   try {
-    localStorage.setItem(TOUR_SEEN_KEY, '1');
+    localStorage.setItem(key, value);
   } catch {
-    // Private mode etc. — the account flag still covers signed-in users.
+    // Private mode etc. — the account flags still cover signed-in users.
   }
+}
+
+function tourSeenLocally(): boolean {
+  return storageGet(TOUR_SEEN_KEY) === '1';
+}
+
+function markTourSeenLocally() {
+  storageSet(TOUR_SEEN_KEY, '1');
 }
 
 /** The visible navbar entry for a step (desktop link or mobile bottom
@@ -69,18 +141,51 @@ function findTarget(path: string): DOMRect | null {
  * one short line, instead of description paragraphs on every page.
  * Shown once (localStorage, plus the account's dismissedHints when
  * signed in); replayable from the footer's "How it works".
+ *
+ * After it, a new user also gets one short card on the first visit to
+ * each main page (see PAGE_TOURS), each remembered separately
+ * (localStorage, plus a `page-tour:<id>` account hint when signed in).
+ * Users who had already finished or skipped the main tour before page
+ * cards existed are not given them.
  */
 export function GuidedTour() {
   const user = useAuthStore((s) => s.user);
   const updateProfile = useUpdateProfile();
+  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [pageEligible, setPageEligible] = useState(false);
+  const [seenPages, setSeenPages] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        PAGE_TOURS.filter((p) => storageGet(pageTourSeenKey(p.id)) === '1').map(
+          (p) => p.id
+        )
+      )
+  );
+  // Finishing/skipping the main tour in this session is what makes a
+  // new user eligible for page cards; an account dismissal that shows
+  // up without it means an existing user on a fresh browser.
+  const mainFinishedThisSession = useRef(false);
 
-  const dismissedOnAccount = (user?.dismissedHints ?? []).includes(TOUR_HINT_KEY);
+  const dismissedHints = user?.dismissedHints ?? [];
+  const dismissedOnAccount = dismissedHints.includes(TOUR_HINT_KEY);
 
-  // Auto-open once for new visitors.
+  // Auto-open once for new visitors, and decide page-card eligibility.
   useEffect(() => {
+    const pageState = storageGet(PAGE_TOURS_KEY);
+    if (pageState === '1') {
+      setPageEligible(true);
+    } else if (pageState !== 'legacy') {
+      if (!tourSeenLocally()) {
+        // Brand-new visitor: page cards may follow the main tour.
+        storageSet(PAGE_TOURS_KEY, '1');
+        setPageEligible(true);
+      } else {
+        storageSet(PAGE_TOURS_KEY, 'legacy');
+      }
+    }
     if (!tourSeenLocally() && !dismissedOnAccount) {
       setStep(0);
       setOpen(true);
@@ -90,10 +195,34 @@ export function GuidedTour() {
   }, []);
 
   // If the account loads after mount and already dismissed the tour,
-  // don't keep showing it.
+  // don't keep showing it. Unless page cards are already under way on
+  // the account, that also means an existing user: no page cards.
   useEffect(() => {
-    if (dismissedOnAccount) setOpen(false);
+    if (!dismissedOnAccount) return;
+    setOpen(false);
+    const pageCardsUnderWay = dismissedHints.some((h) =>
+      h.startsWith('page-tour:')
+    );
+    if (!mainFinishedThisSession.current && !pageCardsUnderWay) {
+      storageSet(PAGE_TOURS_KEY, 'legacy');
+      setPageEligible(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dismissedOnAccount]);
+
+  // Page cards dismissed on the account (another browser/device) count
+  // as seen here too.
+  useEffect(() => {
+    const fromAccount = PAGE_TOURS.filter((p) =>
+      dismissedHints.includes(pageTourHintKey(p.id))
+    ).map((p) => p.id);
+    if (fromAccount.length === 0) return;
+    setSeenPages((prev) => {
+      if (fromAccount.every((id) => prev.has(id))) return prev;
+      return new Set([...prev, ...fromAccount]);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   useEffect(() => {
     function replay() {
@@ -104,10 +233,17 @@ export function GuidedTour() {
     return () => window.removeEventListener(TOUR_REPLAY_EVENT, replay);
   }, []);
 
+  const activePage: PageTour | null =
+    !open && pageEligible
+      ? (PAGE_TOURS.find((p) => p.match(pathname) && !seenPages.has(p.id)) ??
+        null)
+      : null;
+
+  const highlightTarget = open ? STEPS[step]!.target : activePage?.target;
+
   const measure = useCallback(() => {
-    if (!open) return;
-    setRect(findTarget(STEPS[step]!.target));
-  }, [open, step]);
+    setRect(highlightTarget ? findTarget(highlightTarget) : null);
+  }, [highlightTarget]);
 
   useEffect(() => {
     measure();
@@ -115,9 +251,10 @@ export function GuidedTour() {
     return () => window.removeEventListener('resize', measure);
   }, [measure]);
 
-  if (!open) return null;
+  if (!open && !activePage) return null;
 
   function finish() {
+    mainFinishedThisSession.current = true;
     setOpen(false);
     markTourSeenLocally();
     if (user && !dismissedOnAccount) {
@@ -127,8 +264,21 @@ export function GuidedTour() {
     }
   }
 
-  const current = STEPS[step]!;
-  const isLast = step === STEPS.length - 1;
+  function dismissPage(ids: string[]) {
+    for (const id of ids) storageSet(pageTourSeenKey(id), '1');
+    setSeenPages((prev) => new Set([...prev, ...ids]));
+    if (user) {
+      const next = [...(user.dismissedHints ?? [])];
+      for (const id of ids) {
+        const hint = pageTourHintKey(id);
+        if (!next.includes(hint)) next.push(hint);
+      }
+      if (next.length !== (user.dismissedHints ?? []).length) {
+        updateProfile.mutate({ dismissedHints: next });
+      }
+    }
+  }
+
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
   // Card placement: anchored above the mobile bottom bar on small
@@ -147,8 +297,8 @@ export function GuidedTour() {
         }
       : { top: 80, left: 16, width: 320 };
 
-  return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="How MealMate works">
+  const overlay = (children: React.ReactNode, label: string) => (
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={label}>
       <div className="absolute inset-0 bg-ink/40" />
       {rect && (
         <div
@@ -166,41 +316,82 @@ export function GuidedTour() {
         className="fixed rounded-2xl border border-line bg-card p-4 shadow-soft"
         style={cardStyle}
       >
+        {children}
+      </div>
+    </div>
+  );
+
+  if (!open && activePage) {
+    return overlay(
+      <>
         <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-mute">
-          {step + 1} of {STEPS.length}
+          This page
         </p>
         <h2 className="mt-1 font-serif text-lg font-semibold text-ink">
-          {current.title}
+          {activePage.title}
         </h2>
-        <p className="mt-1 text-sm text-ink-soft">{current.line}</p>
+        <p className="mt-1 text-sm text-ink-soft">{activePage.line}</p>
         <div className="mt-4 flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={finish}
+            onClick={() => dismissPage(PAGE_TOURS.map((p) => p.id))}
             className="min-h-[44px] px-2 text-sm font-medium text-ink-mute hover:text-ink"
           >
-            Skip
+            Skip all
           </button>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={step === 0}
-              onClick={() => setStep((s) => Math.max(0, s - 1))}
-            >
-              Back
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => (isLast ? finish() : setStep((s) => s + 1))}
-            >
-              {isLast ? 'Done' : 'Next'}
-            </Button>
-          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => dismissPage([activePage.id])}
+          >
+            Got it
+          </Button>
+        </div>
+      </>,
+      `About the ${activePage.title} page`
+    );
+  }
+
+  const current = STEPS[step]!;
+  const isLast = step === STEPS.length - 1;
+
+  return overlay(
+    <>
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-mute">
+        {step + 1} of {STEPS.length}
+      </p>
+      <h2 className="mt-1 font-serif text-lg font-semibold text-ink">
+        {current.title}
+      </h2>
+      <p className="mt-1 text-sm text-ink-soft">{current.line}</p>
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={finish}
+          className="min-h-[44px] px-2 text-sm font-medium text-ink-mute hover:text-ink"
+        >
+          Skip
+        </button>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={step === 0}
+            onClick={() => setStep((s) => Math.max(0, s - 1))}
+          >
+            Back
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => (isLast ? finish() : setStep((s) => s + 1))}
+          >
+            {isLast ? 'Done' : 'Next'}
+          </Button>
         </div>
       </div>
-    </div>
+    </>,
+    'How MealMate works'
   );
 }
