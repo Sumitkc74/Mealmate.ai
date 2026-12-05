@@ -39,6 +39,16 @@ async function attemptSync(retries = 5, delayMs = 5000): Promise<RagSyncSummary>
         instructions: r.instructions ?? [],
       }));
       const result = await ragIndex(payload, false);
+      // The AI service reports index failures as HTTP 200 with
+      // success: false (RAG unavailable, count mismatch, recommender
+      // corpus failure). That is a failed sync, not a completed one:
+      // throw so the retry loop and ops failure recording engage
+      // instead of recording green while deleted recipes stay indexed.
+      if (!result.success) {
+        throw new Error(
+          `AI service reported RAG sync failure (indexed ${result.indexed} of ${payload.length})`
+        );
+      }
       logger.info({ indexed: result.indexed }, 'rag_sync_complete');
       return { outcome: 'ok', synced: result.indexed, skipped: 0, failed: 0 };
     } catch (err) {

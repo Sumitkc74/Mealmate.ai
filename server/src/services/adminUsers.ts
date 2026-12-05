@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import mongoose from 'mongoose';
 import { User, type UserDocument } from '../models/User';
 import { Recipe } from '../models/Recipe';
 import { MealPlan } from '../models/MealPlan';
@@ -175,11 +176,22 @@ export async function deleteAdminUser(
     user: target._id,
     status: { $in: ['scheduled', 'deleting'] },
   }).sort({ createdAt: -1 });
-  await deleteUserAccount(targetId, scheduled?.deleteRecipes ?? false);
-  await DeletionRequest.updateMany(
-    { user: target._id, status: { $in: ['scheduled', 'deleting'] } },
-    { $set: { status: 'completed' } }
-  );
+  // Cleanup and completing the scheduled deletion commit together:
+  // a failure between them must not leave a deleted user with a live
+  // deletion request (or a completed request for a live user).
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      await deleteUserAccount(targetId, scheduled?.deleteRecipes ?? false, session);
+      await DeletionRequest.updateMany(
+        { user: target._id, status: { $in: ['scheduled', 'deleting'] } },
+        { $set: { status: 'completed' } },
+        { session }
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
   return { email: target.email };
 }
 

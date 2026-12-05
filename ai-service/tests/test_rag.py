@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.rag import get_rag, init_rag
+from app.recommender import get_recommender
 
 
 SAMPLE_RECIPES = [
@@ -425,3 +426,24 @@ def test_rag_full_replace_empty_clears_index():
         rag = get_rag()
         assert rag is not None
         assert rag._recipes == {}
+
+
+def test_rag_index_reports_recommender_failure(monkeypatch):
+    with TestClient(app) as c:
+        init_rag(SAMPLE_RECIPES)
+        rec = get_recommender()
+
+        def boom(recipes):
+            raise RuntimeError("recommender corpus down")
+
+        monkeypatch.setattr(rec, "sync_db_recipes", boom)
+        r = c.post(
+            "/rag/index",
+            json={"recipes": [SAMPLE_RECIPES[0]], "incremental": False},
+        )
+        assert r.status_code == 200
+        body = r.json()
+        # RAG indexing itself worked, but the recommender corpus did
+        # not sync: the response must say so, or the server records
+        # success while deleted recipes keep being recommended.
+        assert body["success"] is False

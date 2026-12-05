@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { createApp } from '../app';
-import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
+import { connectReplicaSetDB, clearDB, disconnectReplicaSetDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { User } from '../models/User';
 import { DeletionRequest } from '../models/DeletionRequest';
@@ -50,7 +50,7 @@ async function loginCookie(email: string, password: string): Promise<string> {
 }
 
 beforeAll(async () => {
-  await connectInMemoryDB();
+  await connectReplicaSetDB();
   await DeletionRequest.syncIndexes();
 });
 
@@ -73,7 +73,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  await disconnectInMemoryDB();
+  await disconnectReplicaSetDB();
 });
 
 /** A scheduled deletion is within a minute of now + this many days. */
@@ -519,6 +519,59 @@ describe('processPendingDeletions sweep', () => {
     // the old claim as-is.
     expect(done!.claimedAt!.getTime()).toBeGreaterThan(Date.now() - 60 * 1000);
   });
+  it('cleans up related records even when the user record is already gone', async () => {
+    const past = new Date(Date.now() - 1000);
+    const { userId, recipeId } = await seedUser('gone@example.com', true, past);
+    // Earlier partial cleanup / direct DB delete: user gone, related
+    // records left. The sweep must still remove them, not just mark
+    // the request completed.
+    await User.findByIdAndDelete(userId);
+    expect(await processPendingDeletions()).toEqual({
+      checked: 1, deleted: 1, due: 1, claimed: 1, failed: 0,
+    });
+    expect(await Recipe.findById(recipeId)).toBeNull();
+    expect(await MealPlan.findOne({ user: userId })).toBeNull();
+    expect(await GroceryList.findOne({ user: userId })).toBeNull();
+    expect(
+      (await DeletionRequest.findOne({ user: userId }))!.status
+    ).toBe('completed');
+  });
+
+  it('rolls back the whole cleanup when one delete fails, then retries clean', async () => {
+    const past = new Date(Date.now() - 1000);
+    const { userId, recipeId } = await seedUser('rollback@example.com', true, past);
+    const spy = jest
+      .spyOn(GroceryList, 'deleteMany')
+      .mockRejectedValueOnce(new Error('injected failure'));
+    try {
+      expect(await processPendingDeletions()).toEqual({
+        checked: 1, deleted: 0, due: 1, claimed: 1, failed: 1,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    // Nothing committed: user, recipe, plan and list all survive, and
+    // the request is not completed.
+    expect(await User.findById(userId)).not.toBeNull();
+    expect(await Recipe.findById(recipeId)).not.toBeNull();
+    expect(await MealPlan.findOne({ user: userId })).not.toBeNull();
+    expect(await GroceryList.findOne({ user: userId })).not.toBeNull();
+    expect(
+      (await DeletionRequest.findOne({ user: userId }))!.status
+    ).toBe('deleting');
+    // Stale-claim reclaim retries the cleanup and finishes it.
+    await DeletionRequest.updateOne(
+      { user: userId },
+      { $set: { claimedAt: new Date(Date.now() - 11 * 60 * 1000) } }
+    );
+    expect(await processPendingDeletions()).toEqual({
+      checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0,
+    });
+    expect(await User.findById(userId)).toBeNull();
+    expect(await MealPlan.findOne({ user: userId })).toBeNull();
+    expect(await GroceryList.findOne({ user: userId })).toBeNull();
+  });
+
   it('claims a released held deleting request with no claimedAt instead of stranding it', async () => {
     const past = new Date(Date.now() - 1000);
     const { userId } = await seedUser('released@example.com', false, past);

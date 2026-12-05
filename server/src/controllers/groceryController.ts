@@ -1,5 +1,5 @@
 import { GroceryList } from '../models/GroceryList';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { MealPlan } from '../models/MealPlan';
 import { User } from '../models/User';
 import { AppError } from '../utils/AppError';
@@ -325,8 +325,6 @@ export const deleteGroceryList = asyncHandler<{ id: string }>(async (req, res) =
 
 export const transferCheckedToPantry = asyncHandler<{ id: string }>(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
-  const list = await GroceryList.findOne({ _id: req.params.id, user: req.user.sub });
-  if (!list) throw AppError.notFound('Grocery list not found');
 
   // Shelf-life estimates by category in days
   const SHELF_LIFE_DAYS: Record<string, number> = {
@@ -343,16 +341,45 @@ export const transferCheckedToPantry = asyncHandler<{ id: string }>(async (req, 
     other: 14,
   };
 
-  const user = await User.findById(req.user.sub);
-  if (!user) throw AppError.notFound('User not found');
+  // Pantry and grocery list commit together or not at all: saving
+  // the pantry first and failing on the list would report failure
+  // with inventory already changed and the lines still on the list.
+  // Reads happen inside the transaction so the plan is computed
+  // from the state that actually commits.
+  const session = await mongoose.startSession();
+  let list: InstanceType<typeof GroceryList> | undefined;
+  let user: InstanceType<typeof User> | undefined;
+  let plan: ReturnType<typeof planPantryTransfer> | undefined;
+  try {
+    await session.withTransaction(async () => {
+      list = (await GroceryList.findOne({
+        _id: req.params.id,
+        user: req.user!.sub,
+      }).session(session)) ?? undefined;
+      if (!list) throw AppError.notFound('Grocery list not found');
+      user = (await User.findById(req.user!.sub).session(session)) ?? undefined;
+      if (!user) throw AppError.notFound('User not found');
 
-  // All portionAmounts transfer, amounts merge into existing pantry
-  // entries by canonical name + unit, and lines the pantry already
-  // covers are skipped (no re-transfer duplicates). See planPantryTransfer.
-  const plainItems = list.items.map((i) =>
-    (i as unknown as { toObject(): IGroceryItem }).toObject()
-  );
-  const plan = planPantryTransfer(plainItems, user.pantry ?? [], SHELF_LIFE_DAYS);
+      // All portionAmounts transfer, amounts merge into existing
+      // pantry entries by canonical name + unit, and lines the pantry
+      // already covers are skipped (no re-transfer duplicates).
+      // See planPantryTransfer.
+      const plainItems = list.items.map((i) =>
+        (i as unknown as { toObject(): IGroceryItem }).toObject()
+      );
+      plan = planPantryTransfer(plainItems, user.pantry ?? [], SHELF_LIFE_DAYS);
+      if (plan.count === 0) return;
+
+      user.pantry = plan.pantry;
+      await user.save({ session });
+
+      list.items = plan.remaining as unknown as typeof list.items;
+      await list.save({ session });
+    });
+  } finally {
+    await session.endSession();
+  }
+  if (!list || !user || !plan) throw AppError.notFound('Grocery list not found');
   if (plan.count === 0) {
     res.json({
       success: true,
@@ -362,12 +389,6 @@ export const transferCheckedToPantry = asyncHandler<{ id: string }>(async (req, 
     });
     return;
   }
-
-  user.pantry = plan.pantry;
-  await user.save();
-
-  list.items = plan.remaining as unknown as typeof list.items;
-  await list.save();
 
   broadcastGrocery({
     type: 'grocery:updated',

@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { createHash } from 'node:crypto';
 import { createApp } from '../app';
-import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
+import { connectReplicaSetDB, clearDB, disconnectReplicaSetDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { User } from '../models/User';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
@@ -47,7 +47,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const UNKNOWN_ID = '000000000000000000000000';
 
 beforeAll(async () => {
-  await connectInMemoryDB();
+  await connectReplicaSetDB();
 });
 
 beforeEach(async () => {
@@ -65,7 +65,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  await disconnectInMemoryDB();
+  await disconnectReplicaSetDB();
 });
 
 async function loginCookie(email: string, password: string): Promise<string> {
@@ -342,6 +342,33 @@ describe('DELETE /api/admin/users/:id', () => {
       .set('Cookie', cookie);
     expect(res.status).toBe(200);
     expect(await Recipe.findById(recipe._id)).toBeNull();
+  });
+
+  it('rolls back early delete when completing the deletion request fails', async () => {
+    const vid = await userId(victim.email);
+    await MealPlan.create({ user: vid, weekStartDate: new Date('2026-01-05') });
+    const scheduled = await DeletionRequest.create({
+      user: vid,
+      deleteRecipes: false,
+      status: 'scheduled',
+      deleteAt: new Date(Date.now() + 30 * DAY_MS),
+    });
+    const spy = jest
+      .spyOn(DeletionRequest, 'updateMany')
+      .mockRejectedValueOnce(new Error('injected failure'));
+    const cookie = await adminCookie();
+    try {
+      const res = await request(app)
+        .delete(`/api/admin/users/${vid}`)
+        .set('Cookie', cookie);
+      expect(res.status).toBe(500);
+    } finally {
+      spy.mockRestore();
+    }
+    // Cleanup and request completion are one transaction: neither landed.
+    expect(await User.findById(vid)).not.toBeNull();
+    expect(await MealPlan.findOne({ user: vid })).not.toBeNull();
+    expect((await DeletionRequest.findById(scheduled._id))!.status).toBe('scheduled');
   });
 
   it('allows deleting another admin while more than one remains', async () => {

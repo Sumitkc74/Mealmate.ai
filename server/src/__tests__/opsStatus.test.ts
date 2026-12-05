@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { createApp } from '../app';
-import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
+import { connectReplicaSetDB, clearDB, disconnectReplicaSetDB } from '../test/db';
 import { env } from '../config/env';
 import { User } from '../models/User';
 import { Recipe } from '../models/Recipe';
@@ -29,7 +29,7 @@ const admin = { name: 'Admin', email: 'admin@example.com', password: 'adminpass1
 const regular = { name: 'Regular', email: 'regular@example.com', password: 'regularpass123' };
 
 beforeAll(async () => {
-  await connectInMemoryDB();
+  await connectReplicaSetDB();
 });
 
 beforeEach(async () => {
@@ -45,7 +45,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  await disconnectInMemoryDB();
+  await disconnectReplicaSetDB();
 });
 
 async function loginCookie(email: string, password: string): Promise<string> {
@@ -253,6 +253,24 @@ describe('POST /api/admin/ops/run-rag-sync', () => {
     });
     expect(mockedRagIndex).toHaveBeenCalledWith([], false);
   });
+
+  it('treats HTTP 200 success:false as a failed sync and retries', async () => {
+    mockedRagIndex.mockResolvedValue({ success: false, indexed: 0 });
+    const cookie = await adminCookie();
+    // Five attempts, 5s apart: ~20s of retries.
+    const res = await request(app)
+      .post('/api/admin/ops/run-rag-sync')
+      .set('Cookie', cookie)
+      .send({});
+    expect(res.status).toBe(200);
+    expect(res.body.summary).toMatchObject({
+      outcome: 'failed',
+      synced: 0,
+      skipped: 0,
+      failed: 1,
+    });
+    expect(mockedRagIndex).toHaveBeenCalledTimes(5);
+  }, 30000);
 
   it('records a failed run when every retry fails', async () => {
     await seedRecipe('Ops Soup', 'https://example.com/ops-soup.jpg');

@@ -372,6 +372,7 @@ def create_app() -> FastAPI:
         payload (deleted in MongoDB) are removed from both indexes,
         including when the payload is empty. incremental=True upserts.
         """
+        recommender_ok = True
         try:
             rec_recipes = [
                 Recipe(
@@ -389,6 +390,7 @@ def create_app() -> FastAPI:
             else:
                 rec.sync_db_recipes(rec_recipes)
         except Exception as e:
+            recommender_ok = False
             logger.warning("recommender_sync_failed", error=str(e))
 
         rag = get_rag()
@@ -396,8 +398,11 @@ def create_app() -> FastAPI:
             return RAGIndexResponse(success=False, indexed=0)
         recipes = [r.model_dump() for r in payload.recipes]
         count = rag.reindex(recipes, incremental=payload.incremental)
-        # An empty full replace indexes 0 and is still a success.
-        success = count == len(recipes)
+        # An empty full replace indexes 0 and is still a success. A
+        # recommender-corpus failure is not: deleted recipes would
+        # keep being recommended, so the sync must report failure
+        # and let the server retry.
+        success = recommender_ok and count == len(recipes)
         return RAGIndexResponse(success=success, indexed=count)
 
     @app.post(

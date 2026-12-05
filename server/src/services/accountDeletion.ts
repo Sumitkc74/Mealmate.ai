@@ -1,3 +1,4 @@
+import mongoose, { type ClientSession } from 'mongoose';
 import { User } from '../models/User';
 import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
@@ -18,30 +19,56 @@ import { recordOpsRun, type OpsOutcome } from './opsStatus';
  */
 export async function deleteUserAccount(
   userId: string,
-  deleteRecipes: boolean
+  deleteRecipes: boolean,
+  existingSession?: ClientSession
 ): Promise<void> {
-  // Suggestions the user submitted never outlive the account; when their
-  // recipes are deleted too, suggestions targeting those recipes go as
-  // well (they would point at a recipe that no longer exists).
-  const ownRecipeIds = deleteRecipes
-    ? (await Recipe.find({ createdBy: userId }).select('_id')).map((r) => r._id)
-    : [];
-  await Promise.all([
-    MealPlan.deleteMany({ user: userId }),
-    GroceryList.deleteMany({ user: userId }),
-    RecipeSuggestion.deleteMany(
+  // All cleanup writes commit together or not at all: a partial
+  // cleanup (user gone, related records left) must never be the
+  // outcome. Sequential, not Promise.all — operations inside one
+  // transaction cannot run in parallel. A caller that already holds
+  // a transaction (admin early-delete, which also completes the
+  // deletion request) passes its session so everything commits as
+  // one unit; otherwise this starts its own.
+  let ownRecipeIds: unknown[] = [];
+  const cleanup = async (session: ClientSession): Promise<void> => {
+    // Suggestions the user submitted never outlive the account; when
+    // their recipes are deleted too, suggestions targeting those
+    // recipes go as well (they would point at a recipe that no
+    // longer exists).
+    ownRecipeIds = deleteRecipes
+      ? (await Recipe.find({ createdBy: userId }).select('_id').session(session)).map(
+          (r) => r._id
+        )
+      : [];
+    await MealPlan.deleteMany({ user: userId }, { session });
+    await GroceryList.deleteMany({ user: userId }, { session });
+    await RecipeSuggestion.deleteMany(
       ownRecipeIds.length > 0
         ? { $or: [{ suggestedBy: userId }, { targetRecipeId: { $in: ownRecipeIds } }] }
-        : { suggestedBy: userId }
-    ),
-    deleteRecipes
-      ? Recipe.deleteMany({ createdBy: userId })
-      : Recipe.updateMany(
-          { createdBy: userId },
-          { $set: { createdBy: COMMUNITY_OWNER_ID } }
-        ),
-    User.findByIdAndDelete(userId),
-  ]);
+        : { suggestedBy: userId },
+      { session }
+    );
+    if (deleteRecipes) {
+      await Recipe.deleteMany({ createdBy: userId }, { session });
+    } else {
+      await Recipe.updateMany(
+        { createdBy: userId },
+        { $set: { createdBy: COMMUNITY_OWNER_ID } },
+        { session }
+      );
+    }
+    await User.findByIdAndDelete(userId, { session });
+  };
+  if (existingSession) {
+    await cleanup(existingSession);
+  } else {
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(() => cleanup(session));
+    } finally {
+      await session.endSession();
+    }
+  }
   if (deleteRecipes && ownRecipeIds.length > 0) {
     // Re-sync the RAG index so deleted recipes stop being served from it.
     void syncRecipesToRag();
@@ -103,8 +130,10 @@ const STALE_CLAIM_MS = 10 * 60 * 1000;
 /**
  * Delete every account whose scheduled deletion date has passed. Called by
  * the server's 10-minute interval (see server.ts) and by the admin
- * run-now endpoint. A request whose user is already gone (e.g. deleted
- * directly from the database) is just marked completed. One bad request
+ * run-now endpoint. Cleanup runs by user ID even when the user record
+ * is already gone (e.g. an earlier partial cleanup or a direct
+ * database delete): every cleanup operation is idempotent by user ID,
+ * so related records are never stranded by a missing user. One bad request
  * never blocks the rest.
  *
  * Every run records its outcome for the admin operations page
@@ -190,10 +219,7 @@ export async function processPendingDeletions(): Promise<{
   let deleted = 0;
   for (const request of claimed) {
     try {
-      const user = await User.findById(request.user);
-      if (user) {
-        await deleteUserAccount(String(user._id), request.deleteRecipes);
-      }
+      await deleteUserAccount(String(request.user), request.deleteRecipes);
       request.status = 'completed';
       await request.save();
       deleted += 1;

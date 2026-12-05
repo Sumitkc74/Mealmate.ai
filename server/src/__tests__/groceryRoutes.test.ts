@@ -1,7 +1,7 @@
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { createApp } from '../app';
-import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
+import { connectReplicaSetDB, clearDB, disconnectReplicaSetDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { GroceryList } from '../models/GroceryList';
 import { User } from '../models/User';
@@ -13,7 +13,7 @@ let userId: string;
 let listId: string;
 
 beforeAll(async () => {
-  await connectInMemoryDB();
+  await connectReplicaSetDB();
   await GroceryList.syncIndexes();
 });
 beforeEach(async () => {
@@ -42,7 +42,7 @@ afterEach(async () => {
   await clearDB();
 });
 afterAll(async () => {
-  await disconnectInMemoryDB();
+  await disconnectReplicaSetDB();
 });
 
 describe('POST /api/grocery/:id/transfer-to-pantry', () => {
@@ -64,6 +64,33 @@ describe('POST /api/grocery/:id/transfer-to-pantry', () => {
 
     const user = await User.findById(userId);
     expect(user?.pantry.map((p) => p.ingredient).sort()).toEqual(['milk', 'tomato']);
+  });
+
+  it('rolls back the pantry when the grocery list write fails', async () => {
+    const spy = jest
+      .spyOn(GroceryList.prototype, 'save')
+      .mockRejectedValueOnce(new Error('injected failure'));
+    try {
+      const res = await request(app)
+        .post(`/api/grocery/${listId}/transfer-to-pantry`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(500);
+    } finally {
+      spy.mockRestore();
+    }
+    // Neither write committed: pantry unchanged, checked lines remain.
+    const user = await User.findById(userId);
+    expect(user?.pantry ?? []).toHaveLength(0);
+    const list = await GroceryList.findById(listId);
+    expect(list?.items).toHaveLength(3);
+    // Retry succeeds and transfers exactly once.
+    const retry = await request(app)
+      .post(`/api/grocery/${listId}/transfer-to-pantry`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(retry.status).toBe(200);
+    expect(retry.body.count).toBe(2);
+    const after = await User.findById(userId);
+    expect(after?.pantry.map((x) => x.ingredient).sort()).toEqual(['milk', 'tomato']);
   });
 
   it('404s for a list the user does not own', async () => {
