@@ -634,7 +634,7 @@ export function PlannerPage() {
           </div>
           </div>
 
-          <div className="hidden min-h-0 min-w-0 lg:flex">
+          <div className="relative hidden min-w-0 lg:block">
             <RecipeDrawer />
           </div>
         </div>

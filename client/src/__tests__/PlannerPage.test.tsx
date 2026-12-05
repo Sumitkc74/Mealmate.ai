@@ -671,13 +671,17 @@ describe('PlannerPage', () => {
       renderPlanner();
       const list = await screen.findByTestId('recipe-library-list');
       expect(list).toHaveClass('overflow-y-auto');
-      // No fixed cap: the list flexes to fill the sidebar card, which
-      // stretches to match the left planner column (no gap below it).
+      // No fixed cap: the list flexes and scrolls inside the sidebar
+      // card. The card is absolutely positioned in a relative wrapper,
+      // so it exactly fills the grid row (set by the left column) and
+      // its content can never drive the row taller.
       expect(list).toHaveClass('min-h-0');
       expect(list).toHaveClass('flex-1');
       expect(list).not.toHaveClass('max-h-[480px]');
       const card = list.closest('aside');
-      expect(card).toHaveClass('h-full');
+      expect(card).toHaveClass('absolute');
+      expect(card).toHaveClass('inset-0');
+      expect(card?.parentElement).toHaveClass('relative');
     });
 
     it('fits all 7 days in the card on desktop without horizontal scroll', async () => {
