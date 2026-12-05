@@ -16,6 +16,7 @@ import {
   deleteAdminUser,
   changeAdminUserRole,
 } from '../services/adminUsers';
+import { syncRecipesToRag } from '../services/ragSync';
 
 jest.mock('../services/mailer', () => ({
   isMailConfigured: jest.fn(),
@@ -330,11 +331,22 @@ describe('DELETE /api/admin/users/:id', () => {
       prepTime: 5, cookTime: 10, servings: 2,
       createdBy: vid,
     });
-    await DeletionRequest.create({
+    const scheduled = await DeletionRequest.create({
       user: vid,
       deleteRecipes: true,
       status: 'scheduled',
       deleteAt: new Date(Date.now() + 30 * DAY_MS),
+    });
+    // Capture DB state at the moment the RAG sync fires: it must run
+    // after the deletion transaction commits, or it reads the
+    // pre-commit snapshot and re-indexes the deleted recipe.
+    let recipeAtSync: unknown = 'sync never fired';
+    let requestStatusAtSync: string | undefined;
+    (syncRecipesToRag as jest.Mock).mockClear();
+    (syncRecipesToRag as jest.Mock).mockImplementationOnce(async () => {
+      recipeAtSync = await Recipe.findById(recipe._id);
+      requestStatusAtSync = (await DeletionRequest.findById(scheduled._id))?.status;
+      return { outcome: 'ok', synced: 0, skipped: 0, failed: 0 };
     });
     const cookie = await adminCookie();
     const res = await request(app)
@@ -342,6 +354,13 @@ describe('DELETE /api/admin/users/:id', () => {
       .set('Cookie', cookie);
     expect(res.status).toBe(200);
     expect(await Recipe.findById(recipe._id)).toBeNull();
+    expect(syncRecipesToRag).toHaveBeenCalledTimes(1);
+    // The sync is fire-and-forget; wait for its capture reads to land.
+    for (let i = 0; i < 50 && requestStatusAtSync === undefined; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(recipeAtSync).toBeNull();
+    expect(requestStatusAtSync).toBe('completed');
   });
 
   it('rolls back early delete when completing the deletion request fails', async () => {

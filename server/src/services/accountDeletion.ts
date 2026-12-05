@@ -17,11 +17,18 @@ import { recordOpsRun, type OpsOutcome } from './opsStatus';
  * library reassigned to the community owner so the library does not lose
  * recipes when someone leaves.
  */
+/**
+ * Returns true when recipes were deleted inside a caller-owned
+ * transaction: the caller must then re-sync the RAG index AFTER its
+ * transaction commits (syncing earlier reads the pre-commit snapshot
+ * and re-indexes the deleted recipes). When this starts its own
+ * transaction it syncs itself after commit and returns false.
+ */
 export async function deleteUserAccount(
   userId: string,
   deleteRecipes: boolean,
   existingSession?: ClientSession
-): Promise<void> {
+): Promise<boolean> {
   // All cleanup writes commit together or not at all: a partial
   // cleanup (user gone, related records left) must never be the
   // outcome. Sequential, not Promise.all — operations inside one
@@ -69,10 +76,15 @@ export async function deleteUserAccount(
       await session.endSession();
     }
   }
-  if (deleteRecipes && ownRecipeIds.length > 0) {
-    // Re-sync the RAG index so deleted recipes stop being served from it.
+  const ragSyncNeeded = deleteRecipes && ownRecipeIds.length > 0;
+  if (ragSyncNeeded && !existingSession) {
+    // Own transaction has committed: re-sync the RAG index so deleted
+    // recipes stop being served from it. With a caller-owned session
+    // the transaction is still open — the caller syncs after commit.
     void syncRecipesToRag();
+    return false;
   }
+  return ragSyncNeeded;
 }
 
 /**

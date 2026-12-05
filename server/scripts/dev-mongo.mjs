@@ -2,17 +2,22 @@
 // `mongodb-memory-server` so the API can connect without a system MongoDB
 // install.
 //
+// REPLICA SET: this is a single-node replica set, not standalone —
+// account deletion, grocery-to-pantry transfer, and backup restore
+// run in transactions, which standalone MongoDB rejects.
+//
 // PERSISTENCE: By default we use the `wiredTiger` storage engine and write
 // the database files to `mealmate/server/.mongo-data/` so users, recipes,
 // meal plans, etc. survive restarts of this script. Delete that folder to
-// start fresh.
+// start fresh (also delete it if it was created by the old standalone
+// launcher and the replica set will not start on it).
 //
 // Usage:
 //   node scripts/dev-mongo.mjs                      # persistent, port 27017
 //   MONGO_PORT=27018 node scripts/dev-mongo.mjs
 //   MONGO_EPHEMERAL=1 node scripts/dev-mongo.mjs    # in-memory only
 //   MONGO_DATA_DIR=/some/path node scripts/dev-mongo.mjs
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { mkdirSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,16 +35,18 @@ const dataDir = resolve(
   process.env.MONGO_DATA_DIR || resolve(__dirname, "..", ".mongo-data")
 );
 
-const instance = { port, ip: "127.0.0.1", dbName };
+const instanceOpts = { port, storageEngine: "wiredTiger" };
 if (!ephemeral) {
   mkdirSync(dataDir, { recursive: true });
-  instance.storageEngine = "wiredTiger";
-  instance.dbPath = dataDir;
+  instanceOpts.dbPath = dataDir;
 }
 
-const server = await MongoMemoryServer.create({ instance });
+const server = await MongoMemoryReplSet.create({
+  replSet: { count: 1, name: "rs0", dbName, ip: "127.0.0.1", storageEngine: "wiredTiger" },
+  instanceOpts: [instanceOpts],
+});
 
-const uri = server.getUri();
+const uri = server.getUri(dbName);
 console.log(`[dev-mongo] running at ${uri}`);
 console.log(
   `[dev-mongo] storage: ${
@@ -60,4 +67,3 @@ const shutdown = async (signal) => {
 
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
-

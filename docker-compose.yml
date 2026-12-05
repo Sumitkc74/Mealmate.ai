@@ -11,9 +11,13 @@
 # automatically) or via the `MEALMATE_*` environment variables shown below.
 
 services:
+  # Single-node replica set, not standalone: account deletion,
+  # grocery-to-pantry transfer, and backup restore run in
+  # transactions, which standalone MongoDB rejects.
   mongo:
     image: mongo:7
     restart: unless-stopped
+    command: ["--replSet", "rs0", "--bind_ip_all"]
     volumes:
       - mongo_data:/data/db
     healthcheck:
@@ -21,6 +25,30 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # One-shot: initiate rs0 (idempotent) and wait until this node is
+  # the writable primary, so the server never starts against a
+  # not-yet-initiated replica set.
+  mongo-init:
+    image: mongo:7
+    depends_on:
+      mongo:
+        condition: service_healthy
+    entrypoint:
+      - mongosh
+      - --quiet
+      - --host
+      - mongo
+      - --eval
+      - |
+        try { rs.status(); } catch (e) {
+          rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "mongo:27017" }] });
+        }
+        for (let i = 0; i < 60; i++) {
+          if (db.hello().isWritablePrimary) { quit(0); }
+          sleep(1000);
+        }
+        quit(1);
 
   ai-service:
     build:
@@ -39,14 +67,14 @@ services:
       context: ./server
     restart: unless-stopped
     depends_on:
-      mongo:
-        condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
       ai-service:
         condition: service_started
     environment:
       NODE_ENV: production
       PORT: "5000"
-      MONGO_URI: mongodb://mongo:27017/mealmate
+      MONGO_URI: mongodb://mongo:27017/mealmate?replicaSet=rs0
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       AI_SERVICE_URL: http://ai-service:8000

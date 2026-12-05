@@ -6,6 +6,7 @@ import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { DeletionRequest } from '../models/DeletionRequest';
 import { deleteUserAccount, findScheduledDeletion } from './accountDeletion';
+import { syncRecipesToRag } from './ragSync';
 import { AppError } from '../utils/AppError';
 import {
   getLoginSecuritySettings,
@@ -180,9 +181,14 @@ export async function deleteAdminUser(
   // a failure between them must not leave a deleted user with a live
   // deletion request (or a completed request for a live user).
   const session = await mongoose.startSession();
+  let ragSyncNeeded = false;
   try {
     await session.withTransaction(async () => {
-      await deleteUserAccount(targetId, scheduled?.deleteRecipes ?? false, session);
+      ragSyncNeeded = await deleteUserAccount(
+        targetId,
+        scheduled?.deleteRecipes ?? false,
+        session
+      );
       await DeletionRequest.updateMany(
         { user: target._id, status: { $in: ['scheduled', 'deleting'] } },
         { $set: { status: 'completed' } },
@@ -191,6 +197,11 @@ export async function deleteAdminUser(
     });
   } finally {
     await session.endSession();
+  }
+  // After commit only: syncing inside the transaction reads the
+  // pre-commit snapshot and re-indexes the just-deleted recipes.
+  if (ragSyncNeeded) {
+    void syncRecipesToRag();
   }
   return { email: target.email };
 }
