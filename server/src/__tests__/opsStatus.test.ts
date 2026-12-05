@@ -12,6 +12,8 @@ import {
   pauseDeletionWorker,
   resumeDeletionWorker,
 } from '../services/accountDeletion';
+import { OpsRunReport } from '../models/OpsRunReport';
+import { retryFailedRagSync } from '../services/ragSync';
 
 // The AI service is mocked at the aiClient module level: the RAG sync
 // calls ragIndex, and a real call would retry for ~25s against a dead
@@ -290,6 +292,60 @@ describe('POST /api/admin/ops/run-rag-sync', () => {
     });
     expect(mockedRagIndex).toHaveBeenCalledTimes(5);
   }, 30000);
+});
+
+describe('retryFailedRagSync', () => {
+  async function seedLastRun(outcome: 'ok' | 'failed') {
+    await OpsRunReport.create({
+      key: 'rag-sync',
+      lastRanAt: new Date(),
+      outcome,
+      synced: outcome === 'ok' ? 1 : 0,
+      failed: outcome === 'failed' ? 1 : 0,
+    });
+  }
+
+  it('re-runs the sync when the last recorded outcome is failed', async () => {
+    await seedRecipe('Ops Soup', 'https://example.com/ops-soup.jpg');
+    await seedLastRun('failed');
+    mockedRagIndex.mockResolvedValue({ success: true, indexed: 1 });
+    const summary = await retryFailedRagSync();
+    expect(summary).toMatchObject({ outcome: 'ok', synced: 1, failed: 0 });
+    expect(mockedRagIndex).toHaveBeenCalledTimes(1);
+    const doc = await OpsRunReport.findOne({ key: 'rag-sync' }).lean();
+    expect(doc?.outcome).toBe('ok');
+  });
+
+  it('does not retry when the last recorded outcome is ok', async () => {
+    await seedLastRun('ok');
+    const summary = await retryFailedRagSync();
+    expect(summary).toBeNull();
+    expect(mockedRagIndex).not.toHaveBeenCalled();
+  });
+
+  it('does not retry before any sync has run', async () => {
+    const summary = await retryFailedRagSync();
+    expect(summary).toBeNull();
+    expect(mockedRagIndex).not.toHaveBeenCalled();
+  });
+
+  it('guards against overlapping retries', async () => {
+    await seedLastRun('failed');
+    let release!: (v: { success: boolean; indexed: number }) => void;
+    mockedRagIndex.mockImplementation(
+      () => new Promise((res) => { release = res; })
+    );
+    const first = retryFailedRagSync();
+    // Wait until the first retry is inside the (hanging) AI call.
+    for (let i = 0; i < 100 && mockedRagIndex.mock.calls.length === 0; i++) {
+      await new Promise((res) => setTimeout(res, 10));
+    }
+    expect(mockedRagIndex).toHaveBeenCalledTimes(1);
+    await expect(retryFailedRagSync()).resolves.toBeNull();
+    expect(mockedRagIndex).toHaveBeenCalledTimes(1);
+    release({ success: true, indexed: 0 });
+    await expect(first).resolves.toMatchObject({ outcome: 'ok' });
+  });
 });
 
 describe('POST /api/admin/ops/run-deletion-sweep', () => {

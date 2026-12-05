@@ -1,4 +1,8 @@
-import { syncRecipesToRag } from './services/ragSync';
+import {
+  syncRecipesToRag,
+  retryFailedRagSync,
+  RAG_SYNC_RETRY_INTERVAL_MS,
+} from './services/ragSync';
 import { reverifyPendingRecipes } from './controllers/recipeController';
 import { processPendingDeletions } from './services/accountDeletion';
 import { createApp } from './app';
@@ -75,6 +79,18 @@ async function bootstrap() {
           logger.error({ err }, 'Pending account deletion sweep failed')
         ),
       10 * 60 * 1000
+    ).unref();
+    // Retry a failed RAG sync every 10 minutes until it catches up:
+    // the sync's own retry loop is finite, so a longer AI-service
+    // outage would otherwise leave deleted recipes indexed until the
+    // next mutation or restart. No-op while the last recorded sync
+    // outcome is not 'failed'. Unref'd, skipped in tests.
+    setInterval(
+      () =>
+        void retryFailedRagSync().catch((err) =>
+          logger.error({ err }, 'Failed RAG sync retry check failed')
+        ),
+      RAG_SYNC_RETRY_INTERVAL_MS
     ).unref();
     // Daily link check (see above). Same pattern: unref'd, skipped in
     // tests, and the run itself never throws.

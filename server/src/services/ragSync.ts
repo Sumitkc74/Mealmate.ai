@@ -13,7 +13,7 @@
 import { Recipe } from '../models/Recipe';
 import { ragIndex } from './aiClient';
 import { logger } from '../config/logger';
-import { recordOpsRun, type OpsOutcome } from './opsStatus';
+import { getRagSyncLastRun, recordOpsRun, type OpsOutcome } from './opsStatus';
 
 /** The outcome of one RAG sync run, as recorded for the ops status. */
 export interface RagSyncSummary {
@@ -74,4 +74,33 @@ export async function syncRecipesToRag(): Promise<RagSyncSummary> {
     failed: summary.failed,
   });
   return summary;
+}
+
+/** How often a failed RAG sync is retried until it catches up. */
+export const RAG_SYNC_RETRY_INTERVAL_MS = 10 * 60 * 1000;
+
+let retryInFlight = false;
+
+/**
+ * Retry a failed RAG sync until the index catches up. A sync's own
+ * retry loop is finite (~25s–5min), so an AI-service outage longer
+ * than that used to leave the index stale — deleted recipes included —
+ * until the next mutation, manual run-now, or restart. The failure is
+ * already recorded durably in the ops report, so this periodic check
+ * (wired in server.ts) simply re-runs the sync while the last recorded
+ * outcome is 'failed'. Returns the retry's summary, or null when no
+ * retry was due or one is already running (overlap guard: a retry can
+ * take minutes when the AI service hangs, longer than the interval).
+ */
+export async function retryFailedRagSync(): Promise<RagSyncSummary | null> {
+  if (retryInFlight) return null;
+  retryInFlight = true;
+  try {
+    const lastRun = await getRagSyncLastRun();
+    if (lastRun?.outcome !== 'failed') return null;
+    logger.info('Retrying failed RAG sync');
+    return await syncRecipesToRag();
+  } finally {
+    retryInFlight = false;
+  }
 }
