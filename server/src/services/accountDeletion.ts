@@ -3,6 +3,8 @@ import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
 import { DeletionRequest, type DeletionRequestDocument } from '../models/DeletionRequest';
+import { RecipeSuggestion } from '../models/RecipeSuggestion';
+import { syncRecipesToRag } from './ragSync';
 import { logger } from '../config/logger';
 import { recordOpsRun, type OpsOutcome } from './opsStatus';
 
@@ -18,9 +20,20 @@ export async function deleteUserAccount(
   userId: string,
   deleteRecipes: boolean
 ): Promise<void> {
+  // Suggestions the user submitted never outlive the account; when their
+  // recipes are deleted too, suggestions targeting those recipes go as
+  // well (they would point at a recipe that no longer exists).
+  const ownRecipeIds = deleteRecipes
+    ? (await Recipe.find({ createdBy: userId }).select('_id')).map((r) => r._id)
+    : [];
   await Promise.all([
     MealPlan.deleteMany({ user: userId }),
     GroceryList.deleteMany({ user: userId }),
+    RecipeSuggestion.deleteMany(
+      ownRecipeIds.length > 0
+        ? { $or: [{ suggestedBy: userId }, { targetRecipeId: { $in: ownRecipeIds } }] }
+        : { suggestedBy: userId }
+    ),
     deleteRecipes
       ? Recipe.deleteMany({ createdBy: userId })
       : Recipe.updateMany(
@@ -29,6 +42,26 @@ export async function deleteUserAccount(
         ),
     User.findByIdAndDelete(userId),
   ]);
+  if (deleteRecipes && ownRecipeIds.length > 0) {
+    // Re-sync the RAG index so deleted recipes stop being served from it.
+    void syncRecipesToRag();
+  }
+}
+
+/**
+ * The caller's scheduled deletion whose deleteAt has passed and which is
+ * not held for admin review — past this point the account must not sign
+ * in or recover, even if the sweep has not run yet.
+ */
+export async function findDueScheduledDeletion(
+  userId: string
+): Promise<DeletionRequestDocument | null> {
+  return DeletionRequest.findOne({
+    user: userId,
+    status: 'scheduled',
+    heldForReview: { $ne: true },
+    deleteAt: { $lte: new Date() },
+  });
 }
 
 /**
@@ -126,10 +159,20 @@ export async function processPendingDeletions(): Promise<{
   // re-runs the claim update, so two sweeps cannot process it twice.
   // Held requests are skipped here too — a restored in-flight request
   // waits for an admin release before the sweep touches it.
+  // Also claimable: a `deleting` request with NO claim at all — a
+  // restore-held request an admin released. It has no claimedAt, so the
+  // stale-claim filter alone stranded it forever.
+  const claimable = {
+    $or: [
+      { claimedAt: { $lt: new Date(now.getTime() - STALE_CLAIM_MS) } },
+      { claimedAt: { $exists: false } },
+      { claimedAt: null },
+    ],
+  };
   const stale = await DeletionRequest.find({
     status: 'deleting',
     heldForReview: { $ne: true },
-    claimedAt: { $lt: new Date(now.getTime() - STALE_CLAIM_MS) },
+    ...claimable,
   }).select('_id');
   for (const { _id } of stale) {
     const doc = await DeletionRequest.findOneAndUpdate(
@@ -137,7 +180,7 @@ export async function processPendingDeletions(): Promise<{
         _id,
         status: 'deleting',
         heldForReview: { $ne: true },
-        claimedAt: { $lt: new Date(now.getTime() - STALE_CLAIM_MS) },
+        ...claimable,
       },
       { $set: { claimedAt: now } },
       { new: true }

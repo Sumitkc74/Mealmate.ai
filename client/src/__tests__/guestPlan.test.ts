@@ -1,12 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import {
   aggregateGuestGrocery,
+  applyPortionsToItem,
   computeGuestWeeklyNutrition,
   collectPlanRecipes,
   filterSafeGuestRecipes,
   findGuestRecipeAllergyConflict,
   mergeRegeneratedGroceryItems,
+  normalizeUnit,
+  planGuestPantryTransfer,
 } from '@/lib/guestPlan';
+import type { GroceryItem } from '@/types';
 import { emptyGuestPlan } from '@/stores/guestStore';
 import type { MealPlan, PantryItem, Recipe } from '@/types';
 
@@ -138,10 +142,159 @@ describe('guestPlan helpers', () => {
       { _id: 'a', ingredient: 'chicken', category: 'meat' as const, checked: true, sources: [{ title: 'Thukpa' }] },
       { _id: 'b', ingredient: 'coffee', category: 'beverages' as const, checked: false },
     ];
-    const merged = mergeRegeneratedGroceryItems(fresh, previous);
+    const merged = mergeRegeneratedGroceryItems(fresh, previous, []);
     expect(merged.find((i) => i.sources?.[0]?.title === 'Thukpa')?.checked).toBe(true);
     expect(merged.find((i) => i.sources?.[0]?.title === 'Momo')?.checked).toBe(false);
     expect(merged.some((i) => i.ingredient === 'coffee')).toBe(true);
+  });
+
+  it('normalizes tablespoon/liter/pound/fl oz/clove aliases', () => {
+    expect(normalizeUnit(2, 'tablespoons')).toEqual({ quantity: 30, unit: 'ml' });
+    expect(normalizeUnit(1, 'liters')).toEqual({ quantity: 1000, unit: 'ml' });
+    expect(normalizeUnit(1, 'pounds')?.quantity).toBeCloseTo(453.592);
+    expect(normalizeUnit(8, 'fl oz')?.quantity).toBeCloseTo(236.588);
+    expect(normalizeUnit(3, 'clove')).toEqual({ quantity: 3, unit: 'cloves' });
+  });
+
+  it('pantry badge is quantity/expiry-aware; chips merge; no rounding drift', () => {
+    const recipe = makeRecipe({
+      title: 'Stew',
+      ingredients: [
+        { name: 'Chicken', quantity: 500, unit: 'g' },
+        { name: 'Milk', quantity: 500, unit: 'ml' },
+        { name: 'Saffron', quantity: 0.04, unit: 'g' },
+        { name: 'saffron', quantity: 0.04, unit: 'g' },
+        { name: 'Garlic', quantity: 4, unit: 'cloves' },
+        { name: 'garlic', quantity: 1, unit: 'tsp' },
+      ],
+    });
+    const plan = emptyGuestPlan('2026-11-23');
+    plan.days.find((d) => d.day === 'Monday')!.lunch = recipe;
+    plan.days.find((d) => d.day === 'Tuesday')!.lunch = recipe;
+    const items = aggregateGuestGrocery(plan, [
+      { ingredient: 'chicken', quantity: '100', unit: 'g' },
+      {
+        ingredient: 'milk',
+        quantity: '2000',
+        unit: 'ml',
+        expiresAt: new Date(Date.now() - 1000).toISOString(),
+      },
+    ]);
+    const chicken = items.find((i) => i.ingredient === 'chicken');
+    expect(chicken?.inPantry).toBe(false);
+    expect(chicken?.pantryStatus).toBe('insufficient');
+    const milk = items.find((i) => i.ingredient === 'milk');
+    expect(milk?.inPantry).toBe(false);
+    expect(milk?.pantryStatus).toBe('expired');
+    // 0.04 x4 additions accumulate exactly, not rounded away per step.
+    expect(items.find((i) => i.ingredient === 'saffron')?.quantity).toBeCloseTo(0.16);
+    // Same recipe+unit contributions merge into one chip per unit.
+    const garlic = items.find((i) => i.ingredient === 'garlic');
+    expect(garlic?.sources).toHaveLength(2);
+    expect(garlic?.quantity).toBe(8);
+    expect(garlic?.unit).toBe('cloves');
+  });
+
+  it('regen: planned wins, manual extra survives, checked only when unchanged, id identity', () => {
+    const fresh = (portions: number, title = 'Thukpa'): GroceryItem[] => [
+      {
+        _id: 'f',
+        ingredient: 'chicken',
+        category: 'meat',
+        checked: false,
+        quantity: 300 * portions,
+        unit: 'g',
+        portions,
+        plannedPortions: portions,
+        manualExtraPortions: 0,
+        portionAmounts: [{ quantity: 300, unit: 'g' }],
+        sources: [{ recipe: 'r1', title, quantity: 300 * portions, unit: 'g' }],
+      },
+    ];
+    const previous: GroceryItem[] = [
+      {
+        ...fresh(2, 'Old Name')[0]!,
+        _id: 'p',
+        portions: 3,
+        manualExtraPortions: 1,
+        quantity: 900,
+        checked: true,
+      },
+      { _id: 'm1', ingredient: 'coffee', category: 'beverages', checked: false, quantity: 200, unit: 'g', portions: 1, portionAmounts: [{ quantity: 200, unit: 'g' }] },
+      { _id: 'm2', ingredient: 'coffee', category: 'beverages', checked: false, quantity: 100, unit: 'g', portions: 1, portionAmounts: [{ quantity: 100, unit: 'g' }] },
+    ];
+    const merged = mergeRegeneratedGroceryItems(fresh(2), previous, [
+      { ingredient: 'coffee', quantity: '250', unit: 'g' },
+    ]);
+    // Renamed recipe still matches by id; manual extra preserved.
+    expect(merged[0]?.portions).toBe(3);
+    expect(merged[0]?.checked).toBe(true);
+    // Separate manual lines preserved, badges allocated in order.
+    const coffees = merged.filter((i) => i.ingredient === 'coffee');
+    expect(coffees.map((i) => i.inPantry)).toEqual([true, false]);
+    // Shrinking plan shrinks the line and unchecks it.
+    const shrunk = mergeRegeneratedGroceryItems(fresh(1), previous, []);
+    expect(shrunk[0]?.portions).toBe(2); // 1 planned + 1 manual extra
+    expect(shrunk[0]?.checked).toBe(false);
+  });
+
+  it('applyPortionsToItem tracks manual extra, unchecks, floors at planned', () => {
+    const item: GroceryItem = {
+      _id: 'i',
+      ingredient: 'chicken',
+      category: 'meat',
+      checked: true,
+      quantity: 600,
+      unit: 'g',
+      portions: 2,
+      plannedPortions: 2,
+      manualExtraPortions: 0,
+      portionAmounts: [{ quantity: 300, unit: 'g' }],
+      sources: [{ recipe: 'r1', title: 'Thukpa' }],
+    };
+    const added = applyPortionsToItem(item, 3);
+    expect(added.manualExtraPortions).toBe(1);
+    expect(added.quantity).toBe(900);
+    expect(added.checked).toBe(false);
+    const reset = applyPortionsToItem(added, 1);
+    expect(reset.portions).toBe(2);
+    expect(reset.manualExtraPortions).toBe(0);
+  });
+
+  it('guest transfer merges pantry entries, moves secondary units, skips covered', () => {
+    const items: GroceryItem[] = [
+      {
+        _id: 'g',
+        ingredient: 'garlic',
+        category: 'produce',
+        checked: true,
+        quantity: 8,
+        unit: 'cloves',
+        portions: 2,
+        portionAmounts: [
+          { quantity: 4, unit: 'cloves' },
+          { quantity: 5, unit: 'ml' },
+        ],
+      },
+      {
+        _id: 'r',
+        ingredient: 'rice',
+        category: 'pantry',
+        checked: true,
+        quantity: 500,
+        unit: 'g',
+        portions: 1,
+        portionAmounts: [{ quantity: 500, unit: 'g' }],
+      },
+    ];
+    const plan = planGuestPantryTransfer(items, [
+      { ingredient: 'garlic', quantity: '2', unit: 'cloves' },
+      { ingredient: 'rice', quantity: '1000', unit: 'g' },
+    ]);
+    expect(plan.count).toBe(1);
+    expect(plan.pantry.find((p) => p.ingredient === 'garlic' && p.unit === 'cloves')?.quantity).toBe('10');
+    expect(plan.pantry.find((p) => p.ingredient === 'garlic' && p.unit === 'ml')?.quantity).toBe('10');
+    expect(plan.remaining.map((i) => i.ingredient)).toEqual(['rice']);
   });
 
   it('computes weekly nutrition from stored per-recipe values only', () => {

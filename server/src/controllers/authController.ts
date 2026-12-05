@@ -5,7 +5,11 @@ import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { Recipe } from '../models/Recipe';
 import { DeletionRequest } from '../models/DeletionRequest';
-import { findScheduledDeletion } from '../services/accountDeletion';
+import {
+  findScheduledDeletion,
+  findDueScheduledDeletion,
+  processPendingDeletions,
+} from '../services/accountDeletion';
 import { getLoginSecuritySettings } from '../services/loginSecuritySettings';
 import { DAY_MS, getDeletionSettings } from '../services/deletionSettings';
 import { AppError } from '../utils/AppError';
@@ -101,6 +105,18 @@ export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res)
     throw AppError.unauthorized('Invalid email or password');
   }
 
+  // Past deleteAt the deletion is due, not soft: no new session even if
+  // the sweep has not run yet. Kick the sweep, then refuse. (A held
+  // request is exempt — it awaits admin review and can still recover.)
+  if (await findDueScheduledDeletion(String(user._id))) {
+    await processPendingDeletions().catch((err) =>
+      logger.error({ err }, 'Deletion sweep on expired login failed')
+    );
+    throw AppError.unauthorized(
+      'This account was scheduled for deletion and the deletion date has passed.'
+    );
+  }
+
   // Successful login clears any failed-attempt count and lock, and records
   // the sign-in time.
   user.failedLoginAttempts = 0;
@@ -170,7 +186,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
       }));
     }
     if (cookingHistory !== undefined) {
-      user.cookingHistory = cookingHistory.map((c) => ({
+      user.cookingHistory = cookingHistory.slice(-500).map((c) => ({
         recipeId: c.recipeId,
         recipeTitle: c.recipeTitle,
         cookedAt: c.cookedAt ? new Date(c.cookedAt) : new Date(),
@@ -251,6 +267,14 @@ export const deleteAccount = asyncHandler(async (req: Request, res: Response) =>
 
   const user = await User.findById(userId);
   if (!user) throw AppError.notFound('User not found');
+
+  // The sole admin cannot schedule their own deletion — the account
+  // would be deleted with nobody left to administer the app.
+  if (user.role === 'admin' && (await User.countDocuments({ role: 'admin' })) <= 1) {
+    throw AppError.badRequest(
+      'You are the only admin. Promote another admin before deleting your account.'
+    );
+  }
 
   const existing = await findScheduledDeletion(userId);
   if (existing?.deleteAt) {
@@ -354,11 +378,29 @@ export const deleteAccount = asyncHandler(async (req: Request, res: Response) =>
 export const cancelDeletion = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user) throw AppError.unauthorized();
   const scheduled = await DeletionRequest.findOneAndUpdate(
-    { user: req.user.sub, status: 'scheduled' },
+    {
+      user: req.user.sub,
+      status: 'scheduled',
+      // Past deleteAt (and not held) recovery is closed, sweep or not.
+      $or: [
+        { heldForReview: true },
+        { deleteAt: { $gt: new Date() } },
+        { deleteAt: { $exists: false } },
+        { deleteAt: null },
+      ],
+    },
     { $set: { status: 'cancelled' } },
     { new: true }
   );
   if (!scheduled) {
+    if (await findDueScheduledDeletion(req.user.sub)) {
+      await processPendingDeletions().catch((err) =>
+        logger.error({ err }, 'Deletion sweep on expired recover failed')
+      );
+      throw AppError.conflict(
+        'Your account deletion date has passed and it can no longer be cancelled.'
+      );
+    }
     const existing = await DeletionRequest.findOne({ user: req.user.sub });
     if (existing?.status === 'deleting') {
       throw AppError.conflict(
@@ -409,7 +451,13 @@ export const forgotPassword = asyncHandler<unknown, unknown, ForgotPasswordInput
       user.passwordResetExpires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
       await user.save();
       const resetUrl = `${frontendBaseUrl()}/reset-password?token=${token}`;
-      await sendPasswordResetEmail(user.email, resetUrl);
+      try {
+        await sendPasswordResetEmail(user.email, resetUrl);
+      } catch (err) {
+        // A mail failure must not reveal that the account exists: log
+        // it and still return the generic answer below.
+        logger.error({ err }, 'forgotPassword: reset email failed to send');
+      }
     }
     // Always the same answer: never reveal whether the email is registered.
     res.json({
@@ -426,7 +474,7 @@ export const resetPassword = asyncHandler<unknown, unknown, ResetPasswordInput>(
     const user = await User.findOne({
       passwordResetToken: tokenHash,
       passwordResetExpires: { $gt: new Date() },
-    }).select('+passwordResetToken +passwordResetExpires');
+    }).select('+passwordResetToken +passwordResetExpires +failedLoginAttempts +lockUntil');
     if (!user) throw AppError.badRequest('Invalid or expired reset link');
 
     // The pre-save hook hashes the new password; clearing the token fields
@@ -435,6 +483,10 @@ export const resetPassword = asyncHandler<unknown, unknown, ResetPasswordInput>(
     user.password = password;
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
+    // A successful reset proves mailbox control: clear any login
+    // lockout so the new password can be used immediately.
+    user.failedLoginAttempts = 0;
+    user.lockUntil = undefined;
     user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await user.save();
 

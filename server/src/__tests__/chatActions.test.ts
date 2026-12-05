@@ -140,6 +140,60 @@ describe('chatActions', () => {
     expect(await Recipe.countDocuments({ title: 'Bleach Soup' })).toBe(0);
   });
 
+  it('does not reuse an imageless allergen slug match on AI save', async () => {
+    const existing = await Recipe.create({
+      title: 'Creamy Rice',
+      slug: 'creamy-rice',
+      ingredients: [{ name: 'rice' }, { name: 'cheddar cheese' }],
+      instructions: ['cook'],
+      prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+    });
+    const saved = await saveGeneratedRecipe(
+      '507f191e810c19729de860ea',
+      {
+        title: 'Creamy Rice',
+        description: 'Coconut version.',
+        cuisine: 'thai',
+        tags: ['dinner'],
+        ingredients: [{ name: 'rice' }, { name: 'coconut milk' }],
+        instructions: ['cook the rice in coconut milk'],
+        prep_time: 5, cook_time: 10, servings: 2,
+        nutrition: { calories: 300 },
+        difficulty: 'easy',
+        source: 'ai-generated',
+        image_url: 'https://example.com/images/creamy-rice.jpg',
+      },
+      undefined,
+      ['dairy']
+    );
+    expect(saved).not.toBeNull();
+    expect(String(saved?._id)).not.toBe(String(existing._id));
+    expect(saved?.slug).toBe('creamy-rice-2');
+    expect(saved?.imageUrl).toBe('https://example.com/images/creamy-rice.jpg');
+  });
+
+  it('does not persist a generated recipe conflicting with caller allergies', async () => {
+    const saved = await saveGeneratedRecipe(
+      '507f191e810c19729de860ea',
+      {
+        title: 'Cheese Rice',
+        description: 'Cheesy.',
+        tags: ['dinner'],
+        nutrition: { calories: 400 },
+        ingredients: [{ name: 'rice' }, { name: 'mozzarella' }],
+        instructions: ['cook'],
+        prep_time: 5, cook_time: 10, servings: 2,
+        difficulty: 'easy',
+        source: 'ai-generated',
+        image_url: 'https://example.com/images/cheese-rice.jpg',
+      },
+      undefined,
+      ['dairy']
+    );
+    expect(saved).toBeNull();
+    expect(await Recipe.countDocuments({ title: 'Cheese Rice' })).toBe(0);
+  });
+
   describe('allergy screening on add_to_plan', () => {
     const userId = '507f191e810c19729de860ea';
     const ctx = { dietaryPreferences: [], allergies: ['dairy'] };

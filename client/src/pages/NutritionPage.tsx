@@ -44,7 +44,54 @@ export function NutritionPage() {
     () => (!isAuthed && selectedPlan ? computeGuestWeeklyNutrition(selectedPlan) : null),
     [isAuthed, selectedPlan]
   );
-  const nutrition = isAuthed ? serverNutrition : guestNutrition;
+  // Guest nutrition is computed in lib/guestPlan (average over 7); the
+  // page recomputes the per-planned-day average and completeness from
+  // the selected plan's slots so guests get the same figures as the API.
+  const guestAdjusted = useMemo(() => {
+    if (isAuthed || !guestNutrition || !selectedPlan) return guestNutrition;
+    let plannedDays = 0;
+    let mealsPlanned = 0;
+    let mealsMissingNutrition = 0;
+    for (const d of selectedPlan.days) {
+      const slots = [d.breakfast, d.lunch, d.dinner].filter(Boolean);
+      if (slots.length > 0) plannedDays += 1;
+      for (const slot of slots) {
+        mealsPlanned += 1;
+        const n =
+          slot && typeof slot === 'object'
+            ? (slot as { nutrition?: Record<string, number | undefined> }).nutrition
+            : undefined;
+        if (
+          !n ||
+          n.calories === undefined ||
+          n.protein === undefined ||
+          n.carbs === undefined ||
+          n.fat === undefined
+        ) {
+          mealsMissingNutrition += 1;
+        }
+      }
+    }
+    const t = guestNutrition.total;
+    const div = plannedDays > 0 ? plannedDays : 1;
+    return {
+      ...guestNutrition,
+      plannedDays,
+      mealsPlanned,
+      mealsMissingNutrition,
+      complete: mealsMissingNutrition === 0,
+      average: {
+        calories: plannedDays ? t.calories / div : 0,
+        protein: plannedDays ? t.protein / div : 0,
+        carbs: plannedDays ? t.carbs / div : 0,
+        fat: plannedDays ? t.fat / div : 0,
+        fiber: plannedDays ? t.fiber / div : 0,
+        sugar: plannedDays ? t.sugar / div : 0,
+        sodium: plannedDays ? t.sodium / div : 0,
+      },
+    };
+  }, [isAuthed, guestNutrition, selectedPlan]);
+  const nutrition = isAuthed ? serverNutrition : guestAdjusted;
   const loadingNutrition = isAuthed ? serverLoadingNutrition : false;
 
   const chartData = nutrition?.days.map((d) => ({
@@ -117,11 +164,29 @@ export function NutritionPage() {
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <SummaryCard label="Calories / day" value={nutrition.average.calories} unit="kcal" />
-            <SummaryCard label="Protein / day" value={nutrition.average.protein} unit="g" />
-            <SummaryCard label="Carbs / day" value={nutrition.average.carbs} unit="g" />
-            <SummaryCard label="Fat / day" value={nutrition.average.fat} unit="g" />
+            <SummaryCard label="Calories / planned day" value={nutrition.average.calories} unit="kcal" />
+            <SummaryCard label="Protein / planned day" value={nutrition.average.protein} unit="g" />
+            <SummaryCard label="Carbs / planned day" value={nutrition.average.carbs} unit="g" />
+            <SummaryCard label="Fat / planned day" value={nutrition.average.fat} unit="g" />
           </div>
+          <p className="text-sm text-ink-soft">
+            Averages are per planned day
+            {nutrition.plannedDays !== undefined
+              ? ` (${nutrition.plannedDays} of 7 days planned)`
+              : ''}
+            .
+          </p>
+          {(nutrition.mealsMissingNutrition ?? 0) > 0 && (
+            <div
+              role="alert"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            >
+              Incomplete nutrition data: {nutrition.mealsMissingNutrition} of{' '}
+              {nutrition.mealsPlanned} planned meals have no (or partial)
+              nutrition values, so these totals and averages understate the
+              plan — missing values are not really zero.
+            </div>
+          )}
           <p className="text-sm text-ink-soft">
             Week total: {Math.round(nutrition.total.calories)} kcal ·{' '}
             {Math.round(nutrition.total.protein)} g protein ·{' '}

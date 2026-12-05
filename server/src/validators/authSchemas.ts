@@ -78,7 +78,9 @@ export const updateProfileSchema = z
   .object({
     name: z.string().trim().min(2).max(80).optional(),
     pantry: z.array(pantryItemSchema).max(500).optional(),
-    cookingHistory: z.array(cookingHistoryEntrySchema).max(500).optional(),
+    // No 500 cap here: at the cap every profile save bricked. The
+    // controller trims to the newest 500 instead of rejecting.
+    cookingHistory: z.array(cookingHistoryEntrySchema).max(5000).optional(),
     dietaryPreferences: z.array(z.string().trim().max(40)).max(50).optional(),
     allergies: z.array(z.string().trim().max(40)).max(50).optional(),
     marketingOptIn: z.boolean().optional(),

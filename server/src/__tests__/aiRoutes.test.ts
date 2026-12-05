@@ -75,30 +75,79 @@ async function authedToken(): Promise<string> {
 
 describe('AI routes', () => {
   describe('POST /api/ai/recipes/recommend', () => {
-    it('serves guests: returns recommendations without a token', async () => {
-      mockedRecommend.mockResolvedValueOnce({
-        success: true,
-        count: 1,
-        strategy: 'hybrid',
-        results: [
-          {
-            recipe_id: 'rice-bowl',
-            title: 'Rice Bowl',
-            score: 0.8,
-            matched_ingredients: ['rice'],
-            reason: 'matches',
-          },
-        ],
-      });
-
+    it('rejects guests for AI-scope recommendations (AI needs sign-in)', async () => {
       const res = await request(app)
         .post('/api/ai/recipes/recommend')
         .send({ ingredients: ['rice'] });
+      expect(res.status).toBe(401);
+      expect(mockedRecommend).not.toHaveBeenCalled();
 
+      const aiScope = await request(app)
+        .post('/api/ai/recipes/recommend')
+        .send({ scope: 'ai', ingredients: ['rice'] });
+      expect(aiScope.status).toBe(401);
+      expect(mockedRecommend).not.toHaveBeenCalled();
+    });
+
+    it('screens database suggestions by expanded guest allergies', async () => {
+      const seed = (title: string, slug: string, names: string[]) =>
+        Recipe.create({
+          title, slug,
+          ingredients: names.map((name) => ({ name })),
+          instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+        });
+      await seed('Cheese Rice', 'cheese-rice', ['rice', 'cheddar cheese']);
+      await seed('Coconut Rice', 'coconut-rice', ['rice', 'coconut milk']);
+      await seed('Eggplant Rice', 'eggplant-rice', ['rice', 'eggplant']);
+      await seed('Egg Rice', 'egg-rice', ['rice', 'egg']);
+      await seed('Peanut Rice', 'peanut-rice', ['rice', 'peanut butter']);
+      await seed('Garlic Rice', 'garlic-rice', ['rice', 'garlic']);
+      await seed('Almond Rice', 'almond-rice', ['rice', 'almond']);
+
+      const res = await request(app)
+        .post('/api/ai/recipes/recommend')
+        .send({
+          scope: 'database',
+          ingredients: ['rice'],
+          allergies: ['dairy', 'eggs', 'peanuts', 'alliums', 'tree-nuts'],
+          top_k: 10,
+        });
       expect(res.status).toBe(200);
-      expect(mockedRecommend).toHaveBeenCalledWith(
-        expect.objectContaining({ ingredients: ['rice'] })
+      const titles = res.body.results.map((r: { title: string }) => r.title);
+      // dairy->cheese, eggs->egg, peanuts->peanut, alliums->garlic,
+      // tree-nuts->almond all excluded; coconut milk / eggplant kept.
+      expect(titles).toEqual(expect.arrayContaining(['Coconut Rice', 'Eggplant Rice']));
+      expect(titles).not.toContain('Cheese Rice');
+      expect(titles).not.toContain('Egg Rice');
+      expect(titles).not.toContain('Peanut Rice');
+      expect(titles).not.toContain('Garlic Rice');
+      expect(titles).not.toContain('Almond Rice');
+    });
+
+    it('loads profile allergies even when pantry and prefs are supplied', async () => {
+      const token = await authedToken();
+      await User.findOneAndUpdate(
+        { email: 'eve@example.com' },
+        { $set: { allergies: ['dairy'] } }
       );
+      await Recipe.create({
+        title: 'Cheese Rice', slug: 'cheese-rice',
+        ingredients: [{ name: 'rice' }, { name: 'mozzarella' }],
+        instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+      });
+      await Recipe.create({
+        title: 'Plain Rice', slug: 'plain-rice',
+        ingredients: [{ name: 'rice' }],
+        instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+      });
+      const res = await request(app)
+        .post('/api/ai/recipes/recommend')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ scope: 'database', ingredients: ['rice'], dietary_preferences: ['vegetarian'] });
+      expect(res.status).toBe(200);
+      const titles = res.body.results.map((r: { title: string }) => r.title);
+      expect(titles).toContain('Plain Rice');
+      expect(titles).not.toContain('Cheese Rice');
     });
 
     it('serves guests: returns starter recipes for database scope with no inputs', async () => {
@@ -372,6 +421,26 @@ describe('AI routes', () => {
 
       expect(res.status).toBe(200);
       expect(mockedSimilar).toHaveBeenCalledWith('pesto-pasta', 5, 'tfidf');
+    });
+
+    it('filters similar results conflicting with guest allergies', async () => {
+      await Recipe.create({
+        title: 'Peanut Noodles', slug: 'peanut-noodles',
+        ingredients: [{ name: 'peanut butter' }],
+        instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+      });
+      mockedSimilar.mockResolvedValueOnce({
+        success: true, recipe_id: 'noodles', count: 2, strategy: 'tfidf',
+        results: [
+          { recipe_id: 'peanut-noodles', title: 'Peanut Noodles', score: 0.9, matched_ingredients: [], reason: 'similar' },
+          { recipe_id: 'sesame-noodles', title: 'Sesame Noodles', score: 0.8, matched_ingredients: [], reason: 'similar' },
+        ],
+      });
+      const res = await request(app)
+        .post('/api/ai/recipes/noodles/similar')
+        .send({ top_k: 5, allergies: ['peanuts'] });
+      expect(res.status).toBe(200);
+      expect(res.body.results.map((r: { title: string }) => r.title)).toEqual(['Sesame Noodles']);
     });
   });
 
@@ -694,6 +763,22 @@ describe('AI routes', () => {
       expect(res.status).toBe(200);
       expect(res.body.substitutions).toHaveLength(1);
       expect(mockedSubstitutes).toHaveBeenCalledWith('egg', undefined);
+    });
+
+    it('filters substitutes conflicting with guest allergies', async () => {
+      mockedSubstitutes.mockResolvedValueOnce({
+        success: true,
+        ingredient: 'milk',
+        substitutions: [
+          { target: 'milk', substitute: 'almond milk', ratio: '1:1', context: 'baking', notes: '' },
+          { target: 'milk', substitute: 'oat milk', ratio: '1:1', context: 'baking', notes: '' },
+        ],
+      });
+      const res = await request(app)
+        .get('/api/ai/knowledge/substitutes')
+        .query({ ingredient: 'milk', allergies: 'tree-nuts' });
+      expect(res.status).toBe(200);
+      expect(res.body.substitutions.map((x: { substitute: string }) => x.substitute)).toEqual(['oat milk']);
     });
   });
 

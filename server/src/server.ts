@@ -63,8 +63,12 @@ async function bootstrap() {
         ),
       10 * 60 * 1000
     ).unref();
-    // Delete accounts whose scheduled-deletion date has passed. Same
-    // pattern: a no-op when nothing is due, unref'd, skipped in tests.
+    // Delete accounts whose scheduled-deletion date has passed: once at
+    // startup (a restart must not leave due deletions waiting for the
+    // first interval), then every 10 minutes. Unref'd, skipped in tests.
+    void processPendingDeletions().catch((err) =>
+      logger.error({ err }, 'Startup account deletion sweep failed')
+    );
     setInterval(
       () =>
         void processPendingDeletions().catch((err) =>

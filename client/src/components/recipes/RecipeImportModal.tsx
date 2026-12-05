@@ -6,6 +6,7 @@ import {
   downloadSampleCsvTemplate,
   downloadSampleExcelTemplate,
   type RecipeImportParseResult,
+  MAX_IMPORT_RECIPES,
 } from '@/lib/recipeImportParser';
 import { extractErrorMessage } from '@/lib/api';
 
@@ -146,7 +147,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
             <div>
               <p className="font-semibold text-sm">Need a spreadsheet template to get started?</p>
               <p className="mt-0.5 text-ink-soft leading-relaxed">
-                Download our pre-formatted template with standard columns: Title, Ingredients, Instructions, Prep Time, and Macros.
+                Download our pre-formatted template with standard columns: Title, Ingredients, Instructions, Image URL (required, https — replace the example URLs), Prep Time, and Macros.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -191,7 +192,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
                 Click to choose or drag &amp; drop your spreadsheet here
               </p>
               <p className="mt-1 text-xs text-ink-soft">
-                Supports Microsoft Excel (<strong>.xlsx</strong>, <strong>.xls</strong>) and <strong>.csv</strong> files (up to 100 recipes per file)
+                Supports Microsoft Excel (<strong>.xlsx</strong>, <strong>.xls</strong>) and <strong>.csv</strong> files (up to {MAX_IMPORT_RECIPES} recipes per file)
               </p>
             </div>
           )}
@@ -244,6 +245,13 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
                   Choose a different file
                 </button>
               </div>
+
+              {parseResult.validCount > MAX_IMPORT_RECIPES && (
+                <p className="rounded-lg bg-amber-50 p-3 text-xs font-medium text-amber-800 border border-amber-200" role="alert">
+                  {parseResult.validCount} valid recipes is over the {MAX_IMPORT_RECIPES}-recipe
+                  import limit. Split the file into batches of {MAX_IMPORT_RECIPES} or fewer.
+                </p>
+              )}
 
               {/* Parsed Rows List */}
               <div className="max-h-72 overflow-y-auto rounded border border-line divide-y divide-line text-xs bg-card">
@@ -320,7 +328,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
               size="sm"
               loading={bulkCreate.isPending}
               onClick={handleImportSubmit}
-              disabled={Boolean(successMessage)}
+              disabled={Boolean(successMessage) || parseResult.validCount > MAX_IMPORT_RECIPES}
             >
               Import {parseResult.validCount} Recipe{parseResult.validCount > 1 ? 's' : ''}
             </Button>

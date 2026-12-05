@@ -93,7 +93,7 @@ export function AdminRecipeReviewPage() {
             account. Sign in as the admin account.
           </Alert>
           <Link
-            to="/login?returnTo=%2Fadmin%2Freview-queue"
+            to="/login?returnTo=%2Fadmin%2Frecipe-review"
             className="mt-4 block w-full rounded-xl bg-brand-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-brand-800"
           >
             Sign in as admin

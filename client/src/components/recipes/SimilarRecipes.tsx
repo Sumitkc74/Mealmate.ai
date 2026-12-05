@@ -5,6 +5,9 @@ import { useSimilarRecipes } from '@/hooks/useAiPlanner';
 import { useAiStatus } from '@/hooks/useAiStatus';
 import { useRecipes } from '@/hooks/useRecipes';
 import type { Recipe } from '@/types';
+import { findAllergyConflict } from '@/lib/allergens';
+import { useAuthStore } from '@/stores/authStore';
+import { useGuestStore } from '@/stores/guestStore';
 
 interface Props {
   slug: string;
@@ -34,6 +37,9 @@ const item = {
  */
 export function SimilarRecipes({ slug, currentRecipe }: Props) {
   const aiStatus = useAiStatus();
+  const userAllergies = useAuthStore((s) => s.user?.allergies);
+  const guestAllergies = useGuestStore((s) => s.allergies);
+  const allergies = userAllergies ?? guestAllergies;
   const { data, isLoading, isError } = useSimilarRecipes(slug, 4);
 
   // Fetch all saved recipes for the offline fallback (only when needed).
@@ -49,6 +55,13 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
 
     return allRecipesData.items
       .filter((r) => r.id !== currentRecipe.id && r.slug !== slug)
+      .filter(
+        (r) =>
+          !findAllergyConflict(
+            (r.ingredients ?? []).map((i) => i.name),
+            allergies
+          )
+      )
       .map((r) => {
         let score = 0;
         if (currentCuisine && (r.cuisine ?? '').toLowerCase() === currentCuisine) score += 2;
@@ -61,7 +74,7 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
       .sort((a, b) => b.score - a.score)
       .slice(0, 4)
       .map(({ recipe }) => recipe);
-  }, [currentRecipe, allRecipesData, slug]);
+  }, [currentRecipe, allRecipesData, slug, allergies]);
 
   // --- Offline fallback ---
   if (!aiStatus.loading && !aiStatus.serviceOnline) {

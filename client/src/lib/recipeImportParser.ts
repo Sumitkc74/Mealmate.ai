@@ -26,6 +26,8 @@ export interface ParsedRecipe {
   ingredients: ParsedIngredient[];
   instructions: string[];
   tags: string[];
+  /** Required https image URL — recipes without images are not accepted. */
+  imageUrl: string;
   nutrition?: ParsedNutrition;
 }
 
@@ -37,6 +39,9 @@ export interface RecipeImportRowResult {
   errors: string[];
   warnings: string[];
 }
+
+/** Server bulk-import cap (each recipe costs a verification call). */
+export const MAX_IMPORT_RECIPES = 10;
 
 export interface RecipeImportParseResult {
   totalRows: number;
@@ -188,6 +193,9 @@ export function parseRecipeSpreadsheet(buffer: ArrayBuffer): RecipeImportParseRe
     ingredients: headerRow.findIndex((h) => h.includes('ingredient')),
     instructions: headerRow.findIndex((h) => h.includes('instruct') || h.includes('step') || h.includes('method') || h.includes('direction')),
     tags: headerRow.findIndex((h) => h.includes('tag') || h.includes('categor')),
+    imageUrl: headerRow.findIndex(
+      (h) => h.includes('image') || h.includes('photo') || h.includes('picture')
+    ),
     calories: headerRow.findIndex((h) => h.includes('calor') || h === 'kcal'),
     protein: headerRow.findIndex((h) => h.includes('protein')),
     carbs: headerRow.findIndex((h) => h.includes('carb')),
@@ -239,6 +247,22 @@ export function parseRecipeSpreadsheet(buffer: ArrayBuffer): RecipeImportParseRe
       errors.push('No instructions found (must have at least 1 step)');
     }
 
+    // Image URL (required, https only — mirrors the server bulk schema)
+    const imageUrl = getVal(colMap.imageUrl);
+    if (!imageUrl) {
+      errors.push('Missing image URL (required — recipes without images are not accepted)');
+    } else {
+      let isHttps = false;
+      try {
+        isHttps = new URL(imageUrl).protocol === 'https:';
+      } catch {
+        isHttps = false;
+      }
+      if (!isHttps) {
+        errors.push('Image URL must be an https URL');
+      }
+    }
+
     // Difficulty
     let difficulty: 'easy' | 'medium' | 'hard' = 'medium';
     const diffRaw = getVal(colMap.difficulty).toLowerCase();
@@ -288,6 +312,7 @@ export function parseRecipeSpreadsheet(buffer: ArrayBuffer): RecipeImportParseRe
           ingredients,
           instructions,
           tags,
+          imageUrl,
           nutrition,
         }
       : null;
@@ -325,6 +350,7 @@ export const SAMPLE_TEMPLATE_ROWS = [
     'Ingredients',
     'Instructions',
     'Tags',
+    'Image URL',
     'Calories',
     'Protein',
     'Carbs',
@@ -341,6 +367,7 @@ export const SAMPLE_TEMPLATE_ROWS = [
     '250 g pizza dough; 100 g tomato sauce; 150 g fresh mozzarella; 2 tbsp olive oil; 6 fresh basil leaves',
     '1. Preheat oven to 450°F (230°C).\n2. Stretch dough into a 12-inch round.\n3. Spread tomato sauce evenly and top with mozzarella.\n4. Bake for 12-15 minutes until crust is golden.\n5. Garnish with fresh basil and drizzle with olive oil.',
     'dinner, vegetarian, italian',
+    'https://example.com/images/margherita-pizza.jpg',
     '650',
     '24',
     '78',
@@ -357,6 +384,7 @@ export const SAMPLE_TEMPLATE_ROWS = [
     '600 g chicken breast; 2 tbsp olive oil; 1 lemon (juiced); 3 cloves garlic; 1 tsp dried oregano; 0.5 tsp salt',
     '1. Whisk lemon juice, olive oil, garlic, oregano, and salt in a bowl.\n2. Coat chicken breasts and marinate for 15 minutes.\n3. Preheat grill or grill pan to medium-high.\n4. Grill chicken for 6-8 minutes per side until cooked through.\n5. Rest for 5 minutes before slicing.',
     'dinner, high-protein, gluten-free, healthy',
+    'https://example.com/images/lemon-herb-chicken.jpg',
     '320',
     '44',
     '3',
@@ -373,6 +401,7 @@ export const SAMPLE_TEMPLATE_ROWS = [
     '1 frozen banana; 150 g mixed berries; 0.5 avocado; 200 ml almond milk; 1 tbsp chia seeds',
     '1. Add banana, berries, avocado, and almond milk to a blender.\n2. Blend on high until thick and smooth.\n3. Pour into bowls and top with chia seeds, fresh berries, and granola.',
     'breakfast, vegan, quick, high-fiber',
+    'https://example.com/images/berry-smoothie-bowl.jpg',
     '280',
     '5',
     '38',
@@ -420,6 +449,7 @@ export function downloadSampleExcelTemplate(): void {
     { wch: 50 }, // Ingredients
     { wch: 50 }, // Instructions
     { wch: 30 }, // Tags
+    { wch: 45 }, // Image URL
     { wch: 10 }, // Calories
     { wch: 10 }, // Protein
     { wch: 10 }, // Carbs

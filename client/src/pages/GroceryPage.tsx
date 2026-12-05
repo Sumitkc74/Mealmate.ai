@@ -6,6 +6,7 @@ import { useGroceryLists } from '@/hooks/useGrocery';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { assessItemsPantry } from '@/lib/guestPlan';
 
 type GroceryListSortOption = 'newest' | 'oldest' | 'items-desc' | 'items-asc' | 'progress';
 
@@ -20,7 +21,20 @@ export function GroceryPage() {
   const { data: serverData, isLoading: serverLoading } = useGroceryLists(isAuthed);
   // Guests see the lists generated from their local plans, in this browser only.
   const guestLists = useGuestStore((s) => s.groceryLists);
-  const data = isAuthed ? serverData : guestLists;
+  const guestPantry = useGuestStore((s) => s.pantry);
+  const authPantry = useAuthStore((s) => s.user?.pantry);
+  const rawData = isAuthed ? serverData : guestLists;
+  // Counts use badges assessed against the current pantry, not the
+  // generation-time snapshot stored on each list.
+  const pantry = isAuthed ? (authPantry ?? []) : guestPantry;
+  const data = useMemo(
+    () =>
+      rawData?.map((list) => ({
+        ...list,
+        items: assessItemsPantry(list.items, pantry),
+      })),
+    [rawData, pantry]
+  );
   const isLoading = isAuthed ? serverLoading : false;
   const [listSort, setListSort] = useState<GroceryListSortOption>('newest');
 
@@ -42,9 +56,14 @@ export function GroceryPage() {
         return list.sort((a, b) => a.items.length - b.items.length);
       case 'progress':
         return list.sort((a, b) => {
-          const pctA = a.items.length > 0 ? a.items.filter((i) => i.checked).length / a.items.length : 0;
-          const pctB = b.items.length > 0 ? b.items.filter((i) => i.checked).length / b.items.length : 0;
-          return pctB - pctA;
+          // Progress counts only what needs buying (not In pantry lines).
+          const progress = (items: typeof a.items) => {
+            const buyable = items.filter((i) => !i.inPantry);
+            return buyable.length > 0
+              ? buyable.filter((i) => i.checked).length / buyable.length
+              : 1;
+          };
+          return progress(b.items) - progress(a.items);
         });
       default:
         return list;
@@ -60,8 +79,8 @@ export function GroceryPage() {
             Shop for what&apos;s missing
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
-            Lists are made from your meal plan, with pantry items already
-            removed. Check items off as you shop.
+            Lists are made from your meal plan, with items you already have
+            marked “In pantry”. Check items off as you shop.
           </p>
         </div>
         {data && data.length > 1 && (
@@ -122,8 +141,12 @@ export function GroceryPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {sortedLists.map((list) => {
             const total = list.items.length;
-            const done = list.items.filter((i) => i.checked).length;
-            const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+            // Left-to-buy excludes In pantry lines.
+            const buyable = list.items.filter((i) => !i.inPantry);
+            const done = buyable.filter((i) => i.checked).length;
+            const leftToBuy = buyable.length - done;
+            const pct =
+              buyable.length > 0 ? Math.round((done / buyable.length) * 100) : 100;
             return (
               <Link
                 key={list.id}
@@ -157,16 +180,16 @@ export function GroceryPage() {
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-3 text-sm">
                   <span className="text-ink-soft">
-                    {total - done === 0
+                    {leftToBuy === 0
                       ? 'All purchased'
-                      : `${total - done} left to buy`}
+                      : `${leftToBuy} left to buy`}
                   </span>
                   <span className="font-semibold text-brand-700">
-                    {total - done === 0 ? 'Review list' : 'Continue shopping'} →
+                    {leftToBuy === 0 ? 'Review list' : 'Continue shopping'} →
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-ink-mute">
-                  {done} of {total} purchased
+                  {done} of {buyable.length} purchased
                 </p>
               </Link>
             );

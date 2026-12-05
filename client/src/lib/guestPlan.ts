@@ -7,7 +7,7 @@ import type {
   Recipe,
   WeeklyNutrition,
 } from '@/types';
-import { newGuestId } from '@/stores/guestStore';
+import { newGuestId, useGuestStore } from '@/stores/guestStore';
 import { findAllergyConflict, type AllergyConflict } from '@/lib/allergens';
 import { DAYS_OF_WEEK } from '@/lib/week';
 
@@ -19,15 +19,28 @@ import { DAYS_OF_WEEK } from '@/lib/week';
 
 const VOLUME_TO_ML: Record<string, number> = {
   ml: 1,
+  milliliter: 1,
+  milliliters: 1,
+  millilitre: 1,
+  millilitres: 1,
   l: 1000,
   liter: 1000,
+  liters: 1000,
   litre: 1000,
+  litres: 1000,
   cup: 240,
   cups: 240,
   tbsp: 15,
+  tbs: 15,
   tablespoon: 15,
+  tablespoons: 15,
   tsp: 5,
   teaspoon: 5,
+  teaspoons: 5,
+  'fl oz': 29.5735,
+  floz: 29.5735,
+  'fluid ounce': 29.5735,
+  'fluid ounces': 29.5735,
 };
 
 const WEIGHT_TO_G: Record<string, number> = {
@@ -36,13 +49,28 @@ const WEIGHT_TO_G: Record<string, number> = {
   grams: 1,
   kg: 1000,
   kilogram: 1000,
+  kilograms: 1000,
   oz: 28.3495,
   ounce: 28.3495,
+  ounces: 28.3495,
   lb: 453.592,
+  lbs: 453.592,
   pound: 453.592,
+  pounds: 453.592,
+};
+
+/** Countable units folded to one spelling so clove + cloves merge. */
+const COUNT_UNIT_ALIASES: Record<string, string> = {
+  clove: 'cloves',
+  pc: 'pcs',
+  piece: 'pcs',
+  pieces: 'pcs',
 };
 
 const CATEGORY_KEYWORDS: Array<{ category: GroceryCategory; words: string[] }> = [
+  { category: 'spices', words: ['black pepper'] },
+  { category: 'pantry', words: ['peanut butter', 'almond butter'] },
+  { category: 'produce', words: ['bell pepper'] },
   { category: 'produce', words: ['tomato', 'onion', 'garlic', 'lettuce', 'spinach', 'carrot', 'pepper', 'cucumber', 'apple', 'banana', 'lemon', 'lime', 'broccoli', 'potato', 'celery', 'mushroom', 'avocado', 'kale', 'cilantro', 'parsley', 'basil'] },
   { category: 'dairy', words: ['milk', 'cheese', 'butter', 'yogurt', 'cream', 'mozzarella', 'parmesan', 'feta', 'cheddar', 'sour cream'] },
   { category: 'meat', words: ['chicken', 'beef', 'pork', 'lamb', 'bacon', 'sausage', 'turkey', 'ham', 'steak', 'ground beef'] },
@@ -135,18 +163,194 @@ export function categorizeIngredient(ingredient: string): GroceryCategory {
   return 'other';
 }
 
-function normalizeUnit(
+/** Canonical unit spelling: lowercase, no periods, single spaces. */
+export function canonicalUnit(unit: string | undefined): string {
+  return (unit ?? '').toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
+}
+
+export function normalizeUnit(
   qty: number | undefined,
   unit: string | undefined
 ): { quantity: number; unit: string } | null {
   if (qty === undefined || qty <= 0) return null;
-  const u = (unit ?? '').toLowerCase().trim();
+  const u = canonicalUnit(unit);
   if (!u) return { quantity: qty, unit: '' };
   const volMul = VOLUME_TO_ML[u];
   if (volMul !== undefined) return { quantity: qty * volMul, unit: 'ml' };
   const wMul = WEIGHT_TO_G[u];
   if (wMul !== undefined) return { quantity: qty * wMul, unit: 'g' };
-  return { quantity: qty, unit: u };
+  return { quantity: qty, unit: COUNT_UNIT_ALIASES[u] ?? u };
+}
+
+/**
+ * Primary amount for a multi-unit line. NOT the largest raw number —
+ * 5 ml must not outrank 4 cloves of garlic. Weight wins, then volume,
+ * then a unitless count, then other named units (alphabetical, stable).
+ */
+export function pickPrimaryAmount<T extends { quantity: number; unit?: string }>(
+  amounts: readonly T[] | undefined
+): T | undefined {
+  if (!amounts || amounts.length === 0) return undefined;
+  const COUNT_UNITS = new Set(['cloves', 'pcs', 'bunch', 'bunches', 'head', 'heads', 'stalk', 'stalks', 'sprig', 'sprigs']);
+  const rank = (unit: string | undefined): number => {
+    const u = canonicalUnit(unit);
+    if (u === 'g') return 0;
+    if (COUNT_UNITS.has(u)) return 1;
+    if (u === '') return 2;
+    if (u === 'ml') return 3;
+    return 4;
+  };
+  return [...amounts].sort((a, b) => {
+    const byRank = rank(a.unit) - rank(b.unit);
+    if (byRank !== 0) return byRank;
+    const byUnit = canonicalUnit(a.unit).localeCompare(canonicalUnit(b.unit));
+    if (byUnit !== 0) return byUnit;
+    return b.quantity - a.quantity;
+  })[0];
+}
+
+export interface PantryAssessment {
+  inPantry: boolean;
+  pantryStatus?: 'insufficient' | 'expired';
+}
+
+function parsePantryQuantity(raw: string | number | undefined): number | null {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (!raw) return null;
+  const match = String(raw).trim().match(/^-?\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const value = Number(match[0]);
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Quantity/expiry-aware pantry matching with allocation across lines
+ * (mirror of the server assessor): expired-only stock and clearly
+ * insufficient comparable quantities are NOT inPantry; unknown or
+ * incomparable quantities cannot prove insufficiency, so they count.
+ */
+export function createPantryAssessor(
+  pantry: PantryItem[] | undefined,
+  now: Date = new Date()
+): (ingredient: string, needed: Array<{ quantity: number; unit?: string }>) => PantryAssessment {
+  interface Stock {
+    hasMatch: boolean;
+    hasUnexpired: boolean;
+    unknownQty: boolean;
+    byUnit: Map<string, number>;
+  }
+  const stock = new Map<string, Stock>();
+  for (const entry of pantry ?? []) {
+    const name = canonicalIngredientName(entry.ingredient);
+    if (!name) continue;
+    let s = stock.get(name);
+    if (!s) {
+      s = { hasMatch: false, hasUnexpired: false, unknownQty: false, byUnit: new Map() };
+      stock.set(name, s);
+    }
+    s.hasMatch = true;
+    const expiresAt = entry.expiresAt ? new Date(entry.expiresAt) : null;
+    if (expiresAt && !Number.isNaN(expiresAt.getTime()) && expiresAt.getTime() <= now.getTime()) {
+      continue;
+    }
+    s.hasUnexpired = true;
+    const qty = parsePantryQuantity(entry.quantity);
+    if (qty === null) {
+      s.unknownQty = true;
+      continue;
+    }
+    const normalized = normalizeUnit(Math.max(qty, 0.000001), entry.unit);
+    const unitKey = normalized?.unit ?? canonicalUnit(entry.unit);
+    const amount = qty <= 0 ? 0 : (normalized?.quantity ?? qty);
+    s.byUnit.set(unitKey, (s.byUnit.get(unitKey) ?? 0) + amount);
+  }
+
+  return (ingredient, needed) => {
+    const s = stock.get(canonicalIngredientName(ingredient));
+    if (!s || !s.hasMatch) return { inPantry: false };
+    if (!s.hasUnexpired) return { inPantry: false, pantryStatus: 'expired' };
+    if (s.unknownQty) return { inPantry: true };
+    const needByUnit = new Map<string, number>();
+    for (const amount of needed) {
+      const normalized = normalizeUnit(amount.quantity, amount.unit);
+      if (!normalized) continue;
+      needByUnit.set(normalized.unit, (needByUnit.get(normalized.unit) ?? 0) + normalized.quantity);
+    }
+    if (needByUnit.size === 0) {
+      const anyPositive = [...s.byUnit.values()].some((v) => v > 0);
+      return anyPositive
+        ? { inPantry: true }
+        : { inPantry: false, pantryStatus: 'insufficient' };
+    }
+    const presentUnits = [...needByUnit.keys()].filter((unit) => s.byUnit.has(unit));
+    if (presentUnits.length === 0) return { inPantry: true };
+    for (const unit of presentUnits) {
+      if ((s.byUnit.get(unit) ?? 0) + 1e-9 < (needByUnit.get(unit) ?? 0)) {
+        return { inPantry: false, pantryStatus: 'insufficient' };
+      }
+    }
+    for (const unit of presentUnits) {
+      s.byUnit.set(unit, (s.byUnit.get(unit) ?? 0) - (needByUnit.get(unit) ?? 0));
+    }
+    return { inPantry: true };
+  };
+}
+
+/** Total amounts a line needs (portionAmounts scaled, else quantity). */
+export function itemNeededAmounts(
+  item: Pick<GroceryItem, 'quantity' | 'unit' | 'portions' | 'portionAmounts'>
+): Array<{ quantity: number; unit?: string }> {
+  if (item.portionAmounts && item.portionAmounts.length > 0) {
+    const portions = item.portions ?? 1;
+    return item.portionAmounts.map((a) => ({ quantity: a.quantity * portions, unit: a.unit }));
+  }
+  return item.quantity !== undefined ? [{ quantity: item.quantity, unit: item.unit }] : [];
+}
+
+/**
+ * Re-assess every line against the CURRENT pantry so badges are not a
+ * generation-time snapshot. Allocation runs in list order.
+ */
+export function assessItemsPantry(
+  items: readonly GroceryItem[],
+  pantry: PantryItem[] | undefined,
+  now: Date = new Date()
+): GroceryItem[] {
+  const assess = createPantryAssessor(pantry, now);
+  return items.map((item) => {
+    const { inPantry, pantryStatus } = assess(item.ingredient, itemNeededAmounts(item));
+    return { ...item, inPantry, pantryStatus };
+  });
+}
+
+/**
+ * Apply a portions change to a line: planned portions are a floor, the
+ * excess is tracked as manualExtraPortions, quantity rescales from the
+ * primary per-portion amount, and the line unchecks (the amount to buy
+ * changed).
+ */
+export function applyPortionsToItem(item: GroceryItem, portions: number): GroceryItem {
+  const oldPortions = item.portions ?? 1;
+  const portionAmounts =
+    item.portionAmounts && item.portionAmounts.length > 0
+      ? item.portionAmounts
+      : item.quantity !== undefined
+        ? [{ quantity: item.quantity / oldPortions, unit: item.unit }]
+        : undefined;
+  const planned =
+    item.plannedPortions ?? (item.sources && item.sources.length > 0 ? oldPortions : 0);
+  const nextPortions = Math.max(portions, planned, 1);
+  const primary = pickPrimaryAmount(portionAmounts);
+  return {
+    ...item,
+    portionAmounts,
+    plannedPortions: planned,
+    manualExtraPortions: Math.max(0, nextPortions - planned),
+    portions: nextPortions,
+    quantity: primary ? primary.quantity * nextPortions : item.quantity,
+    unit: primary?.unit ?? item.unit,
+    checked: nextPortions !== oldPortions ? false : item.checked,
+  };
 }
 
 function recipeFromSlot(value: unknown): Recipe | null {
@@ -209,7 +413,7 @@ export function aggregateGuestGrocery(
   plan: MealPlan,
   pantry: PantryItem[]
 ): GroceryItem[] {
-  const pantrySet = new Set(pantry.map((p) => canonicalIngredientName(p.ingredient)));
+  const assessPantry = createPantryAssessor(pantry);
   const bucket = new Map<
     string,
     { item: GroceryItem; amounts: Map<string, number>; instances: Set<number> }
@@ -220,7 +424,6 @@ export function aggregateGuestGrocery(
     for (const ing of recipe.ingredients) {
       const name = canonicalIngredientName(ing.name);
       if (!name) continue;
-      const inPantry = pantrySet.has(name);
       const normalized = normalizeUnit(ing.quantity, ing.unit);
       const unitKey = normalized?.unit ?? '';
       const key = `${name}::${recipe.id ?? recipeTitle.toLowerCase()}`;
@@ -232,7 +435,7 @@ export function aggregateGuestGrocery(
             ingredient: name,
             category: categorizeIngredient(name),
             checked: false,
-            inPantry,
+            inPantry: false,
             sources: [],
           },
           amounts: new Map(),
@@ -242,82 +445,226 @@ export function aggregateGuestGrocery(
       }
       entry.instances.add(recipeIndex);
       if (normalized) {
-        const total = (entry.amounts.get(unitKey) ?? 0) + normalized.quantity;
-        entry.amounts.set(unitKey, Math.round(total * 10) / 10);
+        // No rounding during accumulation — rounding each addition drifts
+        // (0.04 + 0.04 -> 0.0); display formatting rounds instead.
+        entry.amounts.set(unitKey, (entry.amounts.get(unitKey) ?? 0) + normalized.quantity);
       }
       if (recipeTitle) {
-        entry.item.sources = [
-          ...(entry.item.sources ?? []),
-          {
-            recipe: recipe.id,
-            title: recipeTitle,
-            quantity: normalized?.quantity,
-            unit: unitKey || undefined,
-          },
-        ];
+        // Merge contributions from the same recipe in the same unit
+        // instead of duplicate chips (identity by recipe id where
+        // available, title as fallback). Different units stay separate.
+        const sources = entry.item.sources ?? [];
+        const prior = sources.find((s) => {
+          if ((s.unit ?? '') !== unitKey) return false;
+          if (s.recipe && recipe.id) return s.recipe === recipe.id;
+          return s.title.toLowerCase() === recipeTitle.toLowerCase();
+        });
+        if (prior) {
+          if (prior.quantity !== undefined && normalized) {
+            prior.quantity += normalized.quantity;
+          } else if (prior.quantity === undefined) {
+            prior.quantity = normalized?.quantity;
+          }
+          entry.item.sources = sources;
+        } else {
+          entry.item.sources = [
+            ...sources,
+            {
+              recipe: recipe.id,
+              title: recipeTitle,
+              quantity: normalized?.quantity,
+              unit: unitKey || undefined,
+            },
+          ];
+        }
       }
     }
   });
   return [...bucket.values()].map(({ item, amounts, instances }) => {
-    let primary: [string, number] | undefined;
-    for (const pair of amounts) {
-      if (!primary || pair[1] > primary[1]) primary = pair;
-    }
-    if (primary) {
-      item.quantity = primary[1];
-      item.unit = primary[0] || undefined;
-    }
     item.portions = Math.max(1, instances.size);
+    item.plannedPortions = item.portions;
+    item.manualExtraPortions = 0;
     if (amounts.size > 0) {
       item.portionAmounts = [...amounts.entries()].map(([unit, qty]) => ({
         quantity: qty / item.portions!,
         unit: unit || undefined,
       }));
     }
+    const primary = pickPrimaryAmount(
+      [...amounts.entries()].map(([unit, quantity]) => ({ quantity, unit: unit || undefined }))
+    );
+    if (primary) {
+      item.quantity = primary.quantity;
+      item.unit = primary.unit;
+    }
+    const assessment = assessPantry(item.ingredient, itemNeededAmounts(item));
+    item.inPantry = assessment.inPantry;
+    item.pantryStatus = assessment.pantryStatus;
     return item;
   });
 }
 
+function generatedItemKeys(item: GroceryItem): { idKey?: string; titleKey: string } {
+  const name = canonicalIngredientName(item.ingredient);
+  const source = item.sources?.[0];
+  return {
+    idKey: source?.recipe ? `${name}::id:${source.recipe}` : undefined,
+    titleKey: `${name}::title:${(source?.title ?? '').toLowerCase()}`,
+  };
+}
+
+function portionAmountsEqual(
+  a: GroceryItem['portionAmounts'],
+  b: GroceryItem['portionAmounts']
+): boolean {
+  const norm = (amounts: GroceryItem['portionAmounts']) =>
+    new Map((amounts ?? []).map((x) => [canonicalUnit(x.unit), x.quantity]));
+  const mapA = norm(a);
+  const mapB = norm(b);
+  if (mapA.size !== mapB.size) return false;
+  for (const [unit, qty] of mapA) {
+    const other = mapB.get(unit);
+    if (other === undefined || Math.abs(other - qty) > 1e-9) return false;
+  }
+  return true;
+}
+
 /**
- * Carry user state into a regenerated list: items that still exist keep
- * their checked state (matched by canonical name + recipe, so old
- * "onions (Thukpa)" matches new "onion (Thukpa)" but not Momo's), and
- * manual items (no recipe sources) are preserved.
+ * Carry user state into a regenerated list (mirror of the server's
+ * mergeRegeneratedItems):
+ * - identity by recipe id where available (title only when the previous
+ *   line has no id);
+ * - portions = fresh planned + tracked manualExtraPortions, so a
+ *   shrinking plan shrinks the line;
+ * - checked carries ONLY when total portions and per-portion amounts
+ *   are unchanged — growth or shrink unchecks;
+ * - all manual lines are preserved, including separate lines for the
+ *   same ingredient;
+ * - pantry badges re-assess against the current pantry (defaults to the
+ *   guest store's pantry, so existing callers refresh manual badges too).
  */
 export function mergeRegeneratedGroceryItems(
   fresh: GroceryItem[],
-  previousItems: GroceryItem[]
+  previousItems: GroceryItem[],
+  pantry: PantryItem[] = useGuestStore.getState().pantry
 ): GroceryItem[] {
-  const itemKey = (i: GroceryItem) =>
-    `${canonicalIngredientName(i.ingredient)}::${(i.sources?.[0]?.title ?? '').toLowerCase()}`;
-  const checkedKeys = new Set(previousItems.filter((i) => i.checked).map(itemKey));
-  const prevByKey = new Map(previousItems.map((i) => [itemKey(i), i]));
+  const prevByIdKey = new Map<string, GroceryItem>();
+  const prevByTitleKey = new Map<string, GroceryItem>();
+  for (const prev of previousItems) {
+    if (!prev.sources || prev.sources.length === 0) continue;
+    const { idKey, titleKey } = generatedItemKeys(prev);
+    if (idKey && !prevByIdKey.has(idKey)) prevByIdKey.set(idKey, prev);
+    if (!idKey && !prevByTitleKey.has(titleKey)) prevByTitleKey.set(titleKey, prev);
+  }
   const merged = fresh.map((item) => {
-    let next = checkedKeys.has(itemKey(item)) ? { ...item, checked: true } : item;
-    // Keep extra portions the user added beyond the planned count.
-    const prevPortions = prevByKey.get(itemKey(item))?.portions ?? 1;
-    if (prevPortions > (next.portions ?? 1)) {
-      const primary = [...(next.portionAmounts ?? [])].sort(
-        (a, b) => b.quantity - a.quantity
-      )[0];
-      next = {
-        ...next,
-        portions: prevPortions,
-        quantity: primary ? primary.quantity * prevPortions : next.quantity,
-        unit: primary?.unit ?? next.unit,
-      };
+    const { idKey, titleKey } = generatedItemKeys(item);
+    const prev = (idKey ? prevByIdKey.get(idKey) : undefined) ?? prevByTitleKey.get(titleKey);
+    const planned = item.plannedPortions ?? item.portions ?? 1;
+    const manualExtra = Math.max(0, prev?.manualExtraPortions ?? 0);
+    const portions = planned + manualExtra;
+    const primary = pickPrimaryAmount(item.portionAmounts);
+    const unchanged =
+      prev !== undefined &&
+      (prev.portions ?? 1) === portions &&
+      portionAmountsEqual(prev.portionAmounts, item.portionAmounts);
+    return {
+      ...item,
+      plannedPortions: planned,
+      manualExtraPortions: manualExtra,
+      portions,
+      quantity: primary ? primary.quantity * portions : item.quantity,
+      unit: primary?.unit ?? item.unit,
+      checked: unchanged ? Boolean(prev?.checked) : false,
+    };
+  });
+  const manual = previousItems
+    .filter((i) => !i.sources || i.sources.length === 0)
+    .map((i) => ({ ...i }));
+  return assessItemsPantry([...merged, ...manual], pantry);
+}
+
+const SHELF_LIFE_DAYS: Record<string, number> = {
+  produce: 5,
+  dairy: 7,
+  meat: 3,
+  seafood: 2,
+  bakery: 5,
+  frozen: 180,
+  pantry: 90,
+  beverages: 30,
+  snacks: 60,
+  spices: 365,
+  other: 14,
+};
+
+/**
+ * Plan a guest checked-items transfer into the pantry (mirror of the
+ * server plan): pantry-covered lines are skipped, every portionAmount
+ * transfers, and amounts merge into existing entries by canonical
+ * name + normalised unit instead of duplicating them.
+ */
+export function planGuestPantryTransfer(
+  items: GroceryItem[],
+  pantry: PantryItem[],
+  now: Date = new Date()
+): { pantry: PantryItem[]; count: number; remaining: GroceryItem[] } {
+  const assessed = assessItemsPantry(items, pantry, now);
+  const toTransfer = assessed.filter((i) => i.checked && !i.inPantry);
+  const remaining = assessed.filter((i) => !(i.checked && !i.inPantry));
+  const nextPantry: PantryItem[] = pantry.map((p) => ({ ...p }));
+
+  for (const item of toTransfer) {
+    const days = SHELF_LIFE_DAYS[item.category] ?? 14;
+    const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    const amounts = itemNeededAmounts(item);
+    const entries =
+      amounts.length > 0
+        ? amounts
+        : [{ quantity: undefined as number | undefined, unit: item.unit }];
+    for (const amount of entries) {
+      const normalized =
+        amount.quantity !== undefined ? normalizeUnit(amount.quantity, amount.unit) : null;
+      const unit = normalized?.unit || undefined;
+      const quantity = normalized?.quantity ?? amount.quantity;
+      const existing =
+        quantity !== undefined
+          ? nextPantry.find(
+              (p) =>
+                canonicalIngredientName(p.ingredient) ===
+                  canonicalIngredientName(item.ingredient) &&
+                (normalizeUnit(parsePantryQuantity(p.quantity) ?? undefined, p.unit)?.unit ??
+                  canonicalUnit(p.unit)) === (unit ?? '') &&
+                parsePantryQuantity(p.quantity) !== null
+            )
+          : undefined;
+      if (existing && quantity !== undefined) {
+        const existingQty = parsePantryQuantity(existing.quantity) ?? 0;
+        const existingNormalized = normalizeUnit(existingQty, existing.unit);
+        existing.quantity = String((existingNormalized?.quantity ?? existingQty) + quantity);
+        existing.unit = unit;
+        const existingExpiry = existing.expiresAt ? new Date(existing.expiresAt) : null;
+        if (!existingExpiry || existingExpiry.getTime() < expiresAt.getTime()) {
+          existing.expiresAt = expiresAt.toISOString();
+        }
+        existing.addedAt = now.toISOString();
+      } else {
+        nextPantry.push({
+          ingredient: item.ingredient,
+          quantity: quantity !== undefined ? String(quantity) : undefined,
+          unit,
+          category: item.category,
+          addedAt: now.toISOString(),
+          expiresAt: expiresAt.toISOString(),
+        });
+      }
     }
-    return next;
-  });
-  const seenManual = new Set<string>();
-  const manual = previousItems.filter((i) => {
-    if (i.sources && i.sources.length > 0) return false;
-    const key = itemKey(i);
-    if (seenManual.has(key)) return false;
-    seenManual.add(key);
-    return true;
-  });
-  return [...merged, ...manual];
+  }
+
+  return {
+    pantry: nextPantry,
+    count: toTransfer.length,
+    remaining: assessItemsPantry(remaining, nextPantry, now),
+  };
 }
 
 const EMPTY_NUTRITION: Required<Nutrition> = {

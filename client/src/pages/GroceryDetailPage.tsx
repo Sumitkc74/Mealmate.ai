@@ -17,7 +17,16 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ExportGroceryPdfButton } from '@/components/grocery/ExportGroceryPdfButton';
 import { extractErrorMessage } from '@/lib/api';
-import { canonicalIngredientName, categorizeIngredient } from '@/lib/guestPlan';
+import {
+  applyPortionsToItem,
+  assessItemsPantry,
+  canonicalIngredientName,
+  categorizeIngredient,
+  createPantryAssessor,
+  normalizeUnit,
+  planGuestPantryTransfer,
+} from '@/lib/guestPlan';
+import { getOfflineGroceryQueue, saveOfflineGroceryQueue } from '@/lib/offlineSync';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import type { GroceryCategory, GroceryItem } from '@/types';
 import { cn } from '@/lib/cn';
@@ -142,6 +151,16 @@ function GroceryItemRow({
                 In pantry
               </span>
             )}
+            {!item.inPantry && item.pantryStatus === 'insufficient' && (
+              <span className="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                Pantry: not enough
+              </span>
+            )}
+            {!item.inPantry && item.pantryStatus === 'expired' && (
+              <span className="inline-flex items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">
+                Pantry: expired
+              </span>
+            )}
             {(item.portions ?? 1) > 1 && (
               <span className="inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">
                 ×{item.portions} portions
@@ -230,9 +249,9 @@ export function GroceryDetailPage() {
   const guestList = useGuestStore((s) => (id ? s.groceryLists.find((l) => l.id === id) : undefined));
   const guestUpdateItem = useGuestStore((s) => s.updateGroceryItem);
   const guestDeleteList = useGuestStore((s) => s.deleteGroceryList);
-  const guestTransfer = useGuestStore((s) => s.transferCheckedToPantry);
-  const guestSetAllChecked = useGuestStore((s) => s.setAllGroceryItemsChecked);
   const guestAddItem = useGuestStore((s) => s.addGroceryItem);
+  const guestPantry = useGuestStore((s) => s.pantry);
+  const authPantry = useAuthStore((s) => s.user?.pantry);
   const list = isAuthed ? serverList : guestList;
   const isLoading = isAuthed ? serverLoading : false;
   const isError = isAuthed ? serverError : false;
@@ -277,13 +296,45 @@ export function GroceryDetailPage() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  // Badges re-assess against the CURRENT pantry on every render, so a
+  // pantry change is reflected without regenerating the list.
+  const pantry = isAuthed ? (authPantry ?? []) : guestPantry;
+  const assessedItems = useMemo(
+    () => assessItemsPantry(list?.items ?? [], pantry),
+    [list?.items, pantry]
+  );
+
+  // Queued offline edits for items/lists that no longer exist would
+  // retry forever; drop them when their target is removed.
+  function purgeOfflineQueue(listId: string, itemIds?: Set<string>) {
+    const queue = getOfflineGroceryQueue();
+    const kept = queue.filter(
+      (entry) =>
+        entry.listId !== listId || (itemIds !== undefined && !itemIds.has(entry.itemId))
+    );
+    if (kept.length !== queue.length) saveOfflineGroceryQueue(kept);
+  }
+
   async function handleTransfer() {
     if (!id) return;
+    const transferableIds = new Set(
+      assessedItems.filter((i) => i.checked && !i.inPantry).map((i) => i._id)
+    );
     if (!isAuthed) {
-      const { count } = guestTransfer(id);
+      const state = useGuestStore.getState();
+      const guestListNow = state.groceryLists.find((l) => l.id === id);
+      if (!guestListNow) return;
+      const plan = planGuestPantryTransfer(guestListNow.items, state.pantry);
+      useGuestStore.setState({
+        pantry: plan.pantry,
+        groceryLists: state.groceryLists.map((l) =>
+          l.id === id ? { ...l, items: plan.remaining } : l
+        ),
+      });
+      purgeOfflineQueue(id, transferableIds);
       setTransferMsg(
-        count > 0
-          ? `Added ${count} item${count === 1 ? '' : 's'} to your pantry (saved in this browser)!`
+        plan.count > 0
+          ? `Added ${plan.count} item${plan.count === 1 ? '' : 's'} to your pantry (saved in this browser)!`
           : 'No checked items to transfer.'
       );
       setTimeout(() => setTransferMsg(null), 5000);
@@ -291,6 +342,7 @@ export function GroceryDetailPage() {
     }
     try {
       const res = await transfer.mutateAsync(id);
+      purgeOfflineQueue(id, transferableIds);
       setTransferMsg(res.message || 'Transferred checked items to your pantry!');
       setTimeout(() => setTransferMsg(null), 5000);
     } catch (err) {
@@ -299,8 +351,7 @@ export function GroceryDetailPage() {
   }
 
   const filteredItems = useMemo(() => {
-    if (!list?.items) return [];
-    let items = list.items;
+    let items = assessedItems;
     if (hideChecked) {
       items = items.filter((i) => !i.checked);
     }
@@ -313,7 +364,7 @@ export function GroceryDetailPage() {
       );
     }
     return items;
-  }, [list?.items, hideChecked, searchQuery]);
+  }, [assessedItems, hideChecked, searchQuery]);
 
   const duplicateNames = useMemo(
     () => duplicateIngredientNames(filteredItems),
@@ -370,9 +421,14 @@ export function GroceryDetailPage() {
     );
   }
 
-  const total = list.items.length;
-  const done = list.items.filter((it) => it.checked).length;
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  const total = assessedItems.length;
+  // Left-to-buy and progress exclude In pantry lines.
+  const buyableItems = assessedItems.filter((it) => !it.inPantry);
+  const done = buyableItems.filter((it) => it.checked).length;
+  const leftToBuy = buyableItems.length - done;
+  const anyChecked = assessedItems.some((it) => it.checked);
+  const pct =
+    buyableItems.length > 0 ? Math.round((done / buyableItems.length) * 100) : 100;
 
   function toggle(item: GroceryItem) {
     if (!id) return;
@@ -385,19 +441,81 @@ export function GroceryDetailPage() {
 
   function applyPortions(item: GroceryItem, portions: number) {
     if (!id) return;
-    const primary = [...(item.portionAmounts ?? [])].sort(
-      (a, b) => b.quantity - a.quantity
-    )[0];
-    const quantity = primary ? primary.quantity * portions : item.quantity;
+    // Planned floor + manual-extra tracking + uncheck on change; the
+    // server derives the same fields from the portions patch.
+    const next = applyPortionsToItem(item, portions);
     if (!isAuthed) {
-      guestUpdateItem(id, item._id, { portions, quantity });
+      const state = useGuestStore.getState();
+      useGuestStore.setState({
+        groceryLists: state.groceryLists.map((l) =>
+          l.id === id
+            ? { ...l, items: l.items.map((it) => (it._id === item._id ? next : it)) }
+            : l
+        ),
+      });
     } else {
-      update.mutate({ listId: id, itemId: item._id, patch: { portions, quantity } });
+      update.mutate({
+        listId: id,
+        itemId: item._id,
+        patch: { portions: next.portions, quantity: next.quantity, checked: false },
+      });
     }
     setDuplicateMatches(null);
     setAddName('');
     setAddQty('');
     setAddUnit('');
+  }
+
+  function clearAddForm() {
+    setDuplicateMatches(null);
+    setAddName('');
+    setAddQty('');
+    setAddUnit('');
+  }
+
+  /** Add the entered name/quantity as its own manual line, exactly as typed. */
+  async function addEnteredAsSeparateItem() {
+    if (!id) return;
+    const ingredient = canonicalIngredientName(addName);
+    if (!ingredient) return;
+    const rawQuantity = addQty.trim() ? Number(addQty) : undefined;
+    const quantity =
+      rawQuantity !== undefined && Number.isFinite(rawQuantity) ? rawQuantity : undefined;
+    const unit = addUnit.trim().toLowerCase() || undefined;
+    try {
+      if (!isAuthed) {
+        const normalized =
+          quantity !== undefined ? normalizeUnit(quantity, unit) : null;
+        const finalQuantity = normalized?.quantity ?? quantity;
+        const finalUnit = normalized?.unit || undefined;
+        const assessment = createPantryAssessor(guestPantry)(
+          ingredient,
+          finalQuantity !== undefined ? [{ quantity: finalQuantity, unit: finalUnit }] : []
+        );
+        guestAddItem(id, {
+          _id: newGuestId(),
+          ingredient,
+          quantity: finalQuantity,
+          unit: finalUnit,
+          portions: 1,
+          plannedPortions: 0,
+          manualExtraPortions: 1,
+          portionAmounts:
+            finalQuantity !== undefined
+              ? [{ quantity: finalQuantity, unit: finalUnit }]
+              : undefined,
+          category: categorizeIngredient(ingredient),
+          checked: false,
+          inPantry: assessment.inPantry,
+          pantryStatus: assessment.pantryStatus,
+        });
+      } else {
+        await addItem.mutateAsync({ listId: id, ingredient, quantity, unit });
+      }
+      clearAddForm();
+    } catch (err) {
+      setActionError(extractErrorMessage(err, 'Could not add item'));
+    }
   }
 
   async function handleAddItem() {
@@ -406,50 +524,34 @@ export function GroceryDetailPage() {
     if (!ingredient) return;
     // Duplicate (same canonical name, any recipe line): prompt instead of
     // silently duplicating or merging.
-    const matches = list.items.filter(
+    const matches = assessedItems.filter(
       (i) => canonicalIngredientName(i.ingredient) === ingredient
     );
     if (matches.length > 0) {
       setDuplicateMatches(matches);
       return;
     }
-    const quantity = addQty.trim() ? Number(addQty) : undefined;
-    const unit = addUnit.trim().toLowerCase() || undefined;
-    try {
-      if (!isAuthed) {
-        guestAddItem(id, {
-          _id: newGuestId(),
-          ingredient,
-          quantity: Number.isFinite(quantity) ? quantity : undefined,
-          unit,
-          portions: 1,
-          portionAmounts:
-            quantity !== undefined && Number.isFinite(quantity)
-              ? [{ quantity, unit }]
-              : undefined,
-          category: categorizeIngredient(ingredient),
-          checked: false,
-        });
-      } else {
-        await addItem.mutateAsync({
-          listId: id,
-          ingredient,
-          quantity: Number.isFinite(quantity) ? quantity : undefined,
-          unit,
-        });
-      }
-      setAddName('');
-      setAddQty('');
-      setAddUnit('');
-    } catch (err) {
-      setActionError(extractErrorMessage(err, 'Could not add item'));
-    }
+    await addEnteredAsSeparateItem();
   }
 
   function setAll(checked: boolean) {
     if (!id) return;
     if (!isAuthed) {
-      guestSetAllChecked(id, checked);
+      // Select-all skips In pantry lines; deselect-all clears everything.
+      const state = useGuestStore.getState();
+      useGuestStore.setState({
+        groceryLists: state.groceryLists.map((l) =>
+          l.id === id
+            ? {
+                ...l,
+                items: assessItemsPantry(l.items, state.pantry).map((it) => ({
+                  ...it,
+                  checked: checked ? !it.inPantry : false,
+                })),
+              }
+            : l
+        ),
+      });
       return;
     }
     setAllChecked.mutate({ listId: id, checked });
@@ -460,11 +562,13 @@ export function GroceryDetailPage() {
     setConfirmingDelete(false);
     if (!isAuthed) {
       guestDeleteList(list.id);
+      purgeOfflineQueue(list.id);
       navigate('/grocery', { replace: true });
       return;
     }
     try {
       await del.mutateAsync(list.id);
+      purgeOfflineQueue(list.id);
       navigate('/grocery', { replace: true });
     } catch (err) {
       setActionError(extractErrorMessage(err, 'Could not delete list'));
@@ -493,10 +597,10 @@ export function GroceryDetailPage() {
         <div>
           <h1 className="font-serif text-3xl font-semibold text-ink">Grocery list</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            {total - done === 0
+            {leftToBuy === 0
               ? 'Everything is purchased.'
-              : `${total - done} item${total - done === 1 ? '' : 's'} left to buy`}{' '}
-            · {done} of {total} purchased ({pct}%)
+              : `${leftToBuy} item${leftToBuy === 1 ? '' : 's'} left to buy`}{' '}
+            · {done} of {buyableItems.length} purchased ({pct}%)
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -572,7 +676,7 @@ export function GroceryDetailPage() {
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={done === total || setAllChecked.isPending}
+                disabled={leftToBuy === 0 || setAllChecked.isPending}
                 onClick={() => setAll(true)}
               >
                 Select all
@@ -581,7 +685,7 @@ export function GroceryDetailPage() {
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={done === 0 || setAllChecked.isPending}
+                disabled={!anyChecked || setAllChecked.isPending}
                 onClick={() => setAll(false)}
               >
                 Deselect all
@@ -851,8 +955,15 @@ export function GroceryDetailPage() {
         >
           <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-soft">
             <h2 className="text-base font-semibold text-ink">
-              This is already in your grocery list. Add another portion?
+              This is already in your grocery list.
             </h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              Add another portion to an existing line
+              {addQty.trim()
+                ? `, add your entered ${addQty.trim()}${addUnit.trim() ? ` ${addUnit.trim()}` : ''} as its own item,`
+                : ''}{' '}
+              or keep the planned portions as they are.
+            </p>
             <div className="mt-4 space-y-3">
               {duplicateMatches.map((item) => (
                 <div
@@ -875,19 +986,30 @@ export function GroceryDetailPage() {
                     >
                       Add another portion
                     </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => applyPortions(item, 1)}
-                    >
-                      Keep one portion
-                    </Button>
                   </div>
                 </div>
               ))}
             </div>
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              {addQty.trim() && Number.isFinite(Number(addQty)) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void addEnteredAsSeparateItem()}
+                >
+                  Add {addQty.trim()}
+                  {addUnit.trim() ? ` ${addUnit.trim()}` : ''} as its own item
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={clearAddForm}
+              >
+                Keep planned portions
+              </Button>
               <Button
                 type="button"
                 size="sm"

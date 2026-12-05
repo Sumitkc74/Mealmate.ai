@@ -10,7 +10,15 @@ export function useWeeklyNutrition(mealPlanId: string | undefined) {
       const { data } = await api.get<WeeklyNutrition & { success: true }>(
         `/nutrition/mealplan/${mealPlanId}`
       );
-      return { days: data.days, total: data.total, average: data.average };
+      return {
+        days: data.days,
+        total: data.total,
+        average: data.average,
+        plannedDays: data.plannedDays,
+        mealsPlanned: data.mealsPlanned,
+        mealsMissingNutrition: data.mealsMissingNutrition,
+        complete: data.complete,
+      };
     },
   });
 }

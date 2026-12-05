@@ -218,6 +218,8 @@ export interface GenerateRecipeInput {
   query: string;
   dietaryPreferences?: string[];
   allergies?: string[];
+  /** False = do not load profile preferences/allergies server-side. */
+  useProfilePreferences?: boolean;
   save?: boolean;
 }
 

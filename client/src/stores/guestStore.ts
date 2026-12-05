@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type {
+  CookingHistoryEntry,
   DayName,
   GroceryCategory,
   GroceryList,
@@ -107,6 +108,7 @@ const SHELF_LIFE_DAYS: Record<string, number> = {
 interface GuestState {
   pantry: PantryItem[];
   dietaryPreferences: string[];
+  cookingHistory: CookingHistoryEntry[];
   allergies: string[];
   mealPlans: MealPlan[];
   groceryLists: GroceryList[];
@@ -134,6 +136,9 @@ interface GuestState {
   removePantryItem: (idx: number) => void;
   clearPantry: () => void;
   clearAllergies: () => void;
+  clearDietaryPreferences: () => void;
+  addCookingHistoryEntry: (entry: CookingHistoryEntry) => void;
+  setCookingHistory: (entries: CookingHistoryEntry[]) => void;
   setPantry: (items: PantryItem[]) => void;
   addTag: (field: 'dietaryPreferences' | 'allergies', value: string) => void;
   removeTag: (field: 'dietaryPreferences' | 'allergies', value: string) => void;
@@ -185,6 +190,7 @@ export const useGuestStore = create<GuestState>()(
     (set, get) => ({
       pantry: [],
       dietaryPreferences: [],
+      cookingHistory: [],
       allergies: [],
       mealPlans: [],
       groceryLists: [],
@@ -197,6 +203,11 @@ export const useGuestStore = create<GuestState>()(
         set((s) => ({ pantry: s.pantry.filter((_, i) => i !== idx) })),
       clearPantry: () => set({ pantry: [] }),
       clearAllergies: () => set({ allergies: [] }),
+      clearDietaryPreferences: () => set({ dietaryPreferences: [] }),
+      // Cap at the account limit (500): trim oldest instead of bricking.
+      addCookingHistoryEntry: (entry) =>
+        set((s) => ({ cookingHistory: [...s.cookingHistory, entry].slice(-500) })),
+      setCookingHistory: (entries) => set({ cookingHistory: entries.slice(-500) }),
       setPantry: (items) => set({ pantry: items }),
 
       addTag: (field, value) => {
@@ -410,6 +421,7 @@ export const useGuestStore = create<GuestState>()(
         set({
           pantry: [],
           dietaryPreferences: [],
+          cookingHistory: [],
           allergies: [],
           mealPlans: [],
           groceryLists: [],
@@ -423,6 +435,7 @@ export const useGuestStore = create<GuestState>()(
       partialize: (state) => ({
         pantry: state.pantry,
         dietaryPreferences: state.dietaryPreferences,
+        cookingHistory: state.cookingHistory,
         allergies: state.allergies,
         mealPlans: state.mealPlans,
         groceryLists: state.groceryLists,
@@ -435,12 +448,14 @@ export const useGuestStore = create<GuestState>()(
 );
 
 /** True when the guest has any local data worth migrating on sign-in. */
-export function hasGuestData(state: Pick<GuestState, 'pantry' | 'mealPlans' | 'groceryLists' | 'recipes' | 'allergies'>): boolean {
+export function hasGuestData(state: Pick<GuestState, 'pantry' | 'mealPlans' | 'groceryLists' | 'recipes' | 'allergies' | 'dietaryPreferences' | 'cookingHistory'>): boolean {
   return (
     state.pantry.length > 0 ||
     state.mealPlans.length > 0 ||
     state.groceryLists.length > 0 ||
     state.recipes.length > 0 ||
-    state.allergies.length > 0
+    state.allergies.length > 0 ||
+    state.dietaryPreferences.length > 0 ||
+    state.cookingHistory.length > 0
   );
 }

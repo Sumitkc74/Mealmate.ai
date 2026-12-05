@@ -41,6 +41,9 @@ const OBJECTIVES = ['balanced', 'eco', 'budget', 'pantry'] as const;
 const recommendSchema = z.object({
   ingredients: z.array(z.string().trim().min(1)).optional(),
   dietary_preferences: z.array(z.string().trim()).optional(),
+  // Guests keep allergies locally and send them explicitly; signed-in
+  // callers may omit this and their profile allergies are used instead.
+  allergies: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   top_k: z.number().int().min(1).max(50).default(10),
   /** When true, fall back to the authenticated user's pantry if no ingredients provided. */
   usePantry: z.boolean().default(true),
@@ -88,39 +91,63 @@ router.post(
   aiCostLimiter,
   validate({ body: recommendSchema }),
   asyncHandler(async (req, res) => {
-    const { ingredients, dietary_preferences, top_k, usePantry, strategy, liked_recipe_ids, scope } =
-      req.body as z.infer<typeof recommendSchema>;
+    const {
+      ingredients,
+      dietary_preferences,
+      allergies: bodyAllergies,
+      top_k,
+      usePantry,
+      strategy,
+      liked_recipe_ids,
+      scope,
+    } = req.body as z.infer<typeof recommendSchema>;
+
+    // AI recommendations need an account (same rule as AI generation);
+    // only the local database/pantry comparison is open to guests.
+    if (scope !== 'database' && !req.user) {
+      throw AppError.unauthorized('Sign in to look into AI ideas.');
+    }
 
     let ings = ingredients ?? [];
     let prefs = dietary_preferences;
-    let allergies: string[] = [];
+    let allergies: string[] = bodyAllergies ?? [];
 
     // Single consolidated database query if user profile data is needed.
-    // Guests have no profile, so they keep the empty defaults.
-    if (req.user && ((ings.length === 0 && usePantry) || !prefs)) {
+    // Allergies must load even when the caller supplied pantry/prefs —
+    // otherwise a signed-in "From your pantry" request screened nothing.
+    if (
+      req.user &&
+      ((ings.length === 0 && usePantry) || !prefs || bodyAllergies === undefined)
+    ) {
       const user = await User.findById(req.user.sub);
       if (ings.length === 0 && usePantry) {
         ings = user?.pantry?.map((p) => p.ingredient) ?? [];
       }
       prefs = prefs ?? user?.dietaryPreferences ?? [];
-      allergies = user?.allergies ?? [];
+      if (bodyAllergies === undefined) allergies = user?.allergies ?? [];
     }
 
     const hasPrefs = prefs && prefs.length > 0;
     const hasLikes = liked_recipe_ids && liked_recipe_ids.length > 0;
 
-    // Fetch recipes currently present in MongoDB
-    const dbFilter: Record<string, unknown> = {};
-    if (allergies.length > 0) {
-      // Allergies are user-supplied text, not regexes: escape metacharacters
-      // before building the pattern, or a crafted allergy like `(a+)+$`
-      // becomes a catastrophic-backtracking (ReDoS) pattern in MongoDB.
-      const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      dbFilter['ingredients.name'] = {
-        $nin: allergies.map((a) => new RegExp(escapeRegex(a), 'i')),
-      };
-    }
-    const dbRecipes = await Recipe.find(dbFilter).lean();
+    // Fetch recipes currently present in MongoDB, then screen allergies
+    // with the shared expansion (dairy -> milk/cheese/..., peanuts ->
+    // peanut, tree-nuts -> almond/..., alliums -> garlic/...). The old
+    // raw-substring regex matched none of those presets, and whole-word
+    // matching avoids egg->eggplant / milk->coconut milk over-matches.
+    const allDbRecipes = await Recipe.find({}).lean();
+    const dbRecipes =
+      allergies.length === 0
+        ? allDbRecipes
+        : allDbRecipes.filter(
+            (r) =>
+              !findAllergyConflict(
+                (r.ingredients ?? []).map((i) =>
+                  typeof i === 'string' ? i : i.name
+                ),
+                allergies
+              )
+          );
 
     // ─── Scope: Database ───
     // Directly suggest recipes present in database by comparing user pantry and recipe ingredients list
@@ -432,7 +459,21 @@ function rankDbRecipes(
 const similarSchema = z.object({
   top_k: z.number().int().min(1).max(20).default(5),
   strategy: z.enum(STRATEGIES).default('tfidf'),
+  // Guests send their local allergies; signed-in callers may omit them
+  // and their profile allergies are used.
+  allergies: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
+
+/** Explicit allergies win; otherwise fall back to the signed-in profile. */
+async function resolveAllergies(
+  req: { user?: { sub: string } },
+  explicit?: string[]
+): Promise<string[]> {
+  if (explicit !== undefined) return explicit;
+  if (!req.user) return [];
+  const user = await User.findById(req.user.sub).select('allergies').lean();
+  return user?.allergies ?? [];
+}
 
 /**
  * Resolve recipe ids from the AI dataset back to their Mongo document.
@@ -448,13 +489,14 @@ async function hydrateBySlug(recipeIds: string[]) {
     servings?: number;
     cuisine?: string;
     difficulty?: string;
+    ingredientNames: string[];
   }>();
 
   const validObjectIds = recipeIds.filter((id) => /^[a-fA-F0-9]{24}$/.test(id));
   const docs = await Recipe.find({
     $or: [{ slug: { $in: recipeIds } }, { _id: { $in: validObjectIds } }],
   })
-    .select('_id slug imageUrl prepTime cookTime servings cuisine difficulty')
+    .select('_id slug imageUrl prepTime cookTime servings cuisine difficulty ingredients')
     .lean();
 
   const map = new Map<string, {
@@ -466,6 +508,7 @@ async function hydrateBySlug(recipeIds: string[]) {
     servings?: number;
     cuisine?: string;
     difficulty?: string;
+    ingredientNames: string[];
   }>();
 
   for (const d of docs) {
@@ -478,6 +521,9 @@ async function hydrateBySlug(recipeIds: string[]) {
       servings: d.servings,
       cuisine: d.cuisine,
       difficulty: d.difficulty,
+      ingredientNames: (d.ingredients ?? []).map((i) =>
+        typeof i === 'string' ? i : i.name
+      ),
     };
     if (d.slug) map.set(d.slug, entry);
     map.set(String(d._id), entry);
@@ -494,13 +540,30 @@ router.post(
   asyncHandler(async (req, res) => {
     const slug = req.params.slug;
     if (!slug) throw AppError.badRequest('Recipe slug is required');
-    const { top_k, strategy } = req.body as z.infer<typeof similarSchema>;
+    const { top_k, strategy, allergies: bodyAllergies } =
+      req.body as z.infer<typeof similarSchema>;
+    const allergies = await resolveAllergies(req, bodyAllergies);
 
     try {
-      const result = await getSimilarRecipes(slug, top_k, strategy as RecommendStrategy);
+      // Over-fetch when screening so filtering conflicts can still fill top_k.
+      const fetchK = allergies.length > 0 ? Math.min(top_k * 3, 20) : top_k;
+      const result = await getSimilarRecipes(slug, fetchK, strategy as RecommendStrategy);
       const hydrated = await hydrateBySlug(result.results.map((r) => r.recipe_id));
+      // Drop results that conflict with the caller's allergies: library
+      // recipes by their stored ingredients, AI-dataset-only results by
+      // title/matched ingredients (all the signal available for them).
+      const screened =
+        allergies.length === 0
+          ? result.results
+          : result.results.filter((r) => {
+              const item = hydrated.get(r.recipe_id);
+              const names = item
+                ? item.ingredientNames
+                : [r.title, ...(r.matched_ingredients ?? [])];
+              return !findAllergyConflict(names, allergies);
+            });
       // Attach Mongo _id and rich metadata when the recipe exists in Mongo.
-      const enriched = result.results.map((r) => {
+      const enriched = screened.slice(0, top_k).map((r) => {
         const item = hydrated.get(r.recipe_id);
         return {
           ...r,
@@ -513,7 +576,7 @@ router.post(
           difficulty: item?.difficulty,
         };
       });
-      res.json({ ...result, results: enriched });
+      res.json({ ...result, count: enriched.length, results: enriched });
     } catch (err) {
       const status = (err as { response?: { status?: number } }).response?.status;
       if (status === 404) throw AppError.notFound('Recipe not found in AI dataset');
@@ -1032,6 +1095,9 @@ router.post(
 const substitutesSchema = z.object({
   ingredient: z.string().trim().min(1).max(100),
   context: z.string().trim().optional(),
+  // Comma-separated guest allergies; signed-in callers may omit it and
+  // their profile allergies are used.
+  allergies: z.string().trim().max(500).optional(),
 });
 
 router.get(
@@ -1039,10 +1105,25 @@ router.get(
   optionalProtect,
   validate({ query: substitutesSchema }),
   asyncHandler(async (req, res) => {
-    const { ingredient, context } = req.query as unknown as z.infer<typeof substitutesSchema>;
+    const { ingredient, context, allergies: allergiesParam } =
+      req.query as unknown as z.infer<typeof substitutesSchema>;
+    const allergies = await resolveAllergies(
+      req,
+      allergiesParam === undefined
+        ? undefined
+        : allergiesParam.split(',').map((a) => a.trim()).filter(Boolean)
+    );
     try {
       const result = await getKnowledgeSubstitutes(ingredient, context);
-      res.json(result);
+      // Never suggest a substitute that itself violates an allergy
+      // (e.g. almond milk for a tree-nuts allergy).
+      const substitutions =
+        allergies.length === 0
+          ? result.substitutions
+          : (result.substitutions ?? []).filter(
+              (s) => !findAllergyConflict([s.substitute], allergies)
+            );
+      res.json({ ...result, substitutions });
     } catch {
       throw new AppError('AI service unavailable', 503);
     }

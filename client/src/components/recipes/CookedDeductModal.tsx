@@ -1,8 +1,9 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/stores/authStore';
+import { useGuestStore } from '@/stores/guestStore';
+import { canonicalIngredientName, deductFromPantry, normalizeUnit } from '@/lib/ingredientMatch';
 import { useUpdateProfile } from '@/hooks/useProfile';
-import { Link } from 'react-router-dom';
 import type { CookingHistoryEntry } from '@/types';
 
 interface CookedDeductModalProps {
@@ -15,14 +16,6 @@ interface CookedDeductModalProps {
   onDeducted?: (count: number) => void;
 }
 
-function normalizeIng(name: string): string {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/^(fresh|dry|dried|chopped|diced|sliced|minced|grated|crushed)\s+/g, '')
-    .replace(/(s|es)$/g, ''); // simple plural strip
-}
-
 export function CookedDeductModal({
   isOpen,
   onClose,
@@ -33,46 +26,75 @@ export function CookedDeductModal({
   onDeducted,
 }: CookedDeductModalProps) {
   const user = useAuthStore((s) => s.user);
+  const guestPantry = useGuestStore((s) => s.pantry);
+  const setGuestPantry = useGuestStore((s) => s.setPantry);
+  const addGuestHistory = useGuestStore((s) => s.addCookingHistoryEntry);
   const updateProfile = useUpdateProfile();
+  // Guests deduct from their local pantry and keep local history,
+  // which migrates (ids remapped) on sign-in.
+  const pantry = useMemo(
+    () => (user ? user.pantry ?? [] : guestPantry),
+    [user, guestPantry]
+  );
 
   const [rating, setRating] = useState<number>(5);
   const [notes, setNotes] = useState<string>('');
 
-  // Match recipe ingredients against pantry items
+  // Match recipe ingredients against pantry items by canonical name
+  // (exact, never substring: egg does not match eggplant). One row per
+  // pantry item even if several recipe lines match it.
   const { matchedItems, missingIngredients } = useMemo(() => {
-    if (!user || !user.pantry || user.pantry.length === 0) {
-      return { matchedItems: [], missingIngredients: recipeIngredients };
+    const recipeByCanonical = new Map<
+      string,
+      { name: string; quantity?: number; unit?: string }
+    >();
+    for (const r of recipeIngredients) {
+      const key = canonicalIngredientName(r.name);
+      if (!key) continue;
+      const prev = recipeByCanonical.get(key);
+      if (prev) {
+        // Duplicate recipe lines for one food: sum comparable amounts.
+        if (
+          prev.quantity !== undefined &&
+          r.quantity !== undefined &&
+          normalizeUnit(prev.unit) === normalizeUnit(r.unit)
+        ) {
+          prev.quantity += r.quantity;
+        }
+      } else {
+        recipeByCanonical.set(key, { ...r });
+      }
     }
-
     const matched: Array<{
       pantryIndex: number;
       pantryName: string;
       recipeName: string;
       quantity?: string;
       unit?: string;
+      recipeQuantity?: number;
+      recipeUnit?: string;
     }> = [];
-    const matchedRecipeIndices = new Set<number>();
-
-    user.pantry.forEach((pItem, pIdx) => {
-      const pNorm = normalizeIng(pItem.ingredient);
-      recipeIngredients.forEach((rItem, rIdx) => {
-        const rNorm = normalizeIng(rItem.name);
-        if (pNorm.includes(rNorm) || rNorm.includes(pNorm)) {
-          matched.push({
-            pantryIndex: pIdx,
-            pantryName: pItem.ingredient,
-            recipeName: rItem.name,
-            quantity: pItem.quantity,
-            unit: pItem.unit,
-          });
-          matchedRecipeIndices.add(rIdx);
-        }
+    const matchedCanonical = new Set<string>();
+    pantry.forEach((pItem, pIdx) => {
+      const key = canonicalIngredientName(pItem.ingredient);
+      const r = recipeByCanonical.get(key);
+      if (!r) return;
+      matchedCanonical.add(key);
+      matched.push({
+        pantryIndex: pIdx,
+        pantryName: pItem.ingredient,
+        recipeName: r.name,
+        quantity: pItem.quantity,
+        unit: pItem.unit,
+        recipeQuantity: r.quantity,
+        recipeUnit: r.unit,
       });
     });
-
-    const missing = recipeIngredients.filter((_, idx) => !matchedRecipeIndices.has(idx));
+    const missing = [...recipeByCanonical.entries()]
+      .filter(([key]) => !matchedCanonical.has(key))
+      .map(([, r]) => r);
     return { matchedItems: matched, missingIngredients: missing };
-  }, [user, recipeIngredients]);
+  }, [pantry, recipeIngredients]);
 
   // Selected pantry item indices to deduct. Nothing is pre-checked:
   // pantry items may be there for another recipe, so the user explicitly
@@ -110,15 +132,11 @@ export function CookedDeductModal({
   }
 
   async function handleConfirm(deductPantry: boolean) {
-    if (!user) return;
-
-    let remainingPantry = [...user.pantry];
-    let deductedCount = 0;
-
-    if (deductPantry && selectedIndices.size > 0) {
-      remainingPantry = user.pantry.filter((_, idx) => !selectedIndices.has(idx));
-      deductedCount = selectedIndices.size;
-    }
+    const deductions =
+      deductPantry && selectedIndices.size > 0
+        ? matchedItems.filter((m) => selectedIndices.has(m.pantryIndex))
+        : [];
+    const remainingPantry = deductFromPantry(pantry, deductions);
 
     const newHistoryEntry: CookingHistoryEntry = {
       recipeId,
@@ -129,15 +147,20 @@ export function CookedDeductModal({
       notes: notes.trim() ? notes.trim() : undefined,
     };
 
-    const nextHistory = [...(user.cookingHistory || []), newHistoryEntry];
-
-    await updateProfile.mutateAsync({
-      pantry: remainingPantry,
-      cookingHistory: nextHistory,
-    });
+    if (user) {
+      // Trim oldest at the 500 cap instead of failing the save.
+      const nextHistory = [...(user.cookingHistory || []), newHistoryEntry].slice(-500);
+      await updateProfile.mutateAsync({
+        pantry: remainingPantry,
+        cookingHistory: nextHistory,
+      });
+    } else {
+      setGuestPantry(remainingPantry);
+      addGuestHistory(newHistoryEntry);
+    }
 
     if (onDeducted) {
-      onDeducted(deductedCount);
+      onDeducted(deductions.length);
     }
     onClose();
   }
@@ -172,17 +195,14 @@ export function CookedDeductModal({
 
         {/* Body */}
         <div className="py-4 space-y-4">
-          {!user ? (
-            <div className="p-4 rounded border border-line bg-canvas text-center space-y-3">
-              <p className="text-sm text-text-muted">
-                Sign in to save this to your cooking history and remove used ingredients from your pantry.
+          <>
+            {!user && (
+              <p className="text-xs text-text-muted">
+                Guest mode: this saves to your local cooking history and
+                pantry in this browser, and moves to your account when you
+                sign in.
               </p>
-              <Link to="/login">
-                <Button size="sm">Sign In</Button>
-              </Link>
-            </div>
-          ) : (
-            <>
+            )}
               {/* Rating & Notes Card */}
               <div className="rounded border border-line bg-canvas p-3.5 space-y-3">
                 <div className="flex items-center justify-between">
@@ -273,6 +293,9 @@ export function CookedDeductModal({
                           </div>
                           {m.quantity && (
                             <span className="text-[11px] font-mono text-text-muted">
+                              {m.recipeQuantity !== undefined
+                                ? `uses ${m.recipeQuantity} ${m.recipeUnit || ''} of `
+                                : ''}
                               {m.quantity} {m.unit || ''}
                             </span>
                           )}
@@ -302,8 +325,7 @@ export function CookedDeductModal({
                   </p>
                 </div>
               )}
-            </>
-          )}
+          </>
         </div>
 
         {/* Footer */}
@@ -312,8 +334,7 @@ export function CookedDeductModal({
             Cancel
           </Button>
 
-          {user && (
-            <>
+          <>
               {matchedItems.length > 0 && (
                 <Button
                   ref={keepButtonRef}
@@ -341,8 +362,7 @@ export function CookedDeductModal({
                     : 'Remove ticked items & save'
                   : 'Save to cooking history'}
               </Button>
-            </>
-          )}
+          </>
         </div>
       </div>
     </div>

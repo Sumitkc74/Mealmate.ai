@@ -47,7 +47,10 @@ export function getFreshnessStatus(expiresAt?: string) {
   if (!expiresAt) return { status: 'stable', label: 'Stable', daysLeft: null };
   const diffMs = new Date(expiresAt).getTime() - Date.now();
   const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-  if (daysLeft < 0) return { status: 'expired', label: 'Expired', daysLeft };
+  // Already past expiry is Expired, not "0d left" (ceil of a small
+  // negative diff is -0); under a day left reads "Expires today".
+  if (diffMs <= 0) return { status: 'expired', label: 'Expired', daysLeft: Math.min(daysLeft, 0) };
+  if (daysLeft <= 1) return { status: 'expiring', label: 'Expires today', daysLeft };
   if (daysLeft <= 3) return { status: 'expiring', label: `${daysLeft}d left`, daysLeft };
   return { status: 'fresh', label: `${daysLeft}d left`, daysLeft };
 }

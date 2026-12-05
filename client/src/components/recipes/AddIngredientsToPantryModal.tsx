@@ -7,6 +7,7 @@ import { useUpdateProfile } from '@/hooks/useProfile';
 import { categorizeIngredient } from '@/lib/guestPlan';
 import { extractErrorMessage } from '@/lib/api';
 import { formatQuantity } from '@/lib/recipeScaler';
+import { canonicalIngredientName } from '@/lib/ingredientMatch';
 import type { Ingredient, PantryItem } from '@/types';
 
 interface AddIngredientsToPantryModalProps {
@@ -35,19 +36,13 @@ const SHELF_LIFE_DAYS: Record<string, number> = {
 };
 
 function normalizeName(name: string): string {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/^(fresh|dry|dried|chopped|diced|sliced|minced|grated|crushed)\s+/g, '')
-    .replace(/(s|es)$/g, '');
+  return canonicalIngredientName(name);
 }
 
+/** Exact canonical match only: egg is not already-in-pantry via eggplant. */
 function isAlreadyInPantry(ingredientName: string, pantry: PantryItem[]): boolean {
   const target = normalizeName(ingredientName);
-  return pantry.some((item) => {
-    const existing = normalizeName(item.ingredient);
-    return existing === target || existing.includes(target) || target.includes(existing);
-  });
+  return target !== '' && pantry.some((item) => normalizeName(item.ingredient) === target);
 }
 
 export function AddIngredientsToPantryModal({

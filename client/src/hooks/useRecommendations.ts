@@ -36,6 +36,7 @@ export interface RecommendResponse {
 export interface RecommendParams {
   ingredients?: string[];
   dietary_preferences?: string[];
+  allergies?: string[];
   top_k?: number;
   usePantry?: boolean;
   strategy?: RecommendStrategy;
@@ -52,6 +53,7 @@ export function useRecommendations(params: RecommendParams = {}, enabled = true)
     ...(params.scope ? { scope: params.scope } : {}),
     ...(params.ingredients ? { ingredients: params.ingredients } : {}),
     ...(params.dietary_preferences ? { dietary_preferences: params.dietary_preferences } : {}),
+    ...(params.allergies ? { allergies: params.allergies } : {}),
     ...(params.liked_recipe_ids ? { liked_recipe_ids: params.liked_recipe_ids } : {}),
   };
 

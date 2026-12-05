@@ -260,7 +260,7 @@ describe('GroceryDetailPage', () => {
     await user.click(screen.getByRole('button', { name: /add item/i }));
 
     expect(
-      await screen.findByText(/already in your grocery list\. add another portion\?/i)
+      await screen.findByText(/already in your grocery list\./i)
     ).toBeInTheDocument();
     expect(screen.getByText(/currently 2 portions/i)).toBeInTheDocument();
     expect(screen.getByText(/currently 1 portion/i)).toBeInTheDocument();
@@ -276,7 +276,7 @@ describe('GroceryDetailPage', () => {
     });
   });
 
-  it('keep one portion resets portions to 1', async () => {
+  it('keep planned portions leaves the line untouched (no reset)', async () => {
     const list = {
       ...sampleList,
       items: [
@@ -288,6 +288,7 @@ describe('GroceryDetailPage', () => {
           quantity: 600,
           unit: 'g',
           portions: 3,
+          plannedPortions: 3,
           portionAmounts: [{ quantity: 200, unit: 'g' }],
         },
       ],
@@ -300,12 +301,138 @@ describe('GroceryDetailPage', () => {
     await user.type(screen.getByLabelText(/new grocery item name/i), 'coffee');
     await user.click(screen.getByRole('button', { name: /add item/i }));
     expect(await screen.findByText(/currently 3 portions/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /keep one portion/i }));
+    await user.click(screen.getByRole('button', { name: /keep planned portions/i }));
+    expect(screen.queryByText(/currently 3 portions/i)).not.toBeInTheDocument();
+    expect(patch).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('duplicate add honours the entered quantity as its own item', async () => {
+    const list = {
+      ...sampleList,
+      items: [
+        {
+          _id: 'i1',
+          ingredient: 'coffee',
+          category: 'beverages',
+          checked: true,
+          quantity: 600,
+          unit: 'g',
+          portions: 3,
+          plannedPortions: 3,
+          portionAmounts: [{ quantity: 200, unit: 'g' }],
+        },
+      ],
+    };
+    get.mockResolvedValue({ data: { list } });
+    post.mockResolvedValue({ data: { list } });
+    const user = userEvent.setup();
+    renderAt('g1');
+    expect(await screen.findByText('coffee')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/new grocery item name/i), 'coffee');
+    await user.type(screen.getByLabelText(/new grocery item quantity/i), '350');
+    await user.type(screen.getByLabelText(/new grocery item unit/i), 'g');
+    await user.click(screen.getByRole('button', { name: /add item/i }));
+    await user.click(
+      await screen.findByRole('button', { name: /add 350 g as its own item/i })
+    );
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith(
+        '/grocery/g1/items',
+        expect.objectContaining({ ingredient: 'coffee', quantity: 350, unit: 'g' })
+      );
+    });
+  });
+
+  it('adding a portion to a checked line unchecks it', async () => {
+    const list = {
+      ...sampleList,
+      items: [
+        {
+          _id: 'i1',
+          ingredient: 'chicken',
+          category: 'meat',
+          checked: true,
+          quantity: 600,
+          unit: 'g',
+          portions: 2,
+          plannedPortions: 2,
+          portionAmounts: [{ quantity: 300, unit: 'g' }],
+          sources: [{ recipe: 'r1', title: 'Thukpa', quantity: 600, unit: 'g' }],
+        },
+      ],
+    };
+    get.mockResolvedValue({ data: { list } });
+    patch.mockResolvedValue({ data: { list } });
+    const user = userEvent.setup();
+    renderAt('g1');
+    expect(await screen.findByText('chicken')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/new grocery item name/i), 'chicken');
+    await user.click(screen.getByRole('button', { name: /add item/i }));
+    await user.click(await screen.findByRole('button', { name: /add another portion/i }));
     await waitFor(() => {
       expect(patch).toHaveBeenCalledWith(
         '/grocery/g1/items',
-        expect.objectContaining({ itemId: 'i1', portions: 1, quantity: 200 })
+        expect.objectContaining({ itemId: 'i1', portions: 3, quantity: 900, checked: false })
       );
+    });
+  });
+
+  it('in-pantry lines are excluded from left-to-buy and badged by status', async () => {
+    useAuthStore.setState({
+      user: {
+        id: 'u1',
+        name: 'Test',
+        email: 't@x.com',
+        role: 'user',
+        pantry: [
+          { ingredient: 'milk', quantity: '2', unit: 'l' },
+          { ingredient: 'egg', quantity: '2', unit: 'pcs' },
+        ],
+        dietaryPreferences: [],
+        allergies: [],
+      },
+    });
+    const list = {
+      ...sampleList,
+      items: [
+        { _id: 'i1', ingredient: 'tomato', category: 'produce', checked: false, quantity: 4 },
+        { _id: 'i2', ingredient: 'milk', category: 'dairy', checked: false, quantity: 1, unit: 'l' },
+        { _id: 'i3', ingredient: 'egg', category: 'dairy', checked: false, quantity: 6, unit: 'pcs' },
+      ],
+    };
+    get.mockResolvedValue({ data: { list } });
+    renderAt('g1');
+    expect(await screen.findByText('tomato')).toBeInTheDocument();
+    // Milk is covered (excluded); tomato + not-enough egg remain.
+    expect(screen.getByText(/2 items left to buy/i)).toBeInTheDocument();
+    expect(screen.getByText('In pantry')).toBeInTheDocument();
+    expect(screen.getByText('Pantry: not enough')).toBeInTheDocument();
+  });
+
+  it('deleting a list purges its queued offline edits', async () => {
+    localStorage.setItem(
+      'mealmate_offline_grocery_queue',
+      JSON.stringify([
+        { id: 'q1', listId: 'g1', itemId: 'i1', patch: { checked: true }, timestamp: 1 },
+        { id: 'q2', listId: 'other', itemId: 'i9', patch: { checked: true }, timestamp: 2 },
+      ])
+    );
+    get.mockResolvedValue({ data: { list: sampleList } });
+    const delMock = (await import('@/lib/api')).api.delete as unknown as ReturnType<typeof vi.fn>;
+    delMock.mockResolvedValue({ data: { success: true } });
+    const user = userEvent.setup();
+    renderAt('g1');
+    expect(await screen.findByText('tomato')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^delete$/i }));
+    const deleteButtons = await screen.findAllByRole('button', { name: /^delete$/i });
+    // Confirm dialog renders before the header, so its Delete is first.
+    await user.click(deleteButtons[0]!);
+    await waitFor(() => {
+      const queue = JSON.parse(
+        localStorage.getItem('mealmate_offline_grocery_queue') ?? '[]'
+      ) as Array<{ listId: string }>;
+      expect(queue.map((q) => q.listId)).toEqual(['other']);
     });
   });
 

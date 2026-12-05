@@ -54,9 +54,13 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
   const [showAll, setShowAll] = useState(false);
 
   const guestPantry = useGuestStore((s) => s.pantry);
+  const guestAllergies = useGuestStore((s) => s.allergies);
   // Guests keep their pantry locally, so send it explicitly; a signed-in
   // user's pantry is read server-side.
   const guestIngredients = isAuthed ? undefined : guestPantry.map((p) => p.ingredient);
+  // Guests keep allergies locally too — send them so suggestions are
+  // screened the same way a signed-in profile's allergies are.
+  const guestAllergyList = isAuthed ? undefined : guestAllergies;
   // Empty pantry (guest local pantry counts): no starter cards — the panel
   // just points at AI ideas instead.
   const pantryEmpty = isAuthed ? !(user?.pantry?.length) : guestPantry.length === 0;
@@ -68,7 +72,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
     isError: isErrorDb,
     error: dbError,
   } = useRecommendations(
-    { top_k: 6, scope: 'database', ingredients: guestIngredients },
+    { top_k: 6, scope: 'database', ingredients: guestIngredients, allergies: guestAllergyList },
     !pantryEmpty
   );
 
@@ -79,8 +83,8 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
     isError: isErrorAi,
     error: aiError,
   } = useRecommendations(
-    { top_k: 6, strategy, scope: 'ai', ingredients: guestIngredients },
-    viewMode === 'ai_option'
+    { top_k: 6, strategy, scope: 'ai', ingredients: guestIngredients, allergies: guestAllergyList },
+    viewMode === 'ai_option' && isAuthed
   );
 
   const isExisting = viewMode === 'existing';
@@ -171,7 +175,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             </button>
             <button
               type="button"
-              onClick={() => switchMode('ai_option')}
+              onClick={handleLookIntoAiIdeas}
               className={`rounded px-2.5 py-1 text-xs font-medium transition ${
                 !isExisting
                   ? 'bg-ink text-canvas font-semibold'
@@ -344,7 +348,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => switchMode('ai_option')}
+                onClick={handleLookIntoAiIdeas}
                 className="rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-text hover:bg-canvas transition"
               >
                 Explore AI ideas

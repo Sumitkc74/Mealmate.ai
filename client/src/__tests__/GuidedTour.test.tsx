@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
@@ -258,4 +258,27 @@ describe('GuidedTour', () => {
       screen.getByRole('dialog', { name: /about the planner page/i })
     ).toBeInTheDocument();
   });
+  it('account switch: a new account gets the tour even if the previous dismissed it', () => {
+    const base = {
+      name: 'Test', email: 't@x.com', role: 'user' as const,
+      pantry: [], dietaryPreferences: [], allergies: [],
+    };
+    useAuthStore.setState({
+      user: { ...base, id: 'u1', dismissedHints: ['guided-tour'] },
+    });
+    renderTour();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    act(() => {
+      useAuthStore.setState({ user: null });
+    });
+    act(() => {
+      useAuthStore.setState({
+        user: { ...base, id: 'u2', email: 'new@x.com', dismissedHints: [] },
+      });
+    });
+    expect(
+      screen.getByRole('dialog', { name: /how mealmate works/i })
+    ).toBeInTheDocument();
+  });
+
 });

@@ -277,6 +277,8 @@ describe('admin recipe suggestions', () => {
     const target = await Recipe.findById(firstId).lean();
     expect(target?.title).toBe('Momo');
     expect(target?.description).toBe('A better momo.');
+    // Apply re-verifies the merged recipe and stores the fresh record.
+    expect(target?.verification?.checkedAt).toBeDefined();
     expect(await Recipe.countDocuments()).toBe(1);
 
     const again = await request(app)
@@ -288,6 +290,26 @@ describe('admin recipe suggestions', () => {
       .post(`/api/admin/recipe-suggestions/${suggestionId}/discard`)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(discardApplied.status).toBe(400);
+  });
+
+  it('re-verifies on apply and refuses a gatekeeper-rejected suggestion', async () => {
+    const first = await createRecipe(baseRecipe);
+    const dup = await createRecipe({
+      ...baseRecipe,
+      ingredients: [{ name: 'bleach', quantity: 100, unit: 'ml' }],
+      instructions: ['boil the bleach'],
+    });
+    expect(dup.body.duplicate).toBe(true);
+
+    const applied = await request(app)
+      .post(`/api/admin/recipe-suggestions/${dup.body.suggestionId}/apply`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(applied.status).toBe(400);
+
+    const target = await Recipe.findById(first.body.recipe.id).lean();
+    expect(target?.ingredients.map((i) => i.name)).toContain('flour');
+    const suggestion = await RecipeSuggestion.findById(dup.body.suggestionId).lean();
+    expect(suggestion?.status).toBe('pending');
   });
 
   it('discards a pending suggestion and leaves the recipe untouched', async () => {

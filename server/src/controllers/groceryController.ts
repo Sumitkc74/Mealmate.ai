@@ -7,9 +7,16 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { broadcastGrocery } from '../services/realtime';
 import {
   aggregateGroceryItems,
+  assessItemsPantry,
   canonicalIngredientName,
   categorize,
   collectRecipesFromPlan,
+  createPantryAssessor,
+  manualItemSignature,
+  mergeRegeneratedItems,
+  normalizeUnit,
+  pickPrimaryAmount,
+  planPantryTransfer,
 } from '../utils/groceryAggregator';
 import type { IGroceryItem } from '../models/GroceryList';
 import type {
@@ -60,7 +67,8 @@ export const generateFromPlan = asyncHandler<unknown, unknown, GenerateFromPlanI
     if (!plan) throw AppError.notFound('Meal plan not found');
 
     const user = usePantry || excludePantry ? await User.findById(req.user.sub) : null;
-    const pantry = user?.pantry?.map((p) => ({ ingredient: p.ingredient })) ?? [];
+    // Full pantry entries: badge matching is quantity/expiry-aware.
+    const pantry = user?.pantry ?? [];
 
     const recipes = collectRecipesFromPlan(
       plan.days as unknown as Parameters<typeof collectRecipesFromPlan>[0]
@@ -90,39 +98,34 @@ export const generateFromPlan = asyncHandler<unknown, unknown, GenerateFromPlanI
       return;
     }
 
-    const previousItems = existingLists.flatMap((l) =>
-      l.items.map((i) => (i as unknown as { toObject(): IGroceryItem }).toObject())
+    // Previous state: the reused (oldest) list in full, plus generated
+    // lines from duplicate lists being folded in. Manual lines from a
+    // duplicate list that exactly clone one in the reused list are the
+    // same line twice, not an intentional separate line, so they fold.
+    const [reusedList, ...duplicateLists] = existingLists;
+    const reusedItems = (reusedList?.items ?? []).map((i) =>
+      (i as unknown as { toObject(): IGroceryItem }).toObject()
     );
-    // Checked state matches by ingredient + recipe: chicken (Thukpa)
-    // checked must not check chicken (Momo).
-    const itemKey = (i: IGroceryItem) =>
-      `${canonicalIngredientName(i.ingredient)}::${(i.sources?.[0]?.title ?? '').toLowerCase()}`;
-    const checkedKeys = new Set(previousItems.filter((i) => i.checked).map(itemKey));
-    const prevByKey = new Map(previousItems.map((i) => [itemKey(i), i]));
-    const items: IGroceryItem[] = freshItems.map((item) => {
-      const next: IGroceryItem = { ...item, checked: checkedKeys.has(itemKey(item)) };
-      // Keep extra portions the user added beyond the planned count.
-      const prevPortions = prevByKey.get(itemKey(item))?.portions ?? 1;
-      if (prevPortions > (next.portions ?? 1)) {
-        const primary = [...(next.portionAmounts ?? [])].sort(
-          (a, b) => b.quantity - a.quantity
-        )[0];
-        next.portions = prevPortions;
-        if (primary) {
-          next.quantity = primary.quantity * prevPortions;
-          next.unit = primary.unit;
-        }
-      }
-      return next;
-    });
-    const seenManual = new Set<string>();
-    for (const prev of previousItems) {
-      if (prev.sources && prev.sources.length > 0) continue; // generated, regenerated above
-      const key = itemKey(prev);
-      if (seenManual.has(key)) continue;
-      seenManual.add(key);
-      items.push(prev);
-    }
+    const reusedManualSignatures = new Set(
+      reusedItems
+        .filter((i) => !i.sources || i.sources.length === 0)
+        .map(manualItemSignature)
+    );
+    const previousItems: IGroceryItem[] = [
+      ...reusedItems,
+      ...duplicateLists.flatMap((l) =>
+        l.items
+          .map((i) => (i as unknown as { toObject(): IGroceryItem }).toObject())
+          .filter(
+            (i) =>
+              (i.sources && i.sources.length > 0) ||
+              !reusedManualSignatures.has(manualItemSignature(i))
+          )
+      ),
+    ];
+    // Planned portions win on regeneration; tracked manual extras and
+    // unchanged checked state carry over (see mergeRegeneratedItems).
+    const items = mergeRegeneratedItems(freshItems, previousItems, pantry);
 
     const [list, ...duplicates] = existingLists as [typeof existingLists[number], ...typeof existingLists];
     list.items = items as unknown as typeof list.items;
@@ -150,33 +153,35 @@ export const addGroceryItem = asyncHandler<{ id: string }, unknown, AddGroceryIt
     if (!list) throw AppError.notFound('Grocery list not found');
     const ingredient = canonicalIngredientName(req.body.ingredient);
     if (!ingredient) throw AppError.badRequest('Ingredient is required');
-    // A manual duplicate is not silently merged: the client prompts
-    // "already there, add another portion?" before calling this, and a
-    // direct duplicate call gets the existing line back with a 409.
-    const existing = list.items.find(
-      (i) =>
-        canonicalIngredientName(i.ingredient) === ingredient &&
-        (!i.sources || i.sources.length === 0)
+    // A duplicate manual add is its own line with the entered quantity
+    // honoured exactly. The client prompts first ("add another portion /
+    // add as its own item / keep planned portions"), so reaching here is
+    // an explicit choice — never silently merge or discard the quantity.
+    const normalized =
+      req.body.quantity !== undefined
+        ? normalizeUnit(req.body.quantity, req.body.unit)
+        : null;
+    const quantity = normalized?.quantity ?? req.body.quantity;
+    const unit = normalized?.unit || undefined;
+    // Manual lines get the same pantry badge check as generated ones.
+    const user = await User.findById(req.user.sub);
+    const assessment = createPantryAssessor(user?.pantry ?? [])(
+      ingredient,
+      quantity !== undefined ? [{ quantity, unit }] : []
     );
-    if (existing) {
-      res.status(409).json({
-        success: false,
-        message: 'This is already in your grocery list.',
-        existingItem: existing,
-      });
-      return;
-    }
-    const quantity = req.body.quantity;
-    const unit = req.body.unit?.toLowerCase() || undefined;
     list.items.push({
       ingredient,
       quantity,
       unit,
       portions: 1,
+      plannedPortions: 0,
+      manualExtraPortions: 1,
       portionAmounts:
         quantity !== undefined ? [{ quantity, unit }] : undefined,
       category: req.body.category ?? categorize(ingredient),
       checked: false,
+      inPantry: assessment.inPantry,
+      pantryStatus: assessment.pantryStatus,
     } as (typeof list.items)[number]);
     await list.save();
     broadcastGrocery({
@@ -195,8 +200,8 @@ export const updateGroceryItem = asyncHandler<{ id: string }, unknown, UpdateGro
     const { itemId, ...patch } = req.body;
 
     // Portions change scales quantity from the per-portion amounts
-    // (server-side, so "add another portion" / "keep one portion" math
-    // is exact even for multi-unit lines).
+    // (server-side, so "add another portion" math is exact even for
+    // multi-unit lines).
     if (patch.portions !== undefined) {
       const doc = await GroceryList.findOne({ _id: req.params.id, user: req.user.sub });
       const item = doc?.items.find(
@@ -210,15 +215,26 @@ export const updateGroceryItem = asyncHandler<{ id: string }, unknown, UpdateGro
             ? [{ quantity: item.quantity / oldPortions, unit: item.unit }]
             : undefined;
       }
-      item.portions = patch.portions;
-      const primary = [...(item.portionAmounts ?? [])].sort(
-        (a, b) => b.quantity - a.quantity
-      )[0];
+      // Planned portions are a floor: a portions patch can add manual
+      // extras but never reset a line below what the plan calls for.
+      // Legacy generated lines have no plannedPortions yet — treat the
+      // current total as the planned baseline for this patch.
+      const planned =
+        item.plannedPortions ??
+        (item.sources && item.sources.length > 0 ? oldPortions : 0);
+      const portions = Math.max(patch.portions, planned, 1);
+      item.plannedPortions = planned;
+      item.manualExtraPortions = Math.max(0, portions - planned);
+      item.portions = portions;
+      const primary = pickPrimaryAmount(item.portionAmounts);
       if (primary) {
-        item.quantity = primary.quantity * patch.portions;
+        item.quantity = primary.quantity * portions;
         item.unit = primary.unit;
       }
+      // The amount to buy changed, so a checked tick no longer applies
+      // unless the caller explicitly sets checked in the same patch.
       if (patch.checked !== undefined) item.checked = patch.checked;
+      else if (portions !== oldPortions) item.checked = false;
       if (patch.category !== undefined) item.category = patch.category;
       await doc.save();
       broadcastGrocery({
@@ -266,12 +282,22 @@ export const setAllGroceryItemsChecked = asyncHandler<
   SetAllGroceryItemsCheckedInput
 >(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
-  const list = await GroceryList.findOneAndUpdate(
-    { _id: req.params.id, user: req.user.sub },
-    { $set: { 'items.$[].checked': req.body.checked } },
-    { new: true }
-  );
+  const list = await GroceryList.findOne({ _id: req.params.id, user: req.user.sub });
   if (!list) throw AppError.notFound('Grocery list not found');
+  // Select-all checks only what still needs buying: lines the pantry
+  // already covers (assessed against current stock, not the stored
+  // badge) stay unchecked so they cannot be re-transferred as duplicates.
+  // Deselect-all unchecks everything.
+  const user = await User.findById(req.user.sub);
+  const plainItems = list.items.map((i) =>
+    (i as unknown as { toObject(): IGroceryItem }).toObject()
+  );
+  const assessed = assessItemsPantry(plainItems, user?.pantry ?? []);
+  list.items = assessed.map((item) => ({
+    ...item,
+    checked: req.body.checked ? !item.inPantry : false,
+  })) as unknown as typeof list.items;
+  await list.save();
 
   broadcastGrocery({
     type: 'grocery:updated',
@@ -302,12 +328,6 @@ export const transferCheckedToPantry = asyncHandler<{ id: string }>(async (req, 
   const list = await GroceryList.findOne({ _id: req.params.id, user: req.user.sub });
   if (!list) throw AppError.notFound('Grocery list not found');
 
-  const checkedItems = list.items.filter((it) => it.checked);
-  if (checkedItems.length === 0) {
-    res.json({ success: true, message: 'No checked items to transfer', count: 0, pantry: [] });
-    return;
-  }
-
   // Shelf-life estimates by category in days
   const SHELF_LIFE_DAYS: Record<string, number> = {
     produce: 5,
@@ -326,27 +346,27 @@ export const transferCheckedToPantry = asyncHandler<{ id: string }>(async (req, 
   const user = await User.findById(req.user.sub);
   if (!user) throw AppError.notFound('User not found');
 
-  const existingPantry = user.pantry || [];
-  const now = new Date();
-
-  for (const item of checkedItems) {
-    const days = SHELF_LIFE_DAYS[item.category] ?? 14;
-    const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
-    existingPantry.push({
-      ingredient: item.ingredient,
-      quantity: item.quantity ? String(item.quantity) : undefined,
-      unit: item.unit,
-      addedAt: now,
-      expiresAt,
-      category: item.category,
+  // All portionAmounts transfer, amounts merge into existing pantry
+  // entries by canonical name + unit, and lines the pantry already
+  // covers are skipped (no re-transfer duplicates). See planPantryTransfer.
+  const plainItems = list.items.map((i) =>
+    (i as unknown as { toObject(): IGroceryItem }).toObject()
+  );
+  const plan = planPantryTransfer(plainItems, user.pantry ?? [], SHELF_LIFE_DAYS);
+  if (plan.count === 0) {
+    res.json({
+      success: true,
+      message: 'No checked items to transfer',
+      count: 0,
+      pantry: user.pantry ?? [],
     });
+    return;
   }
 
-  user.pantry = existingPantry;
+  user.pantry = plan.pantry;
   await user.save();
 
-  // Remove the checked items from grocery list
-  list.items = list.items.filter((it) => !it.checked) as unknown as typeof list.items;
+  list.items = plan.remaining as unknown as typeof list.items;
   await list.save();
 
   broadcastGrocery({
@@ -358,8 +378,8 @@ export const transferCheckedToPantry = asyncHandler<{ id: string }>(async (req, 
 
   res.json({
     success: true,
-    message: `Transferred ${checkedItems.length} items to pantry with shelf-life tracking`,
-    count: checkedItems.length,
+    message: `Transferred ${plan.count} items to pantry with shelf-life tracking`,
+    count: plan.count,
     pantry: user.pantry,
     list,
   });

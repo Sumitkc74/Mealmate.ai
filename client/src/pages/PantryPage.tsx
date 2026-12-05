@@ -28,11 +28,12 @@ export function PantryPage() {
   const [savedFlash, setSavedFlash] = useState(false);
 
   // Guests use the local guest store (browser only); signed-in users use
-  // their profile. Cooking history stays account-only (recording a cook
-  // needs an account).
+  // their profile. Guest cooking history is local too and migrates on
+  // sign-in.
   const guestPantry = useGuestStore((s) => s.pantry);
   const guestDietary = useGuestStore((s) => s.dietaryPreferences);
   const guestAllergies = useGuestStore((s) => s.allergies);
+  const guestHistory = useGuestStore((s) => s.cookingHistory);
   const guestAddItem = useGuestStore((s) => s.addPantryItem);
   const guestRemoveItem = useGuestStore((s) => s.removePantryItem);
   const guestClearPantry = useGuestStore((s) => s.clearPantry);
@@ -43,7 +44,7 @@ export function PantryPage() {
   const pantry = isAuthed ? (user?.pantry ?? []) : guestPantry;
   const dietaryPreferences = isAuthed ? (user?.dietaryPreferences ?? []) : guestDietary;
   const allergies = isAuthed ? (user?.allergies ?? []) : guestAllergies;
-  const cookingHistory = user?.cookingHistory ?? [];
+  const cookingHistory = isAuthed ? (user?.cookingHistory ?? []) : guestHistory;
 
   function flashSaved() {
     setSavedFlash(true);

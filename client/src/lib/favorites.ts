@@ -13,7 +13,7 @@ export function getGuestFavorites(): string[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((id): id is string => typeof id === 'string');
+    return [...new Set(parsed.filter((id): id is string => typeof id === 'string' && id !== ''))];
   } catch {
     return [];
   }
@@ -21,8 +21,9 @@ export function getGuestFavorites(): string[] {
 
 export function setGuestFavorites(ids: string[]): void {
   try {
-    if (ids.length === 0) localStorage.removeItem(GUEST_FAVORITES_KEY);
-    else localStorage.setItem(GUEST_FAVORITES_KEY, JSON.stringify(ids));
+    const unique = [...new Set(ids.filter((id) => id !== ''))];
+    if (unique.length === 0) localStorage.removeItem(GUEST_FAVORITES_KEY);
+    else localStorage.setItem(GUEST_FAVORITES_KEY, JSON.stringify(unique));
   } catch {
     // Storage unavailable (private mode): favorites just don't persist.
   }

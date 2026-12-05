@@ -28,6 +28,10 @@ jest.mock('../services/mailer', () => ({
   ownerInbox: jest.fn(() => 'owner@example.com'),
 }));
 
+jest.mock('../services/ragSync', () => ({
+  syncRecipesToRag: jest.fn(async () => ({ outcome: 'ok', synced: 0, skipped: 0, failed: 0 })),
+}));
+
 const mockedIsMailConfigured = isMailConfigured as jest.Mock;
 const mockedSendPasswordResetEmail = sendPasswordResetEmail as jest.Mock;
 
@@ -315,6 +319,29 @@ describe('DELETE /api/admin/users/:id', () => {
     expect(await GroceryList.countDocuments({ user: vid })).toBe(0);
     // The scheduled deletion is cleared, not left dangling.
     expect((await DeletionRequest.findById(scheduled._id))!.status).toBe('completed');
+  });
+
+  it('respects the stored deleteRecipes=true choice on early admin delete', async () => {
+    const vid = await userId(victim.email);
+    const recipe = await Recipe.create({
+      title: 'Delete Me Soup',
+      ingredients: [{ name: 'Water' }],
+      instructions: ['Boil'],
+      prepTime: 5, cookTime: 10, servings: 2,
+      createdBy: vid,
+    });
+    await DeletionRequest.create({
+      user: vid,
+      deleteRecipes: true,
+      status: 'scheduled',
+      deleteAt: new Date(Date.now() + 30 * DAY_MS),
+    });
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .delete(`/api/admin/users/${vid}`)
+      .set('Cookie', cookie);
+    expect(res.status).toBe(200);
+    expect(await Recipe.findById(recipe._id)).toBeNull();
   });
 
   it('allows deleting another admin while more than one remains', async () => {

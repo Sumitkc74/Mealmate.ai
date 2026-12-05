@@ -160,12 +160,18 @@ export interface GroceryItem {
   unit?: string;
   /** How many portions of this line (recipe planned N times, or manual adds). */
   portions?: number;
+  /** Portions the meal plan calls for; regeneration recomputes this. */
+  plannedPortions?: number;
+  /** Extra portions added by hand; regeneration keeps planned + this. */
+  manualExtraPortions?: number;
   /** Per-portion amounts per unit, so portions can scale quantity exactly. */
   portionAmounts?: Array<{ quantity: number; unit?: string }>;
   category: GroceryCategory;
   checked: boolean;
-  /** Already in the pantry when generated — shown with a badge. */
+  /** Pantry holds enough — badged, excluded from left-to-buy/select-all. */
   inPantry?: boolean;
+  /** Pantry match that is not enough: too little, or only expired stock. */
+  pantryStatus?: 'insufficient' | 'expired';
   sources?: GroceryItemSource[];
 }
 
@@ -186,7 +192,12 @@ export interface WeeklyNutritionDay {
 export interface WeeklyNutrition {
   days: WeeklyNutritionDay[];
   total: Required<Nutrition>;
+  /** Per planned day (see plannedDays), not per calendar day. */
   average: Required<Nutrition>;
+  plannedDays?: number;
+  mealsPlanned?: number;
+  mealsMissingNutrition?: number;
+  complete?: boolean;
 }
 
 export interface ApiError {

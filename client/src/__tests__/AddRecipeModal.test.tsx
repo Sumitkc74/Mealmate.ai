@@ -143,4 +143,63 @@ describe('AddRecipeModal workflow', () => {
     expect(screen.getByDisplayValue('truffle oil')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /verify & save recipe/i })).toBeInTheDocument();
   });
+
+  it('sends guests to sign in for spreadsheet import', async () => {
+    useAuthStore.setState({ user: null });
+    const handleClose = vi.fn();
+    renderModal({ open: true, onClose: handleClose });
+    const user = userEvent.setup();
+    await user.click(screen.getByText('Import spreadsheet'));
+    expect(handleClose).toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith(
+      '/login',
+      expect.objectContaining({
+        state: expect.objectContaining({ message: 'Sign in to import recipes.' }),
+      })
+    );
+  });
+
+  it('opens the import modal itself when no parent handler is given', async () => {
+    renderModal({ open: true, onClose: vi.fn() });
+    const user = userEvent.setup();
+    await user.click(screen.getByText('Import spreadsheet'));
+    expect(
+      await screen.findByText(/import recipes from csv or excel/i, {}, { timeout: 5000 })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/up to 10 recipes per file/i)).toBeInTheDocument();
+  });
+
+  it('sends useProfilePreferences=false when profile preferences are unchecked', async () => {
+    useAuthStore.setState({
+      user: {
+        id: 'u1', name: 'Test Chef', email: 'chef@example.com', role: 'user',
+        pantry: [], dietaryPreferences: ['vegetarian'], allergies: ['dairy'],
+      },
+    });
+    mockedPost.mockResolvedValue({
+      data: {
+        success: true, generated: true, saved: false, usedQuery: 'Rice Bowl',
+        recipe: {
+          title: 'Rice Bowl', difficulty: 'easy', prepTime: 5, cookTime: 5, servings: 1,
+          ingredients: [{ name: 'rice' }], instructions: ['Cook.'], tags: [],
+        },
+      },
+    });
+    renderModal({ open: true, onClose: vi.fn() });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('checkbox'));
+    await user.type(
+      screen.getByPlaceholderText(/e\.g\. Creamy Tuscan Garlic Salmon/i),
+      'Rice Bowl'
+    );
+    await user.click(screen.getByRole('button', { name: /generate with ai/i }));
+    expect(mockedPost).toHaveBeenCalledWith(
+      '/recipes/generate',
+      expect.objectContaining({ useProfilePreferences: false }),
+      expect.anything()
+    );
+    const body = mockedPost.mock.calls[0]![1];
+    expect(body.dietaryPreferences).toBeUndefined();
+    expect(body.allergies).toBeUndefined();
+  });
 });

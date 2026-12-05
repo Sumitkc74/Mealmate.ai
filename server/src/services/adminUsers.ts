@@ -127,9 +127,10 @@ async function countAdmins(): Promise<number> {
 
 /**
  * Delete a user (admin only). Reuses the shared cleanup: meal plans and
- * grocery lists go, and recipes are reassigned to the community owner
- * (the Leave behavior — there is no delete-recipes option in this
- * version). Any scheduled deletion for the account is cleared with it:
+ * grocery lists go. Recipes follow the user's own stored deletion
+ * choice when they had scheduled a deletion (deleteRecipes); with no
+ * scheduled deletion they are reassigned to the community owner.
+ * Any scheduled deletion for the account is cleared with it:
  * the sweep would only have marked it completed once it found the user
  * gone, so this does the same thing up front.
  *
@@ -151,9 +152,13 @@ export async function deleteAdminUser(
   if (target.role === 'admin' && (await countAdmins()) <= 1) {
     throw AppError.badRequest('Cannot delete the last remaining admin.');
   }
-  await deleteUserAccount(targetId, false);
+  const scheduled = await DeletionRequest.findOne({
+    user: target._id,
+    status: { $in: ['scheduled', 'deleting'] },
+  }).sort({ createdAt: -1 });
+  await deleteUserAccount(targetId, scheduled?.deleteRecipes ?? false);
   await DeletionRequest.updateMany(
-    { user: target._id, status: 'scheduled' },
+    { user: target._id, status: { $in: ['scheduled', 'deleting'] } },
     { $set: { status: 'completed' } }
   );
   return { email: target.email };

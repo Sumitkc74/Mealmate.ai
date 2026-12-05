@@ -220,7 +220,13 @@ describe('RecipeDetailPage Enhancements', () => {
     expect(mockedPatch).toHaveBeenCalledWith(
       '/auth/me',
       expect.objectContaining({
-        pantry: [{ ingredient: 'soy sauce' }],
+        // Quantity-aware: only the recipe amounts come off
+        // (garlic 10-4 pcs, butter 200-50 g); soy sauce untouched.
+        pantry: [
+          { ingredient: 'garlic cloves', quantity: '6', unit: 'pcs' },
+          { ingredient: 'butter', quantity: '150', unit: 'g' },
+          { ingredient: 'soy sauce' },
+        ],
         cookingHistory: expect.arrayContaining([
           expect.objectContaining({
             recipeId: 'r1',

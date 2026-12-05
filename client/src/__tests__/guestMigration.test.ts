@@ -512,4 +512,138 @@ describe('migrateGuestData', () => {
     expect(favoriteAttempts).toBe(2);
     expect(getGuestFavorites()).toEqual([]);
   });
+  it('maps a duplicate-title recipe onto the existing recipe instead of throwing', async () => {
+    const recipe = useGuestStore.getState().addRecipe(soupInput);
+    const plan = useGuestStore.getState().createMealPlan('2026-11-23');
+    useGuestStore.getState().assignSlot(plan.id, 'Monday', 'lunch', recipe);
+    mockedPost.mockImplementation(async (url: string) => {
+      if (url === '/recipes') {
+        return { data: { duplicate: true, existingRecipe: { _id: 'existing-1', title: 'Guest Soup' } } };
+      }
+      if (url === '/mealplans') return { data: { plan: { id: 'server-plan-1' } } };
+      throw new Error(`unexpected POST ${url}`);
+    });
+    const result = await migrateGuestData();
+    expect(result.recipesMigrated).toBe(1);
+    expect(result.recipesFailed).toBe(0);
+    const planCall = mockedPost.mock.calls.find((c) => c[0] === '/mealplans');
+    const monday = (planCall?.[1] as { days: Array<{ day: string; lunch: unknown }> }).days.find(
+      (d) => d.day === 'Monday'
+    );
+    expect(monday?.lunch).toBe('existing-1');
+    expect(useGuestStore.getState().recipes).toEqual([]);
+    // Retry posts nothing: no second suggestion is created.
+    mockedPost.mockClear();
+    await migrateGuestData();
+    expect(mockedPost).not.toHaveBeenCalled();
+  });
+
+  it('upgrades an http image to https and skips an unusable image without getting stuck', async () => {
+    const s = useGuestStore.getState();
+    s.addRecipe({ ...soupInput, title: 'Http Soup', imageUrl: 'http://example.com/a.jpg' });
+    const bad = s.addRecipe({ ...soupInput, title: 'Bad Soup', imageUrl: 'data:image/png;base64,x' });
+    const plan = s.createMealPlan('2026-11-23');
+    s.assignSlot(plan.id, 'Monday', 'lunch', bad);
+    setGuestFavorites([bad.id]);
+    mockedPost.mockImplementation(async (url: string) => {
+      if (url === '/recipes') return { data: { recipe: { id: 'server-recipe-1' } } };
+      if (url === '/mealplans') return { data: { plan: { id: 'server-plan-1' } } };
+      throw new Error(`unexpected POST ${url}`);
+    });
+    const result = await migrateGuestData();
+    expect(mockedPost).toHaveBeenCalledWith(
+      '/recipes',
+      expect.objectContaining({ imageUrl: 'https://example.com/a.jpg' })
+    );
+    expect(result.recipesMigrated).toBe(1);
+    expect(result.recipesFailed).toBe(1);
+    expect(result.plansMigrated).toBe(1);
+    // Skipped recipe, its slot and its favorite are gone: not stuck.
+    expect(useGuestStore.getState().recipes).toEqual([]);
+    expect(useGuestStore.getState().mealPlans).toEqual([]);
+    expect(getGuestFavorites()).toEqual([]);
+  });
+
+  it('merges guest plan slots into the existing same-week plan on 409', async () => {
+    const recipe = useGuestStore.getState().addRecipe(soupInput);
+    const plan = useGuestStore.getState().createMealPlan('2026-11-23');
+    useGuestStore.getState().assignSlot(plan.id, 'Tuesday', 'dinner', recipe);
+    useGuestStore.getState().assignSlot(plan.id, 'Monday', 'lunch', recipe);
+    mockedGet.mockImplementation(async (url: string) => {
+      if (url === '/auth/me') return { data: { user: testUser } };
+      if (url === '/mealplans') {
+        return {
+          data: {
+            items: [
+              {
+                id: 'existing-plan',
+                weekStartDate: '2026-11-23T00:00:00.000Z',
+                days: [
+                  { day: 'Monday', breakfast: null, lunch: { id: 'other-recipe' }, dinner: null },
+                  { day: 'Tuesday', breakfast: null, lunch: null, dinner: null },
+                ],
+              },
+            ],
+            totalPages: 1,
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+    mockedPost.mockImplementation(async (url: string) => {
+      if (url === '/recipes') return { data: { recipe: { id: 'server-recipe-1' } } };
+      if (url === '/mealplans') {
+        throw Object.assign(new Error('conflict'), { response: { status: 409 } });
+      }
+      if (url === '/mealplans/existing-plan/assign') return { data: { plan: { id: 'existing-plan' } } };
+      throw new Error(`unexpected POST ${url}`);
+    });
+    const result = await migrateGuestData();
+    expect(result.plansMigrated).toBe(1);
+    expect(result.plansFailed).toBe(0);
+    // Empty Tuesday dinner merged; occupied Monday lunch kept as-is.
+    expect(mockedPost).toHaveBeenCalledWith('/mealplans/existing-plan/assign', {
+      day: 'Tuesday',
+      slot: 'dinner',
+      recipeId: 'server-recipe-1',
+    });
+    expect(
+      mockedPost.mock.calls.filter((c) => String(c[0]).includes('/assign'))
+    ).toHaveLength(1);
+    expect(useGuestStore.getState().mealPlans).toEqual([]);
+  });
+
+  it('migrates dietary preferences and cooking history with remapped recipe ids', async () => {
+    const s = useGuestStore.getState();
+    s.addTag('dietaryPreferences', 'Vegetarian');
+    const recipe = s.addRecipe(soupInput);
+    s.addCookingHistoryEntry({
+      recipeId: recipe.id,
+      recipeTitle: 'Guest Soup',
+      cookedAt: '2026-11-20T00:00:00.000Z',
+      rating: 5,
+    });
+    mockedPost.mockImplementation(async (url: string) => {
+      if (url === '/recipes') return { data: { recipe: { id: 'server-recipe-1' } } };
+      throw new Error(`unexpected POST ${url}`);
+    });
+    mockedPatch.mockImplementation(async (_url: string, body: Record<string, unknown>) => ({
+      data: { user: { ...testUser, ...body } },
+    }));
+    await migrateGuestData();
+    expect(mockedPatch).toHaveBeenCalledWith('/auth/me', {
+      dietaryPreferences: ['vegetarian'],
+    });
+    expect(mockedPatch).toHaveBeenCalledWith(
+      '/auth/me',
+      expect.objectContaining({
+        cookingHistory: [
+          expect.objectContaining({ recipeId: 'server-recipe-1', recipeTitle: 'Guest Soup' }),
+        ],
+      })
+    );
+    expect(useGuestStore.getState().dietaryPreferences).toEqual([]);
+    expect(useGuestStore.getState().cookingHistory).toEqual([]);
+  });
+
 });

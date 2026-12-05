@@ -8,6 +8,8 @@ import { DeletionSettings } from '../models/DeletionSettings';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
 import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
+import { RecipeSuggestion } from '../models/RecipeSuggestion';
+import { syncRecipesToRag } from '../services/ragSync';
 import { processPendingDeletions } from '../services/accountDeletion';
 import {
   sendDeletionScheduledToAccountOwner,
@@ -25,6 +27,10 @@ jest.mock('../services/mailer', () => ({
   sendDeletionRecoveredToAdmin: jest.fn(),
   frontendBaseUrl: jest.fn(() => 'http://localhost:3000'),
   ownerInbox: jest.fn(() => 'owner@example.com'),
+}));
+
+jest.mock('../services/ragSync', () => ({
+  syncRecipesToRag: jest.fn(async () => ({ outcome: 'ok', synced: 0, skipped: 0, failed: 0 })),
 }));
 
 const mockedScheduledToOwner = sendDeletionScheduledToAccountOwner as jest.Mock;
@@ -436,8 +442,8 @@ describe('processPendingDeletions sweep', () => {
   });
 
   it('does not delete a scheduled request cancelled by recovery before the sweep', async () => {
-    const past = new Date(Date.now() - 1000);
-    const { userId } = await seedUser('cancelme@example.com', false, past);
+    const future = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const { userId } = await seedUser('cancelme@example.com', false, future);
     // The owner signs in and recovers before the sweep runs: the
     // scheduled deletion is cancelled, so the sweep must leave the
     // account alone.
@@ -513,4 +519,80 @@ describe('processPendingDeletions sweep', () => {
     // the old claim as-is.
     expect(done!.claimedAt!.getTime()).toBeGreaterThan(Date.now() - 60 * 1000);
   });
+  it('claims a released held deleting request with no claimedAt instead of stranding it', async () => {
+    const past = new Date(Date.now() - 1000);
+    const { userId } = await seedUser('released@example.com', false, past);
+    // Restore-held deleting request, released by admin: deleting, not
+    // held, and no claimedAt was ever set.
+    await DeletionRequest.updateOne(
+      { user: userId },
+      { $set: { status: 'deleting', heldForReview: false }, $unset: { claimedAt: 1 } }
+    );
+    expect(await processPendingDeletions()).toEqual({
+      checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0,
+    });
+    expect(await User.findById(userId)).toBeNull();
+  });
+
+  it('past deleteAt: login is refused and the sweep is kicked', async () => {
+    const past = new Date(Date.now() - 1000);
+    const { userId } = await seedUser('expired@example.com', false, past);
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'expired@example.com', password: 'longpass123' });
+    expect(res.status).toBe(401);
+    expect(await User.findById(userId)).toBeNull();
+  });
+
+  it('past deleteAt: recover is refused even with a live session', async () => {
+    const cookie = await loginCookie(user.email, user.password);
+    const dbUser = await User.findOne({ email: user.email });
+    await DeletionRequest.create({
+      user: dbUser!._id,
+      deleteRecipes: false,
+      status: 'scheduled',
+      deleteAt: new Date(Date.now() - 1000),
+    });
+    const res = await request(app)
+      .post('/api/auth/cancel-deletion')
+      .set('Cookie', cookie)
+      .send({});
+    expect(res.status).toBe(409);
+    expect(await User.findById(dbUser!._id)).toBeNull();
+  });
+
+  it('sole admin cannot schedule self-deletion', async () => {
+    await User.updateOne({ email: user.email }, { $set: { role: 'admin' } });
+    const cookie = await loginCookie(user.email, user.password);
+    const res = await request(app)
+      .delete('/api/auth/me')
+      .set('Cookie', cookie)
+      .send({});
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/only admin/i);
+    expect(await DeletionRequest.countDocuments({})).toBe(0);
+  });
+
+  it('deletion cleans up suggestions and re-syncs RAG when recipes are deleted', async () => {
+    const past = new Date(Date.now() - 1000);
+    const { userId, recipeId } = await seedUser('suggest@example.com', true, past);
+    const other = await User.create({
+      name: 'Other', email: 'other@example.com', password: 'longpass123',
+    });
+    const base = {
+      title: 'Suggested Soup',
+      ingredients: [{ name: 'water' }],
+      instructions: ['boil'],
+      prepTime: 1, cookTime: 1, servings: 1,
+    };
+    // Submitted by the doomed user (target: someone else's recipe kept),
+    // and submitted by another user targeting the doomed recipe.
+    await RecipeSuggestion.create({ ...base, targetRecipeId: recipeId, suggestedBy: userId });
+    await RecipeSuggestion.create({ ...base, targetRecipeId: recipeId, suggestedBy: other._id });
+    (syncRecipesToRag as jest.Mock).mockClear();
+    await processPendingDeletions();
+    expect(await RecipeSuggestion.countDocuments({})).toBe(0);
+    expect(syncRecipesToRag).toHaveBeenCalled();
+  });
+
 });

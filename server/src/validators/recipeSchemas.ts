@@ -105,6 +105,9 @@ export const generateRecipeSchema = z.object({
   query: z.string().trim().min(2).max(200),
   dietaryPreferences: z.array(z.string().trim().toLowerCase().max(40)).max(20).optional(),
   allergies: z.array(z.string().trim().toLowerCase().max(40)).max(20).optional(),
+  // Explicit opt-out: false means do not load profile prefs/allergies
+  // (omitted fields alone keep the legacy load-from-profile behaviour).
+  useProfilePreferences: z.boolean().optional(),
   save: z.boolean().optional(),
 });
 

@@ -34,7 +34,7 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
   beforeEach(() => {
     mockedPost.mockReset();
     localStorage.clear();
-    useGuestStore.setState({ pantry: [] });
+    useGuestStore.setState({ pantry: [], allergies: [] });
     useAuthStore.setState({
       user: {
         id: 'u1',
@@ -233,7 +233,10 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
 
   it('guest sends local pantry to the recommender', async () => {
     useAuthStore.setState({ user: null });
-    useGuestStore.setState({ pantry: [{ ingredient: 'tomato' } as never] });
+    useGuestStore.setState({
+      pantry: [{ ingredient: 'tomato' } as never],
+      allergies: ['dairy'],
+    });
     mockedPost.mockResolvedValueOnce({
       data: { success: true, count: 0, strategy: 'database', results: [] },
     });
@@ -244,7 +247,37 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
       expect.objectContaining({
         scope: 'database',
         ingredients: ['tomato'],
+        allergies: ['dairy'],
       })
+    );
+  });
+
+  it('guest with pantry is sent to sign in for New AI ideas', async () => {
+    useAuthStore.setState({ user: null });
+    useGuestStore.setState({ pantry: [{ ingredient: 'tomato' } as never] });
+    mockedPost.mockResolvedValue({
+      data: { success: true, count: 0, strategy: 'database', results: [] },
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter
+          initialEntries={['/']}
+          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        >
+          <Routes>
+            <Route path="/" element={<SuggestedRecipes />} />
+            <Route path="/login" element={<div>Login page</div>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /new ai ideas/i }));
+    expect(await screen.findByText('Login page')).toBeInTheDocument();
+    expect(mockedPost).not.toHaveBeenCalledWith(
+      '/ai/recipes/recommend',
+      expect.objectContaining({ scope: 'ai' })
     );
   });
 

@@ -141,7 +141,7 @@ describe('recipeImportParser', () => {
     it('parses valid spreadsheet rows into recipes', () => {
       const wb = XLSX.utils.book_new();
       const data = [
-        ['Title', 'Description', 'Cuisine', 'Difficulty', 'Prep Time (mins)', 'Cook Time (mins)', 'Servings', 'Ingredients', 'Instructions', 'Tags', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)'],
+        ['Title', 'Description', 'Cuisine', 'Difficulty', 'Prep Time (mins)', 'Cook Time (mins)', 'Servings', 'Ingredients', 'Instructions', 'Tags', 'Image URL', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)'],
         [
           'Garlic Butter Salmon',
           'Tender pan-seared salmon',
@@ -153,6 +153,7 @@ describe('recipeImportParser', () => {
           '2 salmon fillets; 2 tbsp butter; 3 cloves garlic, minced; 1 tbsp lemon juice',
           '1. Heat skillet over medium heat. 2. Melt butter and sauté garlic. 3. Sear salmon 4 mins per side. 4. Drizzle lemon juice and serve.',
           'keto, gluten-free, quick',
+          'https://example.com/images/garlic-butter-salmon.jpg',
           420,
           38,
           3,
@@ -180,6 +181,7 @@ describe('recipeImportParser', () => {
       expect(row.recipe?.ingredients.length).toBeGreaterThanOrEqual(3);
       expect(row.recipe?.instructions).toHaveLength(4);
       expect(row.recipe?.tags).toEqual(['keto', 'gluten-free', 'quick']);
+      expect(row.recipe?.imageUrl).toBe('https://example.com/images/garlic-butter-salmon.jpg');
       expect(row.recipe?.nutrition).toEqual({
         calories: 420,
         protein: 38,
@@ -191,10 +193,10 @@ describe('recipeImportParser', () => {
     it('captures errors for invalid rows', () => {
       const wb = XLSX.utils.book_new();
       const data = [
-        ['Title', 'Ingredients', 'Instructions'],
-        ['', '1 cup rice', '1. Cook rice'], // missing title
-        ['Mystery Soup', '', '1. Heat water'], // missing ingredients
-        ['Dry Toast', '2 slices bread', ''], // missing instructions
+        ['Title', 'Ingredients', 'Instructions', 'Image URL'],
+        ['', '1 cup rice', '1. Cook rice', 'https://example.com/a.jpg'], // missing title
+        ['Mystery Soup', '', '1. Heat water', 'https://example.com/b.jpg'], // missing ingredients
+        ['Dry Toast', '2 slices bread', '', 'https://example.com/c.jpg'], // missing instructions
       ];
       const ws = XLSX.utils.aoa_to_sheet(data);
       XLSX.utils.book_append_sheet(wb, ws, 'Invalid');
@@ -213,8 +215,8 @@ describe('recipeImportParser', () => {
     it('warns on unrecognized difficulty and defaults to medium', () => {
       const wb = XLSX.utils.book_new();
       const data = [
-        ['Title', 'Difficulty', 'Ingredients', 'Instructions'],
-        ['Simple Snack', 'Extreme', '1 apple', '1. Eat apple'],
+        ['Title', 'Difficulty', 'Ingredients', 'Instructions', 'Image URL'],
+        ['Simple Snack', 'Extreme', '1 apple', '1. Eat apple', 'https://example.com/apple.jpg'],
       ];
       const ws = XLSX.utils.aoa_to_sheet(data);
       XLSX.utils.book_append_sheet(wb, ws, 'Warnings');
@@ -224,6 +226,25 @@ describe('recipeImportParser', () => {
       expect(result.validCount).toBe(1);
       expect(result.results[0]!.recipe?.difficulty).toBe('medium');
       expect(result.results[0]!.warnings[0]).toContain('Unrecognized difficulty');
+    });
+
+    it('requires an https image URL per row', () => {
+      const wb = XLSX.utils.book_new();
+      const data = [
+        ['Title', 'Ingredients', 'Instructions', 'Image URL'],
+        ['No Image Soup', '1 cup water', '1. Boil', ''],
+        ['Http Soup', '1 cup water', '1. Boil', 'http://example.com/soup.jpg'],
+        ['Good Soup', '1 cup water', '1. Boil', 'https://example.com/soup.jpg'],
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      XLSX.utils.book_append_sheet(wb, ws, 'Images');
+      const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+
+      const result = parseRecipeSpreadsheet(buf);
+      expect(result.validCount).toBe(1);
+      expect(result.results[0]!.errors.join(' ')).toMatch(/Missing image URL/);
+      expect(result.results[1]!.errors).toContain('Image URL must be an https URL');
+      expect(result.results[2]!.recipe?.imageUrl).toBe('https://example.com/soup.jpg');
     });
 
     it('parses the default SAMPLE_TEMPLATE_ROWS cleanly', () => {
@@ -237,6 +258,9 @@ describe('recipeImportParser', () => {
       expect(result.validCount).toBe(3);
       expect(result.errorCount).toBe(0);
       expect(result.results.every((r) => r.isValid)).toBe(true);
+      expect(
+        result.results.every((r) => r.recipe?.imageUrl.startsWith('https://'))
+      ).toBe(true);
     });
   });
 

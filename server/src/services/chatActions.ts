@@ -19,10 +19,12 @@ import { Types } from 'mongoose';
 import { MealPlan, DAYS_OF_WEEK, type DayOfWeek, type IDayPlan } from '../models/MealPlan';
 import { Recipe, type IRecipe, type IRecipeIngredient } from '../models/Recipe';
 import { GroceryList } from '../models/GroceryList';
+import { User } from '../models/User';
 import {
   aggregateGroceryItems,
-  canonicalIngredientName,
   collectRecipesFromPlan,
+  manualItemSignature,
+  mergeRegeneratedItems,
 } from '../utils/groceryAggregator';
 import type { IGroceryItem } from '../models/GroceryList';
 import { findAllergyConflict } from '../utils/allergens';
@@ -379,7 +381,8 @@ function isSlot(value: unknown): value is Slot {
 export async function saveGeneratedRecipe(
   userId: string,
   gen: GeneratedRecipe,
-  preferredTitle?: string
+  preferredTitle?: string,
+  allergies: string[] = []
 ): Promise<(IRecipe & { _id: Types.ObjectId }) | null> {
   if (preferredTitle) {
     normalizeGeneratedRecipeTitle(gen, preferredTitle);
@@ -392,9 +395,30 @@ export async function saveGeneratedRecipe(
   if (!slug) return null;
 
   try {
-    // If a recipe with this slug already exists, prefer it (avoid duplicates).
+    // If a recipe with this slug already exists, prefer it (avoid
+    // duplicates) — but never reuse one that bypasses the screens a new
+    // save must pass: imageless/non-https, or conflicting with the
+    // caller's allergies. A violating match falls through and the fresh
+    // generated recipe is saved under a suffixed slug instead.
     const existing = await Recipe.findOne({ slug });
-    if (existing) return existing as IRecipe & { _id: Types.ObjectId };
+    let saveSlug = slug;
+    if (existing) {
+      const existingUsable =
+        Boolean(existing.imageUrl) &&
+        /^https:\/\//i.test(existing.imageUrl ?? '') &&
+        !findAllergyConflict(
+          (existing.ingredients ?? []).map((i) => i.name),
+          allergies
+        );
+      if (existingUsable) return existing as IRecipe & { _id: Types.ObjectId };
+      for (let n = 2; ; n += 1) {
+        const candidate = `${slug}-${n}`;
+        if (!(await Recipe.exists({ slug: candidate }))) {
+          saveSlug = candidate;
+          break;
+        }
+      }
+    }
 
     // Derive the image source from the remote URL; the stored value keeps
     // its origin (unlike the old local-path rewrite, which carried none).
@@ -410,6 +434,16 @@ export async function saveGeneratedRecipe(
     // Recipes without images are not accepted: if no image could be
     // produced, the generate fails instead of saving imageless.
     if (!imageUrl) return null;
+    // The generator is allergy-aware, but never persist a generated
+    // recipe that still conflicts with the caller's allergies.
+    if (
+      findAllergyConflict(
+        (gen.ingredients ?? []).map((i) => String(i.name ?? '')),
+        allergies
+      )
+    ) {
+      return null;
+    }
 
     const title = gen.title.trim().slice(0, 200);
     const description = (gen.description ?? '').slice(0, 2000);
@@ -446,7 +480,7 @@ export async function saveGeneratedRecipe(
 
     const doc = await Recipe.create({
       title,
-      slug,
+      slug: saveSlug,
       description,
       ingredients,
       instructions,
@@ -504,7 +538,11 @@ async function upsertGroceryListForPlan(
   );
   if (recipes.length === 0) return;
 
-  const freshItems = aggregateGroceryItems(recipes);
+  // Pantry is passed so chat regeneration keeps (and refreshes) the
+  // In pantry badges instead of clearing them.
+  const user = await User.findById(userId);
+  const pantry = user?.pantry ?? [];
+  const freshItems = aggregateGroceryItems(recipes, { pantry });
   const existingLists = await GroceryList.find({
     user: new Types.ObjectId(userId),
     mealPlan: mealPlanId,
@@ -512,39 +550,31 @@ async function upsertGroceryListForPlan(
 
   if (existingLists.length > 0) {
     // Same reuse rules as POST /grocery/generate: oldest list kept,
-    // checked matched by ingredient + recipe, manual items preserved,
-    // duplicate lists for the plan folded in and removed.
-    const previousItems = existingLists.flatMap((l) =>
-      l.items.map((i) => (i as unknown as { toObject(): IGroceryItem }).toObject())
+    // planned portions win with tracked manual extras preserved, checked
+    // carries only when unchanged, manual items preserved, duplicate
+    // lists for the plan folded in and removed.
+    const [reusedList, ...duplicateLists] = existingLists;
+    const reusedItems = (reusedList?.items ?? []).map((i) =>
+      (i as unknown as { toObject(): IGroceryItem }).toObject()
     );
-    const itemKey = (i: IGroceryItem) =>
-      `${canonicalIngredientName(i.ingredient)}::${(i.sources?.[0]?.title ?? '').toLowerCase()}`;
-    const checkedKeys = new Set(previousItems.filter((i) => i.checked).map(itemKey));
-    const prevByKey = new Map(previousItems.map((i) => [itemKey(i), i]));
-    const newItems: IGroceryItem[] = freshItems.map((item) => {
-      const next: IGroceryItem = { ...item, checked: checkedKeys.has(itemKey(item)) };
-      // Keep extra portions the user added beyond the planned count.
-      const prevPortions = prevByKey.get(itemKey(item))?.portions ?? 1;
-      if (prevPortions > (next.portions ?? 1)) {
-        const primary = [...(next.portionAmounts ?? [])].sort(
-          (a, b) => b.quantity - a.quantity
-        )[0];
-        next.portions = prevPortions;
-        if (primary) {
-          next.quantity = primary.quantity * prevPortions;
-          next.unit = primary.unit;
-        }
-      }
-      return next;
-    });
-    const seenManual = new Set<string>();
-    for (const prev of previousItems) {
-      if (prev.sources && prev.sources.length > 0) continue;
-      const key = itemKey(prev);
-      if (seenManual.has(key)) continue;
-      seenManual.add(key);
-      newItems.push(prev);
-    }
+    const reusedManualSignatures = new Set(
+      reusedItems
+        .filter((i) => !i.sources || i.sources.length === 0)
+        .map(manualItemSignature)
+    );
+    const previousItems: IGroceryItem[] = [
+      ...reusedItems,
+      ...duplicateLists.flatMap((l) =>
+        l.items
+          .map((i) => (i as unknown as { toObject(): IGroceryItem }).toObject())
+          .filter(
+            (i) =>
+              (i.sources && i.sources.length > 0) ||
+              !reusedManualSignatures.has(manualItemSignature(i))
+          )
+      ),
+    ];
+    const newItems = mergeRegeneratedItems(freshItems, previousItems, pantry);
     const [existing, ...duplicates] = existingLists as [typeof existingLists[number], ...typeof existingLists];
     existing.set('items', newItems);
     existing.generatedAt = new Date();
@@ -725,7 +755,7 @@ async function applyAddToPlan(
         allergies: ctx.allergies,
       });
       if (gen.success && gen.recipe) {
-        const saved = await saveGeneratedRecipe(userId, gen.recipe, recipeQuery);
+        const saved = await saveGeneratedRecipe(userId, gen.recipe, recipeQuery, ctx.allergies);
         if (saved) {
           recipe = saved;
           wasGenerated = true;

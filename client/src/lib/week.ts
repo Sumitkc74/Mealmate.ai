@@ -11,11 +11,14 @@ export const DAYS_OF_WEEK: DayName[] = [
 ];
 
 /**
- * Returns the Monday at 00:00 UTC for the week containing `date`.
- * Server uses Monday-first weeks and stores weekStartDate as a Date.
+ * Returns the Monday of the week containing `date` in the user's LOCAL
+ * timezone, encoded as 00:00 UTC on that calendar date (so toIsoDate
+ * yields the local Monday the server stores as weekStartDate).
+ * Using the UTC date jumped to next week on Sunday afternoon in the
+ * Americas (already Monday in UTC).
  */
 export function startOfWeekMondayUTC(date: Date = new Date()): Date {
-  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
   const dow = d.getUTCDay(); // 0 = Sun ... 6 = Sat
   const diff = (dow + 6) % 7; // days since Monday
   d.setUTCDate(d.getUTCDate() - diff);

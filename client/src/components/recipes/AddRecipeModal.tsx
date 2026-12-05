@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useGenerateRecipe, useCreateRecipe, type RecipeInput } from '@/hooks/useRecipes';
@@ -7,6 +7,10 @@ import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
 import { extractErrorMessage } from '@/lib/api';
 import type { Difficulty } from '@/types';
+
+const RecipeImportModal = lazy(() =>
+  import('./RecipeImportModal').then((m) => ({ default: m.RecipeImportModal }))
+);
 
 interface Props {
   open: boolean;
@@ -47,6 +51,7 @@ const INSPIRATION_CHIPS = [
 
 export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = '' }: Props) {
   const navigate = useNavigate();
+  const location = useLocation();
   const user = useAuthStore((s) => s.user);
   const isAuthed = Boolean(user);
   const guestAddRecipe = useGuestStore((s) => s.addRecipe);
@@ -56,6 +61,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
   const [respectPreferences, setRespectPreferences] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAiGate, setShowAiGate] = useState(false);
+  const [showImport, setShowImport] = useState(false);
 
   const [draft, setDraft] = useState<VerifiedDraftState | null>(null);
 
@@ -81,10 +87,23 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
   };
 
   const handleOpenImport = () => {
-    onClose();
-    if (onOpenImport) {
-      onOpenImport();
+    // Importing needs an account everywhere (the Recipes page gates its
+    // Import button the same way).
+    if (!isAuthed) {
+      onClose();
+      navigate('/login', {
+        state: { from: location.pathname, message: 'Sign in to import recipes.' },
+      });
+      return;
     }
+    if (onOpenImport) {
+      onClose();
+      onOpenImport();
+      return;
+    }
+    // No parent handler (e.g. opened from Suggested recipes): open the
+    // import modal here instead of just closing.
+    setShowImport(true);
   };
 
   const handleGenerate = async (queryText?: string) => {
@@ -108,6 +127,9 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
         query: q,
         dietaryPreferences: respectPreferences ? user?.dietaryPreferences : undefined,
         allergies: respectPreferences ? user?.allergies : undefined,
+        // Explicit flag: unchecking must stop the server loading the
+        // profile (missing fields alone used to mean "load profile").
+        useProfilePreferences: respectPreferences,
         save: false, // Request unpersisted draft so user can verify before saving
       });
 
@@ -722,6 +744,11 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
           )}
         </div>
       </div>
+      {showImport && (
+        <Suspense fallback={null}>
+          <RecipeImportModal open={showImport} onClose={() => setShowImport(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

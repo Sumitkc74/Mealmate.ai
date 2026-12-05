@@ -66,6 +66,14 @@ describe('Forgot password', () => {
     expect(tokenFromMailCall()).toHaveLength(64);
   });
 
+  it('answers generically even when the reset email fails to send', async () => {
+    mockedIsMailConfigured.mockReturnValue(true);
+    mockedSendMail.mockRejectedValueOnce(new Error('smtp down'));
+    const res = await request(app).post('/api/auth/forgot-password').send({ email: user.email });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toMatch(/If an account exists/i);
+  });
+
   it('answers the same for an unknown email and sends nothing', async () => {
     mockedIsMailConfigured.mockReturnValue(true);
     const res = await request(app)
@@ -98,6 +106,22 @@ describe('Reset password', () => {
       .post('/api/auth/login')
       .send({ email: user.email, password: user.password });
     expect(oldLogin.status).toBe(401);
+  });
+
+  it('clears login lockout so the new password works immediately', async () => {
+    const token = await requestResetToken();
+    await User.updateOne(
+      { email: user.email },
+      { failedLoginAttempts: 4, lockUntil: new Date(Date.now() + 60 * 60 * 1000) }
+    );
+    const res = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token, password: 'newpassword123' });
+    expect(res.status).toBe(200);
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: user.email, password: 'newpassword123' });
+    expect(login.status).toBe(200);
   });
 
   it('rejects reusing a token', async () => {

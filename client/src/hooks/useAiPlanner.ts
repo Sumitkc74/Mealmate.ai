@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, getApiBaseUrl } from '@/lib/api';
+import { useAuthStore } from '@/stores/authStore';
+import { useGuestStore } from '@/stores/guestStore';
 
 // ---------------------------------------------------------------------------
 // Shared union types matching the AI service
@@ -42,8 +44,13 @@ export function useSimilarRecipes(
   topK = 5,
   strategy: RecommendStrategy = 'tfidf'
 ) {
+  const isAuthed = useAuthStore((s) => Boolean(s.user));
+  const guestAllergies = useGuestStore((s) => s.allergies);
+  // Guests send local allergies for screening; signed-in profiles are
+  // read server-side.
+  const allergies = isAuthed ? undefined : guestAllergies;
   return useQuery({
-    queryKey: ['similar', slug, topK, strategy],
+    queryKey: ['similar', slug, topK, strategy, allergies],
     enabled: Boolean(slug),
     retry: false,
     staleTime: 5 * 60_000,
@@ -51,7 +58,7 @@ export function useSimilarRecipes(
       try {
         const { data } = await api.post<SimilarResponse>(
           `/ai/recipes/${encodeURIComponent(slug ?? '')}/similar`,
-          { top_k: topK, strategy }
+          { top_k: topK, strategy, ...(allergies ? { allergies } : {}) }
         );
         return data;
       } catch (err) {

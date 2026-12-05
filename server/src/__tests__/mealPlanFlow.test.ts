@@ -219,7 +219,7 @@ describe('Meal plan + grocery + nutrition flow', () => {
     expect(items.some((i) => i.ingredient === 'coffee')).toBe(true);
   });
 
-  it('manual add, duplicate 409, and portions add/keep-one scaling', async () => {
+  it('manual add, duplicate separate line, and portions scaling', async () => {
     const create = await request(app)
       .post('/api/mealplans')
       .set('Authorization', `Bearer ${token}`)
@@ -246,11 +246,17 @@ describe('Meal plan + grocery + nutrition flow', () => {
     expect(coffee.portions).toBe(1);
     expect(coffee.portionAmounts).toEqual([{ quantity: 200, unit: 'g' }]);
 
+    // Duplicate manual add is its own line with the entered quantity
+    // honoured (the client prompts before calling this).
     const dup = await request(app)
       .post(`/api/grocery/${listId}/items`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ ingredient: 'coffee', quantity: 200, unit: 'g' });
-    expect(dup.status).toBe(409);
+      .send({ ingredient: 'coffee', quantity: 350, unit: 'g' });
+    expect(dup.status).toBe(201);
+    const coffees = dup.body.list.items.filter(
+      (i: { ingredient: string }) => i.ingredient === 'coffee'
+    );
+    expect(coffees.map((i: { quantity: number }) => i.quantity)).toEqual([200, 350]);
 
     const coffeeId = coffee._id ?? coffee.id;
     const two = await request(app)

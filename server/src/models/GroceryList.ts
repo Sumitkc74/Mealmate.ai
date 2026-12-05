@@ -38,12 +38,33 @@ export interface IGroceryItem {
   unit?: string;
   /** How many portions of this line (recipe planned N times, or manual adds). */
   portions?: number;
+  /**
+   * Portions the meal plan itself calls for. Regeneration recomputes this
+   * from the plan, so a plan that shrinks shrinks the line.
+   */
+  plannedPortions?: number;
+  /**
+   * Extra portions the user added by hand beyond the planned count.
+   * Tracked separately so regeneration yields planned + manualExtra
+   * instead of freezing the old total (which could never shrink).
+   */
+  manualExtraPortions?: number;
   /** Per-portion amounts per unit, so portions can scale quantity exactly. */
   portionAmounts?: IGroceryPortionAmount[];
   category: GroceryCategory;
   checked: boolean;
-  /** Already in the user's pantry when generated — shown, not dropped. */
+  /**
+   * Pantry already holds enough of this (quantity/expiry-aware where the
+   * pantry data allows) — shown with a badge, never dropped, and excluded
+   * from left-to-buy counts, select-all, and pantry transfer.
+   */
   inPantry?: boolean;
+  /**
+   * Why a pantry match is NOT sufficient: 'insufficient' (pantry quantity
+   * clearly below the amount needed) or 'expired' (only expired stock).
+   * Absent when there is no pantry match or the match is sufficient.
+   */
+  pantryStatus?: 'insufficient' | 'expired';
   estimatedPrice?: number;
   sources?: IGroceryItemSource[];
 }
@@ -77,6 +98,8 @@ const GroceryItemSchema = new Schema<IGroceryItem>(
     quantity: { type: Number, min: 0 },
     unit: { type: String, trim: true, lowercase: true, maxlength: 20 },
     portions: { type: Number, min: 1, default: 1 },
+    plannedPortions: { type: Number, min: 0 },
+    manualExtraPortions: { type: Number, min: 0, default: 0 },
     portionAmounts: {
       type: [
         new Schema<IGroceryPortionAmount>(
@@ -92,6 +115,7 @@ const GroceryItemSchema = new Schema<IGroceryItem>(
     category: { type: String, enum: GROCERY_CATEGORIES, default: 'other' },
     checked: { type: Boolean, default: false },
     inPantry: { type: Boolean, default: false },
+    pantryStatus: { type: String, enum: ['insufficient', 'expired'] },
     estimatedPrice: { type: Number, min: 0 },
     sources: { type: [GroceryItemSourceSchema], default: undefined },
   },

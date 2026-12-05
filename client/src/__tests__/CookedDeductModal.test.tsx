@@ -1,0 +1,46 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { CookedDeductModal } from '@/components/recipes/CookedDeductModal';
+import { useAuthStore } from '@/stores/authStore';
+import { useGuestStore } from '@/stores/guestStore';
+
+describe('CookedDeductModal (guest)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useGuestStore.getState().clearAll();
+    useAuthStore.setState({ user: null });
+  });
+
+  it('guest can deduct local pantry quantity-aware, egg does not match eggplant', async () => {
+    const s = useGuestStore.getState();
+    s.addPantryItem({ ingredient: 'eggplant', quantity: '2', unit: 'pcs' });
+    s.addPantryItem({ ingredient: 'eggs', quantity: '12', unit: 'pcs' });
+    const onClose = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CookedDeductModal
+          isOpen
+          onClose={onClose}
+          recipeId="guest-r1"
+          recipeTitle="Omelette"
+          recipeIngredients={[{ name: 'egg', quantity: 3, unit: 'pcs' }]}
+        />
+      </QueryClientProvider>
+    );
+    // Only eggs matched, once.
+    expect(screen.getByText(/Pantry items you used \(1\)/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(
+      screen.getByRole('button', { name: /Remove 1 ticked item & save/ })
+    );
+    const pantry = useGuestStore.getState().pantry;
+    expect(pantry.find((i) => i.ingredient === 'eggplant')?.quantity).toBe('2');
+    expect(pantry.find((i) => i.ingredient === 'eggs')?.quantity).toBe('9');
+    expect(useGuestStore.getState().cookingHistory).toEqual([
+      expect.objectContaining({ recipeId: 'guest-r1', recipeTitle: 'Omelette' }),
+    ]);
+    expect(onClose).toHaveBeenCalled();
+  });
+});

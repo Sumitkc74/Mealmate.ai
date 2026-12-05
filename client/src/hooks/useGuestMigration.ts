@@ -21,6 +21,8 @@ export function useGuestMigrationOnSignIn() {
       groceryLists: s.groceryLists,
       recipes: s.recipes,
       allergies: s.allergies,
+      dietaryPreferences: s.dietaryPreferences,
+      cookingHistory: s.cookingHistory,
     })
   );
   const qc = useQueryClient();
@@ -45,6 +47,8 @@ export function useGuestMigrationOnSignIn() {
             groceryLists: useGuestStore.getState().groceryLists,
             recipes: useGuestStore.getState().recipes,
             allergies: useGuestStore.getState().allergies,
+            dietaryPreferences: useGuestStore.getState().dietaryPreferences,
+            cookingHistory: useGuestStore.getState().cookingHistory,
           })
         ) {
           ranRef.current = false;

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { api } from '@/lib/api';
+import { useAuthStore } from '@/stores/authStore';
+import { useGuestStore } from '@/stores/guestStore';
 
 interface SubstitutionItem {
   target: string;
@@ -28,6 +30,8 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
   const [error, setError] = useState<string | null>(null);
   const [substitutions, setSubstitutions] = useState<SubstitutionItem[]>([]);
   const [searchedIngredient, setSearchedIngredient] = useState('');
+  const isAuthed = useAuthStore((s) => Boolean(s.user));
+  const guestAllergies = useGuestStore((s) => s.allergies);
 
   useEffect(() => {
     if (isOpen && initialIngredient) {
@@ -44,7 +48,14 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
     try {
       // 30s so the call can outlast a sleeping free-tier AI service waking up.
       const res = await api.get<SubstitutesResponse>('/ai/knowledge/substitutes', {
-        params: { ingredient: clean },
+        params: {
+          ingredient: clean,
+          // Guests send local allergies so substitutes are screened;
+          // signed-in profiles are read server-side.
+          ...(!isAuthed && guestAllergies.length > 0
+            ? { allergies: guestAllergies.join(',') }
+            : {}),
+        },
         timeout: 30_000,
       });
       setSubstitutions(res.data.substitutions || []);

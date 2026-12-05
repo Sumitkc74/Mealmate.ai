@@ -168,6 +168,7 @@ export function GuidedTour() {
   // new user eligible for page cards; an account dismissal that shows
   // up without it means an existing user on a fresh browser.
   const mainFinishedThisSession = useRef(false);
+  const prevUserId = useRef<string | null>(null);
 
   const dismissedHints = user?.dismissedHints ?? [];
   const dismissedOnAccount = dismissedHints.includes(TOUR_HINT_KEY);
@@ -209,6 +210,40 @@ export function GuidedTour() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dismissedOnAccount]);
+
+  // Account switch without unmount (sign out/in as someone else):
+  // eligibility is per account, not per browser. A new account that
+  // never dismissed the tour gets it (and page cards), even if the
+  // previous account finished it on this browser; an account that
+  // dismissed it does not inherit the previous account's page cards.
+  useEffect(() => {
+    const id = user?.id ?? null;
+    if (!id) return; // keep last account id across the sign-out gap
+    const prev = prevUserId.current;
+    prevUserId.current = id;
+    if (!prev || prev === id) return;
+    mainFinishedThisSession.current = false;
+    const hints = user?.dismissedHints ?? [];
+    setSeenPages(
+      new Set(
+        PAGE_TOURS.filter((p) => hints.includes(pageTourHintKey(p.id))).map(
+          (p) => p.id
+        )
+      )
+    );
+    if (hints.includes(TOUR_HINT_KEY)) {
+      setOpen(false);
+      const underway = hints.some((h) => h.startsWith('page-tour:'));
+      setPageEligible(underway);
+      storageSet(PAGE_TOURS_KEY, underway ? '1' : 'legacy');
+    } else {
+      storageSet(PAGE_TOURS_KEY, '1');
+      setPageEligible(true);
+      setStep(0);
+      setOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   // Page cards dismissed on the account (another browser/device) count
   // as seen here too.

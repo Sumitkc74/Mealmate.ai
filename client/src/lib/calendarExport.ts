@@ -36,26 +36,41 @@ export function extractMealsFromPlan(
 ): CalendarMealEvent[] {
   const events: CalendarMealEvent[] = [];
 
+  // weekStartDate is a calendar date (stored at UTC midnight): parse its
+  // YYYY-MM-DD part as a LOCAL date. `new Date('2026-10-12T00:00:00Z')`
+  // is Sunday evening in the Americas, which shifted every exported
+  // meal a day earlier once local slot times were applied.
+  const parseCalendarDate = (value: Date | string): Date => {
+    if (typeof value === 'string') {
+      const m = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+    const d = new Date(value);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  };
   let start: Date;
   if ('weekStartDate' in plan && plan.weekStartDate) {
-    start = new Date(plan.weekStartDate);
+    start = parseCalendarDate(plan.weekStartDate);
   } else if (baseDate) {
-    start = new Date(baseDate);
+    start = parseCalendarDate(baseDate);
   } else {
-    start = new Date();
+    start = parseCalendarDate(new Date());
   }
-
-  // Ensure start is a valid date
   if (isNaN(start.getTime())) {
-    start = new Date();
+    start = parseCalendarDate(new Date());
   }
+  const addLocalDays = (base: Date, days: number): Date => {
+    const d = new Date(base);
+    d.setDate(d.getDate() + days); // local calendar arithmetic (DST-safe)
+    return d;
+  };
 
   if ('strategy' in plan && 'days' in plan && Array.isArray(plan.days)) {
     // MealPlanResponse from AI planner
     plan.days.forEach((dayPlan) => {
       const dayIdx = DAYS_OF_WEEK.indexOf(dayPlan.day as DayName);
       const offsetDays = dayIdx >= 0 ? dayIdx : 0;
-      const dayDate = new Date(start.getTime() + offsetDays * 24 * 60 * 60 * 1000);
+      const dayDate = addLocalDays(start, offsetDays);
 
       dayPlan.meals.forEach((meal) => {
         const slot = (meal.slot.toLowerCase() as Slot) in SLOT_TIMES
@@ -76,7 +91,7 @@ export function extractMealsFromPlan(
     (plan.days as MealPlanDay[]).forEach((dayPlan) => {
       const dayIdx = DAYS_OF_WEEK.indexOf(dayPlan.day);
       const offsetDays = dayIdx >= 0 ? dayIdx : 0;
-      const dayDate = new Date(start.getTime() + offsetDays * 24 * 60 * 60 * 1000);
+      const dayDate = addLocalDays(start, offsetDays);
 
       (['breakfast', 'lunch', 'dinner'] as Slot[]).forEach((slot) => {
         const item = dayPlan[slot];
@@ -123,7 +138,6 @@ export function generateIcsString(
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'X-WR-CALNAME:MealMate Weekly Plan',
-    'X-WR-TIMEZONE:UTC',
   ];
 
   events.forEach((ev, idx) => {

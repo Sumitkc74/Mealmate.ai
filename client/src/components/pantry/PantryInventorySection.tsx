@@ -178,7 +178,7 @@ export function PantryInventorySection({
             )}
           </div>
           <p className="mt-0.5 text-xs text-text-muted">
-            Ingredients in stock at home: automatically deducted from shopping lists and prioritized by AI.
+            Ingredients in stock at home: marked “In pantry” on shopping lists (not removed) and prioritized by AI.
           </p>
         </div>
 
@@ -478,7 +478,7 @@ export function PantryInventorySection({
                         {freshness.status === 'expired' ? (
                           <span className="h-1.5 w-1.5 rounded-full bg-red-500" title="Expired" />
                         ) : freshness.status === 'expiring' ? (
-                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" title={`${freshness.daysLeft}d left`} />
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" title={freshness.label} />
                         ) : null}
 
                         {/* Ingredient Name */}
@@ -498,7 +498,7 @@ export function PantryInventorySection({
                           </span>
                         ) : freshness.status === 'expiring' ? (
                           <span className="rounded-full bg-amber-100 text-amber-800 px-1.5 py-0.2 text-[10px] font-bold">
-                            {freshness.daysLeft}d left
+                            {freshness.label}
                           </span>
                         ) : freshness.daysLeft !== null ? (
                           <span className="text-[10px] text-ink-mute">
@@ -558,7 +558,7 @@ export function PantryInventorySection({
                           </span>
                         ) : freshness.status === 'expiring' ? (
                           <span className="rounded bg-canvas border border-line px-1.5 py-0.5 text-[10px] text-terracotta">
-                            {freshness.daysLeft}d left
+                            {freshness.label}
                           </span>
                         ) : (
                           <span className="text-text-muted text-[11px]">Fresh</span>

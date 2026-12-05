@@ -257,12 +257,18 @@ export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipe
 export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput>(
   async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
-    const { query, dietaryPreferences, allergies } = req.body;
+    const { query, dietaryPreferences, allergies, useProfilePreferences } = req.body;
 
-    // Pull stored prefs/allergies if the client didn't supply them.
+    // Pull stored prefs/allergies if the client didn't supply them —
+    // unless the caller explicitly opted out of profile preferences
+    // (unchecking "Include my profile preferences"), in which case
+    // missing fields mean none, not "load the profile".
     let dietary = dietaryPreferences;
     let allergyList = allergies;
-    if (!dietary || !allergyList) {
+    if (useProfilePreferences === false) {
+      dietary = dietary ?? [];
+      allergyList = allergyList ?? [];
+    } else if (!dietary || !allergyList) {
       const user = await User.findById(req.user.sub).select('dietaryPreferences allergies').lean();
       if (!dietary) dietary = user?.dietaryPreferences ?? [];
       if (!allergyList) allergyList = user?.allergies ?? [];
@@ -316,7 +322,7 @@ export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput
       return;
     }
 
-    const saved = await saveGeneratedRecipe(req.user.sub, result.recipe, query);
+    const saved = await saveGeneratedRecipe(req.user.sub, result.recipe, query, allergyList);
     if (!saved) {
       throw AppError.badGateway('Generated recipe failed validation — please try a different name.');
     }

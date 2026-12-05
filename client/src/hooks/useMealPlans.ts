@@ -7,8 +7,20 @@ export function useMealPlans(enabled = true) {
     queryKey: ['mealplans'],
     enabled,
     queryFn: async (): Promise<MealPlan[]> => {
-      const { data } = await api.get<{ items: MealPlan[] }>('/mealplans');
-      return data.items;
+      // The API pages at 20 by default; fetch every page so older weeks
+      // are not silently missing from planner/nutrition.
+      const { data } = await api.get<{
+        items: MealPlan[];
+        totalPages?: number;
+      }>('/mealplans');
+      const items = [...(data.items ?? [])];
+      for (let page = 2; page <= (data.totalPages ?? 1); page += 1) {
+        const next = await api.get<{ items: MealPlan[] }>(
+          `/mealplans?page=${page}`
+        );
+        items.push(...(next.data.items ?? []));
+      }
+      return items;
     },
   });
 }

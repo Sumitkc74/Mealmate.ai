@@ -9,6 +9,11 @@ import { listRecipeSuggestions } from '../services/recipeSuggestionAdmin';
 import { deriveImageSource } from '../utils/imageSource';
 import { findDuplicateRecipe } from '../services/recipeDuplicates';
 import { syncRecipesToRag } from '../services/ragSync';
+import {
+  assertRecipeSafe,
+  applyVerificationTag,
+  toStoredVerification,
+} from '../services/recipeVerifier';
 
 /**
  * Admin recipe-suggestion list. A duplicate submission never becomes a
@@ -79,6 +84,30 @@ export const applyRecipeSuggestionHandler = asyncHandler<{ id: string }>(
   if (suggestion.description !== undefined) target.description = suggestion.description;
   if (suggestion.tags !== undefined) target.tags = suggestion.tags;
   if (suggestion.nutrition !== undefined) target.nutrition = suggestion.nutrition;
+
+  // Re-verify the merged recipe before publishing it: a suggestion was
+  // never gatekeeper-checked (duplicate/edit paths hold it unchecked),
+  // and the target's stored verification described the old version.
+  // A rejection throws, leaving the target and the pending suggestion
+  // untouched for the admin to discard.
+  const verification = await assertRecipeSafe({
+    title: target.title,
+    description: target.description,
+    cuisine: target.cuisine,
+    ingredients: (target.ingredients ?? []).map((i) => ({
+      name: i.name,
+      quantity: i.quantity,
+      unit: i.unit,
+    })),
+    instructions: target.instructions ?? [],
+    prepTime: target.prepTime,
+    cookTime: target.cookTime,
+    servings: target.servings,
+    imageUrl: target.imageUrl,
+  });
+  target.tags = applyVerificationTag(target.tags, verification.verdict);
+  target.verification = toStoredVerification(verification);
+  target.aiReviewPending = verification.aiUnavailable === true;
   await target.save();
 
   suggestion.status = 'applied';
