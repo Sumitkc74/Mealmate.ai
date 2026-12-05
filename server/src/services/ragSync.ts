@@ -1,6 +1,11 @@
 /**
- * Syncs all MongoDB recipes into the AI service's ChromaDB RAG index.
+ * Syncs all MongoDB recipes into the AI service's RAG index.
  * Called on server startup and after any recipe create/update/delete.
+ * The sync is a full replace (incremental: false), not an upsert:
+ * an upsert-only sync never removes deleted recipes from the index,
+ * so they kept being served until a manual full reindex. An empty
+ * library syncs as an empty set for the same reason — deleting the
+ * last recipe must clear the index too.
  * Every run records its outcome for the admin operations page
  * (GET /api/admin/ops-status) — the record never throws, so it cannot
  * break the sync itself.
@@ -25,10 +30,6 @@ async function attemptSync(retries = 5, delayMs = 5000): Promise<RagSyncSummary>
   for (let i = 0; i < retries; i++) {
     try {
       const recipes = await Recipe.find({}).lean();
-      if (recipes.length === 0) {
-        logger.warn('rag_sync_skipped: no recipes in MongoDB');
-        return { outcome: 'ok', synced: 0, skipped: 1, failed: 0 };
-      }
       const payload = recipes.map((r) => ({
         id: String(r._id),
         title: r.title,
@@ -37,7 +38,7 @@ async function attemptSync(retries = 5, delayMs = 5000): Promise<RagSyncSummary>
         tags: r.tags ?? [],
         instructions: r.instructions ?? [],
       }));
-      const result = await ragIndex(payload);
+      const result = await ragIndex(payload, false);
       logger.info({ indexed: result.indexed }, 'rag_sync_complete');
       return { outcome: 'ok', synced: result.indexed, skipped: 0, failed: 0 };
     } catch (err) {

@@ -213,6 +213,12 @@ export function AdminRecipeSuggestionsPage() {
                             'a recipe that has since been deleted'
                           )}
                         </p>
+                        {item.status === 'pending' && item.stale && (
+                          <p className="mt-1 text-sm font-medium text-amber-700">
+                            Stale — the recipe has changed since this was
+                            suggested, so it cannot be applied.
+                          </p>
+                        )}
                       </div>
                       {item.status === 'pending' && (
                         <div className="flex flex-wrap items-center gap-2">
@@ -252,7 +258,7 @@ export function AdminRecipeSuggestionsPage() {
                             </>
                           ) : (
                             <>
-                              {!item.targetDeleted && (
+                              {!item.targetDeleted && !item.stale && (
                                 <Button
                                   size="sm"
                                   onClick={() => {

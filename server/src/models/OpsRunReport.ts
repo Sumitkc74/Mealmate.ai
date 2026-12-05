@@ -28,7 +28,7 @@ export interface IOpsRunReport {
   /** RAG sync: recipes indexed into the AI service's index. */
   synced: number;
   /**
-   * RAG sync: 1 when the run skipped (empty library); image repair:
+   * RAG sync: legacy skipped count (empty library now syncs as empty); image repair:
    * legacy recipes left alone (file still on disk / unexpected path).
    */
   skipped: number;

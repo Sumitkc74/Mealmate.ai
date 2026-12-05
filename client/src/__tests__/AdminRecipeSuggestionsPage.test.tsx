@@ -39,6 +39,7 @@ const SUGGESTIONS = [
     updatedAt: '2026-11-29T12:00:00.000Z',
     targetRecipe: { _id: 'momo1', title: 'Momo', slug: 'momo-xyz' },
     targetDeleted: false,
+    stale: false,
     suggestedBy: { email: 'chef@example.com', name: 'Chef Test' },
     suggestion: {
       title: 'Momo',
@@ -198,6 +199,17 @@ describe('AdminRecipeSuggestionsPage', () => {
         {}
       )
     );
+  });
+
+  it('warns on a stale suggestion and offers no Apply', async () => {
+    suggestions = suggestions.map((s) =>
+      s.id === 'sugg1' ? { ...s, stale: true } : s
+    );
+    renderPage();
+
+    expect(await screen.findByText(/stale — the recipe has changed/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Apply' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument();
   });
 
   it('tells a signed-in non-admin the page needs the admin account', async () => {

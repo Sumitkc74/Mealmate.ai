@@ -12,6 +12,8 @@ export interface RecipeSuggestionItem {
   /** Null when the target recipe has since been deleted. */
   targetRecipe: { _id: string; title: string; slug: string } | null;
   targetDeleted: boolean;
+  /** True when the target changed after the suggestion was made. */
+  stale?: boolean;
   /** Null when the suggesting account has since been deleted. */
   suggestedBy: { email: string; name: string } | null;
   /** The submitted recipe, exactly as the user sent it. */

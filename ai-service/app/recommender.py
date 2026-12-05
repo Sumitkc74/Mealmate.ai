@@ -153,8 +153,20 @@ class RecommenderService:
         self._loaded = True
 
     def sync_db_recipes(self, db_recipes: list[Recipe]) -> int:
-        """Replace the corpus with the actual database recipes from MongoDB and re-fit indexes."""
+        """Replace the corpus with the actual database recipes from MongoDB and re-fit indexes.
+
+        An empty set clears the corpus: deleting the last recipe must
+        stop it being recommended, not leave the old corpus in place.
+        """
         if not db_recipes:
+            self._recipes = []
+            self._vectorizer = None
+            self._matrix = None
+            self._lsa = LsaEmbedder()
+            self._collab = CollabFilter()
+            self._tfidf_cache.clear()
+            self._lsa_cache.clear()
+            self._loaded = False
             return 0
         self.fit(db_recipes)
         return len(db_recipes)
@@ -169,7 +181,9 @@ class RecommenderService:
             if r.recipe_id not in recipe_map:
                 added += 1
             recipe_map[r.recipe_id] = r
-        if added > 0 or not self._loaded:
+        # Re-fit on updates too, not only additions: an edited recipe's
+        # old ingredients/tags must not stay in the index.
+        if new_recipes:
             self.fit(list(recipe_map.values()))
         return added
 

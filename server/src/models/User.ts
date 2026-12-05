@@ -43,8 +43,10 @@ export interface IUser {
    * stops working the moment the user resets their password).
    */
   tokenVersion: number;
-  /** Consecutive failed login attempts (resets on a successful login). */
+  /** Unexpired failed login attempts (resets on a successful login). */
   failedLoginAttempts: number;
+  /** When each unexpired failed login happened; old entries decay. */
+  failedLoginAttemptTimes?: Date[];
   /** Account locked until this time after too many failed logins. */
   lockUntil?: Date;
   /** Last successful sign-in (set on login and register). */
@@ -136,6 +138,7 @@ const UserSchema = new Schema<IUser, UserModel, IUserMethods>(
     // lockout timestamp once the threshold is hit. select:false so they are
     // never returned; the login handler selects them explicitly.
     failedLoginAttempts: { type: Number, default: 0, select: false },
+    failedLoginAttemptTimes: { type: [Date], default: [], select: false },
     lockUntil: { type: Date, select: false },
     lastSignInAt: { type: Date },
     dismissedHints: { type: [String], default: [] },

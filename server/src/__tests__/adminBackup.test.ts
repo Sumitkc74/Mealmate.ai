@@ -34,6 +34,7 @@ beforeEach(async () => {
     passwordResetToken: 'reset-hash-value',
     passwordResetExpires: new Date(Date.now() + 60 * 60 * 1000),
     failedLoginAttempts: 3,
+    failedLoginAttemptTimes: [new Date()],
     lockUntil: new Date(Date.now() + 15 * 60 * 1000),
   });
   await Recipe.create({
@@ -143,6 +144,7 @@ describe('GET /api/admin/backup', () => {
     expect(dumped.passwordResetToken).toBeUndefined();
     expect(dumped.passwordResetExpires).toBeUndefined();
     expect(dumped.failedLoginAttempts).toBeUndefined();
+    expect(dumped.failedLoginAttemptTimes).toBeUndefined();
     expect(dumped.lockUntil).toBeUndefined();
   });
 

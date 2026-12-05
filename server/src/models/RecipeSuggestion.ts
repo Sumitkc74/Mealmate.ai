@@ -28,6 +28,15 @@ export type RecipeSuggestionStatus = 'pending' | 'applied' | 'discarded';
 export interface IRecipeSuggestion {
   /** The existing recipe this suggestion would change. */
   targetRecipeId: Types.ObjectId;
+  /**
+   * The target recipe's updatedAt when this suggestion was made. If the
+   * recipe has changed since, applying would overwrite newer edits, so
+   * apply refuses (stale). Absent on suggestions made before this field
+   * existed; those fall back to the suggestion's createdAt.
+   */
+  baseRecipeUpdatedAt?: Date;
+  /** The target recipe's __v when this suggestion was made. */
+  baseRecipeVersion?: number;
   /** Who submitted the suggested version. */
   suggestedBy: Types.ObjectId;
   status: RecipeSuggestionStatus;
@@ -55,6 +64,8 @@ export type RecipeSuggestionModel = Model<IRecipeSuggestion>;
 const RecipeSuggestionSchema = new Schema<IRecipeSuggestion>(
   {
     targetRecipeId: { type: Schema.Types.ObjectId, ref: 'Recipe', required: true, index: true },
+    baseRecipeUpdatedAt: { type: Date },
+    baseRecipeVersion: { type: Number },
     suggestedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     status: {
       type: String,

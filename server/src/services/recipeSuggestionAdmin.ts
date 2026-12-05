@@ -11,6 +11,8 @@ export interface RecipeSuggestionSummary {
   /** Null when the target recipe has since been deleted. */
   targetRecipe: { _id: string; title: string; slug: string } | null;
   targetDeleted: boolean;
+  /** True when the target changed after the suggestion was made. */
+  stale: boolean;
   /** Null when the suggesting account has since been deleted. */
   suggestedBy: { email: string; name: string } | null;
   /** The submitted recipe, exactly as the user sent it. */
@@ -44,7 +46,7 @@ export async function listRecipeSuggestions(
     .lean();
   const targetIds = [...new Set(suggestions.map((s) => String(s.targetRecipeId)))];
   const targets = await Recipe.find({ _id: { $in: targetIds } })
-    .select('_id title slug')
+    .select('_id title slug updatedAt __v')
     .lean();
   const targetById = new Map(targets.map((t) => [String(t._id), t]));
   const userIds = [...new Set(suggestions.map((s) => String(s.suggestedBy)))];
@@ -64,6 +66,12 @@ export async function listRecipeSuggestions(
         ? { _id: String(target._id), title: target.title, slug: target.slug }
         : null,
       targetDeleted: !target,
+      stale: target
+        ? (s.baseRecipeVersion !== undefined &&
+            target.__v !== s.baseRecipeVersion) ||
+          target.updatedAt.getTime() >
+            (s.baseRecipeUpdatedAt ?? s.createdAt).getTime()
+        : false,
       suggestedBy: suggester
         ? { email: suggester.email, name: suggester.name }
         : null,

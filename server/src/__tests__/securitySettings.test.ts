@@ -196,3 +196,64 @@ describe('login lockout honors the saved values (audit item #6)', () => {
     expect(locked.body.message).toMatch(/temporarily locked/);
   });
 });
+
+describe('failed login attempts decay', () => {
+  async function setPolicy(maxFailedLogins: number, lockDurationMinutes: number) {
+    const adminCookie = await loginCookie(admin.email, admin.password);
+    await request(app)
+      .patch('/api/admin/security-settings')
+      .set('Cookie', adminCookie)
+      .send({ maxFailedLogins, lockDurationMinutes });
+  }
+
+  async function seedAttempts(times: Date[]) {
+    await User.updateOne(
+      { email: regular.email },
+      { $set: { failedLoginAttempts: times.length, failedLoginAttemptTimes: times } }
+    );
+  }
+
+  it('does not lock when prior failures are older than the window', async () => {
+    await setPolicy(2, 15);
+    const old = new Date(Date.now() - 16 * 60 * 1000);
+    await seedAttempts([old, old]);
+
+    expect(await failedLogin(regular.email)).toBe(401);
+    const user = await User.findOne({ email: regular.email }).select(
+      '+failedLoginAttempts +failedLoginAttemptTimes +lockUntil'
+    );
+    expect(user?.lockUntil).toBeUndefined();
+    expect(user?.failedLoginAttempts).toBe(1);
+    expect(user?.failedLoginAttemptTimes).toHaveLength(1);
+
+    // The right password still works (and clears the count).
+    const ok = await request(app)
+      .post('/api/auth/login')
+      .send({ email: regular.email, password: regular.password });
+    expect(ok.status).toBe(200);
+  });
+
+  it('still locks when prior failures are inside the window', async () => {
+    await setPolicy(2, 15);
+    await seedAttempts([new Date(Date.now() - 60 * 1000)]);
+
+    expect(await failedLogin(regular.email)).toBe(401);
+    const locked = await request(app)
+      .post('/api/auth/login')
+      .send({ email: regular.email, password: regular.password });
+    expect(locked.status).toBe(401);
+    expect(locked.body.message).toMatch(/temporarily locked/);
+  });
+
+  it('uses the admin-configured duration as the decay window', async () => {
+    await setPolicy(2, 1);
+    await seedAttempts([new Date(Date.now() - 2 * 60 * 1000)]);
+
+    expect(await failedLogin(regular.email)).toBe(401);
+    const user = await User.findOne({ email: regular.email }).select(
+      '+failedLoginAttempts +lockUntil'
+    );
+    expect(user?.lockUntil).toBeUndefined();
+    expect(user?.failedLoginAttempts).toBe(1);
+  });
+});

@@ -10,7 +10,10 @@ import {
   findDueScheduledDeletion,
   processPendingDeletions,
 } from '../services/accountDeletion';
-import { getLoginSecuritySettings } from '../services/loginSecuritySettings';
+import {
+  getLoginSecuritySettings,
+  unexpiredFailedLoginAttempts,
+} from '../services/loginSecuritySettings';
 import { DAY_MS, getDeletionSettings } from '../services/deletionSettings';
 import { AppError } from '../utils/AppError';
 import { logger } from '../config/logger';
@@ -73,7 +76,7 @@ export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res)
   const { email, password } = req.body;
 
   const user = await User.findOne({ email }).select(
-    '+password +failedLoginAttempts +lockUntil'
+    '+password +failedLoginAttempts +failedLoginAttemptTimes +lockUntil'
   );
   if (!user) {
     // Same generic message as a wrong password: never reveal whether the
@@ -95,11 +98,32 @@ export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res)
     // same pattern as the deletion settings.
     const { maxFailedLogins, lockDurationMinutes } =
       await getLoginSecuritySettings();
-    const attempts = (user.failedLoginAttempts ?? 0) + 1;
+    const now = Date.now();
+    // Decay: only failures inside the rolling window (the configured
+    // lock duration) count. Legacy accounts have a count but no
+    // timestamps; seed those as happening now so they are not forgiven
+    // instantly, but do decay from here.
+    const storedTimes = user.failedLoginAttemptTimes ?? [];
+    const legacyTimes =
+      storedTimes.length === 0 && (user.failedLoginAttempts ?? 0) > 0
+        ? Array.from(
+            { length: user.failedLoginAttempts },
+            () => new Date(now)
+          )
+        : storedTimes;
+    const recentTimes = unexpiredFailedLoginAttempts(
+      legacyTimes,
+      lockDurationMinutes,
+      now
+    );
+    recentTimes.push(new Date(now));
+    const attempts = recentTimes.length;
     user.failedLoginAttempts = attempts;
+    user.failedLoginAttemptTimes = recentTimes;
     if (attempts >= maxFailedLogins) {
-      user.lockUntil = new Date(Date.now() + lockDurationMinutes * 60 * 1000);
+      user.lockUntil = new Date(now + lockDurationMinutes * 60 * 1000);
       user.failedLoginAttempts = 0;
+      user.failedLoginAttemptTimes = [];
     }
     await user.save();
     throw AppError.unauthorized('Invalid email or password');
@@ -120,6 +144,7 @@ export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res)
   // Successful login clears any failed-attempt count and lock, and records
   // the sign-in time.
   user.failedLoginAttempts = 0;
+  user.failedLoginAttemptTimes = [];
   user.lockUntil = undefined;
   user.lastSignInAt = new Date();
   await user.save();
@@ -474,7 +499,7 @@ export const resetPassword = asyncHandler<unknown, unknown, ResetPasswordInput>(
     const user = await User.findOne({
       passwordResetToken: tokenHash,
       passwordResetExpires: { $gt: new Date() },
-    }).select('+passwordResetToken +passwordResetExpires +failedLoginAttempts +lockUntil');
+    }).select('+passwordResetToken +passwordResetExpires +failedLoginAttempts +failedLoginAttemptTimes +lockUntil');
     if (!user) throw AppError.badRequest('Invalid or expired reset link');
 
     // The pre-save hook hashes the new password; clearing the token fields
@@ -486,6 +511,7 @@ export const resetPassword = asyncHandler<unknown, unknown, ResetPasswordInput>(
     // A successful reset proves mailbox control: clear any login
     // lockout so the new password can be used immediately.
     user.failedLoginAttempts = 0;
+    user.failedLoginAttemptTimes = [];
     user.lockUntil = undefined;
     user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await user.save();

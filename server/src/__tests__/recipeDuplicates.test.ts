@@ -312,6 +312,35 @@ describe('admin recipe suggestions', () => {
     expect(suggestion?.status).toBe('pending');
   });
 
+  it('refuses to apply a stale suggestion after the recipe changed', async () => {
+    const { firstId, suggestionId } = await createSuggestion();
+    const stored = await RecipeSuggestion.findById(suggestionId).lean();
+    expect(stored?.baseRecipeUpdatedAt).toBeDefined();
+
+    // A newer edit lands after the suggestion was made.
+    await Recipe.updateOne(
+      { _id: firstId },
+      { $set: { description: 'Newer admin edit.' }, $inc: { __v: 1 } }
+    );
+
+    const list = await request(app)
+      .get('/api/admin/recipe-suggestions')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(list.body.suggestions[0].stale).toBe(true);
+
+    const applied = await request(app)
+      .post(`/api/admin/recipe-suggestions/${suggestionId}/apply`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(applied.status).toBe(409);
+    expect(applied.body.message).toMatch(/stale/i);
+
+    // Newer edit kept; suggestion stays pending for discard.
+    const target = await Recipe.findById(firstId).lean();
+    expect(target?.description).toBe('Newer admin edit.');
+    const suggestion = await RecipeSuggestion.findById(suggestionId).lean();
+    expect(suggestion?.status).toBe('pending');
+  });
+
   it('discards a pending suggestion and leaves the recipe untouched', async () => {
     const { firstId, suggestionId } = await createSuggestion();
 

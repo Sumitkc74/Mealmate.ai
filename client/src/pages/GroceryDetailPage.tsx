@@ -298,10 +298,13 @@ export function GroceryDetailPage() {
 
   // Badges re-assess against the CURRENT pantry on every render, so a
   // pantry change is reflected without regenerating the list.
-  const pantry = isAuthed ? (authPantry ?? []) : guestPantry;
   const assessedItems = useMemo(
-    () => assessItemsPantry(list?.items ?? [], pantry),
-    [list?.items, pantry]
+    () =>
+      assessItemsPantry(
+        list?.items ?? [],
+        isAuthed ? (authPantry ?? []) : guestPantry
+      ),
+    [authPantry, guestPantry, isAuthed, list?.items]
   );
 
   // Queued offline edits for items/lists that no longer exist would

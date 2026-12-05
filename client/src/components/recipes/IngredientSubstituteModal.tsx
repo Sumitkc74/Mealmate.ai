@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -33,14 +33,7 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
   const isAuthed = useAuthStore((s) => Boolean(s.user));
   const guestAllergies = useGuestStore((s) => s.allergies);
 
-  useEffect(() => {
-    if (isOpen && initialIngredient) {
-      setQuery(initialIngredient);
-      fetchSubstitutes(initialIngredient);
-    }
-  }, [isOpen, initialIngredient]);
-
-  async function fetchSubstitutes(ingredientName: string) {
+  const fetchSubstitutes = useCallback(async (ingredientName: string) => {
     const clean = ingredientName.trim();
     if (!clean) return;
     setLoading(true);
@@ -76,7 +69,14 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
     } finally {
       setLoading(false);
     }
-  }
+  }, [guestAllergies, isAuthed]);
+
+  useEffect(() => {
+    if (isOpen && initialIngredient) {
+      setQuery(initialIngredient);
+      void fetchSubstitutes(initialIngredient);
+    }
+  }, [fetchSubstitutes, isOpen, initialIngredient]);
 
   if (!isOpen) return null;
 

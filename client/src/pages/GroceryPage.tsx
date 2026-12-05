@@ -26,14 +26,16 @@ export function GroceryPage() {
   const rawData = isAuthed ? serverData : guestLists;
   // Counts use badges assessed against the current pantry, not the
   // generation-time snapshot stored on each list.
-  const pantry = isAuthed ? (authPantry ?? []) : guestPantry;
   const data = useMemo(
     () =>
       rawData?.map((list) => ({
         ...list,
-        items: assessItemsPantry(list.items, pantry),
+        items: assessItemsPantry(
+          list.items,
+          isAuthed ? (authPantry ?? []) : guestPantry
+        ),
       })),
-    [rawData, pantry]
+    [authPantry, guestPantry, isAuthed, rawData]
   );
   const isLoading = isAuthed ? serverLoading : false;
   const [listSort, setListSort] = useState<GroceryListSortOption>('newest');

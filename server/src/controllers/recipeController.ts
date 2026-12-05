@@ -129,6 +129,9 @@ export const createRecipe = asyncHandler<unknown, unknown, CreateRecipeInput>(
     // who may apply it onto the existing recipe.
     const duplicate = await findDuplicateRecipe(req.body.title);
     if (duplicate) {
+      const target = await Recipe.findById(duplicate._id)
+        .select('updatedAt __v')
+        .lean();
       const suggestion = await RecipeSuggestion.create({
         title: req.body.title,
         description: req.body.description,
@@ -144,6 +147,8 @@ export const createRecipe = asyncHandler<unknown, unknown, CreateRecipeInput>(
         imageSource: deriveImageSource(req.body.imageUrl),
         difficulty: req.body.difficulty ?? 'medium',
         targetRecipeId: duplicate._id,
+        baseRecipeUpdatedAt: target?.updatedAt,
+        baseRecipeVersion: target?.__v,
         suggestedBy: req.user.sub,
         status: 'pending',
       });
@@ -398,6 +403,8 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
         imageSource: deriveImageSource(candidate.imageUrl),
         difficulty: req.body.difficulty ?? recipe.difficulty ?? 'medium',
         targetRecipeId: recipe._id,
+        baseRecipeUpdatedAt: recipe.updatedAt,
+        baseRecipeVersion: recipe.__v,
         suggestedBy: req.user.sub,
         status: 'pending',
       });

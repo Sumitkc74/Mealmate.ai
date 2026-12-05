@@ -366,29 +366,39 @@ def create_app() -> FastAPI:
         payload: RAGIndexRequest,
         rec: Annotated[RecommenderService, Depends(get_recommender)],
     ) -> RAGIndexResponse:
-        """Re-index the RAG store and update RecommenderService with a fresh recipe set from MongoDB."""
-        if payload.recipes:
-            try:
-                rec_recipes = [
-                    Recipe(
-                        recipe_id=r.id,
-                        title=r.title,
-                        ingredients=tuple(r.ingredients),
-                        tags=tuple(r.tags),
-                        cuisine=r.cuisine,
-                    )
-                    for r in payload.recipes
-                ]
-                rec.upsert_recipes(rec_recipes)
-            except Exception as e:
-                logger.warning("recommender_sync_failed", error=str(e))
+        """Re-index the RAG store and update RecommenderService with a fresh recipe set from MongoDB.
+
+        incremental=False is a full replace: recipes absent from the
+        payload (deleted in MongoDB) are removed from both indexes,
+        including when the payload is empty. incremental=True upserts.
+        """
+        try:
+            rec_recipes = [
+                Recipe(
+                    recipe_id=r.id,
+                    title=r.title,
+                    ingredients=tuple(r.ingredients),
+                    tags=tuple(r.tags),
+                    cuisine=r.cuisine,
+                )
+                for r in payload.recipes
+            ]
+            if payload.incremental:
+                if rec_recipes:
+                    rec.upsert_recipes(rec_recipes)
+            else:
+                rec.sync_db_recipes(rec_recipes)
+        except Exception as e:
+            logger.warning("recommender_sync_failed", error=str(e))
 
         rag = get_rag()
         if rag is None or not rag.is_available:
             return RAGIndexResponse(success=False, indexed=0)
         recipes = [r.model_dump() for r in payload.recipes]
         count = rag.reindex(recipes, incremental=payload.incremental)
-        return RAGIndexResponse(success=count > 0, indexed=count)
+        # An empty full replace indexes 0 and is still a success.
+        success = count == len(recipes)
+        return RAGIndexResponse(success=success, indexed=count)
 
     @app.post(
         "/recipes/generate",

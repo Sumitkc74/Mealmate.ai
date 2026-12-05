@@ -7,6 +7,10 @@ import { DeletionRequest } from '../models/DeletionRequest';
 import { deleteUserAccount, findScheduledDeletion } from './accountDeletion';
 import { AppError } from '../utils/AppError';
 import {
+  getLoginSecuritySettings,
+  unexpiredFailedLoginAttempts,
+} from './loginSecuritySettings';
+import {
   frontendBaseUrl,
   isMailConfigured,
   sendPasswordResetEmail,
@@ -44,7 +48,18 @@ function isLocked(user: Pick<UserDocument, 'lockUntil'>): boolean {
   return !!user.lockUntil && user.lockUntil.getTime() > Date.now();
 }
 
-function toSummary(user: UserDocument): AdminUserSummary {
+function toSummary(
+  user: UserDocument,
+  lockDurationMinutes?: number
+): AdminUserSummary {
+  // Show only unexpired attempts when the window is known; legacy
+  // counts without timestamps keep showing until the next login seeds
+  // and decays them.
+  const attemptTimes = user.failedLoginAttemptTimes ?? [];
+  const failedLoginAttempts =
+    lockDurationMinutes !== undefined && attemptTimes.length > 0
+      ? unexpiredFailedLoginAttempts(attemptTimes, lockDurationMinutes).length
+      : (user.failedLoginAttempts ?? 0);
   return {
     id: String(user._id),
     email: user.email,
@@ -53,7 +68,7 @@ function toSummary(user: UserDocument): AdminUserSummary {
     createdAt: user.createdAt.toISOString(),
     lastSignInAt: user.lastSignInAt ? user.lastSignInAt.toISOString() : null,
     locked: isLocked(user),
-    failedLoginAttempts: user.failedLoginAttempts ?? 0,
+    failedLoginAttempts,
   };
 }
 
@@ -80,19 +95,23 @@ export async function listAdminUsers(
         ],
       }
     : {};
-  const users = await User.find(filter)
-    .select('+failedLoginAttempts +lockUntil')
-    .sort({ createdAt: -1 })
-    .limit(100);
-  return users.map(toSummary);
+  const [{ lockDurationMinutes }, users] = await Promise.all([
+    getLoginSecuritySettings(),
+    User.find(filter)
+      .select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil')
+      .sort({ createdAt: -1 })
+      .limit(100),
+  ]);
+  return users.map((user) => toSummary(user, lockDurationMinutes));
 }
 
 /** One user with ownership counts and any scheduled deletion. Null when unknown. */
 export async function getAdminUserDetail(
   id: string
 ): Promise<AdminUserDetail | null> {
-  const user = await User.findById(id).select('+failedLoginAttempts +lockUntil');
+  const user = await User.findById(id).select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil');
   if (!user) return null;
+  const { lockDurationMinutes } = await getLoginSecuritySettings();
   const [recipeCount, mealPlanCount, groceryListCount, scheduled] =
     await Promise.all([
       Recipe.countDocuments({ createdBy: user._id }),
@@ -101,7 +120,7 @@ export async function getAdminUserDetail(
       findScheduledDeletion(String(user._id)),
     ]);
   return {
-    ...toSummary(user),
+    ...toSummary(user, lockDurationMinutes),
     recipeCount,
     mealPlanCount,
     groceryListCount,
@@ -116,7 +135,7 @@ export async function getAdminUserDetail(
 
 /** The target user, or a 404. Shared by every action below. */
 async function requireTarget(id: string): Promise<UserDocument> {
-  const user = await User.findById(id).select('+failedLoginAttempts +lockUntil');
+  const user = await User.findById(id).select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil');
   if (!user) throw AppError.notFound('No user with that id.');
   return user;
 }
@@ -244,6 +263,7 @@ export async function unlockAdminUser(
   }
   target.lockUntil = undefined;
   target.failedLoginAttempts = 0;
+  target.failedLoginAttemptTimes = [];
   await target.save();
   return toSummary(target);
 }

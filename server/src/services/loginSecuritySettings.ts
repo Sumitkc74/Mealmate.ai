@@ -56,3 +56,18 @@ export async function upsertLoginSecuritySettings(
     lockDurationMinutes: doc.lockDurationMinutes,
   };
 }
+
+/**
+ * Failed attempts only count inside a rolling window as long as the
+ * admin-configured lock duration (15 minutes by default): a typo last
+ * week must not combine with today's to lock the account. Entries at
+ * or before the window start have decayed.
+ */
+export function unexpiredFailedLoginAttempts(
+  attemptTimes: readonly Date[] | undefined,
+  lockDurationMinutes: number,
+  now = Date.now()
+): Date[] {
+  const cutoff = now - lockDurationMinutes * 60 * 1000;
+  return (attemptTimes ?? []).filter((t) => t.getTime() > cutoff);
+}

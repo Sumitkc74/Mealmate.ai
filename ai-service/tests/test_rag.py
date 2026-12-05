@@ -387,3 +387,41 @@ def test_rag_incremental_reindex():
         assert upsert_count_dup == 0
 
 
+
+
+def test_rag_full_replace_removes_deleted_recipes():
+    with TestClient(app) as c:
+        init_rag(SAMPLE_RECIPES)
+        kept = [SAMPLE_RECIPES[0]]
+        r = c.post(
+            "/rag/index",
+            json={"recipes": kept, "incremental": False},
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["success"] is True
+        assert body["indexed"] == 1
+
+        rag = get_rag()
+        assert rag is not None
+        assert set(rag._recipes) == {"tomato-pasta"}
+
+        # Deleted recipe no longer answers queries.
+        qr = c.post("/rag/query", json={"question": "Chicken Stir Fry"})
+        assert qr.status_code == 200
+        assert all(
+            rec["id"] != "chicken-stir-fry" for rec in qr.json()["recipes"]
+        )
+
+
+def test_rag_full_replace_empty_clears_index():
+    with TestClient(app) as c:
+        init_rag(SAMPLE_RECIPES)
+        r = c.post("/rag/index", json={"recipes": [], "incremental": False})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["success"] is True
+        assert body["indexed"] == 0
+        rag = get_rag()
+        assert rag is not None
+        assert rag._recipes == {}

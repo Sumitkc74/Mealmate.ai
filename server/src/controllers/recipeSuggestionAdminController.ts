@@ -56,6 +56,21 @@ export const applyRecipeSuggestionHandler = asyncHandler<{ id: string }>(
     throw AppError.notFound('The recipe this suggestion was for no longer exists.');
   }
 
+  // Staleness: the recipe changed after this suggestion was made, so
+  // applying it would silently overwrite the newer edit. Refuse and
+  // leave the suggestion pending for the admin to discard (or for a
+  // fresh suggestion against the current version). Legacy suggestions
+  // without a stored base fall back to their creation time.
+  const baseUpdatedAt = suggestion.baseRecipeUpdatedAt ?? suggestion.createdAt;
+  const versionChanged =
+    suggestion.baseRecipeVersion !== undefined &&
+    target.__v !== suggestion.baseRecipeVersion;
+  if (versionChanged || target.updatedAt.getTime() > baseUpdatedAt.getTime()) {
+    throw AppError.conflict(
+      'This suggestion is stale — the recipe has changed since it was suggested. Discard it or ask for a fresh suggestion.'
+    );
+  }
+
   const collision = await findDuplicateRecipe(suggestion.title, String(target._id));
   if (collision) {
     throw AppError.conflict(

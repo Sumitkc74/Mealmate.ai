@@ -28,6 +28,7 @@ const TRANSIENT_USER_FIELDS = [
   'passwordResetToken',
   'passwordResetExpires',
   'failedLoginAttempts',
+  'failedLoginAttemptTimes',
   'lockUntil',
 ] as const;
 

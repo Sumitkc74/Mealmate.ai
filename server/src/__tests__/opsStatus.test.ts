@@ -110,6 +110,11 @@ describe('GET /api/admin/ops-status', () => {
       .set('Cookie', cookie)
       .send({});
     expect(run.status).toBe(200);
+    // Full replace, not upsert: deleted recipes must leave the index.
+    expect(mockedRagIndex).toHaveBeenCalledWith(
+      [expect.objectContaining({ title: 'Ops Soup' })],
+      false
+    );
     expect(run.body.summary).toMatchObject({
       outcome: 'ok',
       synced: 1,
@@ -231,7 +236,8 @@ describe('POST /api/admin/ops/run-rag-sync', () => {
     expect(res.status).toBe(403);
   });
 
-  it('records a skipped run when the library is empty', async () => {
+  it('syncs an empty set when the library is empty so deletions clear the index', async () => {
+    mockedRagIndex.mockResolvedValue({ success: true, indexed: 0 });
     const cookie = await adminCookie();
     const res = await request(app)
       .post('/api/admin/ops/run-rag-sync')
@@ -242,10 +248,10 @@ describe('POST /api/admin/ops/run-rag-sync', () => {
     expect(res.body.summary).toMatchObject({
       outcome: 'ok',
       synced: 0,
-      skipped: 1,
+      skipped: 0,
       failed: 0,
     });
-    expect(mockedRagIndex).not.toHaveBeenCalled();
+    expect(mockedRagIndex).toHaveBeenCalledWith([], false);
   });
 
   it('records a failed run when every retry fails', async () => {
