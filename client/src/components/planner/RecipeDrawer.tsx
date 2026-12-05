@@ -29,7 +29,7 @@ export function RecipeDrawer() {
   const hasAny = matchingGuests.length > 0 || (data?.items.length ?? 0) > 0;
 
   return (
-    <aside className="flex flex-col rounded-2xl border border-line bg-card p-4 shadow-soft">
+    <aside className="flex h-full min-h-0 w-full flex-col rounded-2xl border border-line bg-card p-4 shadow-soft">
       <h2 className="font-serif text-lg font-semibold text-ink">Choose a recipe</h2>
       <p className="mt-0.5 text-xs leading-relaxed text-ink-mute">
         Drag one into a meal slot, or tap + Add in the calendar.
@@ -46,7 +46,7 @@ export function RecipeDrawer() {
 
       <div
         data-testid="recipe-library-list"
-        className="mt-3 max-h-[480px] flex-1 space-y-2 overflow-y-auto pr-1"
+        className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1"
       >
         {isLoading ? (
           Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)

@@ -7,6 +7,7 @@ import { SuggestedRecipes } from '@/components/recipes/SuggestedRecipes';
 import { HomePage } from '@/pages/HomePage';
 import { useAuthStore } from '@/stores/authStore';
 import { api } from '@/lib/api';
+import { useGuestStore } from '@/stores/guestStore';
 
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
@@ -32,6 +33,8 @@ function renderWithClient(ui: React.ReactElement) {
 describe('SuggestedRecipes & HomePage suggestions flow', () => {
   beforeEach(() => {
     mockedPost.mockReset();
+    localStorage.clear();
+    useGuestStore.setState({ pantry: [] });
     useAuthStore.setState({
       user: {
         id: 'u1',
@@ -169,54 +172,20 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     expect(screen.getByRole('button', { name: /generate with ai/i })).toBeInTheDocument();
   });
 
-  it('shows real suggestions on HomePage when user is logged out', async () => {
-    // Guests see popular recipes, not a sign-in wall.
+  it('guest with empty local pantry: shows AI ideas prompt, no starter cards', async () => {
     useAuthStore.setState({ user: null });
-    mockedPost.mockResolvedValueOnce({
-      data: {
-        success: true,
-        count: 1,
-        strategy: 'starter',
-        results: [
-          {
-            recipe_id: 'herb-garlic-bread',
-            title: 'Herb Garlic Bread',
-            score: null,
-            matched_ingredients: [],
-            reason: 'Popular recipe from your database',
-          },
-        ],
-      },
-    });
-
     renderWithClient(<HomePage />);
 
-    expect(await screen.findByText('Herb Garlic Bread')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: /suggested for you/i })).toBeInTheDocument();
-    expect(screen.queryByText(/sign in to view suggestions/i)).not.toBeInTheDocument();
-    // No computed match for starters: no percentage badge.
-    expect(screen.queryByText(/%$/)).not.toBeInTheDocument();
+    expect(
+      await screen.findByText('Pantry is empty. Would you like to look into AI ideas?')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /look into ai ideas/i })).toBeInTheDocument();
+    expect(screen.queryByText('Herb Garlic Bread')).not.toBeInTheDocument();
+    expect(screen.queryByText(/starter picks/i)).not.toBeInTheDocument();
   });
 
-  it('sends guests to sign in when they try to generate recipes with AI', async () => {
+  it('sends guests to sign in when they look into AI ideas', async () => {
     useAuthStore.setState({ user: null });
-    mockedPost.mockResolvedValueOnce({
-      data: {
-        success: true,
-        count: 1,
-        strategy: 'starter',
-        results: [
-          {
-            recipe_id: 'herb-garlic-bread',
-            title: 'Herb Garlic Bread',
-            score: null,
-            matched_ingredients: [],
-            reason: 'Popular recipe from your database',
-          },
-        ],
-      },
-    });
-
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -233,10 +202,50 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     );
     const user = userEvent.setup();
 
-    const suggestAiBtn = await screen.findByRole('button', { name: /create a recipe with ai/i });
-    await user.click(suggestAiBtn);
+    const btn = await screen.findByRole('button', { name: /look into ai ideas/i });
+    await user.click(btn);
 
     expect(await screen.findByText('Login page')).toBeInTheDocument();
+  });
+
+  it('signed-in empty pantry: AI ideas prompt, button opens AI ideas, no starter cards', async () => {
+    useAuthStore.setState({
+      user: {
+        id: 'u1', name: 'Chef Test', email: 'chef@test.com', role: 'user',
+        pantry: [], dietaryPreferences: [], allergies: [],
+      },
+    });
+    mockedPost.mockResolvedValue({
+      data: { success: true, count: 0, strategy: 'hybrid', results: [] },
+    });
+    renderWithClient(<SuggestedRecipes />);
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByText('Pantry is empty. Would you like to look into AI ideas?')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/starter picks/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /from your pantry/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /look into ai ideas/i }));
+    expect(await screen.findByText(/new recipe ideas/i)).toBeInTheDocument();
+  });
+
+  it('guest sends local pantry to the recommender', async () => {
+    useAuthStore.setState({ user: null });
+    useGuestStore.setState({ pantry: [{ ingredient: 'tomato' } as never] });
+    mockedPost.mockResolvedValueOnce({
+      data: { success: true, count: 0, strategy: 'database', results: [] },
+    });
+    renderWithClient(<SuggestedRecipes />);
+    expect(await screen.findByText(/no recipes match/i)).toBeInTheDocument();
+    expect(mockedPost).toHaveBeenCalledWith(
+      '/ai/recipes/recommend',
+      expect.objectContaining({
+        scope: 'database',
+        ingredients: ['tomato'],
+      })
+    );
   });
 
   it('shows full suggestions on HomePage when user is logged in', async () => {

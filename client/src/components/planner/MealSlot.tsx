@@ -55,7 +55,7 @@ export function MealSlot({
       ref={ref}
       data-testid={`slot-${day}-${slot}`}
       className={cn(
-        'flex min-h-[96px] flex-col rounded-xl border p-2.5 text-xs transition',
+        'flex min-h-[96px] min-w-0 flex-col rounded-xl border p-2.5 text-xs transition lg:p-1.5',
         filled
           ? 'border-brand-200 bg-brand-50/60'
           : 'border-dashed border-line-strong bg-canvas',
@@ -63,13 +63,13 @@ export function MealSlot({
         disabled && 'opacity-60'
       )}
     >
-      <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-ink-mute">
-        <span>{slotLabel[slot]}</span>
+      <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-ink-mute lg:text-[9px] lg:tracking-normal">
+        <span className="truncate">{slotLabel[slot]}</span>
         {filled && (
           <button
             onClick={onClear}
             aria-label={`Clear ${slot} on ${day}`}
-            className="-mr-1 flex h-8 w-8 items-center justify-center rounded-full text-base leading-none text-ink-mute transition hover:bg-card hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base leading-none text-ink-mute transition hover:bg-card hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:h-6 lg:w-6"
           >
             ×
           </button>
@@ -83,10 +83,10 @@ export function MealSlot({
           // button sits above this in the header and stops propagation via
           // its own click handler, so the link is never accidentally
           // triggered when the user removes the assignment.
-          className="flex flex-1 flex-col rounded-sm outline-none transition hover:bg-canvas focus-visible:ring-2 focus-visible:ring-brand-400"
+          className="flex min-w-0 flex-1 flex-col rounded-sm outline-none transition hover:bg-canvas focus-visible:ring-2 focus-visible:ring-brand-400"
           aria-label={`Open recipe ${recipe.title}`}
         >
-          <p className="line-clamp-2 text-sm font-medium text-ink hover:text-brand-700">
+          <p className="line-clamp-2 break-words text-sm font-medium text-ink hover:text-brand-700 lg:text-xs">
             {recipe.title}
           </p>
           <p className="mt-auto text-[10px] text-ink-soft">

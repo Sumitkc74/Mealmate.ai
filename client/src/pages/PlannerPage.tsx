@@ -401,7 +401,7 @@ export function PlannerPage() {
 
         {/* Two columns from the same top: controls + calendar on the left
             (same width), recipe sidebar on the right. */}
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr),260px]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr),260px] lg:items-stretch">
           <div className="min-w-0 space-y-4">
         <section
           aria-label="Week progress and actions"
@@ -540,24 +540,27 @@ export function PlannerPage() {
               </div>
             </div>
             {loadingPlans || loadingPlan ? (
-              <div className="grid grid-cols-[80px,repeat(7,1fr)] gap-2">
+              <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] gap-1.5 lg:grid-cols-[56px_repeat(7,minmax(0,1fr))]">
                 {Array.from({ length: 8 * 4 }).map((_, i) => (
                   <Skeleton key={i} className="h-16 w-full" />
                 ))}
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
-                  <div className="grid min-w-[760px] grid-cols-[88px_repeat(7,minmax(110px,1fr))] gap-2">
+                {/* Mobile keeps the horizontal scroll; on desktop all
+                    7 days fit the card width (fluid columns, no fixed
+                    minimum), so there is no scrollbar. */}
+                <div className="overflow-x-auto lg:overflow-visible">
+                  <div className="grid min-w-[760px] grid-cols-[88px_repeat(7,minmax(110px,1fr))] gap-2 lg:min-w-0 lg:grid-cols-[56px_repeat(7,minmax(0,1fr))] lg:gap-1.5">
                     <div />
                     {DAYS_OF_WEEK.map((d, i) => {
                       const date = addDays(weekStart, i);
                       return (
-                        <div key={d} className="text-center">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-ink-mute">
+                        <div key={d} className="min-w-0 text-center">
+                          <p className="truncate text-xs font-semibold uppercase tracking-wide text-ink-mute">
                             {d.slice(0, 3)}
                           </p>
-                          <p className="text-xs text-ink-mute">
+                          <p className="truncate text-xs text-ink-mute">
                             {date.toLocaleDateString(undefined, {
                               month: 'short',
                               day: 'numeric',
@@ -570,7 +573,7 @@ export function PlannerPage() {
 
                     {SLOTS.map((slot) => (
                       <FragmentRow key={slot}>
-                        <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-mute">
+                        <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-mute lg:text-[10px] lg:tracking-normal">
                           {slot}
                         </div>
                         {DAYS_OF_WEEK.map((day) => {
@@ -631,7 +634,7 @@ export function PlannerPage() {
           </div>
           </div>
 
-          <div className="hidden min-w-0 space-y-4 self-start lg:block">
+          <div className="hidden min-h-0 min-w-0 lg:flex">
             <RecipeDrawer />
           </div>
         </div>

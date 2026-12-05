@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useRecommendations } from '@/hooks/useRecommendations';
+import { useGuestStore } from '@/stores/guestStore';
 import type { RecommendStrategy } from '@/hooks/useAiPlanner';
 import { extractErrorMessage } from '@/lib/api';
 const AddRecipeModal = lazy(() =>
@@ -41,7 +42,8 @@ interface Props {
  * decide whether they want an AI-generated option not yet in the system.
  */
 export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) {
-  const isAuthed = useAuthStore((s) => Boolean(s.user));
+  const user = useAuthStore((s) => s.user);
+  const isAuthed = Boolean(user);
   const navigate = useNavigate();
   const location = useLocation();
   const [strategy, setStrategy] = useState<RecommendStrategy>('hybrid');
@@ -51,13 +53,24 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
   const [customPrompt, setCustomPrompt] = useState('');
   const [showAll, setShowAll] = useState(false);
 
+  const guestPantry = useGuestStore((s) => s.pantry);
+  // Guests keep their pantry locally, so send it explicitly; a signed-in
+  // user's pantry is read server-side.
+  const guestIngredients = isAuthed ? undefined : guestPantry.map((p) => p.ingredient);
+  // Empty pantry (guest local pantry counts): no starter cards — the panel
+  // just points at AI ideas instead.
+  const pantryEmpty = isAuthed ? !(user?.pantry?.length) : guestPantry.length === 0;
+
   // Mode 1: Suggest items present in database comparing user pantry and recipe ingredients list
   const {
     data: dbData,
     isLoading: isLoadingDb,
     isError: isErrorDb,
     error: dbError,
-  } = useRecommendations({ top_k: 6, scope: 'database' });
+  } = useRecommendations(
+    { top_k: 6, scope: 'database', ingredients: guestIngredients },
+    !pantryEmpty
+  );
 
   // Mode 2: For AI generated recipes, use the recommendation implemented previously (ML recommender)
   const {
@@ -65,7 +78,10 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
     isLoading: isLoadingAi,
     isError: isErrorAi,
     error: aiError,
-  } = useRecommendations({ top_k: 6, strategy, scope: 'ai' }, viewMode === 'ai_option');
+  } = useRecommendations(
+    { top_k: 6, strategy, scope: 'ai', ingredients: guestIngredients },
+    viewMode === 'ai_option'
+  );
 
   const isExisting = viewMode === 'existing';
   const data = isExisting ? dbData : aiData;
@@ -75,10 +91,20 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
   const visibleResults = showAll
     ? (data?.results ?? [])
     : (data?.results ?? []).slice(0, COMPACT_COUNT);
-
   const switchMode = (mode: 'existing' | 'ai_option') => {
     setViewMode(mode);
     setShowAll(false);
+  };
+
+  const handleLookIntoAiIdeas = () => {
+    // AI ideas need an account, same gating as generating with AI.
+    if (!isAuthed) {
+      navigate('/login', {
+        state: { from: location.pathname, message: 'Sign in to look into AI ideas.' },
+      });
+      return;
+    }
+    switchMode('ai_option');
   };
 
   const handleOpenAiGenerator = (initialPrompt = '') => {
@@ -117,15 +143,18 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
           <h2 className="text-lg font-serif font-bold text-text flex items-center gap-1.5">
             <span>Suggested for you</span>
           </h2>
-          <span
-            className="rounded border border-line bg-canvas px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-text-muted"
-            title="Active recommendation mode"
-          >
-            {isExisting ? 'From your pantry' : 'New ideas'}
-          </span>
+          {!(pantryEmpty && isExisting) && (
+            <span
+              className="rounded border border-line bg-canvas px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-text-muted"
+              title="Active recommendation mode"
+            >
+              {isExisting ? 'From your pantry' : 'New ideas'}
+            </span>
+          )}
         </div>
 
         {/* Action controls: Mode switcher and Strategy selector */}
+        {!(pantryEmpty && isExisting) && (
         <div className="flex flex-wrap items-center gap-2">
           {/* Mode Switcher: Present in database vs AI generated */}
           <div className="inline-flex rounded border border-line bg-canvas p-0.5">
@@ -174,10 +203,27 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             </div>
           )}
         </div>
+        )}
       </div>
 
+      {/* ─── Empty pantry: no starter cards, just point at AI ideas ─── */}
+      {isExisting && pantryEmpty && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-text">
+            Pantry is empty. Would you like to look into AI ideas?
+          </p>
+          <button
+            type="button"
+            onClick={handleLookIntoAiIdeas}
+            className="shrink-0 inline-flex items-center gap-1.5 rounded bg-ink px-3.5 py-1.5 text-xs font-semibold text-canvas transition hover:bg-terracotta"
+          >
+            <span>Look into AI ideas</span>
+          </button>
+        </div>
+      )}
+
       {/* ─── Mode 1: Present on Database (Pantry vs Recipe Ingredients Comparison) ─── */}
-      {isExisting && (
+      {isExisting && !pantryEmpty && (
         <div className="space-y-3">
           {isLoading && (
             <div aria-busy="true" className="flex items-center gap-2 p-6 text-sm text-brand-700">
@@ -333,7 +379,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                 onClick={() => switchMode('existing')}
                 className="text-xs font-medium text-terracotta hover:underline shrink-0"
               >
-                Back to pantry matches
+                {pantryEmpty ? 'Back' : 'Back to pantry matches'}
               </button>
             </div>
 

@@ -666,12 +666,32 @@ describe('PlannerPage', () => {
       ).toBeInTheDocument();
     });
 
-    it('keeps the recipe list scrollable', async () => {
+    it('keeps the recipe list scrollable and stretches to the planner height', async () => {
       mockLayoutGets();
       renderPlanner();
       const list = await screen.findByTestId('recipe-library-list');
       expect(list).toHaveClass('overflow-y-auto');
-      expect(list).toHaveClass('max-h-[480px]');
+      // No fixed cap: the list flexes to fill the sidebar card, which
+      // stretches to match the left planner column (no gap below it).
+      expect(list).toHaveClass('min-h-0');
+      expect(list).toHaveClass('flex-1');
+      expect(list).not.toHaveClass('max-h-[480px]');
+      const card = list.closest('aside');
+      expect(card).toHaveClass('h-full');
+    });
+
+    it('fits all 7 days in the card on desktop without horizontal scroll', async () => {
+      mockLayoutGets();
+      const { container } = renderPlanner();
+      await screen.findByTestId('slot-Monday-breakfast');
+      const grid = container.querySelector(
+        '.lg\\:grid-cols-\\[56px_repeat\\(7\\,minmax\\(0\\,1fr\\)\\)\\]'
+      );
+      expect(grid).not.toBeNull();
+      expect(grid).toHaveClass('lg:min-w-0');
+      // Mobile keeps its scrollable minimum width.
+      expect(grid).toHaveClass('min-w-[760px]');
+      expect(grid?.parentElement).toHaveClass('lg:overflow-visible');
     });
 
     it('opens a recipe in a details popup when clicked, and closes it', async () => {
