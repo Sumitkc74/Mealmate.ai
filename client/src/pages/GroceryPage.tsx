@@ -13,7 +13,7 @@ export function GroceryPage() {
   usePageMetadata({
     title: 'Grocery Lists & Shopping | MealMate',
     description:
-      'Manage consolidated weekly shopping lists organized by supermarket aisle, pre-subtracted against ingredients already in stock in your pantry.',
+      'Manage consolidated weekly shopping lists organized by supermarket aisle, with ingredients already in your pantry marked as in stock.',
   });
 
   const isAuthed = useAuthStore((s) => Boolean(s.user));

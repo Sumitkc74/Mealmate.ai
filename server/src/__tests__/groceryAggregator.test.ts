@@ -128,21 +128,22 @@ describe('groceryAggregator', () => {
     ]);
   });
 
-  it('pantry exclusion matches canonical names', () => {
+  it('marks pantry items inPantry (canonical match) instead of dropping them', () => {
     const recipes = [
       { title: 'A', ingredients: [{ name: 'Fresh onions', quantity: 2, unit: 'pcs' }] },
     ];
     const out = aggregateGroceryItems(recipes, { pantry: [{ ingredient: 'onion' }] });
-    expect(out).toHaveLength(0);
+    expect(out).toHaveLength(1);
+    expect(out[0]?.inPantry).toBe(true);
   });
 
-  it('subtracts pantry items', () => {
+  it('keeps pantry items on the list, marked, so a recipe never vanishes', () => {
     const recipes = [
       { ingredients: [{ name: 'Salt', quantity: 5, unit: 'g' }, { name: 'Garlic', quantity: 2 }] },
     ];
     const out = aggregateGroceryItems(recipes, { pantry: [{ ingredient: 'salt' }] });
-    expect(out.find((i) => i.ingredient === 'salt')).toBeUndefined();
-    expect(out.find((i) => i.ingredient === 'garlic')).toBeDefined();
+    expect(out.find((i) => i.ingredient === 'salt')?.inPantry).toBe(true);
+    expect(out.find((i) => i.ingredient === 'garlic')?.inPantry).toBe(false);
   });
 
   it('sorts by category then alphabetical', () => {

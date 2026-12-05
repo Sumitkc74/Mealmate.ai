@@ -6,7 +6,10 @@ const objectId = z.string().regex(/^[a-fA-F0-9]{24}$/, 'Invalid ObjectId');
 export const generateFromPlanSchema = z.object({
   mealPlanId: objectId,
   name: z.string().trim().max(100).optional(),
-  excludePantry: z.boolean().default(true),
+  // Client sends usePantry; excludePantry is the old name. Either way
+  // pantry items are now marked inPantry, never dropped from the list.
+  usePantry: z.boolean().default(true),
+  excludePantry: z.boolean().optional(),
 });
 
 export const updateGroceryItemSchema = z.object({

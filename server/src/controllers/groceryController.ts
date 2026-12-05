@@ -51,7 +51,7 @@ export const getGroceryList = asyncHandler<{ id: string }>(async (req, res) => {
 export const generateFromPlan = asyncHandler<unknown, unknown, GenerateFromPlanInput>(
   async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
-    const { mealPlanId, name, excludePantry } = req.body;
+    const { mealPlanId, name, usePantry, excludePantry } = req.body;
 
     const plan = await MealPlan.findOne({ _id: mealPlanId, user: req.user.sub }).populate(
       'days.breakfast days.lunch days.dinner days.snacks',
@@ -59,7 +59,7 @@ export const generateFromPlan = asyncHandler<unknown, unknown, GenerateFromPlanI
     );
     if (!plan) throw AppError.notFound('Meal plan not found');
 
-    const user = excludePantry ? await User.findById(req.user.sub) : null;
+    const user = usePantry || excludePantry ? await User.findById(req.user.sub) : null;
     const pantry = user?.pantry?.map((p) => ({ ingredient: p.ingredient })) ?? [];
 
     const recipes = collectRecipesFromPlan(

@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
+import { Alert } from '@/components/ui/Alert';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useDeleteRecipe, useRecipe } from '@/hooks/useRecipes';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, isGuestId } from '@/stores/guestStore';
@@ -58,6 +60,8 @@ export function RecipeDetailPage() {
   const [kitchenModeOpen, setKitchenModeOpen] = useState(false);
   const [cookedModalOpen, setCookedModalOpen] = useState(false);
   const [addToPantryOpen, setAddToPantryOpen] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [selectedIng, setSelectedIng] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -194,7 +198,7 @@ export function RecipeDetailPage() {
 
   async function handleDelete() {
     if (!recipe) return;
-    if (!confirm(`Delete "${recipe.title}"? This cannot be undone.`)) return;
+    setConfirmingDelete(false);
     if (isGuestRecipe) {
       guestDeleteRecipe(recipe.id);
       navigate('/recipes', { replace: true });
@@ -204,12 +208,22 @@ export function RecipeDetailPage() {
       await del.mutateAsync(recipe.id);
       navigate('/recipes', { replace: true });
     } catch (err) {
-      alert(extractErrorMessage(err, 'Could not delete recipe'));
+      setDeleteError(extractErrorMessage(err, 'Could not delete recipe'));
     }
   }
 
   return (
     <article className="space-y-6">
+      {confirmingDelete && (
+        <ConfirmDialog
+          title="Delete recipe?"
+          message={`Delete "${recipe.title}"? This cannot be undone.`}
+          busy={del.isPending}
+          onConfirm={() => void handleDelete()}
+          onCancel={() => setConfirmingDelete(false)}
+        />
+      )}
+      {deleteError && <Alert variant="error">{deleteError}</Alert>}
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-lg bg-emerald-950 text-white px-5 py-3 shadow-lg border border-emerald-800 animate-slideUp">
@@ -350,7 +364,7 @@ export function RecipeDetailPage() {
                 </Button>
               </Link>
               {canDelete && (
-                <Button variant="danger" size="sm" loading={del.isPending} onClick={handleDelete}>
+                <Button variant="danger" size="sm" loading={del.isPending} onClick={() => setConfirmingDelete(true)}>
                   Delete
                 </Button>
               )}

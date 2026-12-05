@@ -42,6 +42,8 @@ export interface IGroceryItem {
   portionAmounts?: IGroceryPortionAmount[];
   category: GroceryCategory;
   checked: boolean;
+  /** Already in the user's pantry when generated — shown, not dropped. */
+  inPantry?: boolean;
   estimatedPrice?: number;
   sources?: IGroceryItemSource[];
 }
@@ -89,6 +91,7 @@ const GroceryItemSchema = new Schema<IGroceryItem>(
     },
     category: { type: String, enum: GROCERY_CATEGORIES, default: 'other' },
     checked: { type: Boolean, default: false },
+    inPantry: { type: Boolean, default: false },
     estimatedPrice: { type: Number, min: 0 },
     sources: { type: [GroceryItemSourceSchema], default: undefined },
   },

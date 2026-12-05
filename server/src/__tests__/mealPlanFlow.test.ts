@@ -5,6 +5,7 @@ import { tokenFromCookie } from '../test/auth';
 import { Recipe } from '../models/Recipe';
 import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
+import { User } from '../models/User';
 
 const app = createApp();
 
@@ -123,6 +124,42 @@ describe('Meal plan + grocery + nutrition flow', () => {
     expect(ingredients).toEqual(expect.arrayContaining(['chicken', 'tomato', 'garlic', 'broccoli', 'spaghetti']));
     // Each item should have a category
     expect(gen.body.list.items.every((i: { category: string }) => i.category)).toBe(true);
+  });
+
+  it('pantry items stay on the list marked inPantry (recipe never vanishes)', async () => {
+    // Regression: 2x Thukpa + 1 Dal Bhat showed only Dal Bhat when the
+    // pantry already held Thukpa's ingredients — they were dropped.
+    const me = await User.findOne({ email: 'test@x.com' });
+    me!.pantry = recipeA.ingredients.map((i) => ({ ingredient: i.name })) as NonNullable<typeof me>['pantry'];
+    await me!.save();
+    const create = await request(app)
+      .post('/api/mealplans')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ weekStartDate: '2026-01-19' });
+    const planId = create.body.plan.id ?? create.body.plan._id;
+    for (const [day, id] of [['Monday', recipeId], ['Tuesday', recipeId], ['Wednesday', recipeId2]] as const) {
+      await request(app)
+        .post(`/api/mealplans/${planId}/assign`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ day, slot: 'dinner', recipeId: id });
+    }
+    const gen = await request(app)
+      .post('/api/grocery/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mealPlanId: planId, usePantry: true });
+    expect(gen.status).toBe(201);
+    const items = gen.body.list.items as Array<{
+      ingredient: string;
+      inPantry?: boolean;
+      portions?: number;
+      sources?: Array<{ title: string }>;
+    }>;
+    const titles = new Set(items.flatMap((i) => (i.sources ?? []).map((s) => s.title)));
+    expect(titles).toEqual(new Set(['Chicken Stir Fry', 'Tomato Pasta']));
+    const chicken = items.find((i) => i.ingredient === 'chicken');
+    expect(chicken?.inPantry).toBe(true);
+    expect(chicken?.portions).toBe(2);
+    expect(items.find((i) => i.ingredient === 'spaghetti')?.inPantry).toBe(false);
   });
 
   it('regenerating for the same plan reuses the list, keeping checked and manual items', async () => {

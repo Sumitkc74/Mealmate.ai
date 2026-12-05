@@ -41,7 +41,7 @@ async function signIn() {
   fireEvent.change(screen.getByLabelText(/Email/i), {
     target: { value: 'admin@example.com' },
   });
-  fireEvent.change(screen.getByLabelText(/Password/i), {
+  fireEvent.change(screen.getByLabelText('Password'), {
     target: { value: 'adminpass123' },
   });
   fireEvent.click(screen.getByRole('button', { name: /Sign in/i }));

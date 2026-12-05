@@ -198,7 +198,8 @@ export function filterSafeGuestRecipes(recipes: Recipe[], allergies: string[]): 
 
 /**
  * Aggregate a plan's recipe ingredients into deduplicated grocery items,
- * skipping anything already in the pantry. Mirrors the server's
+ * marking anything already in the pantry (never dropping it, so a
+ * recipe can't silently vanish). Mirrors the server's
  * aggregateGroceryItems: same canonical names, unit normalisation and
  * category keywords. Ingredients stay SEPARATE per recipe (chicken for
  * Thukpa vs chicken for Momo); duplicates merge only within the same
@@ -219,7 +220,7 @@ export function aggregateGuestGrocery(
     for (const ing of recipe.ingredients) {
       const name = canonicalIngredientName(ing.name);
       if (!name) continue;
-      if (pantrySet.has(name)) continue;
+      const inPantry = pantrySet.has(name);
       const normalized = normalizeUnit(ing.quantity, ing.unit);
       const unitKey = normalized?.unit ?? '';
       const key = `${name}::${recipe.id ?? recipeTitle.toLowerCase()}`;
@@ -231,6 +232,7 @@ export function aggregateGuestGrocery(
             ingredient: name,
             category: categorizeIngredient(name),
             checked: false,
+            inPantry,
             sources: [],
           },
           amounts: new Map(),

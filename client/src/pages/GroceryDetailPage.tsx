@@ -12,6 +12,8 @@ import {
 } from '@/hooks/useGrocery';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
+import { Alert } from '@/components/ui/Alert';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ExportGroceryPdfButton } from '@/components/grocery/ExportGroceryPdfButton';
 import { extractErrorMessage } from '@/lib/api';
@@ -135,6 +137,11 @@ function GroceryItemRow({
             >
               {groceryDisplayName(item, duplicateNames ?? new Set())}
             </span>
+            {item.inPantry && (
+              <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                In pantry
+              </span>
+            )}
             {(item.portions ?? 1) > 1 && (
               <span className="inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">
                 ×{item.portions} portions
@@ -267,6 +274,8 @@ export function GroceryDetailPage() {
   const [addUnit, setAddUnit] = useState('');
   const [duplicateMatches, setDuplicateMatches] = useState<GroceryItem[] | null>(null);
   const [portionView, setPortionView] = useState<GroceryPortionView>('total');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   async function handleTransfer() {
     if (!id) return;
@@ -285,7 +294,7 @@ export function GroceryDetailPage() {
       setTransferMsg(res.message || 'Transferred checked items to your pantry!');
       setTimeout(() => setTransferMsg(null), 5000);
     } catch (err) {
-      alert(extractErrorMessage(err, 'Failed to transfer items to pantry'));
+      setActionError(extractErrorMessage(err, 'Failed to transfer items to pantry'));
     }
   }
 
@@ -433,7 +442,7 @@ export function GroceryDetailPage() {
       setAddQty('');
       setAddUnit('');
     } catch (err) {
-      alert(extractErrorMessage(err, 'Could not add item'));
+      setActionError(extractErrorMessage(err, 'Could not add item'));
     }
   }
 
@@ -448,7 +457,7 @@ export function GroceryDetailPage() {
 
   async function handleDelete() {
     if (!list) return;
-    if (!confirm('Delete this grocery list?')) return;
+    setConfirmingDelete(false);
     if (!isAuthed) {
       guestDeleteList(list.id);
       navigate('/grocery', { replace: true });
@@ -458,12 +467,22 @@ export function GroceryDetailPage() {
       await del.mutateAsync(list.id);
       navigate('/grocery', { replace: true });
     } catch (err) {
-      alert(extractErrorMessage(err, 'Could not delete list'));
+      setActionError(extractErrorMessage(err, 'Could not delete list'));
     }
   }
 
   return (
     <div className="space-y-6">
+      {confirmingDelete && (
+        <ConfirmDialog
+          title="Delete grocery list?"
+          message="Delete this grocery list? This cannot be undone."
+          busy={del.isPending}
+          onConfirm={() => void handleDelete()}
+          onCancel={() => setConfirmingDelete(false)}
+        />
+      )}
+      {actionError && <Alert variant="error">{actionError}</Alert>}
       <div>
         <Link to="/grocery" className="text-sm text-brand-700 hover:underline">
           ← All grocery lists
@@ -492,7 +511,7 @@ export function GroceryDetailPage() {
             </Button>
           )}
           <ExportGroceryPdfButton items={flatSortedItems} title="Grocery list" portionView={portionView} />
-          <Button variant="ghost" size="sm" loading={del.isPending} onClick={handleDelete} className="text-brand-800 hover:bg-brand-50">
+          <Button variant="ghost" size="sm" loading={del.isPending} onClick={() => setConfirmingDelete(true)} className="text-brand-800 hover:bg-brand-50">
             Delete
           </Button>
         </div>
@@ -704,7 +723,7 @@ export function GroceryDetailPage() {
       {total === 0 ? (
         <EmptyState
           title="This grocery list is empty"
-          description="Your plan and pantry already cover everything, or no meals were planned yet. Add meals in the planner to build a list."
+          description="No meals were planned yet. Add meals in the planner to build a list."
           action={
             <Link
               to="/planner"

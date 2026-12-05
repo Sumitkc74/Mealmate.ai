@@ -164,6 +164,8 @@ export interface GroceryItem {
   portionAmounts?: Array<{ quantity: number; unit?: string }>;
   category: GroceryCategory;
   checked: boolean;
+  /** Already in the pantry when generated — shown with a badge. */
+  inPantry?: boolean;
   sources?: GroceryItemSource[];
 }
 

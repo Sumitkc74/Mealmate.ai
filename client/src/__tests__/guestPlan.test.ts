@@ -60,7 +60,7 @@ describe('guestPlan helpers', () => {
     expect(recipes.map((r) => r.title)).toEqual(['Tomato Soup', 'Pasta', 'Tomato Soup']);
   });
 
-  it('aggregates ingredients, normalises units, and skips pantry items', () => {
+  it('aggregates ingredients, normalises units, and marks pantry items', () => {
     const pantry: PantryItem[] = [{ ingredient: 'onion', category: 'produce' }];
     const items = aggregateGuestGrocery(makePlan(), pantry);
     // Tomato stays separate per recipe: Soup 500g x2 slots = 1000g,
@@ -76,8 +76,11 @@ describe('guestPlan helpers', () => {
       Object.fromEntries(tomatoes.map((i) => [i.sources?.[0]?.title, i.portions]))
     ).toEqual({ 'Tomato Soup': 2, Pasta: 1 });
     expect(tomatoes.every((i) => i.unit === 'g')).toBe(true);
-    // Onion is already in the pantry, so it is skipped.
-    expect(items.some((i) => i.ingredient === 'onion')).toBe(false);
+    // Onion is already in the pantry: kept on the list, marked inPantry
+    // (dropping it made whole recipes silently vanish).
+    const onion = items.find((i) => i.ingredient === 'onion');
+    expect(onion?.inPantry).toBe(true);
+    expect(items.filter((i) => i.inPantry).map((i) => i.ingredient)).toEqual(['onion']);
     // 2 tbsp olive oil, in two slots (Mon + Tue lunch) = 4 tbsp = 60 ml.
     const oil = items.find((i) => i.ingredient === 'olive oil');
     expect(oil?.quantity).toBe(60);

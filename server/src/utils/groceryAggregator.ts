@@ -17,7 +17,7 @@ interface RecipeWithServings {
 }
 
 interface AggregateOptions {
-  /** Pantry items to subtract (by ingredient name). */
+  /** Pantry items to mark as already at home (by ingredient name). */
   pantry?: { ingredient: string }[];
 }
 
@@ -186,7 +186,10 @@ export function aggregateGroceryItems(
     for (const ing of recipe.ingredients) {
       const name = canonicalIngredientName(ing.name);
       if (!name) continue;
-      if (pantrySet.has(name)) continue; // already at home
+      // Already at home: keep the line and mark it. Dropping it made
+      // whole recipes silently vanish from the list (e.g. Thukpa
+      // ingredients transferred to the pantry earlier).
+      const inPantry = pantrySet.has(name);
 
       const normalized = normalizeUnit(ing.quantity, ing.unit);
       const unitKey = normalized?.unit ?? '';
@@ -211,6 +214,7 @@ export function aggregateGroceryItems(
             ingredient: name,
             category: categorize(name),
             checked: false,
+            inPantry,
             sources: undefined,
           },
           amounts: new Map(),

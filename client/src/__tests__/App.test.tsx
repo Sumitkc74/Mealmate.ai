@@ -53,7 +53,7 @@ describe('App routing', () => {
     renderAt('/login');
     expect(await screen.findByText(/welcome back/i, {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toBeInTheDocument();
   });
 
   it('shows the register form on /register', async () => {
