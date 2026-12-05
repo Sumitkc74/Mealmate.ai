@@ -3,6 +3,7 @@ import { Recipe, COMMUNITY_OWNER_ID, type IRecipeVerification } from '../models/
 import { User } from '../models/User';
 import { NEEDS_REVIEW_TAG, applyVerificationTag } from './recipeVerifier';
 import { AppError } from '../utils/AppError';
+import { syncRecipesToRag } from './ragSync';
 
 /**
  * One recipe awaiting admin review (audit item #3).
@@ -158,6 +159,8 @@ export async function approveReviewQueueItem(
   recipe.aiReviewPending = false;
   recipe.tags = applyVerificationTag(recipe.tags, 'verified');
   await recipe.save();
+  // Tags are part of the RAG payload; approval must re-index.
+  void syncRecipesToRag();
 
   const owners = new Map<string, { email: string; name: string }>();
   if (

@@ -173,6 +173,7 @@ export const createRecipe = asyncHandler<unknown, unknown, CreateRecipeInput>(
       createdBy: req.user.sub,
     });
     res.status(201).json({ success: true, recipe, warnings });
+    void syncRecipesToRag();
   }
 );
 
@@ -242,6 +243,7 @@ export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipe
       recipes: createdRecipes,
       skipped,
     });
+    if (createdRecipes.length > 0) void syncRecipesToRag();
   }
 );
 
@@ -339,7 +341,7 @@ export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput
       generated: true,
       saved: true,
     });
-    void syncRecipesToRag();
+    // RAG sync fires inside saveGeneratedRecipe (shared with chat).
   }
 );
 
@@ -562,6 +564,8 @@ export async function reverifyPendingRecipes(): Promise<{
   const stillPending = await Recipe.countDocuments({ aiReviewPending: true });
   // Best-effort: a failed record never fails the run.
   await recordReverifyRun({ checked, cleared, stillPending, failed });
+  // Tags are part of the RAG payload; a verdict change must re-index.
+  if (checked > 0) void syncRecipesToRag();
   return { checked, cleared, stillPending, failed };
 }
 

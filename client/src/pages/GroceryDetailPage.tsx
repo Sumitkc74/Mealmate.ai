@@ -557,7 +557,11 @@ export function GroceryDetailPage() {
       });
       return;
     }
-    setAllChecked.mutate({ listId: id, checked });
+    setAllChecked.mutate({
+      listId: id,
+      checked,
+      inPantryItemIds: assessedItems.filter((i) => i.inPantry).map((i) => i._id),
+    });
   }
 
   async function handleDelete() {

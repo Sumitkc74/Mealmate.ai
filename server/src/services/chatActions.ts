@@ -38,6 +38,7 @@ import {
   toStoredVerification,
 } from './recipeVerifier';
 import { logger } from '../config/logger';
+import { syncRecipesToRag } from './ragSync';
 
 const DAY_SET = new Set<DayOfWeek>(DAYS_OF_WEEK);
 const SLOTS = ['breakfast', 'lunch', 'dinner'] as const;
@@ -506,6 +507,9 @@ export async function saveGeneratedRecipe(
       difficulty: gen.difficulty ?? 'medium',
       createdBy: new Types.ObjectId(userId),
     });
+    // Chat-created (and generate-endpoint) recipes must reach the AI
+    // index; fire-and-forget, retry-on-failed covers failures.
+    void syncRecipesToRag();
     return doc as IRecipe & { _id: Types.ObjectId };
   } catch (err) {
     logger.error({ err, title: gen.title }, 'chatActions: failed to persist generated recipe');

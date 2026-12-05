@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import { cacheGroceryList } from '@/lib/offlineSync';
-import { useGroceryList } from '@/hooks/useGrocery';
+import { useGroceryList, useSetAllGroceryItemsChecked } from '@/hooks/useGrocery';
 import type { GroceryList, User } from '@/types';
 
 vi.mock('@/lib/api', async () => {
@@ -17,6 +17,7 @@ vi.mock('@/lib/api', async () => {
 });
 
 const get = api.get as unknown as ReturnType<typeof vi.fn>;
+const patch = api.patch as unknown as ReturnType<typeof vi.fn>;
 
 const testUser: User = {
   id: 'u1',
@@ -90,5 +91,78 @@ describe('useGroceryList cache fallback (Fix 3b)', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual(fresh);
+  });
+});
+
+describe('useSetAllGroceryItemsChecked optimistic update', () => {
+  const list: GroceryList = {
+    id: 'g2',
+    user: 'u1',
+    mealPlan: 'p1',
+    items: [
+      { _id: 'buy', ingredient: 'tomato', category: 'produce', checked: false },
+      // Stored badge is stale (false); the page's assessed ids say this
+      // line is covered by the pantry.
+      { _id: 'covered', ingredient: 'rice', category: 'pantry', checked: true, inPantry: false },
+    ],
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    patch.mockReset();
+    useAuthStore.setState({ user: testUser, authedAt: null });
+  });
+
+  it('select-all optimistically checks buyable lines only, never In pantry lines', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(['grocery', 'g2'], list);
+    const localWrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    );
+    // Server response never lands during the assertion: what we read
+    // back is purely the optimistic cache state.
+    patch.mockReturnValueOnce(new Promise(() => undefined));
+
+    const { result } = renderHook(() => useSetAllGroceryItemsChecked(), {
+      wrapper: localWrapper,
+    });
+    act(() => {
+      result.current.mutate({
+        listId: 'g2',
+        checked: true,
+        inPantryItemIds: ['covered'],
+      });
+    });
+
+    await waitFor(() => {
+      const cached = qc.getQueryData<GroceryList>(['grocery', 'g2']);
+      expect(cached?.items.find((i) => i._id === 'buy')?.checked).toBe(true);
+    });
+    const cached = qc.getQueryData<GroceryList>(['grocery', 'g2']);
+    expect(cached?.items.find((i) => i._id === 'covered')?.checked).toBe(false);
+  });
+
+  it('deselect-all optimistically clears every line', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(['grocery', 'g2'], {
+      ...list,
+      items: list.items.map((i) => ({ ...i, checked: true })),
+    });
+    const localWrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    );
+    patch.mockReturnValueOnce(new Promise(() => undefined));
+
+    const { result } = renderHook(() => useSetAllGroceryItemsChecked(), {
+      wrapper: localWrapper,
+    });
+    act(() => {
+      result.current.mutate({ listId: 'g2', checked: false, inPantryItemIds: ['covered'] });
+    });
+
+    await waitFor(() => {
+      const cached = qc.getQueryData<GroceryList>(['grocery', 'g2']);
+      expect(cached?.items.every((i) => !i.checked)).toBe(true);
+    });
   });
 });

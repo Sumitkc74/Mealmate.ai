@@ -123,6 +123,9 @@ export function useSetAllGroceryItemsChecked() {
     }: {
       listId: string;
       checked: boolean;
+      /** Assessed In-pantry line ids, so the optimistic update mirrors
+       * the server (which re-assesses) instead of checking them. */
+      inPantryItemIds?: string[];
     }): Promise<GroceryList> => {
       const { data } = await api.patch<{ list: GroceryList }>(
         `/grocery/${listId}/items/bulk`,
@@ -132,13 +135,23 @@ export function useSetAllGroceryItemsChecked() {
       return data.list;
     },
     // Optimistic update so Select all / Deselect all feels instant.
-    onMutate: async ({ listId, checked }) => {
+    onMutate: async ({ listId, checked, inPantryItemIds }) => {
       await qc.cancelQueries({ queryKey: ['grocery', listId] });
       const prev = qc.getQueryData<GroceryList>(['grocery', listId]);
       if (prev) {
         const updated: GroceryList = {
           ...prev,
-          items: prev.items.map((it) => ({ ...it, checked })),
+          items: prev.items.map((it) => ({
+            ...it,
+            // Mirror the server: select-all skips In pantry lines
+            // (assessed ids when given, else the stored badge);
+            // deselect-all clears everything.
+            checked: checked
+              ? !(inPantryItemIds
+                  ? inPantryItemIds.includes(it._id)
+                  : it.inPantry)
+              : false,
+          })),
         };
         qc.setQueryData<GroceryList>(['grocery', listId], updated);
         cacheGroceryList(updated);
