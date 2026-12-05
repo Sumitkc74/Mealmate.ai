@@ -121,6 +121,43 @@ describe('aiCostLimiter admin exemption (audit item #6)', () => {
     expect(limited.body.message).toMatch(/AI generation quota/);
   }, 60_000);
 
+  it('keys the limit per account: another account on the same IP is unaffected', async () => {
+    const token = await bearer(regular.email, regular.password);
+    const otherToken = await bearer(victim.email, victim.password);
+    const ip = '10.0.0.21';
+    for (let i = 0; i < 30; i++) {
+      const res = await verifyAs(token, ip);
+      expect(res.status).toBe(200);
+    }
+    expect((await verifyAs(token, ip)).status).toBe(429);
+    // Same IP, different account: its own bucket, still allowed.
+    expect((await verifyAs(otherToken, ip)).status).toBe(200);
+  }, 60_000);
+
+  it('keys the limit per account: switching IP does not reset it', async () => {
+    const token = await bearer(regular.email, regular.password);
+    for (let i = 0; i < 30; i++) {
+      const res = await verifyAs(token, '10.0.0.22');
+      expect(res.status).toBe(200);
+    }
+    expect((await verifyAs(token, '10.0.0.23')).status).toBe(429);
+  }, 60_000);
+
+  it('falls back to per-IP limiting for guests', async () => {
+    const recommendAsGuest = (ip: string) =>
+      request(app)
+        .post('/api/ai/recipes/recommend')
+        .set('X-Forwarded-For', ip)
+        .send({ ingredients: [], scope: 'database' });
+    for (let i = 0; i < 30; i++) {
+      const res = await recommendAsGuest('10.0.0.24');
+      expect(res.status).toBe(200);
+    }
+    expect((await recommendAsGuest('10.0.0.24')).status).toBe(429);
+    // A different guest IP has its own bucket.
+    expect((await recommendAsGuest('10.0.0.25')).status).toBe(200);
+  }, 60_000);
+
   it('does not limit a signed-in admin', async () => {
     const token = await bearer(admin.email, admin.password);
     const ip = '10.0.0.12';
