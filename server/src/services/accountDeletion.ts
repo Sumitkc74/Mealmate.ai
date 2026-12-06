@@ -87,6 +87,32 @@ export async function deleteUserAccount(
   return ragSyncNeeded;
 }
 
+
+/**
+ * Admins who will still be admins after every active deletion request
+ * runs: role `admin`, not the excluded account, and with no live
+ * (`scheduled`/`deleting`, held or not) deletion request of their own.
+ * Scheduling leaves roles intact, so a plain admin count lets two
+ * admins schedule deletion in succession and the sweep then deletes
+ * both. Every guard that can remove an admin — scheduling, the sweep,
+ * admin delete, demotion — counts survivors this way instead.
+ */
+export async function countSurvivingAdmins(
+  excludeUserId?: string
+): Promise<number> {
+  const admins = await User.find({ role: 'admin' }).select('_id');
+  const adminIds = admins.map((a) => String(a._id));
+  if (adminIds.length === 0) return 0;
+  const active = await DeletionRequest.find({
+    user: { $in: adminIds },
+    status: { $in: ['scheduled', 'deleting'] },
+  }).select('user');
+  const leaving = new Set(active.map((r) => String(r.user)));
+  return adminIds.filter(
+    (id) => id !== excludeUserId && !leaving.has(id)
+  ).length;
+}
+
 /**
  * The caller's scheduled deletion whose deleteAt has passed and which is
  * not held for admin review — past this point the account must not sign
@@ -170,9 +196,11 @@ export async function processPendingDeletions(): Promise<{
   claimed: number;
   /** Claimed requests whose delete threw. */
   failed: number;
+  /** Claimed requests held because deletion would leave no admin. */
+  held: number;
 }> {
   if (deletionWorkerPaused) {
-    return { checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0 };
+    return { checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0, held: 0 };
   }
   const now = new Date();
   const claimed: DeletionRequestDocument[] = [];
@@ -229,7 +257,30 @@ export async function processPendingDeletions(): Promise<{
     if (doc) claimed.push(doc);
   }
   let deleted = 0;
+  let held = 0;
   for (const request of claimed) {
+    // Last-admin recheck at execution: scheduling guards can be raced
+    // or bypassed by restored/imported requests, so the sweep itself
+    // must never delete the final surviving admin. Hold the request
+    // for admin review instead (status back to `scheduled`); releasing
+    // it re-runs this check, so it only proceeds once another admin
+    // exists who is not also leaving.
+    const target = await User.findById(request.user).select('role');
+    if (
+      target?.role === 'admin' &&
+      (await countSurvivingAdmins(String(request.user))) === 0
+    ) {
+      request.status = 'scheduled';
+      request.heldForReview = true;
+      request.claimedAt = undefined;
+      await request.save();
+      held += 1;
+      logger.warn(
+        { requestId: String(request._id) },
+        'Held scheduled deletion: deleting would leave no admin'
+      );
+      continue;
+    }
     try {
       await deleteUserAccount(String(request.user), request.deleteRecipes);
       request.status = 'completed';
@@ -246,7 +297,8 @@ export async function processPendingDeletions(): Promise<{
     due: due.length,
     claimed: claimed.length,
     deleted,
-    failed: claimed.length - deleted,
+    held,
+    failed: claimed.length - deleted - held,
   };
   const outcome: OpsOutcome =
     summary.failed === 0 ? 'ok' : summary.deleted > 0 ? 'partial' : 'failed';

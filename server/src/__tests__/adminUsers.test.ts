@@ -505,6 +505,26 @@ describe('PATCH /api/admin/users/:id/role', () => {
     expect(me.status).toBe(200);
   });
 
+  it('refuses to demote/delete the other admin while caller is scheduled for deletion', async () => {
+    // Caller admin is leaving (live deletion request, role intact):
+    // removing admin2 would leave zero surviving admins.
+    await DeletionRequest.create({
+      user: await userId(admin.email),
+      deleteRecipes: false,
+      status: 'scheduled',
+      deleteAt: new Date(Date.now() + DAY_MS),
+    });
+    const callerId = await userId(admin.email);
+    const targetId = await userId(admin2.email);
+    await expect(changeAdminUserRole(callerId, targetId, 'user')).rejects.toThrow(
+      'Cannot demote the last remaining admin.'
+    );
+    await expect(deleteAdminUser(callerId, targetId)).rejects.toThrow(
+      'Cannot delete the last remaining admin.'
+    );
+    expect((await User.findOne({ email: admin2.email }))!.role).toBe('admin');
+  });
+
   it('refuses to demote the last remaining admin (service-level guard)', async () => {
     // Same reachability note as the delete guard: through the API the
     // caller is always a second admin, so this is exercised directly.

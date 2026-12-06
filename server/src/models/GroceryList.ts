@@ -131,6 +131,11 @@ const GroceryListSchema = new Schema<IGroceryList, GroceryListModel>(
     generatedAt: { type: Date, default: Date.now },
   },
   {
+    // Indexes are built at startup after duplicate generated lists are
+    // consolidated (see services/groceryGeneration): autoIndex would
+    // race that and fail the unique-index build on pre-existing
+    // duplicates.
+    autoIndex: false,
     timestamps: true,
     toJSON: {
       virtuals: true,
@@ -145,6 +150,18 @@ const GroceryListSchema = new Schema<IGroceryList, GroceryListModel>(
 );
 
 GroceryListSchema.index({ user: 1, createdAt: -1 });
+
+// Exactly one generated list per (user, meal plan). Partial: manual
+// lists have no mealPlan and stay unrestricted. Generation upserts
+// against this index, so concurrent generates cannot both create.
+GroceryListSchema.index(
+  { user: 1, mealPlan: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { mealPlan: { $exists: true, $type: 'objectId' } },
+    name: 'unique_generated_list_per_plan',
+  }
+);
 
 export const GroceryList =
   (mongoose.models.GroceryList as GroceryListModel) ||

@@ -18,15 +18,11 @@
 import { Types } from 'mongoose';
 import { MealPlan, DAYS_OF_WEEK, type DayOfWeek, type IDayPlan } from '../models/MealPlan';
 import { Recipe, type IRecipe, type IRecipeIngredient } from '../models/Recipe';
-import { GroceryList } from '../models/GroceryList';
 import { User } from '../models/User';
 import {
   aggregateGroceryItems,
   collectRecipesFromPlan,
-  manualItemSignature,
-  mergeRegeneratedItems,
 } from '../utils/groceryAggregator';
-import type { IGroceryItem } from '../models/GroceryList';
 import { findAllergyConflict } from '../utils/allergens';
 import { broadcastMealPlan } from './realtime';
 import { cacheRemoteImage } from './imageCache';
@@ -39,6 +35,7 @@ import {
 } from './recipeVerifier';
 import { logger } from '../config/logger';
 import { syncRecipesToRag } from './ragSync';
+import { upsertGeneratedGroceryList } from './groceryGeneration';
 
 const DAY_SET = new Set<DayOfWeek>(DAYS_OF_WEEK);
 const SLOTS = ['breakfast', 'lunch', 'dinner'] as const;
@@ -547,54 +544,15 @@ async function upsertGroceryListForPlan(
   const user = await User.findById(userId);
   const pantry = user?.pantry ?? [];
   const freshItems = aggregateGroceryItems(recipes, { pantry });
-  const existingLists = await GroceryList.find({
-    user: new Types.ObjectId(userId),
-    mealPlan: mealPlanId,
-  }).sort({ createdAt: 1 });
-
-  if (existingLists.length > 0) {
-    // Same reuse rules as POST /grocery/generate: oldest list kept,
-    // planned portions win with tracked manual extras preserved, checked
-    // carries only when unchanged, manual items preserved, duplicate
-    // lists for the plan folded in and removed.
-    const [reusedList, ...duplicateLists] = existingLists;
-    const reusedItems = (reusedList?.items ?? []).map((i) =>
-      (i as unknown as { toObject(): IGroceryItem }).toObject()
-    );
-    const reusedManualSignatures = new Set(
-      reusedItems
-        .filter((i) => !i.sources || i.sources.length === 0)
-        .map(manualItemSignature)
-    );
-    const previousItems: IGroceryItem[] = [
-      ...reusedItems,
-      ...duplicateLists.flatMap((l) =>
-        l.items
-          .map((i) => (i as unknown as { toObject(): IGroceryItem }).toObject())
-          .filter(
-            (i) =>
-              (i.sources && i.sources.length > 0) ||
-              !reusedManualSignatures.has(manualItemSignature(i))
-          )
-      ),
-    ];
-    const newItems = mergeRegeneratedItems(freshItems, previousItems, pantry);
-    const [existing, ...duplicates] = existingLists as [typeof existingLists[number], ...typeof existingLists];
-    existing.set('items', newItems);
-    existing.generatedAt = new Date();
-    await existing.save();
-    if (duplicates.length > 0) {
-      await GroceryList.deleteMany({ _id: { $in: duplicates.map((d) => d._id) } });
-    }
-    return;
-  }
-  const newItems = freshItems;
-
-  await GroceryList.create({
-    user: new Types.ObjectId(userId),
-    mealPlan: mealPlanId,
+  // Same atomic upsert as POST /grocery/generate: one generated list
+  // per plan, duplicates folded, concurrent generates cannot both
+  // create.
+  await upsertGeneratedGroceryList({
+    userId,
+    mealPlanId,
     name: `Groceries for week of ${weekStartDate.toISOString().slice(0, 10)}`,
-    items: newItems,
+    freshItems,
+    pantry,
   });
 }
 

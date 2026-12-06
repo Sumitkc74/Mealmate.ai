@@ -169,4 +169,21 @@ describe('favorite recipes', () => {
     expect(signedOut.body.total).toBe(0);
     expect(signedOut.body.items).toEqual([]);
   });
+
+  it('concurrent favorite changes do not overwrite each other', async () => {
+    const cookie = await registerCookie();
+    const a = await makeRecipe('Soup A');
+    const b = await makeRecipe('Soup B');
+    const c = await makeRecipe('Soup C');
+    await request(app).post(`/api/recipes/${c}/favorite`).set('Cookie', cookie);
+    // Two tabs from the same base list: save A, save B, unsave C at once.
+    const results = await Promise.all([
+      request(app).post(`/api/recipes/${a}/favorite`).set('Cookie', cookie),
+      request(app).post(`/api/recipes/${b}/favorite`).set('Cookie', cookie),
+      request(app).delete(`/api/recipes/${c}/favorite`).set('Cookie', cookie),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
+    const user = await User.findOne({ email: 'chef@example.com' });
+    expect((user?.favoriteRecipes ?? []).map(String).sort()).toEqual([a, b].sort());
+  });
 });

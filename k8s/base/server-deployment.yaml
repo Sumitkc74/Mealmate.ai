@@ -8,12 +8,17 @@ metadata:
     app.kubernetes.io/component: api-gateway
     app.kubernetes.io/part-of: mealmate-platform
 spec:
-  replicas: 2
+  # MUST stay 1: the RAG sync coordinator serializes index refreshes
+  # within a single API process only, and background timers (deletion
+  # sweep, failed-sync retry) assume one runner. Multiple replicas can
+  # publish snapshots out of order and resurrect deleted recipes in AI
+  # results. Scale out only after the coordinator/index move to shared
+  # storage with revision ordering.
+  replicas: 1
+  # Recreate, not RollingUpdate: maxSurge would briefly run two pods,
+  # breaking the single-process guarantee above during every deploy.
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: mealmate-server

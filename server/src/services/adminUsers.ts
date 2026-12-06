@@ -5,7 +5,11 @@ import { Recipe } from '../models/Recipe';
 import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { DeletionRequest } from '../models/DeletionRequest';
-import { deleteUserAccount, findScheduledDeletion } from './accountDeletion';
+import {
+  countSurvivingAdmins,
+  deleteUserAccount,
+  findScheduledDeletion,
+} from './accountDeletion';
 import { syncRecipesToRag } from './ragSync';
 import { AppError } from '../utils/AppError';
 import {
@@ -142,9 +146,6 @@ async function requireTarget(id: string): Promise<UserDocument> {
   return user;
 }
 
-async function countAdmins(): Promise<number> {
-  return User.countDocuments({ role: 'admin' });
-}
 
 /**
  * Delete a user (admin only). Reuses the shared cleanup: meal plans and
@@ -170,7 +171,10 @@ export async function deleteAdminUser(
   if (String(target._id) === adminId) {
     throw AppError.badRequest('You cannot delete your own account.');
   }
-  if (target.role === 'admin' && (await countAdmins()) <= 1) {
+  if (
+    target.role === 'admin' &&
+    (await countSurvivingAdmins(String(target._id))) === 0
+  ) {
     throw AppError.badRequest('Cannot delete the last remaining admin.');
   }
   const scheduled = await DeletionRequest.findOne({
@@ -224,7 +228,11 @@ export async function changeAdminUserRole(
   if (String(target._id) === adminId) {
     throw AppError.badRequest('You cannot change your own role.');
   }
-  if (target.role === 'admin' && role === 'user' && (await countAdmins()) <= 1) {
+  if (
+    target.role === 'admin' &&
+    role === 'user' &&
+    (await countSurvivingAdmins(String(target._id))) === 0
+  ) {
     throw AppError.badRequest('Cannot demote the last remaining admin.');
   }
   if (target.role === role) return toSummary(target);

@@ -480,19 +480,37 @@ export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
 async function setFavorite(req: { user?: { sub: string }; params: { id: string } }, save: boolean) {
   if (!req.user) throw AppError.unauthorized();
   const recipeId = new Types.ObjectId(req.params.id);
-  const user = await User.findById(req.user.sub);
-  if (!user) throw AppError.notFound('User not found');
-  const current = (user.favoriteRecipes ?? []).map(String);
   const exists = await Recipe.exists({ _id: recipeId });
-  if (!exists && (save || !current.includes(String(recipeId)))) {
-    throw AppError.notFound('Recipe not found');
+  if (save && !exists) throw AppError.notFound('Recipe not found');
+  // Atomic $addToSet/$pull, returning the updated list from the same
+  // operation: two tabs changing favorites concurrently each apply
+  // their own delta instead of the later whole-array write discarding
+  // the earlier change.
+  if (!save && !exists) {
+    // Dangling-id clear: only succeeds when the id is actually in the
+    // list; a missing, never-favorited id keeps the 404.
+    const updated = await User.findOneAndUpdate(
+      { _id: req.user.sub, favoriteRecipes: recipeId },
+      { $pull: { favoriteRecipes: recipeId } },
+      { new: true }
+    ).select('favoriteRecipes');
+    if (!updated) {
+      if (!(await User.exists({ _id: req.user.sub }))) {
+        throw AppError.notFound('User not found');
+      }
+      throw AppError.notFound('Recipe not found');
+    }
+    return (updated.favoriteRecipes ?? []).map(String);
   }
-  const next = save
-    ? [...new Set([...current, String(recipeId)])]
-    : current.filter((id) => id !== String(recipeId));
-  user.favoriteRecipes = next.map((id) => new Types.ObjectId(id));
-  await user.save();
-  return next;
+  const updated = await User.findByIdAndUpdate(
+    req.user.sub,
+    save
+      ? { $addToSet: { favoriteRecipes: recipeId } }
+      : { $pull: { favoriteRecipes: recipeId } },
+    { new: true }
+  ).select('favoriteRecipes');
+  if (!updated) throw AppError.notFound('User not found');
+  return (updated.favoriteRecipes ?? []).map(String);
 }
 
 export const addFavoriteRecipe = asyncHandler<{ id: string }>(async (req, res) => {

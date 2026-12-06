@@ -12,6 +12,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { correlationId } from './middleware/correlationId';
 import { metricsHandler, metricsMiddleware } from './middleware/metrics';
 import { installSwagger } from './utils/swagger';
+import { getDeepHealth } from './services/healthCheck';
 import authRoutes from './routes/authRoutes';
 import recipeRoutes from './routes/recipeRoutes';
 import mealPlanRoutes from './routes/mealPlanRoutes';
@@ -84,15 +85,28 @@ export function createApp(): Express {
     })
   );
 
-  // Health check. In production this answers only { success: true } — the
-  // version, env, and uptime are operational details, not public information.
-  app.get('/api/health', (_req: Request, res: Response) => {
+  // Deep health check: pings MongoDB and the AI service (cached briefly,
+  // see services/healthCheck). Mongo unreachable -> 503 `down`; AI
+  // unreachable -> 200 `degraded` with success: true, because the core
+  // app works without AI and the free-tier AI service sleeps routinely
+  // (the keep-alive hook requires success: true). In production the
+  // version, env, and uptime stay hidden — operational details, not
+  // public information — but status/checks are the point of the probe.
+  app.get('/api/health', async (_req: Request, res: Response) => {
+    const health = await getDeepHealth();
+    const httpStatus = health.status === 'down' ? 503 : 200;
     if (env.NODE_ENV === 'production') {
-      res.json({ success: true });
+      res.status(httpStatus).json({
+        success: health.status !== 'down',
+        status: health.status,
+        checks: health.checks,
+      });
       return;
     }
-    res.json({
-      success: true,
+    res.status(httpStatus).json({
+      success: health.status !== 'down',
+      status: health.status,
+      checks: health.checks,
       service: 'mealmate-server',
       version: '0.3.0',
       env: env.NODE_ENV,

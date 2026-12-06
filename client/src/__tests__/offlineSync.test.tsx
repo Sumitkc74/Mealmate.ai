@@ -8,7 +8,9 @@ import {
   flushOfflineGroceryQueue,
   getCachedGroceryList,
   getOfflineGroceryQueue,
+  isRetryableGroceryError,
   queueOfflineGroceryUpdate,
+  retireSupersededQueuedFields,
   useNetworkStatus,
 } from '@/lib/offlineSync';
 import type { GroceryList, User } from '@/types';
@@ -137,6 +139,51 @@ describe('offline grocery queue flush', () => {
     await waitFor(() => expect(getOfflineGroceryQueue()).toHaveLength(0));
     expect(result.current.isOnline).toBe(true);
     unmount();
+  });
+});
+
+describe('queue retryability and superseded fields', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    patch.mockReset();
+    patch.mockResolvedValue({ data: {} });
+    setOnline(true);
+    useAuthStore.setState({ user: null, authedAt: null });
+  });
+
+  it('only network and 5xx failures are retryable', () => {
+    expect(isRetryableGroceryError(new Error('Network Error'))).toBe(true);
+    expect(isRetryableGroceryError({ response: { status: 500 } })).toBe(true);
+    expect(isRetryableGroceryError({ response: { status: 503 } })).toBe(true);
+    expect(isRetryableGroceryError({ response: { status: 404 } })).toBe(false);
+    expect(isRetryableGroceryError({ response: { status: 400 } })).toBe(false);
+    expect(isRetryableGroceryError({ response: { status: 401 } })).toBe(false);
+  });
+
+  it('flush drops a permanently rejected entry instead of retrying forever', async () => {
+    queueOfflineGroceryUpdate('list-1', 'item-1', { checked: true });
+    patch.mockRejectedValue({ response: { status: 404 } });
+    await flushOfflineGroceryQueue();
+    expect(getOfflineGroceryQueue()).toHaveLength(0);
+  });
+
+  it('flush keeps a retryable failure queued', async () => {
+    queueOfflineGroceryUpdate('list-1', 'item-1', { checked: true });
+    patch.mockRejectedValue({ response: { status: 503 } });
+    await flushOfflineGroceryQueue();
+    expect(getOfflineGroceryQueue()).toHaveLength(1);
+  });
+
+  it('newer successful write retires superseded fields, keeps unrelated', () => {
+    queueOfflineGroceryUpdate('list-1', 'item-1', { checked: true, quantity: 2 });
+    queueOfflineGroceryUpdate('list-1', 'item-2', { checked: true });
+    retireSupersededQueuedFields('list-1', 'item-1', { checked: false });
+    const queue = getOfflineGroceryQueue();
+    expect(queue).toHaveLength(2);
+    expect(queue.find((q) => q.itemId === 'item-1')!.patch).toEqual({ quantity: 2 });
+    expect(queue.find((q) => q.itemId === 'item-2')!.patch).toEqual({ checked: true });
+    retireSupersededQueuedFields('list-1', 'item-1', { quantity: 5 });
+    expect(getOfflineGroceryQueue()).toHaveLength(1);
   });
 });
 

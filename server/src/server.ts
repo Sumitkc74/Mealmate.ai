@@ -12,9 +12,17 @@ import { logger } from './config/logger';
 import { initRealtime } from './services/realtime';
 import { repairLegacyRecipeImages, normalizePollinationsImageUrls } from './services/imageRepair';
 import { runLinkCheck, LINK_CHECK_INTERVAL_MS } from './services/linkCheck';
+import { ensureGroceryListIndexes } from './services/groceryGeneration';
 
 async function bootstrap() {
   await connectDB();
+
+  // Consolidate any pre-index duplicate generated grocery lists, then
+  // build the partial unique (user, mealPlan) index. Before listen so
+  // no generate can race index creation; a failure here is fatal —
+  // serving without the uniqueness guarantee would re-open the
+  // duplicate-list race.
+  await ensureGroceryListIndexes();
 
   // Repair recipes whose image points at a file on the server disk that a
   // deploy wiped: the disk is only a cache, so a missing file means the

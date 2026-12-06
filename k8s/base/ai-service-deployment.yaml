@@ -8,12 +8,16 @@ metadata:
     app.kubernetes.io/component: ml-backend
     app.kubernetes.io/part-of: mealmate-platform
 spec:
-  replicas: 2
+  # MUST stay 1: each AI replica holds its own in-memory recipe index,
+  # and a RAG refresh reaches only one replica — the others would keep
+  # serving stale (including deleted) recipes. Scale out only with a
+  # shared index, or when every replica loads the same published
+  # revision before taking traffic.
+  replicas: 1
+  # Recreate, not RollingUpdate: maxSurge would briefly run two pods,
+  # breaking the single-process guarantee above during every deploy.
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: mealmate-ai-service

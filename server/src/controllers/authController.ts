@@ -6,6 +6,7 @@ import { GroceryList } from '../models/GroceryList';
 import { Recipe } from '../models/Recipe';
 import { DeletionRequest } from '../models/DeletionRequest';
 import {
+  countSurvivingAdmins,
   findScheduledDeletion,
   findDueScheduledDeletion,
   processPendingDeletions,
@@ -293,11 +294,16 @@ export const deleteAccount = asyncHandler(async (req: Request, res: Response) =>
   const user = await User.findById(userId);
   if (!user) throw AppError.notFound('User not found');
 
-  // The sole admin cannot schedule their own deletion — the account
-  // would be deleted with nobody left to administer the app.
-  if (user.role === 'admin' && (await User.countDocuments({ role: 'admin' })) <= 1) {
+  // An admin cannot schedule deletion if no admin would survive it:
+  // other admins who already have a live deletion request are leaving
+  // too (scheduling leaves their role intact until the sweep), so they
+  // do not count as the remaining administrator.
+  if (
+    user.role === 'admin' &&
+    (await countSurvivingAdmins(String(user._id))) === 0
+  ) {
     throw AppError.badRequest(
-      'You are the only admin. Promote another admin before deleting your account.'
+      'You are the only admin who is not scheduled for deletion. Promote another admin before deleting your account.'
     );
   }
 

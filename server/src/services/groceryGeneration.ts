@@ -1,0 +1,197 @@
+import { Types } from 'mongoose';
+import { GroceryList, type GroceryListDocument, type IGroceryItem } from '../models/GroceryList';
+import {
+  manualItemSignature,
+  mergeRegeneratedItems,
+  type PantryEntryLike,
+} from '../utils/groceryAggregator';
+import { logger } from '../config/logger';
+
+/**
+ * One generated grocery list per (user, meal plan), enforced by the
+ * partial unique index on GroceryList. Generation is an atomic upsert:
+ * two concurrent generates can no longer both see "no list" and both
+ * create — the loser of the upsert race gets the winner's list back
+ * and merges into it. Pre-index duplicate lists (created before the
+ * index existed) are consolidated into the oldest list, whose id/link
+ * stays valid, before the index is built at startup and whenever a
+ * regeneration finds them.
+ */
+
+function itemsOf(list: GroceryListDocument): IGroceryItem[] {
+  return list.items.map((i) =>
+    (i as unknown as { toObject(): IGroceryItem }).toObject()
+  );
+}
+
+/**
+ * Previous user state across a set of duplicate lists for one plan:
+ * the oldest list in full, plus duplicate lines that are not exact
+ * manual clones of a line already in the oldest.
+ */
+function previousItemsFrom(lists: GroceryListDocument[]): IGroceryItem[] {
+  const [oldest, ...duplicates] = lists;
+  const oldestItems = oldest ? itemsOf(oldest) : [];
+  const manualSignatures = new Set(
+    oldestItems
+      .filter((i) => !i.sources || i.sources.length === 0)
+      .map(manualItemSignature)
+  );
+  return [
+    ...oldestItems,
+    ...duplicates.flatMap((l) =>
+      itemsOf(l).filter(
+        (i) =>
+          (i.sources && i.sources.length > 0) ||
+          !manualSignatures.has(manualItemSignature(i))
+      )
+    ),
+  ];
+}
+
+/**
+ * Fold every duplicate generated list into the oldest list for its
+ * (user, meal plan) and delete the duplicates. Item state is preserved
+ * as-is (no re-aggregation): generated lines duplicated across lists
+ * keep the oldest copy (checked if either copy was checked), manual
+ * lines are kept unless exact clones. Returns groups consolidated.
+ * Must run before the unique index is built — index creation fails
+ * while duplicates exist.
+ */
+export async function consolidateDuplicateGroceryLists(): Promise<number> {
+  const groups = await GroceryList.aggregate<{
+    _id: { user: Types.ObjectId; mealPlan: Types.ObjectId };
+    count: number;
+  }>([
+    { $match: { mealPlan: { $exists: true, $ne: null } } },
+    { $group: { _id: { user: '$user', mealPlan: '$mealPlan' }, count: { $sum: 1 } } },
+    { $match: { count: { $gt: 1 } } },
+  ]);
+  for (const group of groups) {
+    const lists = await GroceryList.find({
+      user: group._id.user,
+      mealPlan: group._id.mealPlan,
+    }).sort({ createdAt: 1 });
+    if (lists.length < 2) continue;
+    const [oldest, ...duplicates] = lists as [
+      GroceryListDocument,
+      ...GroceryListDocument[],
+    ];
+    const merged: IGroceryItem[] = [];
+    const generatedAt = new Map<string, IGroceryItem>();
+    for (const item of previousItemsFrom(lists)) {
+      if (!item.sources || item.sources.length === 0) {
+        merged.push(item);
+        continue;
+      }
+      const key = [
+        item.ingredient,
+        ...item.sources.map((s) => String(s.recipe ?? s.title)).sort(),
+      ].join('::');
+      const prior = generatedAt.get(key);
+      if (prior) {
+        prior.checked = prior.checked || item.checked;
+      } else {
+        const copy = { ...item };
+        generatedAt.set(key, copy);
+        merged.push(copy);
+      }
+    }
+    oldest.items = merged as unknown as typeof oldest.items;
+    await oldest.save();
+    await GroceryList.deleteMany({
+      _id: { $in: duplicates.map((d) => d._id) },
+    });
+    logger.info(
+      { user: String(group._id.user), mealPlan: String(group._id.mealPlan), folded: duplicates.length },
+      'Consolidated duplicate generated grocery lists'
+    );
+  }
+  return groups.length;
+}
+
+/**
+ * Startup: consolidate pre-index duplicates, then build indexes
+ * (including the partial unique generated-list index). GroceryList
+ * has autoIndex off so Mongoose cannot race this and fail the index
+ * build on duplicate data before consolidation runs.
+ */
+export async function ensureGroceryListIndexes(): Promise<void> {
+  await consolidateDuplicateGroceryLists();
+  await GroceryList.createIndexes();
+}
+
+export interface UpsertGeneratedGroceryListInput {
+  userId: string;
+  mealPlanId: Types.ObjectId;
+  name: string;
+  freshItems: IGroceryItem[];
+  pantry: PantryEntryLike[];
+  /** Rename the reused list when provided (generate endpoint). */
+  renameTo?: string;
+}
+
+/**
+ * Create or regenerate the generated list for a plan atomically.
+ * Existing duplicates are folded in (checked/manual state preserved
+ * via mergeRegeneratedItems); creation is a single upsert so
+ * concurrent generates yield exactly one list.
+ */
+export async function upsertGeneratedGroceryList(
+  input: UpsertGeneratedGroceryListInput
+): Promise<{ list: GroceryListDocument; created: boolean }> {
+  const user = new Types.ObjectId(input.userId);
+  const existingLists = await GroceryList.find({
+    user,
+    mealPlan: input.mealPlanId,
+  }).sort({ createdAt: 1 });
+
+  if (existingLists.length === 0) {
+    const result = await GroceryList.findOneAndUpdate(
+      { user, mealPlan: input.mealPlanId },
+      {
+        $setOnInsert: {
+          user,
+          mealPlan: input.mealPlanId,
+          name: input.name,
+          items: input.freshItems,
+          generatedAt: new Date(),
+        },
+      },
+      { upsert: true, new: true, includeResultMetadata: true }
+    );
+    const list = result.value as GroceryListDocument;
+    if (result.lastErrorObject?.upserted) {
+      return { list, created: true };
+    }
+    // Lost the create race: merge into the winner's list below.
+    existingLists.push(list);
+  }
+
+  const [oldest, ...duplicates] = existingLists as [
+    GroceryListDocument,
+    ...GroceryListDocument[],
+  ];
+  const items = mergeRegeneratedItems(
+    input.freshItems,
+    previousItemsFrom(existingLists),
+    input.pantry
+  );
+  const updated = await GroceryList.findOneAndUpdate(
+    { _id: oldest._id, user },
+    {
+      $set: {
+        items,
+        generatedAt: new Date(),
+        ...(input.renameTo ? { name: input.renameTo } : {}),
+      },
+    },
+    { new: true }
+  );
+  if (duplicates.length > 0) {
+    await GroceryList.deleteMany({
+      _id: { $in: duplicates.map((d) => d._id) },
+    });
+  }
+  return { list: updated ?? oldest, created: false };
+}

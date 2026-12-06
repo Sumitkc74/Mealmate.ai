@@ -408,7 +408,7 @@ describe('processPendingDeletions sweep', () => {
     const waiting = await seedUser('waiting@example.com', false, future);
 
     const result = await processPendingDeletions();
-    expect(result).toEqual({ checked: 2, deleted: 2, due: 2, claimed: 2, failed: 0 });
+    expect(result).toEqual({ checked: 2, deleted: 2, due: 2, claimed: 2, failed: 0, held: 0 });
 
     // deleteRecipes=true: the user, their recipe, plans and lists are gone.
     expect(await User.findById(doomed.userId)).toBeNull();
@@ -438,7 +438,7 @@ describe('processPendingDeletions sweep', () => {
   });
 
   it('is a no-op when nothing is due', async () => {
-    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0 });
+    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0, held: 0 });
   });
 
   it('does not delete a scheduled request cancelled by recovery before the sweep', async () => {
@@ -453,7 +453,7 @@ describe('processPendingDeletions sweep', () => {
       .set('Cookie', cookie)
       .send({});
     expect(cancel.status).toBe(200);
-    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0 });
+    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0, held: 0 });
     expect(await User.findById(userId)).not.toBeNull();
     expect((await DeletionRequest.findOne({ user: userId }))!.status).toBe(
       'cancelled'
@@ -487,14 +487,14 @@ describe('processPendingDeletions sweep', () => {
     expect(mockedRecoveredToAdmin).not.toHaveBeenCalled();
     expect(await User.findById(userId)).not.toBeNull();
     // A fresh claim is still being worked on, so this sweep leaves it.
-    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0 });
+    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0, held: 0 });
     expect(await User.findById(userId)).not.toBeNull();
     // Once the claim goes stale, the next sweep reclaims and finishes it.
     await DeletionRequest.updateOne(
       { user: userId },
       { $set: { claimedAt: new Date(Date.now() - 11 * 60 * 1000) } }
     );
-    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0 });
+    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0, held: 0 });
     expect(await User.findById(userId)).toBeNull();
     expect((await DeletionRequest.findOne({ user: userId }))!.status).toBe(
       'completed'
@@ -511,7 +511,7 @@ describe('processPendingDeletions sweep', () => {
       { user: userId },
       { $set: { status: 'deleting', claimedAt: staleAt } }
     );
-    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0 });
+    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0, held: 0 });
     expect(await User.findById(userId)).toBeNull();
     const done = await DeletionRequest.findOne({ user: userId });
     expect(done!.status).toBe('completed');
@@ -527,7 +527,7 @@ describe('processPendingDeletions sweep', () => {
     // the request completed.
     await User.findByIdAndDelete(userId);
     expect(await processPendingDeletions()).toEqual({
-      checked: 1, deleted: 1, due: 1, claimed: 1, failed: 0,
+      checked: 1, deleted: 1, due: 1, claimed: 1, failed: 0, held: 0,
     });
     expect(await Recipe.findById(recipeId)).toBeNull();
     expect(await MealPlan.findOne({ user: userId })).toBeNull();
@@ -545,7 +545,7 @@ describe('processPendingDeletions sweep', () => {
       .mockRejectedValueOnce(new Error('injected failure'));
     try {
       expect(await processPendingDeletions()).toEqual({
-        checked: 1, deleted: 0, due: 1, claimed: 1, failed: 1,
+        checked: 1, deleted: 0, due: 1, claimed: 1, failed: 1, held: 0,
       });
     } finally {
       spy.mockRestore();
@@ -565,7 +565,7 @@ describe('processPendingDeletions sweep', () => {
       { $set: { claimedAt: new Date(Date.now() - 11 * 60 * 1000) } }
     );
     expect(await processPendingDeletions()).toEqual({
-      checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0,
+      checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0, held: 0,
     });
     expect(await User.findById(userId)).toBeNull();
     expect(await MealPlan.findOne({ user: userId })).toBeNull();
@@ -582,7 +582,7 @@ describe('processPendingDeletions sweep', () => {
       { $set: { status: 'deleting', heldForReview: false }, $unset: { claimedAt: 1 } }
     );
     expect(await processPendingDeletions()).toEqual({
-      checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0,
+      checked: 1, deleted: 1, due: 0, claimed: 1, failed: 0, held: 0,
     });
     expect(await User.findById(userId)).toBeNull();
   });
@@ -624,6 +624,53 @@ describe('processPendingDeletions sweep', () => {
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/only admin/i);
     expect(await DeletionRequest.countDocuments({})).toBe(0);
+  });
+
+  it('two admins cannot both schedule deletion in succession', async () => {
+    await User.updateOne({ email: user.email }, { $set: { role: 'admin' } });
+    await User.create({
+      name: 'Second Admin', email: 'admin2@example.com',
+      password: 'longpass123', role: 'admin',
+    });
+    const first = await request(app)
+      .delete('/api/auth/me')
+      .set('Cookie', await loginCookie(user.email, user.password))
+      .send({});
+    expect(first.status).toBe(200);
+    // Scheduling left the first admin's role intact; the second must
+    // still be refused — otherwise the sweep deletes both.
+    const second = await request(app)
+      .delete('/api/auth/me')
+      .set('Cookie', await loginCookie('admin2@example.com', 'longpass123'))
+      .send({});
+    expect(second.status).toBe(400);
+    expect(second.body.message).toMatch(/only admin/i);
+    expect(await DeletionRequest.countDocuments({ status: 'scheduled' })).toBe(1);
+  });
+
+  it('sweep holds due deletions that would leave no admin', async () => {
+    // Bypass the scheduling guard (restored/imported requests): both
+    // admins due. The sweep must not delete both.
+    await User.updateOne({ email: user.email }, { $set: { role: 'admin' } });
+    const second = await User.create({
+      name: 'Second Admin', email: 'admin2@example.com',
+      password: 'longpass123', role: 'admin',
+    });
+    const first = await User.findOne({ email: user.email });
+    const past = new Date(Date.now() - 1000);
+    await DeletionRequest.create({
+      user: first!._id, deleteRecipes: false, status: 'scheduled', deleteAt: past,
+    });
+    await DeletionRequest.create({
+      user: second._id, deleteRecipes: false, status: 'scheduled', deleteAt: past,
+    });
+    const result = await processPendingDeletions();
+    expect(result.deleted).toBe(0);
+    expect(result.held).toBe(2);
+    expect(await User.countDocuments({ role: 'admin' })).toBe(2);
+    const held = await DeletionRequest.find({ heldForReview: true });
+    expect(held).toHaveLength(2);
+    expect(held.every((r) => r.status === 'scheduled')).toBe(true);
   });
 
   it('deletion cleans up suggestions and re-syncs RAG when recipes are deleted', async () => {

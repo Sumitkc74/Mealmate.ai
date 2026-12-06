@@ -10,8 +10,11 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: mealmate-ai-service
-  minReplicas: 2
-  maxReplicas: 8
+  # Pinned to 1 to match the deployment: the in-memory recipe index is
+  # per-replica, so autoscaling would serve inconsistent AI results.
+  # Raise only with a shared/revisioned index (see deployment comment).
+  minReplicas: 1
+  maxReplicas: 1
   metrics:
     - type: Resource
       resource:

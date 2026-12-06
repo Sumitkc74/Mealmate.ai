@@ -84,6 +84,56 @@ export function saveOfflineGroceryQueue(queue: PendingGroceryUpdate[]): void {
   }
 }
 
+type GroceryPatch = PendingGroceryUpdate['patch'];
+
+/**
+ * Only connectivity failures and server errors are worth replaying.
+ * A 4xx is the server rejecting the edit itself (404 list/item gone,
+ * 400 invalid) — queueing it would retry a permanent rejection on
+ * every flush and could overwrite a newer successful edit.
+ */
+export function isRetryableGroceryError(err: unknown): boolean {
+  const status = (err as { response?: { status?: unknown } } | null)?.response
+    ?.status;
+  if (typeof status !== 'number') return true; // no response: network
+  return status >= 500;
+}
+
+/**
+ * A newer write for the same item just succeeded: retire the queued
+ * fields it supersedes so replay cannot apply the older value last.
+ * Unrelated queued fields for the item are preserved (with a fresh
+ * id, so an in-flight flush removing the old id cannot delete them).
+ */
+export function retireSupersededQueuedFields(
+  listId: string,
+  itemId: string,
+  patch: GroceryPatch
+): void {
+  const queue = getOfflineGroceryQueue();
+  let changed = false;
+  const next: PendingGroceryUpdate[] = [];
+  for (const entry of queue) {
+    if (entry.listId !== listId || entry.itemId !== itemId) {
+      next.push(entry);
+      continue;
+    }
+    const remaining = { ...entry.patch };
+    for (const key of Object.keys(patch) as (keyof GroceryPatch)[]) {
+      if (key in remaining) {
+        delete remaining[key];
+        changed = true;
+      }
+    }
+    if (Object.keys(remaining).length > 0) {
+      next.push({ ...entry, id: newPendingUpdateId(), patch: remaining });
+    } else {
+      changed = true;
+    }
+  }
+  if (changed) saveOfflineGroceryQueue(next);
+}
+
 export function queueOfflineGroceryUpdate(
   listId: string,
   itemId: string,
@@ -181,7 +231,14 @@ async function runFlushOfflineGroceryQueue(): Promise<number> {
         synced++;
         syncedIds.add(item.id);
       } catch (err) {
-        console.warn('Failed to sync offline item, will retry later:', item, err);
+        if (!isRetryableGroceryError(err)) {
+          // Permanent rejection (e.g. 404): drop it instead of
+          // retrying on every flush forever.
+          syncedIds.add(item.id);
+          console.warn('Dropping permanently rejected offline item:', item, err);
+        } else {
+          console.warn('Failed to sync offline item, will retry later:', item, err);
+        }
       }
     }
 

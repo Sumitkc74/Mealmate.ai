@@ -4,8 +4,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
-import { cacheGroceryList, getCachedGroceryList } from '@/lib/offlineSync';
-import { useGroceryList, useSetAllGroceryItemsChecked } from '@/hooks/useGrocery';
+import {
+  cacheGroceryList,
+  getCachedGroceryList,
+  getOfflineGroceryQueue,
+  queueOfflineGroceryUpdate,
+} from '@/lib/offlineSync';
+import {
+  useGroceryList,
+  useSetAllGroceryItemsChecked,
+  useUpdateGroceryItem,
+} from '@/hooks/useGrocery';
 import type { GroceryList, User } from '@/types';
 
 vi.mock('@/lib/api', async () => {
@@ -190,5 +199,50 @@ describe('useSetAllGroceryItemsChecked optimistic update', () => {
       const cached = qc.getQueryData<GroceryList>(['grocery', 'g2']);
       expect(cached?.items.every((i) => !i.checked)).toBe(true);
     });
+  });
+});
+
+describe('useUpdateGroceryItem queue behaviour', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    patch.mockReset();
+    useAuthStore.setState({ user: testUser, authedAt: null });
+    cacheGroceryList(sampleList);
+  });
+
+  it('does not queue a 404 rejection', async () => {
+    patch.mockRejectedValue({ response: { status: 404 } });
+    const { result } = renderHook(() => useUpdateGroceryItem(), { wrapper });
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ listId: 'g1', itemId: 'i1', patch: { checked: true } })
+      ).rejects.toBeTruthy();
+    });
+    expect(getOfflineGroceryQueue()).toHaveLength(0);
+  });
+
+  it('queues a 5xx failure for replay', async () => {
+    patch.mockRejectedValue({ response: { status: 503 } });
+    const { result } = renderHook(() => useUpdateGroceryItem(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({
+        listId: 'g1', itemId: 'i1', patch: { checked: true },
+      });
+    });
+    expect(getOfflineGroceryQueue()).toHaveLength(1);
+  });
+
+  it('successful write retires the older queued value for the same field', async () => {
+    queueOfflineGroceryUpdate('g1', 'i1', { checked: true, quantity: 2 });
+    patch.mockResolvedValue({ data: { list: sampleList } });
+    const { result } = renderHook(() => useUpdateGroceryItem(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({
+        listId: 'g1', itemId: 'i1', patch: { checked: false },
+      });
+    });
+    const queue = getOfflineGroceryQueue();
+    expect(queue).toHaveLength(1);
+    expect(queue[0]!.patch).toEqual({ quantity: 2 });
   });
 });

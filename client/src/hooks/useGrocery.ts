@@ -5,7 +5,9 @@ import { useAuthStore } from '@/stores/authStore';
 import {
   cacheGroceryList,
   getCachedGroceryList,
+  isRetryableGroceryError,
   queueOfflineGroceryUpdate,
+  retireSupersededQueuedFields,
 } from '@/lib/offlineSync';
 
 export function useGroceryLists(enabled = true) {
@@ -75,9 +77,17 @@ export function useUpdateGroceryItem() {
           itemId,
           ...patch,
         });
+        // This write is newer than anything queued for the item:
+        // retire the queued fields it supersedes so replay cannot
+        // overwrite it with the older value.
+        retireSupersededQueuedFields(listId, itemId, patch);
         cacheGroceryList(data.list);
         return data.list;
       } catch (err) {
+        // Queue only retryable failures (network / 5xx). A 4xx
+        // rejection is permanent — queueing it would replay a stale
+        // edit over newer state and retry forever.
+        if (!isRetryableGroceryError(err)) throw err;
         queueOfflineGroceryUpdate(listId, itemId, patch);
         const cached = getCachedGroceryList(listId);
         if (cached) return cached;
@@ -104,6 +114,7 @@ export function useUpdateGroceryItem() {
       // If truly offline, retain optimistic data rather than reverting
       if (typeof navigator !== 'undefined' && navigator.onLine && context?.prev) {
         qc.setQueryData(['grocery', vars.listId], context.prev);
+        cacheGroceryList(context.prev);
       }
     },
     onSettled: (_data, _err, vars) => {
