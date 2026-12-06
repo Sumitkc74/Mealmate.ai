@@ -13,7 +13,7 @@ import {
   resumeDeletionWorker,
 } from '../services/accountDeletion';
 import { OpsRunReport } from '../models/OpsRunReport';
-import { retryFailedRagSync } from '../services/ragSync';
+import { retryFailedRagSync, syncRecipesToRag } from '../services/ragSync';
 
 // The AI service is mocked at the aiClient module level: the RAG sync
 // calls ragIndex, and a real call would retry for ~25s against a dead
@@ -292,6 +292,66 @@ describe('POST /api/admin/ops/run-rag-sync', () => {
     });
     expect(mockedRagIndex).toHaveBeenCalledTimes(5);
   }, 30000);
+});
+
+describe('syncRecipesToRag coordinator', () => {
+  it('serializes overlapping triggers, coalesces pending, and publishes a fresh snapshot last', async () => {
+    const doomed = await seedRecipe('Doomed Soup', 'https://example.com/doomed.jpg');
+    let active = 0;
+    let maxActive = 0;
+    let releaseFirst!: (v: { success: boolean; indexed: number }) => void;
+    mockedRagIndex.mockImplementation((payload: unknown[]) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      const done = (v: { success: boolean; indexed: number }) => {
+        active -= 1;
+        return v;
+      };
+      if (mockedRagIndex.mock.calls.length === 1) {
+        return new Promise((res) => {
+          releaseFirst = (v) => res(done(v));
+        });
+      }
+      return Promise.resolve(done({ success: true, indexed: payload.length }));
+    });
+
+    const first = syncRecipesToRag();
+    for (let i = 0; i < 100 && mockedRagIndex.mock.calls.length === 0; i++) {
+      await new Promise((res) => setTimeout(res, 10));
+    }
+    expect(mockedRagIndex).toHaveBeenCalledTimes(1);
+    expect(mockedRagIndex.mock.calls[0][0]).toEqual([
+      expect.objectContaining({ title: 'Doomed Soup' }),
+    ]);
+
+    // The recipe is deleted while the first (pre-deletion) snapshot is
+    // still publishing; two more triggers arrive during that run.
+    await Recipe.findByIdAndDelete(doomed._id);
+    const second = syncRecipesToRag();
+    const third = syncRecipesToRag();
+    // Neither starts a concurrent publish.
+    await new Promise((res) => setTimeout(res, 50));
+    expect(mockedRagIndex).toHaveBeenCalledTimes(1);
+
+    releaseFirst({ success: true, indexed: 1 });
+    const summaries = await Promise.all([first, second, third]);
+
+    // Pending triggers coalesced into exactly one follow-up run, whose
+    // fresh snapshot no longer contains the deleted recipe, and every
+    // caller resolves with that final run's summary.
+    expect(mockedRagIndex).toHaveBeenCalledTimes(2);
+    expect(mockedRagIndex.mock.calls[1][0]).toEqual([]);
+    expect(maxActive).toBe(1);
+    for (const summary of summaries) {
+      expect(summary).toMatchObject({ outcome: 'ok', synced: 0, failed: 0 });
+    }
+    const doc = await OpsRunReport.findOne({ key: 'rag-sync' }).lean();
+    expect(doc).toMatchObject({ outcome: 'ok', synced: 0, failed: 0 });
+
+    // The coordinator is reusable after draining.
+    await syncRecipesToRag();
+    expect(mockedRagIndex).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe('retryFailedRagSync', () => {

@@ -161,6 +161,10 @@ export function useSetAllGroceryItemsChecked() {
     onError: (_err, vars, context) => {
       if (context?.prev) {
         qc.setQueryData(['grocery', vars.listId], context.prev);
+        // The optimistic update also wrote the offline cache; restore
+        // it too, or a failed refetch would serve the rejected
+        // checkmarks from cache.
+        cacheGroceryList(context.prev);
       }
     },
     onSettled: (_data, _err, vars) => {

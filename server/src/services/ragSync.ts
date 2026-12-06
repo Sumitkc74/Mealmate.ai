@@ -66,7 +66,7 @@ async function attemptSync(retries = 5, delayMs = 5000): Promise<RagSyncSummary>
   return { outcome: 'failed', synced: 0, skipped: 0, failed: 1 };
 }
 
-export async function syncRecipesToRag(): Promise<RagSyncSummary> {
+async function runSyncOnce(): Promise<RagSyncSummary> {
   const summary = await attemptSync();
   await recordOpsRun('rag-sync', summary.outcome, {
     synced: summary.synced,
@@ -74,6 +74,57 @@ export async function syncRecipesToRag(): Promise<RagSyncSummary> {
     failed: summary.failed,
   });
   return summary;
+}
+
+/**
+ * Single coordinator for every sync trigger (mutation, manual run-now,
+ * startup, failed-sync retry). Each run full-replaces the index from a
+ * snapshot taken at its start, so overlapping runs could publish out of
+ * order: a run that read before a deletion but landed after a newer run
+ * put the deleted recipe back and recorded success, leaving nothing to
+ * self-heal. Runs therefore never overlap. A request that arrives while
+ * a run is in flight is coalesced into one follow-up run with a fresh
+ * snapshot (further requests during the same run share that follow-up),
+ * and every waiting caller resolves with the final run's summary, which
+ * is also what the ops record reflects.
+ */
+let syncRunning = false;
+let syncPending = false;
+let syncWaiters: Array<(summary: RagSyncSummary) => void> = [];
+
+export function syncRecipesToRag(): Promise<RagSyncSummary> {
+  return new Promise((resolve) => {
+    syncWaiters.push(resolve);
+    if (syncRunning) {
+      syncPending = true;
+    } else {
+      void drainSyncQueue();
+    }
+  });
+}
+
+async function drainSyncQueue(): Promise<void> {
+  syncRunning = true;
+  try {
+    let summary: RagSyncSummary;
+    do {
+      syncPending = false;
+      try {
+        summary = await runSyncOnce();
+      } catch (err) {
+        // attemptSync and recordOpsRun are not expected to throw; if one
+        // ever does, waiting callers still get a failed summary instead
+        // of hanging, and the coordinator is left usable.
+        logger.error({ err }, 'rag_sync coordinator run threw');
+        summary = { outcome: 'failed', synced: 0, skipped: 0, failed: 1 };
+      }
+    } while (syncPending);
+    const waiters = syncWaiters;
+    syncWaiters = [];
+    for (const resolve of waiters) resolve(summary);
+  } finally {
+    syncRunning = false;
+  }
 }
 
 /** How often a failed RAG sync is retried until it catches up. */
@@ -90,7 +141,8 @@ let retryInFlight = false;
  * (wired in server.ts) simply re-runs the sync while the last recorded
  * outcome is 'failed'. Returns the retry's summary, or null when no
  * retry was due or one is already running (overlap guard: a retry can
- * take minutes when the AI service hangs, longer than the interval).
+ * take minutes when the AI service hangs, longer than the interval;
+ * the coordinator above serializes it against every other trigger).
  */
 export async function retryFailedRagSync(): Promise<RagSyncSummary | null> {
   if (retryInFlight) return null;

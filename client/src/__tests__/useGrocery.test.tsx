@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
-import { cacheGroceryList } from '@/lib/offlineSync';
+import { cacheGroceryList, getCachedGroceryList } from '@/lib/offlineSync';
 import { useGroceryList, useSetAllGroceryItemsChecked } from '@/hooks/useGrocery';
 import type { GroceryList, User } from '@/types';
 
@@ -140,6 +140,32 @@ describe('useSetAllGroceryItemsChecked optimistic update', () => {
     });
     const cached = qc.getQueryData<GroceryList>(['grocery', 'g2']);
     expect(cached?.items.find((i) => i._id === 'covered')?.checked).toBe(false);
+  });
+
+  it('failed select-all rolls back both React Query and the offline cache', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(['grocery', 'g2'], list);
+    cacheGroceryList(list);
+    const localWrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    );
+    patch.mockRejectedValueOnce(new Error('Network Error'));
+
+    const { result } = renderHook(() => useSetAllGroceryItemsChecked(), {
+      wrapper: localWrapper,
+    });
+    act(() => {
+      result.current.mutate({
+        listId: 'g2',
+        checked: true,
+        inPantryItemIds: ['covered'],
+      });
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    // Neither cache keeps the rejected optimistic checkmarks.
+    expect(qc.getQueryData<GroceryList>(['grocery', 'g2'])).toEqual(list);
+    expect(getCachedGroceryList('g2')).toEqual(list);
   });
 
   it('deselect-all optimistically clears every line', async () => {
