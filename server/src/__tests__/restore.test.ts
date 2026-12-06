@@ -708,12 +708,12 @@ describe('deletion worker pause', () => {
 
     pauseDeletionWorker();
     expect(isDeletionWorkerPaused()).toBe(true);
-    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0 });
+    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0, held: 0 });
     expect(await User.findById(u._id)).not.toBeNull();
 
     resumeDeletionWorker();
     expect(isDeletionWorkerPaused()).toBe(false);
-    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1, due: 1, claimed: 1, failed: 0 });
+    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1, due: 1, claimed: 1, failed: 0, held: 0 });
     expect(await User.findById(u._id)).toBeNull();
   });
 });
