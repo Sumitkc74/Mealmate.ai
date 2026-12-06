@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
-import { useGuestStore, newGuestId } from '@/stores/guestStore';
+import { useGuestStore, newGuestId, migratedIdKey } from '@/stores/guestStore';
 import { migrateGuestData } from '@/lib/guestMigration';
 import { getGuestFavorites, setGuestFavorites } from '@/lib/favorites';
 import type { User } from '@/types';
@@ -231,11 +231,11 @@ describe('migrateGuestData', () => {
       'Guest Soup',
       'Second Soup',
     ]);
-    expect(useGuestStore.getState().migratedRecipeIds[ok.id]).toBe('server-recipe-2');
+    expect(useGuestStore.getState().migratedRecipeIds[migratedIdKey('u1', ok.id)]).toBe('server-recipe-2');
     const stored = JSON.parse(localStorage.getItem('mealmate.guest') ?? '{}') as {
       state?: { migratedRecipeIds?: Record<string, string> };
     };
-    expect(stored.state?.migratedRecipeIds?.[ok.id]).toBe('server-recipe-2');
+    expect(stored.state?.migratedRecipeIds?.[migratedIdKey('u1', ok.id)]).toBe('server-recipe-2');
 
     // Retry: the failing recipe now succeeds, and the already-migrated
     // recipe must NOT be uploaded a second time.
@@ -271,8 +271,8 @@ describe('migrateGuestData', () => {
     // Both recipes are gone now, and their mappings go with them.
     expect(useGuestStore.getState().recipes).toEqual([]);
     expect(useGuestStore.getState().mealPlans).toEqual([]);
-    expect(useGuestStore.getState().migratedRecipeIds[ok.id]).toBeUndefined();
-    expect(useGuestStore.getState().migratedRecipeIds[failing.id]).toBeUndefined();
+    expect(useGuestStore.getState().migratedRecipeIds[migratedIdKey('u1', ok.id)]).toBeUndefined();
+    expect(useGuestStore.getState().migratedRecipeIds[migratedIdKey('u1', failing.id)]).toBeUndefined();
   });
 
   it('recovers a leftover grocery list on the next run via the durably stored server plan id', async () => {
@@ -301,11 +301,11 @@ describe('migrateGuestData', () => {
     // persisted, not just held in memory.
     expect(useGuestStore.getState().mealPlans).toEqual([]);
     expect(useGuestStore.getState().groceryLists).toHaveLength(1);
-    expect(useGuestStore.getState().migratedPlanIds[plan.id]).toBe('server-plan-1');
+    expect(useGuestStore.getState().migratedPlanIds[migratedIdKey('u1', plan.id)]).toBe('server-plan-1');
     const stored = JSON.parse(localStorage.getItem('mealmate.guest') ?? '{}') as {
       state?: { migratedPlanIds?: Record<string, string> };
     };
-    expect(stored.state?.migratedPlanIds?.[plan.id]).toBe('server-plan-1');
+    expect(stored.state?.migratedPlanIds?.[migratedIdKey('u1', plan.id)]).toBe('server-plan-1');
 
     // Next run: the plan is long gone, but the leftover list still links
     // to its server plan through the durable map.
@@ -324,7 +324,7 @@ describe('migrateGuestData', () => {
     expect(second.listsFailed).toBe(0);
     expect(useGuestStore.getState().groceryLists).toEqual([]);
     // No list needs the mapping any more, so it is dropped.
-    expect(useGuestStore.getState().migratedPlanIds[plan.id]).toBeUndefined();
+    expect(useGuestStore.getState().migratedPlanIds[migratedIdKey('u1', plan.id)]).toBeUndefined();
   });
 
   it('does nothing when there is no guest data', async () => {

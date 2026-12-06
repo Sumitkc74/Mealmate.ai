@@ -113,7 +113,10 @@ export function AdminRecipeReviewPage() {
   async function handleApprove(item: ReviewQueueItem) {
     clearFeedback();
     try {
-      const result = await approveItem.mutateAsync(item.id);
+      const result = await approveItem.mutateAsync({
+        id: item.id,
+        version: item.version,
+      });
       if (expandedId === item.id) setExpandedId(null);
       setNotice(result.message);
     } catch (err) {

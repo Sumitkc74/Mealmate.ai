@@ -51,7 +51,13 @@ beforeAll(async () => {
 beforeEach(async () => {
   const reg = await request(app)
     .post('/api/auth/register')
-    .send({ name: 'Test', email: 'test@x.com', password: 'longpass123' , termsAccepted: true, dietaryConsent: true });
+    .send({
+      name: 'Test',
+      email: 'test@x.com',
+      password: 'longpass123',
+      termsAccepted: true,
+      dietaryConsent: true,
+    });
   token = tokenFromCookie(reg);
   const r1 = await request(app)
     .post('/api/recipes')
@@ -121,7 +127,9 @@ describe('Meal plan + grocery + nutrition flow', () => {
 
     expect(gen.status).toBe(201);
     const ingredients = gen.body.list.items.map((i: { ingredient: string }) => i.ingredient);
-    expect(ingredients).toEqual(expect.arrayContaining(['chicken', 'tomato', 'garlic', 'broccoli', 'spaghetti']));
+    expect(ingredients).toEqual(
+      expect.arrayContaining(['chicken', 'tomato', 'garlic', 'broccoli', 'spaghetti'])
+    );
     // Each item should have a category
     expect(gen.body.list.items.every((i: { category: string }) => i.category)).toBe(true);
   });
@@ -130,14 +138,20 @@ describe('Meal plan + grocery + nutrition flow', () => {
     // Regression: 2x Thukpa + 1 Dal Bhat showed only Dal Bhat when the
     // pantry already held Thukpa's ingredients — they were dropped.
     const me = await User.findOne({ email: 'test@x.com' });
-    me!.pantry = recipeA.ingredients.map((i) => ({ ingredient: i.name })) as NonNullable<typeof me>['pantry'];
+    me!.pantry = recipeA.ingredients.map((i) => ({ ingredient: i.name })) as NonNullable<
+      typeof me
+    >['pantry'];
     await me!.save();
     const create = await request(app)
       .post('/api/mealplans')
       .set('Authorization', `Bearer ${token}`)
       .send({ weekStartDate: '2026-01-19' });
     const planId = create.body.plan.id ?? create.body.plan._id;
-    for (const [day, id] of [['Monday', recipeId], ['Tuesday', recipeId], ['Wednesday', recipeId2]] as const) {
+    for (const [day, id] of [
+      ['Monday', recipeId],
+      ['Tuesday', recipeId],
+      ['Wednesday', recipeId2],
+    ] as const) {
       await request(app)
         .post(`/api/mealplans/${planId}/assign`)
         .set('Authorization', `Bearer ${token}`)
@@ -207,9 +221,7 @@ describe('Meal plan + grocery + nutrition flow', () => {
     expect(gen2.status).toBe(200);
     // The original list is reused; no new list is created.
     expect(gen2.body.list.id ?? gen2.body.list._id).toBe(listId);
-    const lists = await request(app)
-      .get('/api/grocery')
-      .set('Authorization', `Bearer ${token}`);
+    const lists = await request(app).get('/api/grocery').set('Authorization', `Bearer ${token}`);
     expect(lists.body.items).toHaveLength(1);
     const items = gen2.body.list.items as Array<{
       ingredient: string;
@@ -334,7 +346,7 @@ describe('Meal plan + grocery + nutrition flow', () => {
     expect(monday.nutrition.calories).toBe(450);
   });
 
-  it('blocks access to another user\'s meal plan', async () => {
+  it("blocks access to another user's meal plan", async () => {
     const create = await request(app)
       .post('/api/mealplans')
       .set('Authorization', `Bearer ${token}`)
@@ -343,11 +355,115 @@ describe('Meal plan + grocery + nutrition flow', () => {
 
     const reg2 = await request(app)
       .post('/api/auth/register')
-      .send({ name: 'Eve', email: 'eve@x.com', password: 'longpass123' , termsAccepted: true, dietaryConsent: true });
+      .send({
+        name: 'Eve',
+        email: 'eve@x.com',
+        password: 'longpass123',
+        termsAccepted: true,
+        dietaryConsent: true,
+      });
 
     const res = await request(app)
       .get(`/api/mealplans/${planId}`)
       .set('Authorization', `Bearer ${tokenFromCookie(reg2)}`);
     expect(res.status).toBe(404);
+  });
+});
+
+describe('meal plan concurrency', () => {
+  it('concurrent assigns to a missing day do not duplicate the day', async () => {
+    const user = await User.findOne({ email: 'test@x.com' });
+    const plan = await MealPlan.create({
+      user: user!._id,
+      weekStartDate: new Date('2026-03-02'),
+      days: [{ day: 'Monday', snacks: [] }],
+    });
+    const [a, b] = await Promise.all([
+      request(app)
+        .post(`/api/mealplans/${plan._id}/assign`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ day: 'Tuesday', slot: 'breakfast', recipeId }),
+      request(app)
+        .post(`/api/mealplans/${plan._id}/assign`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ day: 'Tuesday', slot: 'dinner', recipeId: recipeId2 }),
+    ]);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    const stored = await MealPlan.findById(plan._id).lean();
+    const tuesdays = stored?.days.filter((d) => d.day === 'Tuesday') ?? [];
+    expect(tuesdays).toHaveLength(1);
+    expect(String(tuesdays[0]?.breakfast)).toBe(recipeId);
+    expect(String(tuesdays[0]?.dinner)).toBe(recipeId2);
+    expect(stored?.__v).toBe(2);
+  });
+
+  it('stale If-Match PATCH 409s; fresh PATCH bumps version', async () => {
+    const create = await request(app)
+      .post('/api/mealplans')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ weekStartDate: '2026-03-09', name: 'Original' });
+    const planId = create.body.plan.id;
+    const version = create.body.plan.version as number;
+    expect(typeof version).toBe('number');
+    const fresh = await request(app)
+      .patch(`/api/mealplans/${planId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('If-Match', String(version))
+      .send({ name: 'Updated' });
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.plan.version).toBe(version + 1);
+    const stale = await request(app)
+      .patch(`/api/mealplans/${planId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('If-Match', String(version))
+      .send({ name: 'Stale overwrite' });
+    expect(stale.status).toBe(409);
+    const stored = await MealPlan.findById(planId).lean();
+    expect(stored?.name).toBe('Updated');
+  });
+
+  it('deleting a plan detaches its generated grocery list', async () => {
+    const create = await request(app)
+      .post('/api/mealplans')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ weekStartDate: '2026-03-16' });
+    const planId = create.body.plan.id;
+    await request(app)
+      .post(`/api/mealplans/${planId}/assign`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ day: 'Monday', slot: 'dinner', recipeId });
+    const gen = await request(app)
+      .post('/api/grocery/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mealPlanId: planId });
+    expect(gen.status).toBe(201);
+    const listId = gen.body.list.id;
+    expect(gen.body.list.sourceMealPlanVersion).toBeDefined();
+    const del = await request(app)
+      .delete(`/api/mealplans/${planId}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(del.status).toBe(200);
+    const list = await GroceryList.findById(listId).lean();
+    expect(list).not.toBeNull();
+    expect(list?.mealPlan).toBeUndefined();
+  });
+
+  it('concurrent grocery item adds both land (no VersionError 500)', async () => {
+    const user = await User.findOne({ email: 'test@x.com' });
+    const list = await GroceryList.create({ user: user!._id, items: [] });
+    const [a, b] = await Promise.all([
+      request(app)
+        .post(`/api/grocery/${list._id}/items`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ingredient: 'coffee' }),
+      request(app)
+        .post(`/api/grocery/${list._id}/items`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ingredient: 'rice' }),
+    ]);
+    expect([a.status, b.status]).toEqual([201, 201]);
+    const stored = await GroceryList.findById(list._id).lean();
+    expect(stored?.items.map((i) => i.ingredient).sort()).toEqual(['coffee', 'rice']);
   });
 });

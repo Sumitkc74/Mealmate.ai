@@ -45,11 +45,23 @@ export async function getLoginSecuritySettings(): Promise<LoginSecuritySettingsV
 export async function upsertLoginSecuritySettings(
   patch: Partial<LoginSecuritySettingsValues>
 ): Promise<LoginSecuritySettingsValues> {
-  const doc = await LoginSecuritySettings.findOneAndUpdate(
-    { key: LOGIN_SECURITY_SETTINGS_KEY },
-    { $set: patch },
-    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
-  ).lean();
+  // First-time concurrent upserts race on the unique key: both see no
+  // document, both try to insert, one gets E11000. That is not a 500 —
+  // retry, and the retry updates the winner's document.
+  let doc = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      doc = await LoginSecuritySettings.findOneAndUpdate(
+        { key: LOGIN_SECURITY_SETTINGS_KEY },
+        { $set: patch },
+        { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+      ).lean();
+      break;
+    } catch (err) {
+      const code = (err as { code?: unknown } | null)?.code;
+      if (code !== 11000 || attempt === 2) throw err;
+    }
+  }
   if (!doc) return getLoginSecuritySettings();
   return {
     maxFailedLogins: doc.maxFailedLogins,

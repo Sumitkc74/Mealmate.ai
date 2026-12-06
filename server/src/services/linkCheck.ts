@@ -155,9 +155,7 @@ function isPollinationsUrl(url: string): boolean {
  * broken Pollinations image to its bare form when that loads; store the
  * run; email the owner once about newly broken items. Never throws.
  */
-export async function runLinkCheck(
-  options: LinkCheckOptions = {}
-): Promise<LinkCheckResult> {
+export async function runLinkCheck(options: LinkCheckOptions = {}): Promise<LinkCheckResult> {
   if (running) {
     logger.info('Link check already running, skipping duplicate trigger');
     return { ...EMPTY_RESULT, skipped: true };
@@ -196,9 +194,7 @@ export async function runLinkCheck(
     const first = await Promise.all(targets.map((t) => fetchStatus(t.url)));
     // One retry for the failures, also in parallel — a flaky moment
     // (Pollinations 402s come and go) must not condemn a working image.
-    const failedIndexes = first
-      .map((r, i) => (r.ok ? -1 : i))
-      .filter((i) => i >= 0);
+    const failedIndexes = first.map((r, i) => (r.ok ? -1 : i)).filter((i) => i >= 0);
     const final = [...first];
     if (failedIndexes.length > 0) {
       await sleep(retryDelayMs);
@@ -233,16 +229,23 @@ export async function runLinkCheck(
         ) {
           const bare = stripPollinationsQuery(target.url);
           if (bare !== target.url && (await fetchStatus(bare)).ok) {
-            await Recipe.updateOne(
-              { _id: target.recipeId },
-              { $set: { imageUrl: bare, imageSource: deriveImageSource(bare) } }
+            // Conditional on imageUrl unchanged since read + __v bump,
+            // so a concurrent edit / pending suggestion staleness wins.
+            const healed = await Recipe.updateOne(
+              { _id: target.recipeId, imageUrl: target.url },
+              {
+                $set: { imageUrl: bare, imageSource: deriveImageSource(bare) },
+                $inc: { __v: 1 },
+              }
             );
-            logger.info(
-              { id: target.recipeId, title: target.label, before: target.url, after: bare },
-              'linkCheck: healed broken Pollinations image URL to bare form'
-            );
-            itemFixed = true;
-            fixed += 1;
+            if (healed.modifiedCount > 0) {
+              logger.info(
+                { id: target.recipeId, title: target.label, before: target.url, after: bare },
+                'linkCheck: healed broken Pollinations image URL to bare form'
+              );
+              itemFixed = true;
+              fixed += 1;
+            }
           }
         }
         items.push({
@@ -260,17 +263,19 @@ export async function runLinkCheck(
     const newlyBroken = brokenItems.filter((item) => !previousBroken.has(item.url));
     const previousBrokenUrls = brokenItems.map((item) => item.url);
 
-    await LinkCheckReport.findOneAndUpdate(
-      { key: LINK_CHECK_REPORT_KEY },
-      {
-        $set: {
-          lastCheckedAt: new Date(),
-          items,
-          previousBrokenUrls,
-        },
-      },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
+    try {
+      await LinkCheckReport.findOneAndUpdate(
+        { key: LINK_CHECK_REPORT_KEY },
+        { $set: { lastCheckedAt: new Date(), items, previousBrokenUrls } },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
+    } catch (err) {
+      if ((err as { code?: unknown })?.code !== 11000) throw err;
+      await LinkCheckReport.updateOne(
+        { key: LINK_CHECK_REPORT_KEY },
+        { $set: { lastCheckedAt: new Date(), items, previousBrokenUrls } }
+      );
+    }
 
     let emailed = false;
     if (newlyBroken.length > 0 && isMailConfigured() && ownerInbox()) {

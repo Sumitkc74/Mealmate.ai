@@ -7,6 +7,9 @@ import { Alert } from '@/components/ui/Alert';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { DismissibleHint } from '@/components/ui/DismissibleHint';
 import { useCancelOwnDeletion, useDeletionPolicy } from '@/hooks/useAuth';
+import { useQueryClient } from '@tanstack/react-query';
+import { clearAccountQueryCache, clearGroceryCache } from '@/lib/accountScope';
+import { disconnectRealtimeSocket } from '@/lib/realtime';
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
@@ -29,6 +32,7 @@ export function ProfilePrivacyPage() {
   const navigate = useNavigate();
   const { data: deletionPolicy } = useDeletionPolicy();
   const cancelDeletion = useCancelOwnDeletion();
+  const queryClient = useQueryClient();
 
   // The date the modal promises: now + the live grace period. Until the
   // policy loads, fall back to the generic grace-period wording.
@@ -103,6 +107,11 @@ export function ProfilePrivacyPage() {
         data: { deleteRecipes },
       });
       const deleteOn = data.deleteAt ? formatDate(data.deleteAt) : scheduledDeleteAt;
+      // Account delete drops caches/socket exactly like logout: nothing
+      // from the deleted account may be served to the next identity.
+      clearAccountQueryCache(queryClient);
+      clearGroceryCache();
+      disconnectRealtimeSocket();
       logout();
       navigate('/login', {
         replace: true,

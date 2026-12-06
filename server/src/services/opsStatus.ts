@@ -1,13 +1,6 @@
 import { LinkCheckReport, LINK_CHECK_REPORT_KEY } from '../models/LinkCheckReport';
-import {
-  OpsRunReport,
-  type OpsJobKey,
-  type OpsOutcome,
-} from '../models/OpsRunReport';
-import {
-  ReverifyRunReport,
-  REVERIFY_RUN_REPORT_KEY,
-} from '../models/ReverifyRunReport';
+import { OpsRunReport, type OpsJobKey, type OpsOutcome } from '../models/OpsRunReport';
+import { ReverifyRunReport, REVERIFY_RUN_REPORT_KEY } from '../models/ReverifyRunReport';
 import { logger } from '../config/logger';
 
 export type { OpsJobKey, OpsOutcome };
@@ -86,11 +79,19 @@ export async function recordOpsRun(
   counts: OpsRunCounts
 ): Promise<void> {
   try {
-    await OpsRunReport.findOneAndUpdate(
-      { key },
-      { $set: { lastRanAt: new Date(), outcome, ...counts } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
+    try {
+      await OpsRunReport.findOneAndUpdate(
+        { key },
+        { $set: { lastRanAt: new Date(), outcome, ...counts } },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
+    } catch (err) {
+      if ((err as { code?: unknown })?.code !== 11000) throw err;
+      await OpsRunReport.updateOne(
+        { key },
+        { $set: { lastRanAt: new Date(), outcome, ...counts } }
+      );
+    }
   } catch (err) {
     logger.error({ err, key }, 'Ops run record failed');
   }
@@ -128,11 +129,7 @@ export async function recordImageRepairRun(
       normalized: partial.normalized ?? prev?.normalized ?? 0,
       stillBroken: partial.stillBroken ?? prev?.stillBroken ?? 0,
     };
-    const outcome: OpsOutcome = passFailed
-      ? 'failed'
-      : merged.stillBroken > 0
-        ? 'partial'
-        : 'ok';
+    const outcome: OpsOutcome = passFailed ? 'failed' : merged.stillBroken > 0 ? 'partial' : 'ok';
     await recordOpsRun('image-repair', outcome, merged);
   } catch (err) {
     logger.error({ err }, 'Image repair run record failed');
@@ -187,14 +184,13 @@ export async function getDeletionSweepLastRun(): Promise<DeletionSweepLastRun | 
  * own pages.
  */
 export async function getOpsStatus(): Promise<OpsStatus> {
-  const [ragSync, imageRepair, deletionSweep, linkCheck, reverify] =
-    await Promise.all([
-      getRagSyncLastRun(),
-      getImageRepairLastRun(),
-      getDeletionSweepLastRun(),
-      LinkCheckReport.findOne({ key: LINK_CHECK_REPORT_KEY }).lean(),
-      ReverifyRunReport.findOne({ key: REVERIFY_RUN_REPORT_KEY }).lean(),
-    ]);
+  const [ragSync, imageRepair, deletionSweep, linkCheck, reverify] = await Promise.all([
+    getRagSyncLastRun(),
+    getImageRepairLastRun(),
+    getDeletionSweepLastRun(),
+    LinkCheckReport.findOne({ key: LINK_CHECK_REPORT_KEY }).lean(),
+    ReverifyRunReport.findOne({ key: REVERIFY_RUN_REPORT_KEY }).lean(),
+  ]);
   return {
     ragSync: { lastRun: ragSync },
     imageRepair: { lastRun: imageRepair },
@@ -204,9 +200,7 @@ export async function getOpsStatus(): Promise<OpsStatus> {
         linkCheck?.lastCheckedAt != null
           ? {
               ranAt: linkCheck.lastCheckedAt.toISOString(),
-              outcome: (linkCheck.items ?? []).some((i) => !i.ok)
-                ? 'partial'
-                : 'ok',
+              outcome: (linkCheck.items ?? []).some((i) => !i.ok) ? 'partial' : 'ok',
             }
           : null,
       href: '/admin/link-health',

@@ -6,14 +6,28 @@ import { RecipeSuggestion } from '../models/RecipeSuggestion';
 import {
   findDuplicateRecipe,
   findSimilarRecipes,
+  isDuplicateKeyError,
   type ExistingRecipeRef,
 } from '../services/recipeDuplicates';
+import { MealPlan } from '../models/MealPlan';
+import { GroceryList } from '../models/GroceryList';
+import { randomUUID } from 'node:crypto';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import { User } from '../models/User';
 import { generateRecipeWithRetry, saveGeneratedRecipe } from '../services/chatActions';
-import { verifyRecipe, assertRecipeSafe, estimateNutrition, applyVerificationTag, toStoredVerification } from '../services/recipeVerifier';
-import { recordReverifyRun } from '../services/reverifyStatus';
+import {
+  verifyRecipe,
+  assertRecipeSafe,
+  estimateNutrition,
+  applyVerificationTag,
+  toStoredVerification,
+} from '../services/recipeVerifier';
+import {
+  recordReverifyRun,
+  claimReverifyRun,
+  releaseReverifyRun,
+} from '../services/reverifyStatus';
 import { deriveImageSource } from '../utils/imageSource';
 import { findCachedImagePath, isAllowedImageUrl } from '../services/imageCache';
 import type { VerifyRecipeResponse } from '../services/aiClient';
@@ -28,54 +42,58 @@ import type {
 } from '../validators/recipeSchemas';
 
 export const listRecipes = asyncHandler(async (req, res) => {
-    const { q, cuisine, tag, maxPrepTime, difficulty, page, limit, sort, favoritesOnly } =
-      req.query as unknown as ListRecipesQuery;
+  const { q, cuisine, tag, maxPrepTime, difficulty, page, limit, sort, favoritesOnly } =
+    req.query as unknown as ListRecipesQuery;
 
-    const filter: FilterQuery<IRecipe> = {};
-    if (cuisine) filter.cuisine = cuisine;
-    if (tag) filter.tags = tag;
-    if (typeof maxPrepTime === 'number') filter.prepTime = { $lte: maxPrepTime };
-    if (difficulty) filter.difficulty = difficulty;
+  const filter: FilterQuery<IRecipe> = {};
+  if (cuisine) filter.cuisine = cuisine;
+  if (tag) filter.tags = tag;
+  if (typeof maxPrepTime === 'number') filter.prepTime = { $lte: maxPrepTime };
+  if (difficulty) filter.difficulty = difficulty;
 
-    if (favoritesOnly) {
-      // Filter before pagination so favorites on later pages are
-      // reachable. Signed-out callers have no server favorites: empty
-      // page, total 0 (guests filter their local list client-side).
-      const user = req.user
-        ? await User.findById(req.user.sub).select('favoriteRecipes').lean()
-        : null;
-      filter._id = { $in: user?.favoriteRecipes ?? [] };
+  if (favoritesOnly) {
+    // Filter before pagination so favorites on later pages are
+    // reachable. Signed-out callers have no server favorites: empty
+    // page, total 0 (guests filter their local list client-side).
+    const user = req.user
+      ? await User.findById(req.user.sub).select('favoriteRecipes').lean()
+      : null;
+    filter._id = { $in: user?.favoriteRecipes ?? [] };
+  }
+
+  let sortSpec: Record<string, SortOrder> | { score: { $meta: 'textScore' } } = { createdAt: -1 };
+  let projection: Record<string, unknown> | undefined;
+
+  if (q) {
+    filter.$text = { $search: q };
+    // Default to relevance ranking whenever the user supplied a query
+    if (sort === 'relevance' || sort === 'recent') {
+      projection = { score: { $meta: 'textScore' } };
+      sortSpec = { score: { $meta: 'textScore' } };
     }
+  }
 
-    let sortSpec: Record<string, SortOrder> | { score: { $meta: 'textScore' } } = { createdAt: -1 };
-    let projection: Record<string, unknown> | undefined;
+  if (sort === 'fastest') sortSpec = { prepTime: 1, cookTime: 1 };
 
-    if (q) {
-      filter.$text = { $search: q };
-      // Default to relevance ranking whenever the user supplied a query
-      if (sort === 'relevance' || sort === 'recent') {
-        projection = { score: { $meta: 'textScore' } };
-        sortSpec = { score: { $meta: 'textScore' } };
-      }
-    }
+  const skip = (page - 1) * limit;
+  const [items, total] = await Promise.all([
+    Recipe.find(filter, projection)
+      .sort(sortSpec as never)
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Recipe.countDocuments(filter),
+  ]);
 
-    if (sort === 'fastest') sortSpec = { prepTime: 1, cookTime: 1 };
-
-    const skip = (page - 1) * limit;
-    const [items, total] = await Promise.all([
-      Recipe.find(filter, projection).sort(sortSpec as never).skip(skip).limit(limit).lean(),
-      Recipe.countDocuments(filter),
-    ]);
-
-    res.json({
-      success: true,
-      page,
-      limit,
-      total,
-      pages: Math.ceil(total / limit) || 1,
-      items,
-    });
+  res.json({
+    success: true,
+    page,
+    limit,
+    total,
+    pages: Math.ceil(total / limit) || 1,
+    items,
   });
+});
 
 export const getRecipe = asyncHandler<{ id: string }>(async (req, res) => {
   if (!Types.ObjectId.isValid(req.params.id)) {
@@ -119,50 +137,56 @@ export const getRecipeImage = asyncHandler(async (req, res) => {
   res.redirect(302, src);
 });
 
-export const createRecipe = asyncHandler<unknown, unknown, CreateRecipeInput>(
-  async (req, res) => {
-    if (!req.user) throw AppError.unauthorized();
+async function holdAsDuplicateSuggestion(
+  body: CreateRecipeInput,
+  duplicate: ExistingRecipeRef,
+  userId: string
+): Promise<string> {
+  const target = await Recipe.findById(duplicate._id).select('updatedAt __v').lean();
+  const suggestion = await RecipeSuggestion.create({
+    title: body.title,
+    description: body.description,
+    ingredients: body.ingredients,
+    instructions: body.instructions,
+    cuisine: body.cuisine,
+    tags: body.tags ?? [],
+    prepTime: body.prepTime,
+    cookTime: body.cookTime,
+    servings: body.servings,
+    nutrition: body.nutrition,
+    imageUrl: body.imageUrl,
+    imageSource: deriveImageSource(body.imageUrl),
+    difficulty: body.difficulty ?? 'medium',
+    targetRecipeId: duplicate._id,
+    baseRecipeUpdatedAt: target?.updatedAt,
+    baseRecipeVersion: target?.__v,
+    suggestedBy: userId,
+    status: 'pending',
+  });
+  return String(suggestion._id);
+}
 
-    // Duplicate check runs BEFORE verification: a duplicate must not burn
-    // an AI verification call, and it never becomes a second public
-    // recipe — the submission is held as a suggestion for the admin,
-    // who may apply it onto the existing recipe.
-    const duplicate = await findDuplicateRecipe(req.body.title);
-    if (duplicate) {
-      const target = await Recipe.findById(duplicate._id)
-        .select('updatedAt __v')
-        .lean();
-      const suggestion = await RecipeSuggestion.create({
-        title: req.body.title,
-        description: req.body.description,
-        ingredients: req.body.ingredients,
-        instructions: req.body.instructions,
-        cuisine: req.body.cuisine,
-        tags: req.body.tags ?? [],
-        prepTime: req.body.prepTime,
-        cookTime: req.body.cookTime,
-        servings: req.body.servings,
-        nutrition: req.body.nutrition,
-        imageUrl: req.body.imageUrl,
-        imageSource: deriveImageSource(req.body.imageUrl),
-        difficulty: req.body.difficulty ?? 'medium',
-        targetRecipeId: duplicate._id,
-        baseRecipeUpdatedAt: target?.updatedAt,
-        baseRecipeVersion: target?.__v,
-        suggestedBy: req.user.sub,
-        status: 'pending',
-      });
-      res.status(200).json({
-        success: true,
-        duplicate: true,
-        suggestionId: String(suggestion._id),
-        existingRecipe: duplicate,
-      });
-      return;
-    }
+export const createRecipe = asyncHandler<unknown, unknown, CreateRecipeInput>(async (req, res) => {
+  if (!req.user) throw AppError.unauthorized();
 
-    const warnings = await findSimilarRecipes(req.body.title);
-    const verification = await assertRecipeSafe(req.body);
+  // Duplicate check runs BEFORE verification: a duplicate must not burn
+  // an AI verification call, and it never becomes a second public
+  // recipe — the submission is held as a suggestion for the admin.
+  const duplicate = await findDuplicateRecipe(req.body.title);
+  if (duplicate) {
+    const suggestionId = await holdAsDuplicateSuggestion(req.body, duplicate, req.user.sub);
+    res.status(200).json({
+      success: true,
+      duplicate: true,
+      suggestionId,
+      existingRecipe: duplicate,
+    });
+    return;
+  }
+
+  const warnings = await findSimilarRecipes(req.body.title);
+  const verification = await assertRecipeSafe(req.body);
+  try {
     const recipe = await Recipe.create({
       ...req.body,
       imageSource: deriveImageSource(req.body.imageUrl),
@@ -174,8 +198,21 @@ export const createRecipe = asyncHandler<unknown, unknown, CreateRecipeInput>(
     });
     res.status(201).json({ success: true, recipe, warnings });
     void syncRecipesToRag();
+  } catch (err) {
+    // Concurrent create won the normalizedTitle/slug unique index:
+    // merge gracefully into the same duplicate-suggestion path.
+    if (!isDuplicateKeyError(err)) throw err;
+    const winner = await findDuplicateRecipe(req.body.title);
+    if (!winner) throw AppError.conflict('A recipe with this title already exists.');
+    const suggestionId = await holdAsDuplicateSuggestion(req.body, winner, req.user.sub);
+    res.status(200).json({
+      success: true,
+      duplicate: true,
+      suggestionId,
+      existingRecipe: winner,
+    });
   }
-);
+});
 
 export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipeInput>(
   async (req, res) => {
@@ -198,7 +235,10 @@ export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipe
       existingRecipe: ExistingRecipeRef | null;
     }> = [];
     const seenSlugs = new Map<string, string>();
-    const kept: Array<{ recipe: BulkCreateRecipeInput['recipes'][number]; verification: VerifyRecipeResponse }> = [];
+    const kept: Array<{
+      recipe: BulkCreateRecipeInput['recipes'][number];
+      verification: VerifyRecipeResponse;
+    }> = [];
     for (const r of recipes) {
       const bare = slugifyRecipeTitle(r.title);
       const duplicate = await findDuplicateRecipe(r.title);
@@ -223,18 +263,37 @@ export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipe
       kept.push({ recipe: r, verification: await assertRecipeSafe(r) });
     }
 
+    // Per-item results, never silent partial commit: a concurrent
+    // duplicate (unique index) is skipped+reported, any other create
+    // failure is reported in `failed`, and the rest still land.
     const createdRecipes = [];
+    const failed: Array<{ title: string; reason: string }> = [];
     for (const { recipe: r, verification } of kept) {
-      const doc = await Recipe.create({
-        ...r,
-        imageSource: deriveImageSource(r.imageUrl),
-        tags: applyVerificationTag(r.tags, verification?.verdict),
-        source: 'user',
-        aiReviewPending: verification?.aiUnavailable === true,
-        verification: verification ? toStoredVerification(verification) : undefined,
-        createdBy: req.user.sub,
-      });
-      createdRecipes.push(doc);
+      try {
+        const doc = await Recipe.create({
+          ...r,
+          imageSource: deriveImageSource(r.imageUrl),
+          tags: applyVerificationTag(r.tags, verification?.verdict),
+          source: 'user',
+          aiReviewPending: verification?.aiUnavailable === true,
+          verification: verification ? toStoredVerification(verification) : undefined,
+          createdBy: req.user.sub,
+        });
+        createdRecipes.push(doc);
+      } catch (err) {
+        if (isDuplicateKeyError(err)) {
+          skipped.push({
+            title: r.title,
+            reason: 'A recipe with this title already exists.',
+            existingRecipe: await findDuplicateRecipe(r.title),
+          });
+        } else {
+          failed.push({
+            title: r.title,
+            reason: err instanceof Error ? err.message : 'Create failed.',
+          });
+        }
+      }
     }
 
     res.status(201).json({
@@ -242,6 +301,7 @@ export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipe
       count: createdRecipes.length,
       recipes: createdRecipes,
       skipped,
+      failed,
     });
     if (createdRecipes.length > 0) void syncRecipesToRag();
   }
@@ -289,7 +349,7 @@ export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput
     if (!result.success || !result.recipe) {
       throw AppError.badGateway(
         result.message ||
-          'The AI couldn\'t generate that recipe right now. Try a more specific name.'
+          "The AI couldn't generate that recipe right now. Try a more specific name."
       );
     }
 
@@ -297,10 +357,15 @@ export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput
       const draft = {
         title: result.recipe.title.trim().slice(0, 200),
         description: (result.recipe.description ?? '').slice(0, 2000),
-        cuisine: result.recipe.cuisine ? String(result.recipe.cuisine).toLowerCase().trim().slice(0, 50) : undefined,
+        cuisine: result.recipe.cuisine
+          ? String(result.recipe.cuisine).toLowerCase().trim().slice(0, 50)
+          : undefined,
         tags: (result.recipe.tags ?? []).map((t) => String(t).toLowerCase()).slice(0, 20),
         ingredients: (result.recipe.ingredients ?? []).map((i) => ({
-          name: String(i.name ?? '').toLowerCase().trim().slice(0, 100),
+          name: String(i.name ?? '')
+            .toLowerCase()
+            .trim()
+            .slice(0, 100),
           quantity: typeof i.quantity === 'number' && i.quantity >= 0 ? i.quantity : undefined,
           unit: i.unit ? String(i.unit).toLowerCase().trim().slice(0, 20) : undefined,
         })),
@@ -331,7 +396,9 @@ export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput
 
     const saved = await saveGeneratedRecipe(req.user.sub, result.recipe, query, allergyList);
     if (!saved) {
-      throw AppError.badGateway('Generated recipe failed validation — please try a different name.');
+      throw AppError.badGateway(
+        'Generated recipe failed validation — please try a different name.'
+      );
     }
 
     res.status(201).json({
@@ -363,10 +430,9 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
     if (req.body.title !== undefined) {
       const collision = await findDuplicateRecipe(req.body.title, String(recipe._id));
       if (collision) {
-        throw AppError.conflict(
-          `A recipe with this title already exists: ${collision.title}.`,
-          { existingRecipe: collision }
-        );
+        throw AppError.conflict(`A recipe with this title already exists: ${collision.title}.`, {
+          existingRecipe: collision,
+        });
       }
     }
 
@@ -374,7 +440,11 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
       title: req.body.title ?? recipe.title,
       description: req.body.description ?? recipe.description,
       cuisine: req.body.cuisine ?? recipe.cuisine,
-      ingredients: (req.body.ingredients ?? recipe.ingredients) as Array<{ name: string; quantity?: number; unit?: string }>,
+      ingredients: (req.body.ingredients ?? recipe.ingredients) as Array<{
+        name: string;
+        quantity?: number;
+        unit?: string;
+      }>,
       instructions: req.body.instructions ?? recipe.instructions,
       prepTime: req.body.prepTime ?? recipe.prepTime,
       cookTime: req.body.cookTime ?? recipe.cookTime,
@@ -432,7 +502,25 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
     recipe.aiReviewPending = verification.aiUnavailable === true;
     recipe.verification = toStoredVerification(verification);
     recipe.tags = applyVerificationTag(recipe.tags, verification.verdict);
-    await recipe.save();
+    try {
+      await recipe.save();
+    } catch (err) {
+      // Concurrent rename won the normalizedTitle index, or a concurrent
+      // edit bumped __v: both are 409, never 500.
+      if (isDuplicateKeyError(err)) {
+        const collision = await findDuplicateRecipe(recipe.title, String(recipe._id));
+        throw AppError.conflict(
+          collision
+            ? `A recipe with this title already exists: ${collision.title}.`
+            : 'A recipe with this title already exists.',
+          collision ? { existingRecipe: collision } : undefined
+        );
+      }
+      if (err instanceof Error && err.name === 'VersionError') {
+        throw AppError.conflict('Recipe changed while saving. Reload and try again.');
+      }
+      throw err;
+    }
     res.json({ success: true, recipe });
     void syncRecipesToRag();
   }
@@ -445,12 +533,14 @@ export const verifyRecipeController = asyncHandler<unknown, unknown, VerifyRecip
   }
 );
 
-export const estimateNutritionController = asyncHandler<unknown, unknown, EstimateNutritionSchemaInput>(
-  async (req, res) => {
-    const result = await estimateNutrition(req.body);
-    res.json(result);
-  }
-);
+export const estimateNutritionController = asyncHandler<
+  unknown,
+  unknown,
+  EstimateNutritionSchemaInput
+>(async (req, res) => {
+  const result = await estimateNutrition(req.body);
+  res.json(result);
+});
 
 export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
@@ -464,6 +554,48 @@ export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
   const recipe = await Recipe.findById(req.params.id);
   if (!recipe) throw AppError.notFound('Recipe not found');
 
+  // Dangling-ref cleanup before delete: meal-plan slots/snacks clear,
+  // grocery sources keep their title snapshot but lose the recipe id,
+  // favorites drop the id. (Suggestions keep targetRecipeId — the admin
+  // list already renders target-deleted explicitly.)
+  const recipeId = recipe._id;
+  const plans = await MealPlan.find({
+    $or: [
+      { 'days.breakfast': recipeId },
+      { 'days.lunch': recipeId },
+      { 'days.dinner': recipeId },
+      { 'days.snacks': recipeId },
+    ],
+  });
+  for (const plan of plans) {
+    for (const day of plan.days) {
+      if (String(day.breakfast) === String(recipeId)) day.breakfast = undefined;
+      if (String(day.lunch) === String(recipeId)) day.lunch = undefined;
+      if (String(day.dinner) === String(recipeId)) day.dinner = undefined;
+      day.snacks = (day.snacks ?? []).filter((id) => String(id) !== String(recipeId));
+    }
+    try {
+      await plan.save();
+    } catch (err) {
+      if (!(err instanceof Error && err.name === 'VersionError')) throw err;
+      const fresh = await MealPlan.findById(plan._id);
+      if (fresh) {
+        for (const day of fresh.days) {
+          if (String(day.breakfast) === String(recipeId)) day.breakfast = undefined;
+          if (String(day.lunch) === String(recipeId)) day.lunch = undefined;
+          if (String(day.dinner) === String(recipeId)) day.dinner = undefined;
+          day.snacks = (day.snacks ?? []).filter((id) => String(id) !== String(recipeId));
+        }
+        await fresh.save();
+      }
+    }
+  }
+  await GroceryList.updateMany(
+    { 'items.sources.recipe': recipeId },
+    { $unset: { 'items.$[].sources.$[s].recipe': '' }, $inc: { __v: 1 } },
+    { arrayFilters: [{ 's.recipe': recipeId }] }
+  );
+  await User.updateMany({ favoriteRecipes: recipeId }, { $pull: { favoriteRecipes: recipeId } });
   await recipe.deleteOne();
   res.json({ success: true, message: 'Recipe deleted' });
   void syncRecipesToRag();
@@ -504,9 +636,7 @@ async function setFavorite(req: { user?: { sub: string }; params: { id: string }
   }
   const updated = await User.findByIdAndUpdate(
     req.user.sub,
-    save
-      ? { $addToSet: { favoriteRecipes: recipeId } }
-      : { $pull: { favoriteRecipes: recipeId } },
+    save ? { $addToSet: { favoriteRecipes: recipeId } } : { $pull: { favoriteRecipes: recipeId } },
     { new: true }
   ).select('favoriteRecipes');
   if (!updated) throw AppError.notFound('User not found');
@@ -532,58 +662,95 @@ export const removeFavoriteRecipe = asyncHandler<{ id: string }>(async (req, res
  * the admin status page (GET /api/admin/reverify-status) — the manual
  * trigger and the 10-minute interval run both land here. Returns a summary.
  */
-export async function reverifyPendingRecipes(): Promise<{
+export interface ReverifySummary {
   checked: number;
   cleared: number;
   stillPending: number;
   failed: number;
-}> {
-  const pending = await Recipe.find({ aiReviewPending: true });
+  /** True when another run held the lock and this call did no work. */
+  skipped?: boolean;
+}
+
+let reverifyInFlight: Promise<ReverifySummary> | null = null;
+
+export function reverifyPendingRecipes(): Promise<ReverifySummary> {
+  // In-process lock: concurrent manual/interval triggers share one run.
+  if (reverifyInFlight) return reverifyInFlight;
+  reverifyInFlight = runReverifyPending().finally(() => {
+    reverifyInFlight = null;
+  });
+  return reverifyInFlight;
+}
+
+async function runReverifyPending(): Promise<ReverifySummary> {
+  // Persisted claim: another instance's run also blocks this one.
+  const token = randomUUID();
+  let claimed = false;
+  try {
+    claimed = await claimReverifyRun(token);
+  } catch {
+    claimed = false;
+  }
+  if (!claimed) {
+    const stillPending = await Recipe.countDocuments({ aiReviewPending: true }).catch(() => 0);
+    return { checked: 0, cleared: 0, stillPending, failed: 0, skipped: true };
+  }
   let checked = 0;
   let cleared = 0;
   let failed = 0;
-  for (const recipe of pending) {
-    let result: VerifyRecipeResponse;
-    try {
-      result = await verifyRecipe({
-        title: recipe.title,
-        description: recipe.description,
-        cuisine: recipe.cuisine,
-        ingredients: (recipe.ingredients || []).map((i) => ({
-          name: i.name,
-          quantity: i.quantity,
-          unit: i.unit,
-        })),
-        instructions: recipe.instructions || [],
-        prepTime: recipe.prepTime,
-        cookTime: recipe.cookTime,
-        servings: recipe.servings,
-        imageUrl: recipe.imageUrl,
-      });
-    } catch {
-      // Verification itself failed (not just the AI being down) — count
-      // it, leave this one pending, and move on.
-      failed++;
-      continue;
+  let stillPending = 0;
+  try {
+    const pending = await Recipe.find({ aiReviewPending: true });
+    for (const recipe of pending) {
+      // Per-item isolation: one conflict/failure never aborts the run;
+      // summary + RAG below still execute.
+      try {
+        const result = await verifyRecipe({
+          title: recipe.title,
+          description: recipe.description,
+          cuisine: recipe.cuisine,
+          ingredients: (recipe.ingredients || []).map((i) => ({
+            name: i.name,
+            quantity: i.quantity,
+            unit: i.unit,
+          })),
+          instructions: recipe.instructions || [],
+          prepTime: recipe.prepTime,
+          cookTime: recipe.cookTime,
+          servings: recipe.servings,
+          imageUrl: recipe.imageUrl,
+        });
+        if (result.aiUnavailable) break;
+        // Version-conditional: content changed during verification means
+        // the verdict is stale — leave pending for the next run.
+        const updated = await Recipe.findOneAndUpdate(
+          { _id: recipe._id, __v: recipe.__v ?? 0, aiReviewPending: true },
+          {
+            $set: {
+              aiReviewPending: false,
+              verification: toStoredVerification(result),
+              tags: applyVerificationTag(recipe.tags, result.verdict),
+            },
+            $inc: { __v: 1 },
+          },
+          { new: true }
+        );
+        if (!updated) {
+          failed++;
+          continue;
+        }
+        checked++;
+        if (result.verdict === 'verified') cleared++;
+      } catch {
+        failed++;
+      }
     }
-    if (result.aiUnavailable) {
-      // AI still down — stop here; no point retrying the rest right now.
-      break;
-    }
-    // The AI has now reviewed it: clear the pending flag either way, and let
-    // the tag reflect the latest verdict.
-    recipe.aiReviewPending = false;
-    recipe.verification = toStoredVerification(result);
-    recipe.tags = applyVerificationTag(recipe.tags, result.verdict);
-    await recipe.save();
-    checked++;
-    if (result.verdict === 'verified') cleared++;
+  } finally {
+    stillPending = await Recipe.countDocuments({ aiReviewPending: true }).catch(() => 0);
+    await recordReverifyRun({ checked, cleared, stillPending, failed });
+    if (checked > 0) void syncRecipesToRag();
+    await releaseReverifyRun(token);
   }
-  const stillPending = await Recipe.countDocuments({ aiReviewPending: true });
-  // Best-effort: a failed record never fails the run.
-  await recordReverifyRun({ checked, cleared, stillPending, failed });
-  // Tags are part of the RAG payload; a verdict change must re-index.
-  if (checked > 0) void syncRecipesToRag();
   return { checked, cleared, stillPending, failed };
 }
 

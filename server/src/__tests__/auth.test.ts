@@ -52,6 +52,15 @@ describe('Auth routes', () => {
     expect(res.status).toBe(409);
   });
 
+  it('concurrent registrations for one email: one 201, one 409, never 500', async () => {
+    const [a, b] = await Promise.all([
+      request(app).post('/api/auth/register').send(creds),
+      request(app).post('/api/auth/register').send(creds),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect(await User.countDocuments({ email: creds.email })).toBe(1);
+  });
+
   it('POST /api/auth/register validates input', async () => {
     const res = await request(app)
       .post('/api/auth/register')

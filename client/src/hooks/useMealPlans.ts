@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { MealPlan, DayName, Slot, GroceryList } from '@/types';
+import { useAuthStore } from '@/stores/authStore';
+import { mealPlanQueryKey, mealPlansQueryKey } from '@/lib/accountScope';
 
 export function useMealPlans(enabled = true) {
+  const userId = useAuthStore((s) => s.user?.id);
   return useQuery({
-    queryKey: ['mealplans'],
+    queryKey: mealPlansQueryKey(userId),
     enabled,
     queryFn: async (): Promise<MealPlan[]> => {
       // The API pages at 20 by default; fetch every page so older weeks
@@ -26,8 +29,9 @@ export function useMealPlans(enabled = true) {
 }
 
 export function useMealPlan(id: string | undefined) {
+  const userId = useAuthStore((s) => s.user?.id);
   return useQuery({
-    queryKey: ['mealplan', id],
+    queryKey: mealPlanQueryKey(userId, id),
     enabled: Boolean(id),
     queryFn: async (): Promise<MealPlan> => {
       const { data } = await api.get<{ plan: MealPlan }>(`/mealplans/${id}`);
@@ -66,9 +70,10 @@ export function useAssignSlot() {
       return data.plan;
     },
     onSuccess: (plan) => {
-      qc.setQueryData(['mealplan', plan.id], plan);
+      const userId = useAuthStore.getState().user?.id;
+      qc.setQueryData(mealPlanQueryKey(userId, plan.id), plan);
       qc.invalidateQueries({ queryKey: ['mealplans'] });
-      qc.invalidateQueries({ queryKey: ['mealplan', plan.id] });
+      qc.invalidateQueries({ queryKey: mealPlanQueryKey(userId, plan.id) });
     },
   });
 }
@@ -80,7 +85,12 @@ export function useDeleteMealPlan() {
       await api.delete(`/mealplans/${id}`);
       return id;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['mealplans'] }),
+    onSuccess: (_data, id) => {
+      qc.removeQueries({
+        queryKey: mealPlanQueryKey(useAuthStore.getState().user?.id, id),
+      });
+      void qc.invalidateQueries({ queryKey: ['mealplans'] });
+    },
   });
 }
 

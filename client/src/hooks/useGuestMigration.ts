@@ -26,15 +26,21 @@ export function useGuestMigrationOnSignIn() {
     })
   );
   const qc = useQueryClient();
-  const ranRef = useRef(false);
+  const ranForUserRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!user) {
-      ranRef.current = false;
+      ranForUserRef.current = null;
       return;
     }
-    if ((!guestHasData && getGuestFavorites().length === 0) || ranRef.current) return;
-    ranRef.current = true;
+    // Keyed by account: a switch A -> B re-arms migration for B instead
+    // of being suppressed by A's run.
+    if (
+      (!guestHasData && getGuestFavorites().length === 0) ||
+      ranForUserRef.current === user.id
+    )
+      return;
+    ranForUserRef.current = user.id;
     void migrateGuestData(qc)
       .then(() => {
         // If anything is still waiting (items failed, or the session check
@@ -51,13 +57,13 @@ export function useGuestMigrationOnSignIn() {
             cookingHistory: useGuestStore.getState().cookingHistory,
           })
         ) {
-          ranRef.current = false;
+          ranForUserRef.current = null;
         }
       })
       .catch((err) => {
         // Migration is best-effort; a failure must never break sign-in.
         console.warn('[guest migration] failed:', err);
-        ranRef.current = false;
+        ranForUserRef.current = null;
       });
   }, [user, guestHasData, qc]);
 }

@@ -124,7 +124,7 @@ describe('useSetAllGroceryItemsChecked optimistic update', () => {
 
   it('select-all optimistically checks buyable lines only, never In pantry lines', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    qc.setQueryData(['grocery', 'g2'], list);
+    qc.setQueryData(['grocery', 'u1', 'g2'], list);
     const localWrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={qc}>{children}</QueryClientProvider>
     );
@@ -144,21 +144,21 @@ describe('useSetAllGroceryItemsChecked optimistic update', () => {
     });
 
     await waitFor(() => {
-      const cached = qc.getQueryData<GroceryList>(['grocery', 'g2']);
+      const cached = qc.getQueryData<GroceryList>(['grocery', 'u1', 'g2']);
       expect(cached?.items.find((i) => i._id === 'buy')?.checked).toBe(true);
     });
-    const cached = qc.getQueryData<GroceryList>(['grocery', 'g2']);
+    const cached = qc.getQueryData<GroceryList>(['grocery', 'u1', 'g2']);
     expect(cached?.items.find((i) => i._id === 'covered')?.checked).toBe(false);
   });
 
-  it('failed select-all rolls back both React Query and the offline cache', async () => {
+  it('permanently rejected select-all rolls back both React Query and the offline cache', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    qc.setQueryData(['grocery', 'g2'], list);
+    qc.setQueryData(['grocery', 'u1', 'g2'], list);
     cacheGroceryList(list);
     const localWrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={qc}>{children}</QueryClientProvider>
     );
-    patch.mockRejectedValueOnce(new Error('Network Error'));
+    patch.mockRejectedValueOnce({ response: { status: 400 } });
 
     const { result } = renderHook(() => useSetAllGroceryItemsChecked(), {
       wrapper: localWrapper,
@@ -173,13 +173,13 @@ describe('useSetAllGroceryItemsChecked optimistic update', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     // Neither cache keeps the rejected optimistic checkmarks.
-    expect(qc.getQueryData<GroceryList>(['grocery', 'g2'])).toEqual(list);
+    expect(qc.getQueryData<GroceryList>(['grocery', 'u1', 'g2'])).toEqual(list);
     expect(getCachedGroceryList('g2')).toEqual(list);
   });
 
   it('deselect-all optimistically clears every line', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    qc.setQueryData(['grocery', 'g2'], {
+    qc.setQueryData(['grocery', 'u1', 'g2'], {
       ...list,
       items: list.items.map((i) => ({ ...i, checked: true })),
     });
@@ -196,7 +196,7 @@ describe('useSetAllGroceryItemsChecked optimistic update', () => {
     });
 
     await waitFor(() => {
-      const cached = qc.getQueryData<GroceryList>(['grocery', 'g2']);
+      const cached = qc.getQueryData<GroceryList>(['grocery', 'u1', 'g2']);
       expect(cached?.items.every((i) => !i.checked)).toBe(true);
     });
   });

@@ -59,8 +59,7 @@ const aiUnavailableResult = {
   score: 69,
   verdict: 'needs_review',
   aiUnavailable: true,
-  summary:
-    'AI verification was unavailable, so title/ingredient coherence was not checked.',
+  summary: 'AI verification was unavailable, so title/ingredient coherence was not checked.',
   issues: [],
   detected_allergens: [],
   suggestions: [],
@@ -98,9 +97,7 @@ afterAll(async () => {
 });
 
 async function loginCookie(email: string, password: string): Promise<string> {
-  const res = await request(app)
-    .post('/api/auth/login')
-    .send({ email, password });
+  const res = await request(app).post('/api/auth/login').send({ email, password });
   expect(res.status).toBe(200);
   return `mealmate_token=${tokenFromCookie(res)}`;
 }
@@ -128,9 +125,7 @@ async function createPendingRecipe(
 
 describe('POST /api/recipes/reverify-pending (admin gating, audit item #4)', () => {
   it('rejects unauthenticated requests with 401', async () => {
-    const res = await request(app)
-      .post('/api/recipes/reverify-pending')
-      .send({});
+    const res = await request(app).post('/api/recipes/reverify-pending').send({});
     expect(res.status).toBe(401);
   });
 
@@ -167,9 +162,7 @@ describe('POST /api/recipes/reverify-pending (admin gating, audit item #4)', () 
     expect(after?.tags).not.toContain('needs-review');
 
     // The run is recorded for the status endpoint.
-    const status = await request(app)
-      .get('/api/admin/reverify-status')
-      .set('Cookie', cookie);
+    const status = await request(app).get('/api/admin/reverify-status').set('Cookie', cookie);
     expect(status.status).toBe(200);
     expect(status.body.status.lastRun).toMatchObject({
       checked: 1,
@@ -203,9 +196,7 @@ describe('POST /api/recipes/reverify-pending (admin gating, audit item #4)', () 
   it('counts a recipe whose verification throws as failed', async () => {
     const userCookie = await regularCookie();
     const recipeId = await createPendingRecipe(userCookie);
-    mockedVerifyRecipe.mockRejectedValueOnce(
-      new Error('verification exploded')
-    );
+    mockedVerifyRecipe.mockRejectedValueOnce(new Error('verification exploded'));
 
     const cookie = await adminCookie();
     const res = await request(app)
@@ -234,17 +225,13 @@ describe('GET /api/admin/reverify-status', () => {
 
   it('rejects a non-admin session with 403', async () => {
     const cookie = await regularCookie();
-    const res = await request(app)
-      .get('/api/admin/reverify-status')
-      .set('Cookie', cookie);
+    const res = await request(app).get('/api/admin/reverify-status').set('Cookie', cookie);
     expect(res.status).toBe(403);
   });
 
   it('shows no pending recipes and a null last run on a fresh database', async () => {
     const cookie = await adminCookie();
-    const res = await request(app)
-      .get('/api/admin/reverify-status')
-      .set('Cookie', cookie);
+    const res = await request(app).get('/api/admin/reverify-status').set('Cookie', cookie);
     expect(res.status).toBe(200);
     expect(res.body.status).toMatchObject({
       pendingCount: 0,
@@ -265,9 +252,7 @@ describe('GET /api/admin/reverify-status', () => {
     );
 
     const cookie = await adminCookie();
-    const res = await request(app)
-      .get('/api/admin/reverify-status')
-      .set('Cookie', cookie);
+    const res = await request(app).get('/api/admin/reverify-status').set('Cookie', cookie);
 
     expect(res.status).toBe(200);
     expect(res.body.status.pendingCount).toBe(2);
@@ -298,9 +283,7 @@ describe('GET /api/admin/reverify-status', () => {
     });
 
     const cookie = await adminCookie();
-    const res = await request(app)
-      .get('/api/admin/reverify-status')
-      .set('Cookie', cookie);
+    const res = await request(app).get('/api/admin/reverify-status').set('Cookie', cookie);
     expect(res.status).toBe(200);
     expect(res.body.status.lastRun).toMatchObject({
       checked: 1,
@@ -309,5 +292,19 @@ describe('GET /api/admin/reverify-status', () => {
       failed: 0,
     });
     expect(res.body.status.pendingCount).toBe(0);
+  });
+});
+
+describe('reverify lock and per-item isolation', () => {
+  it('concurrent runs share one run; a failing item does not abort the rest', async () => {
+    const cookie = await regularCookie();
+    await createPendingRecipe(cookie, 'First Pending Soup');
+    await createPendingRecipe(cookie, 'Second Pending Soup');
+    mockedVerifyRecipe.mockRejectedValueOnce(new Error('boom')).mockResolvedValue(verifiedResult);
+    const [a, b] = await Promise.all([reverifyPendingRecipes(), reverifyPendingRecipes()]);
+    expect(a).toEqual(b);
+    expect(a.checked).toBe(1);
+    expect(a.failed).toBe(1);
+    expect(a.stillPending).toBe(1);
   });
 });

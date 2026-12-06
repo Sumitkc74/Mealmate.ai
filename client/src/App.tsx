@@ -5,6 +5,7 @@ import { ProtectedRoute, PublicOnlyRoute } from '@/components/routing/ProtectedR
 import { useMe } from '@/hooks/useAuth';
 import { useGuestMigrationOnSignIn } from '@/hooks/useGuestMigration';
 import { useNetworkStatus } from '@/lib/offlineSync';
+import { useCrossTabSync } from '@/hooks/useCrossTabSync';
 
 // Route-level code splitting for performance and bundle size optimization
 const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })));
@@ -79,6 +80,8 @@ export default function App() {
   // back, because useMe previously only ran on protected routes and only
   // when a user was already present.
   useMe();
+  // Cross-tab identity sync + cache/socket teardown on any account change.
+  useCrossTabSync();
   // If a guest built local data and then signed in, move it to the account.
   useGuestMigrationOnSignIn();
   // Flush any grocery edits queued while offline: useNetworkStatus syncs

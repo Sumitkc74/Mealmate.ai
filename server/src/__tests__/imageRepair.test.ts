@@ -180,10 +180,7 @@ describe('normalizePollinationsImageUrls', () => {
       'Flaky Soup',
       'https://image.pollinations.ai/prompt/Flaky%20Soup?width=600&height=400&nologo=true&seed=789'
     );
-    const bare = await makeRecipe(
-      'Bare Soup',
-      'https://image.pollinations.ai/prompt/Bare%20Soup'
-    );
+    const bare = await makeRecipe('Bare Soup', 'https://image.pollinations.ai/prompt/Bare%20Soup');
     const other = await makeRecipe('Other Soup', 'https://example.com/soup.jpg?foo=1');
 
     const { spy: fetchSpy, calls } = mockHeads();
@@ -222,5 +219,24 @@ describe('normalizePollinationsImageUrls', () => {
     const again = await normalizePollinationsImageUrls();
     fetchSpy.mockRestore();
     expect(again).toEqual({ checked: 0, normalized: 0, stillBroken: 0 });
+  });
+
+  it('does not overwrite an imageUrl changed during the check, and bumps __v on heal', async () => {
+    const changing = await makeRecipe(
+      'Changing Soup',
+      'https://image.pollinations.ai/prompt/Changing%20Soup?seed=1'
+    );
+    const spy = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      await Recipe.updateOne(
+        { _id: changing._id },
+        { $set: { imageUrl: 'https://example.com/new.jpg' }, $inc: { __v: 1 } }
+      );
+      return { ok: true, status: 200 } as Response;
+    });
+    const result = await normalizePollinationsImageUrls();
+    spy.mockRestore();
+    expect(result.normalized).toBe(0);
+    const stored = await Recipe.findById(changing._id).lean();
+    expect(stored?.imageUrl).toBe('https://example.com/new.jpg');
   });
 });

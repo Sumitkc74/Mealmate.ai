@@ -1,5 +1,13 @@
 import axios, { AxiosError, type AxiosInstance } from 'axios';
 import { useAuthStore } from '@/stores/authStore';
+import {
+  AUTH_STORAGE_KEY,
+  clearAccountQueryCache,
+  clearGroceryCache,
+  persistedIdentityDiffers,
+} from '@/lib/accountScope';
+import { queryClient } from '@/lib/queryClient';
+import { disconnectRealtimeSocket } from '@/lib/realtime';
 
 /**
  * API base URL, resolved at call time so tests can stub the env.
@@ -107,6 +115,69 @@ function isSessionCheck(error: AxiosError): boolean {
 // After the window, a 401 is treated as a real session failure again.
 const POST_AUTH_GRACE_MS = 20_000;
 
+/**
+ * Requests that are allowed to run while this tab's identity disagrees
+ * with the persisted identity: the session check itself (it resolves
+ * which account the cookie actually holds) and the public auth flows
+ * that establish/replace a session. Everything else would read or write
+ * the cookie account's data while this tab still displays (and would
+ * cache under) the previous account.
+ */
+const IDENTITY_EXEMPT_PATHS = [
+  '/auth/me', // GET only; checked below
+  '/auth/login',
+  '/auth/register',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/deletion-policy',
+];
+
+function isIdentityExempt(url: string, method: string): boolean {
+  const path = url.split('?')[0] ?? '';
+  return IDENTITY_EXEMPT_PATHS.some((exempt) => {
+    if (!(path === exempt || path.endsWith(exempt))) return false;
+    // PATCH/DELETE /auth/me act on the signed-in account: never exempt.
+    if (exempt === '/auth/me') return method === 'get';
+    return true;
+  });
+}
+
+export class AccountSwitchedError extends Error {
+  readonly code = 'ACCOUNT_SWITCHED';
+  constructor() {
+    super('Account changed in another tab; request blocked to avoid mixing accounts.');
+    this.name = 'AccountSwitchedError';
+  }
+}
+
+// Cross-tab guard: another tab may have signed in as a different account
+// (new cookie + new persisted identity) while this tab still shows the
+// previous account. Sending this tab's requests would PATCH the previous
+// account's data onto the new cookie account, or cache the new account's
+// data under the old identity. Block the request and trigger the same
+// storage sync the cross-tab listener runs (rehydrate + cache clear +
+// reload), so the tab converges on the real account instead.
+api.interceptors.request.use((config) => {
+  const method = (config.method ?? 'get').toLowerCase();
+  const url = config.url ?? '';
+  if (!isIdentityExempt(url, method)) {
+    const tabUserId = useAuthStore.getState().user?.id ?? null;
+    if (persistedIdentityDiffers(tabUserId)) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new StorageEvent('storage', {
+            key: AUTH_STORAGE_KEY,
+            newValue: localStorage.getItem(AUTH_STORAGE_KEY),
+          })
+        );
+      }
+      return Promise.reject(new AccountSwitchedError());
+    }
+  }
+  return config;
+});
+
 // Auto-logout on a 401 from the session check, and surface a friendly message.
 api.interceptors.response.use(
   (res) => res,
@@ -116,7 +187,15 @@ api.interceptors.response.use(
       const inGrace = authedAt !== null && Date.now() - authedAt < POST_AUTH_GRACE_MS;
       // Only force logout if we actually had a user (not for failed login attempts),
       // and not within the post-auth grace window.
-      if (user && !inGrace) logout();
+      if (user && !inGrace) {
+        logout();
+        // A 401-logout must drop account caches exactly like an explicit
+        // logout; otherwise the next account (or guest) on this browser
+        // reads the previous account's cached queries/grocery lists.
+        clearAccountQueryCache(queryClient);
+        clearGroceryCache();
+        disconnectRealtimeSocket();
+      }
     }
     return Promise.reject(error);
   }

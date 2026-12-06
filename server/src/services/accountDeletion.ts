@@ -5,6 +5,7 @@ import { GroceryList } from '../models/GroceryList';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
 import { DeletionRequest, type DeletionRequestDocument } from '../models/DeletionRequest';
 import { RecipeSuggestion } from '../models/RecipeSuggestion';
+import { AccountTombstone } from '../models/AccountTombstone';
 import { syncRecipesToRag } from './ragSync';
 import { logger } from '../config/logger';
 import { recordOpsRun, type OpsOutcome } from './opsStatus';
@@ -65,6 +66,23 @@ export async function deleteUserAccount(
       );
     }
     await User.findByIdAndDelete(userId, { session });
+    // Tombstone in the SAME transaction, for every deletion path
+    // (sweep, admin delete, account already gone): a backup taken
+    // before this deletion still holds the user and their data, and
+    // restoring it must not resurrect the account. Restore applies
+    // tombstones before importing user data. $setOnInsert keeps the
+    // first deletion's record if cleanup ever runs twice.
+    await AccountTombstone.updateOne(
+      { _id: userId },
+      {
+        $setOnInsert: {
+          user: userId,
+          deleteRecipes,
+          deletedAt: new Date(),
+        },
+      },
+      { upsert: true, session }
+    );
   };
   if (existingSession) {
     await cleanup(existingSession);
@@ -131,6 +149,25 @@ export async function countSurvivingAdmins(
  * The fixed string _id needs no unique index: there is exactly one
  * guard document by construction.
  */
+/**
+ * Whether this deployment can run multi-document transactions (replica
+ * set or mongos). Production Atlas is a replica set; a standalone dev
+ * mongod is not. Guard-serialized paths use this to fall back to their
+ * atomic single-document checks on standalone instead of failing
+ * outright — the fallback is weaker (no cross-document serialization)
+ * and only ever taken where transactions cannot run at all.
+ */
+export async function supportsTransactions(): Promise<boolean> {
+  const db = mongoose.connection.db;
+  if (!db) return false;
+  try {
+    const hello = await db.admin().command({ hello: 1 });
+    return Boolean(hello.setName) || hello.msg === 'isdbgrid';
+  } catch {
+    return false;
+  }
+}
+
 export async function bumpAdminInvariantGuard(
   session: ClientSession
 ): Promise<void> {
@@ -181,18 +218,48 @@ export async function findScheduledDeletion(
  * firing while paused; processPendingDeletions just returns immediately.
  * Module-level on purpose: the worker is process-wide, not per-request.
  */
-let deletionWorkerPaused = false;
+// Refcounted: concurrent restores each pause, and the worker only
+// resumes when every pauser has resumed — one restore finishing must
+// not unpause the sweep under another restore still importing.
+let deletionWorkerPauseDepth = 0;
+// Deletions the sweep has already started (past the pause recheck,
+// inside deleteUserAccount). Pausing waits for these so a restore
+// never imports while a deletion transaction is mid-flight.
+let inFlightDeletions = 0;
+let inFlightWaiters: Array<() => void> = [];
 
-export function pauseDeletionWorker(): void {
-  deletionWorkerPaused = true;
+/**
+ * Pause the sweep. The depth increments synchronously (a sweep that
+ * checks from this moment on stops before its next claim/deletion);
+ * the returned promise resolves once deletions already in flight have
+ * finished, so callers that must not overlap a deletion (restore)
+ * await it. Callers that only need the flag may ignore the promise.
+ */
+export function pauseDeletionWorker(): Promise<void> {
+  deletionWorkerPauseDepth += 1;
+  if (inFlightDeletions === 0) return Promise.resolve();
+  return new Promise((resolve) => inFlightWaiters.push(resolve));
 }
 
 export function resumeDeletionWorker(): void {
-  deletionWorkerPaused = false;
+  deletionWorkerPauseDepth = Math.max(0, deletionWorkerPauseDepth - 1);
 }
 
 export function isDeletionWorkerPaused(): boolean {
-  return deletionWorkerPaused;
+  return deletionWorkerPauseDepth > 0;
+}
+
+function beginInFlightDeletion(): void {
+  inFlightDeletions += 1;
+}
+
+function endInFlightDeletion(): void {
+  inFlightDeletions -= 1;
+  if (inFlightDeletions === 0) {
+    const waiters = inFlightWaiters;
+    inFlightWaiters = [];
+    for (const resolve of waiters) resolve();
+  }
 }
 
 /** A claim older than this is stale — its run crashed mid-delete. */
@@ -232,7 +299,7 @@ export async function processPendingDeletions(): Promise<{
   /** Claimed requests held because deletion would leave no admin. */
   held: number;
 }> {
-  if (deletionWorkerPaused) {
+  if (isDeletionWorkerPaused()) {
     return { checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0, held: 0 };
   }
   const now = new Date();
@@ -242,13 +309,16 @@ export async function processPendingDeletions(): Promise<{
   // the request is skipped. Held requests (restored from a backup,
   // awaiting an admin release) are skipped the same way, in the find
   // and in the atomic update — the hold is the only thing that can
-  // stop a due request from being claimed.
+  // stop a due request from being claimed. The pause flag is rechecked
+  // before every claim: a restore pausing mid-run stops this sweep
+  // from claiming anything further.
   const due = await DeletionRequest.find({
     status: 'scheduled',
     heldForReview: { $ne: true },
     deleteAt: { $lte: now },
   }).select('_id');
   for (const { _id } of due) {
+    if (isDeletionWorkerPaused()) break;
     const doc = await DeletionRequest.findOneAndUpdate(
       { _id, status: 'scheduled', heldForReview: { $ne: true }, deleteAt: { $lte: now } },
       { $set: { status: 'deleting', claimedAt: now } },
@@ -271,12 +341,15 @@ export async function processPendingDeletions(): Promise<{
       { claimedAt: null },
     ],
   };
-  const stale = await DeletionRequest.find({
-    status: 'deleting',
-    heldForReview: { $ne: true },
-    ...claimable,
-  }).select('_id');
+  const stale = isDeletionWorkerPaused()
+    ? []
+    : await DeletionRequest.find({
+        status: 'deleting',
+        heldForReview: { $ne: true },
+        ...claimable,
+      }).select('_id');
   for (const { _id } of stale) {
+    if (isDeletionWorkerPaused()) break;
     const doc = await DeletionRequest.findOneAndUpdate(
       {
         _id,
@@ -291,39 +364,206 @@ export async function processPendingDeletions(): Promise<{
   }
   let deleted = 0;
   let held = 0;
-  for (const request of claimed) {
-    // Last-admin recheck at execution: scheduling guards can be raced
-    // or bypassed by restored/imported requests, so the sweep itself
-    // must never delete the final surviving admin. Hold the request
-    // for admin review instead (status back to `scheduled`); releasing
-    // it re-runs this check, so it only proceeds once another admin
-    // exists who is not also leaving.
-    const target = await User.findById(request.user).select('role');
-    if (
-      target?.role === 'admin' &&
-      (await countSurvivingAdmins(String(request.user))) === 0
-    ) {
-      request.status = 'scheduled';
-      request.heldForReview = true;
-      request.claimedAt = undefined;
-      await request.save();
-      held += 1;
-      logger.warn(
-        { requestId: String(request._id) },
-        'Held scheduled deletion: deleting would leave no admin'
+  // Claimed but deliberately not processed this run (paused, or held
+  // after claiming): not failures, and their claims are released so
+  // the next run (or an admin) can act without waiting out staleness.
+  let deferred = 0;
+  const releaseClaim = async (
+    request: DeletionRequestDocument
+  ): Promise<void> => {
+    // Only ever release OUR claim (claimedAt match). If a restore held
+    // the request meanwhile, keep it 'deleting' + held but clear the
+    // claim so the admin cancel path (held + unclaimed) can act;
+    // otherwise hand it back to 'scheduled' for the next sweep.
+    const heldNow = await DeletionRequest.findOneAndUpdate(
+      {
+        _id: request._id,
+        status: 'deleting',
+        claimedAt: request.claimedAt,
+        heldForReview: true,
+      },
+      { $unset: { claimedAt: '' } },
+      { new: true }
+    );
+    if (!heldNow) {
+      await DeletionRequest.findOneAndUpdate(
+        {
+          _id: request._id,
+          status: 'deleting',
+          claimedAt: request.claimedAt,
+          heldForReview: { $ne: true },
+        },
+        { $set: { status: 'scheduled' }, $unset: { claimedAt: '' } },
+        { new: true }
       );
+    }
+  };
+  for (const request of claimed) {
+    // Pause recheck before EACH deletion: a restore that pauses after
+    // this run claimed its batch stops the remaining deletions, not
+    // just the next run. Remaining claims are released, not stranded.
+    if (isDeletionWorkerPaused()) {
+      await releaseClaim(request);
+      deferred += 1;
       continue;
     }
+    // Held/claim recheck, atomically: refresh our claim only if the
+    // request is still ours and still unheld. A restore that held it
+    // after claiming (or another sweep that took it over) makes this
+    // match nothing, and the deletion does not proceed.
+    const rechecked = await DeletionRequest.findOneAndUpdate(
+      {
+        _id: request._id,
+        status: 'deleting',
+        claimedAt: request.claimedAt,
+        heldForReview: { $ne: true },
+      },
+      { $set: { claimedAt: new Date() } },
+      { new: true }
+    );
+    if (!rechecked) {
+      await releaseClaim(request);
+      deferred += 1;
+      continue;
+    }
+    request.claimedAt = rechecked.claimedAt;
+    // Final pause recheck immediately before the destructive step.
+    if (isDeletionWorkerPaused()) {
+      await releaseClaim(request);
+      deferred += 1;
+      continue;
+    }
+    // Last-admin recheck at execution, UNDER the shared admin guard:
+    // scheduling guards can be raced or bypassed by restored/imported
+    // requests, so the sweep itself must never delete the final
+    // surviving admin. The recount, the hold-or-delete decision, the
+    // cleanup, and completing the request all run in one transaction
+    // that bumps the guard first — the same serialization demotion,
+    // admin delete, promotion, scheduling, and restore use — so a
+    // concurrent demotion of the other admin cannot slip between the
+    // recount and the delete: one side write-conflicts, retries, and
+    // recounts against the committed state. Hold the request for
+    // admin review instead of deleting (status back to `scheduled`);
+    // releasing it re-runs this check, so it only proceeds once
+    // another admin exists who is not also leaving. Standalone
+    // mongod (dev only) cannot transact: there the recount and the
+    // delete fall back to separate steps, as before.
+    beginInFlightDeletion();
     try {
-      await deleteUserAccount(String(request.user), request.deleteRecipes);
-      request.status = 'completed';
-      await request.save();
-      deleted += 1;
+      let outcome: 'deleted' | 'held' | 'deferred' = 'deferred';
+      let ragSyncNeeded = false;
+      const holdRequest = async (
+        session?: ClientSession
+      ): Promise<boolean> => {
+        const heldDoc = await DeletionRequest.findOneAndUpdate(
+          {
+            _id: request._id,
+            status: 'deleting',
+            claimedAt: request.claimedAt,
+          },
+          {
+            $set: { status: 'scheduled', heldForReview: true },
+            $unset: { claimedAt: '' },
+          },
+          { new: true, session }
+        );
+        return Boolean(heldDoc);
+      };
+      if (await supportsTransactions()) {
+        const session = await mongoose.startSession();
+        try {
+          await session.withTransaction(async () => {
+            outcome = 'deferred';
+            ragSyncNeeded = false;
+            await bumpAdminInvariantGuard(session);
+            // Our claim must still be ours and unheld inside the
+            // guard: a restore that held it (or another sweep that
+            // took it over) after the recheck above stops this.
+            const current = await DeletionRequest.findById(request._id)
+              .select('status claimedAt heldForReview')
+              .session(session);
+            if (
+              !current ||
+              current.status !== 'deleting' ||
+              current.heldForReview ||
+              current.claimedAt?.getTime() !== request.claimedAt?.getTime()
+            ) {
+              return;
+            }
+            const target = await User.findById(request.user)
+              .select('role')
+              .session(session);
+            if (
+              target?.role === 'admin' &&
+              (await countSurvivingAdmins(String(request.user), session)) ===
+                0
+            ) {
+              outcome = (await holdRequest(session)) ? 'held' : 'deferred';
+              return;
+            }
+            ragSyncNeeded = await deleteUserAccount(
+              String(request.user),
+              request.deleteRecipes,
+              session
+            );
+            await DeletionRequest.updateOne(
+              {
+                _id: request._id,
+                status: 'deleting',
+                claimedAt: request.claimedAt,
+              },
+              { $set: { status: 'completed' }, $unset: { claimedAt: '' } },
+              { session }
+            );
+            outcome = 'deleted';
+          });
+        } finally {
+          await session.endSession();
+        }
+        // After commit only (see deleteUserAccount).
+        if (ragSyncNeeded) void syncRecipesToRag();
+      } else {
+        const target = await User.findById(request.user).select('role');
+        if (
+          target?.role === 'admin' &&
+          (await countSurvivingAdmins(String(request.user))) === 0
+        ) {
+          outcome = (await holdRequest()) ? 'held' : 'deferred';
+        } else {
+          await deleteUserAccount(
+            String(request.user),
+            request.deleteRecipes
+          );
+          await DeletionRequest.updateOne(
+            {
+              _id: request._id,
+              status: 'deleting',
+              claimedAt: request.claimedAt,
+            },
+            { $set: { status: 'completed' }, $unset: { claimedAt: '' } }
+          );
+          outcome = 'deleted';
+        }
+      }
+      if (outcome === 'deleted') {
+        deleted += 1;
+      } else if (outcome === 'held') {
+        held += 1;
+        logger.warn(
+          { requestId: String(request._id) },
+          'Held scheduled deletion: deleting would leave no admin'
+        );
+      } else {
+        await releaseClaim(request);
+        deferred += 1;
+      }
     } catch (err) {
       logger.error(
         { err, requestId: String(request._id) },
         'Scheduled account deletion failed'
       );
+    } finally {
+      endInFlightDeletion();
     }
   }
   const summary = {
@@ -331,7 +571,7 @@ export async function processPendingDeletions(): Promise<{
     claimed: claimed.length,
     deleted,
     held,
-    failed: claimed.length - deleted - held,
+    failed: claimed.length - deleted - held - deferred,
   };
   const outcome: OpsOutcome =
     summary.failed === 0 ? 'ok' : summary.deleted > 0 ? 'partial' : 'failed';

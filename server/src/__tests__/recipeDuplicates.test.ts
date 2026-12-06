@@ -1,11 +1,14 @@
 import request from 'supertest';
 import { Types } from 'mongoose';
 import { createApp } from '../app';
-import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
+import { connectReplicaSetDB, clearDB, disconnectReplicaSetDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { Recipe } from '../models/Recipe';
 import { RecipeSuggestion } from '../models/RecipeSuggestion';
 import { User } from '../models/User';
+import { MealPlan } from '../models/MealPlan';
+import { GroceryList } from '../models/GroceryList';
+import { ensureRecipeIndexes } from '../services/recipeDuplicates';
 
 const app = createApp();
 
@@ -26,13 +29,18 @@ const baseRecipe = {
 };
 
 const chef = { name: 'Chef', email: 'chef@example.com', password: 'longpass123' };
-const admin = { name: 'Admin', email: 'admin@example.com', password: 'adminpass123', role: 'admin' as const };
+const admin = {
+  name: 'Admin',
+  email: 'admin@example.com',
+  password: 'adminpass123',
+  role: 'admin' as const,
+};
 
 let token: string;
 let adminToken: string;
 
 beforeAll(async () => {
-  await connectInMemoryDB();
+  await connectReplicaSetDB();
   await Recipe.syncIndexes();
 });
 
@@ -53,14 +61,11 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  await disconnectInMemoryDB();
+  await disconnectReplicaSetDB();
 });
 
 async function createRecipe(payload: Record<string, unknown>, auth = token) {
-  return request(app)
-    .post('/api/recipes')
-    .set('Authorization', `Bearer ${auth}`)
-    .send(payload);
+  return request(app).post('/api/recipes').set('Authorization', `Bearer ${auth}`).send(payload);
 }
 
 /** One duplicate submission: creates "Momo", then submits it again. */
@@ -70,7 +75,11 @@ async function createSuggestion() {
   const dup = await createRecipe({ ...baseRecipe, description: 'A better momo.' });
   expect(dup.status).toBe(200);
   expect(dup.body.duplicate).toBe(true);
-  return { firstId: first.body.recipe.id as string, suggestionId: dup.body.suggestionId as string, dup };
+  return {
+    firstId: first.body.recipe.id as string,
+    suggestionId: dup.body.suggestionId as string,
+    dup,
+  };
 }
 
 describe('duplicate recipes on create', () => {
@@ -376,5 +385,135 @@ describe('admin recipe suggestions', () => {
 
     const noAuth = await request(app).get('/api/admin/recipe-suggestions');
     expect(noAuth.status).toBe(401);
+  });
+});
+
+describe('concurrency: duplicate titles and suggestion decisions', () => {
+  it('concurrent creates of the same title yield one recipe and one suggestion', async () => {
+    const [a, b] = await Promise.all([
+      createRecipe(baseRecipe),
+      createRecipe({ ...baseRecipe, description: 'Racing copy.' }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 201]);
+    expect(await Recipe.countDocuments({ normalizedTitle: 'momo' })).toBe(1);
+    expect(await RecipeSuggestion.countDocuments({ status: 'pending' })).toBe(1);
+  });
+
+  it('bulk import reports per-item results including failed array', async () => {
+    const res = await request(app)
+      .post('/api/recipes/bulk')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ recipes: [{ ...baseRecipe, title: 'Bulk One' }] });
+    expect(res.status).toBe(201);
+    expect(res.body.failed).toEqual([]);
+    expect(res.body.skipped).toEqual([]);
+  });
+
+  it('concurrent apply vs discard decides exactly once', async () => {
+    const { firstId, suggestionId } = await createSuggestion();
+    const [apply, discard] = await Promise.all([
+      request(app)
+        .post(`/api/admin/recipe-suggestions/${suggestionId}/apply`)
+        .set('Authorization', `Bearer ${adminToken}`),
+      request(app)
+        .post(`/api/admin/recipe-suggestions/${suggestionId}/discard`)
+        .set('Authorization', `Bearer ${adminToken}`),
+    ]);
+    expect([apply.status, discard.status].filter((x) => x === 200)).toHaveLength(1);
+    const suggestion = await RecipeSuggestion.findById(suggestionId).lean();
+    const target = await Recipe.findById(firstId).lean();
+    if (apply.status === 200) {
+      expect(suggestion?.status).toBe('applied');
+      expect(target?.description).toBe('A better momo.');
+    } else {
+      expect(suggestion?.status).toBe('discarded');
+      expect(target?.description).toBe('Steamed dumplings.');
+    }
+    expect(suggestion?.claimToken).toBeUndefined();
+  });
+
+  it('ensureRecipeIndexes consolidates legacy duplicates and repoints refs', async () => {
+    const first = await createRecipe(baseRecipe);
+    const keeperId = first.body.recipe.id as string;
+    const dupId = new Types.ObjectId();
+    await Recipe.collection.insertOne({
+      _id: dupId,
+      title: 'MOMO!',
+      slug: 'momo-legacy-dup',
+      ingredients: [{ name: 'flour' }],
+      instructions: ['steam'],
+      tags: [],
+      prepTime: 1,
+      cookTime: 1,
+      servings: 1,
+      nutrition: {},
+      difficulty: 'easy',
+      createdAt: new Date(Date.now() + 1000),
+      updatedAt: new Date(),
+      __v: 0,
+    } as never);
+    const chefUser = await User.findOne({ email: chef.email });
+    await MealPlan.create({
+      user: chefUser!._id,
+      weekStartDate: new Date('2026-01-05'),
+      days: [{ day: 'Monday', dinner: dupId, snacks: [dupId] }],
+    });
+    await GroceryList.create({
+      user: chefUser!._id,
+      items: [
+        {
+          ingredient: 'flour',
+          category: 'pantry',
+          checked: false,
+          sources: [{ recipe: dupId, title: 'Momo' }],
+        },
+      ],
+    });
+    await User.updateOne({ _id: chefUser!._id }, { $set: { favoriteRecipes: [dupId] } });
+
+    const result = await ensureRecipeIndexes();
+    expect(result.consolidated).toBe(1);
+    expect(await Recipe.countDocuments()).toBe(1);
+    const plan = await MealPlan.findOne({ user: chefUser!._id }).lean();
+    expect(String(plan?.days[0]?.dinner)).toBe(keeperId);
+    const list = await GroceryList.findOne({ user: chefUser!._id }).lean();
+    expect(String(list?.items[0]?.sources?.[0]?.recipe)).toBe(keeperId);
+    const user = await User.findById(chefUser!._id).select('favoriteRecipes').lean();
+    expect(user?.favoriteRecipes?.map(String)).toEqual([keeperId]);
+  });
+
+  it('recipe delete clears meal-plan, grocery-source and favorite refs', async () => {
+    const first = await createRecipe(baseRecipe);
+    const recipeId = first.body.recipe.id as string;
+    const chefUser = await User.findOne({ email: chef.email });
+    await MealPlan.create({
+      user: chefUser!._id,
+      weekStartDate: new Date('2026-01-12'),
+      days: [{ day: 'Monday', dinner: recipeId, snacks: [recipeId] }],
+    });
+    await GroceryList.create({
+      user: chefUser!._id,
+      items: [
+        {
+          ingredient: 'flour',
+          category: 'pantry',
+          checked: false,
+          sources: [{ recipe: recipeId, title: 'Momo' }],
+        },
+      ],
+    });
+    await User.updateOne({ _id: chefUser!._id }, { $set: { favoriteRecipes: [recipeId] } });
+    const res = await request(app)
+      .delete(`/api/recipes/${recipeId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    const plan = await MealPlan.findOne({ user: chefUser!._id }).lean();
+    expect(plan?.days[0]?.dinner).toBeUndefined();
+    expect(plan?.days[0]?.snacks).toEqual([]);
+    const list = await GroceryList.findOne({ user: chefUser!._id }).lean();
+    expect(list?.items[0]?.sources?.[0]?.recipe).toBeUndefined();
+    expect(list?.items[0]?.sources?.[0]?.title).toBe('Momo');
+    const user = await User.findById(chefUser!._id).select('favoriteRecipes').lean();
+    expect(user?.favoriteRecipes).toEqual([]);
   });
 });

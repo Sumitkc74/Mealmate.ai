@@ -27,6 +27,8 @@ export interface User {
   dismissedHints?: string[];
   createdAt?: string;
   updatedAt?: string;
+  /** Optimistic-concurrency version, when the server provides one. */
+  version?: number | string;
 }
 
 /** A scheduled self-deletion, as GET /auth/me reports it. */

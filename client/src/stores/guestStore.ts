@@ -40,6 +40,17 @@ export function isGuestRecipe(recipe: Pick<Recipe, 'id'> | undefined | null): bo
   return Boolean(recipe && isGuestId(recipe.id));
 }
 
+/**
+ * Key for the durable migration id maps. Scoped by account: a server id
+ * created while migrating into account A must never be reused when the
+ * same guest data later migrates into account B (it would link B's plan
+ * to A's recipe/plan). Legacy unscoped entries (bare guest id) are
+ * ignored by migration — their owning account is unprovable.
+ */
+export function migratedIdKey(accountId: string, guestId: string): string {
+  return `${accountId}:${guestId}`;
+}
+
 function slugify(title: string): string {
   return title
     .toLowerCase()
@@ -148,8 +159,8 @@ interface GuestState {
   createMealPlan: (weekStartDate: string) => MealPlan;
   assignSlot: (planId: string, day: DayName, slot: Slot, recipe: Recipe | null) => void;
   deleteMealPlan: (planId: string) => void;
-  recordMigratedPlan: (guestPlanId: string, serverPlanId: string) => void;
-  forgetMigratedPlan: (guestPlanId: string) => void;
+  recordMigratedPlan: (guestPlanId: string, serverPlanId: string, accountId: string) => void;
+  forgetMigratedPlan: (guestPlanId: string, accountId?: string) => void;
 
   // Grocery lists
   addGroceryList: (list: GroceryList) => void;
@@ -179,8 +190,8 @@ interface GuestState {
   addRecipe: (input: RecipeInput) => Recipe;
   updateRecipe: (id: string, input: Partial<RecipeInput>) => Recipe | null;
   deleteRecipe: (id: string) => void;
-  recordMigratedRecipe: (guestRecipeId: string, serverRecipeId: string) => void;
-  forgetMigratedRecipe: (guestRecipeId: string) => void;
+  recordMigratedRecipe: (guestRecipeId: string, serverRecipeId: string, accountId: string) => void;
+  forgetMigratedRecipe: (guestRecipeId: string, accountId?: string) => void;
 
   clearAll: () => void;
 }
@@ -258,16 +269,27 @@ export const useGuestStore = create<GuestState>()(
         })),
       deleteMealPlan: (planId) =>
         set((s) => ({ mealPlans: s.mealPlans.filter((p) => p.id !== planId) })),
-      recordMigratedPlan: (guestPlanId, serverPlanId) =>
+      recordMigratedPlan: (guestPlanId, serverPlanId, accountId) =>
         set((s) => ({
-          migratedPlanIds: { ...s.migratedPlanIds, [guestPlanId]: serverPlanId },
+          migratedPlanIds: {
+            ...s.migratedPlanIds,
+            [migratedIdKey(accountId, guestPlanId)]: serverPlanId,
+          },
         })),
-      forgetMigratedPlan: (guestPlanId) =>
+      forgetMigratedPlan: (guestPlanId, accountId) =>
         set((s) => {
-          if (!(guestPlanId in s.migratedPlanIds)) return s;
           const next = { ...s.migratedPlanIds };
-          delete next[guestPlanId];
-          return { migratedPlanIds: next };
+          let changed = false;
+          for (const key of Object.keys(next)) {
+            const matches = accountId
+              ? key === migratedIdKey(accountId, guestPlanId)
+              : key === guestPlanId || key.endsWith(`:${guestPlanId}`);
+            if (matches) {
+              delete next[key];
+              changed = true;
+            }
+          }
+          return changed ? { migratedPlanIds: next } : s;
         }),
 
       addGroceryList: (list) => set((s) => ({ groceryLists: [...s.groceryLists, list] })),
@@ -390,31 +412,74 @@ export const useGuestStore = create<GuestState>()(
         };
         set((s) => ({
           recipes: s.recipes.map((r) => (r.id === id ? updated : r)),
+          // Refresh the copies slotted into guest plans, or the planner
+          // (and migration) keeps showing/uploading the stale recipe.
+          mealPlans: s.mealPlans.map((p) => ({
+            ...p,
+            days: p.days.map((d) => {
+              const next = { ...d };
+              for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
+                const value = d[slot];
+                if (value && typeof value === 'object' && value.id === id) {
+                  next[slot] = updated;
+                }
+              }
+              return next;
+            }),
+          })),
         }));
         return updated;
       },
       deleteRecipe: (id) =>
         set((s) => {
           // No local item needs the mapping once the recipe itself is
-          // gone: the migration only consults it for recipes still in
-          // this list, and a kept plan's slot holds the full recipe.
+          // gone (any account scope, plus legacy unscoped).
           const next = { ...s.migratedRecipeIds };
-          delete next[id];
+          for (const key of Object.keys(next)) {
+            if (key === id || key.endsWith(`:${id}`)) delete next[key];
+          }
           return {
             recipes: s.recipes.filter((r) => r.id !== id),
             migratedRecipeIds: next,
+            // Clean dangling plan slots: a slot still holding the
+            // deleted guest recipe would wedge migration (its id can
+            // never map) and show a recipe that no longer exists.
+            mealPlans: s.mealPlans.map((p) => ({
+              ...p,
+              days: p.days.map((d) => {
+                const nextDay = { ...d };
+                for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
+                  const value = d[slot];
+                  if (value && typeof value === 'object' && value.id === id) {
+                    nextDay[slot] = null;
+                  }
+                }
+                return nextDay;
+              }),
+            })),
           };
         }),
-      recordMigratedRecipe: (guestRecipeId, serverRecipeId) =>
+      recordMigratedRecipe: (guestRecipeId, serverRecipeId, accountId) =>
         set((s) => ({
-          migratedRecipeIds: { ...s.migratedRecipeIds, [guestRecipeId]: serverRecipeId },
+          migratedRecipeIds: {
+            ...s.migratedRecipeIds,
+            [migratedIdKey(accountId, guestRecipeId)]: serverRecipeId,
+          },
         })),
-      forgetMigratedRecipe: (guestRecipeId) =>
+      forgetMigratedRecipe: (guestRecipeId, accountId) =>
         set((s) => {
-          if (!(guestRecipeId in s.migratedRecipeIds)) return s;
           const next = { ...s.migratedRecipeIds };
-          delete next[guestRecipeId];
-          return { migratedRecipeIds: next };
+          let changed = false;
+          for (const key of Object.keys(next)) {
+            const matches = accountId
+              ? key === migratedIdKey(accountId, guestRecipeId)
+              : key === guestRecipeId || key.endsWith(`:${guestRecipeId}`);
+            if (matches) {
+              delete next[key];
+              changed = true;
+            }
+          }
+          return changed ? { migratedRecipeIds: next } : s;
         }),
 
       clearAll: () =>

@@ -7,7 +7,12 @@ import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
 
 const app = createApp();
 
-const admin = { name: 'Admin', email: 'admin@example.com', password: 'adminpass123', role: 'admin' as const };
+const admin = {
+  name: 'Admin',
+  email: 'admin@example.com',
+  password: 'adminpass123',
+  role: 'admin' as const,
+};
 const regular = { name: 'Regular', email: 'regular@example.com', password: 'regularpass123' };
 
 const UNKNOWN_ID = '111111111111111111111111';
@@ -64,9 +69,7 @@ describe('GET /api/admin/review-queue', () => {
 
   it('rejects a non-admin session with 403', async () => {
     const cookie = await loginCookie(regular.email, regular.password);
-    const res = await request(app)
-      .get('/api/admin/review-queue')
-      .set('Cookie', cookie);
+    const res = await request(app).get('/api/admin/review-queue').set('Cookie', cookie);
     expect(res.status).toBe(403);
   });
 
@@ -100,9 +103,7 @@ describe('GET /api/admin/review-queue', () => {
     );
 
     const cookie = await adminCookie();
-    const res = await request(app)
-      .get('/api/admin/review-queue')
-      .set('Cookie', cookie);
+    const res = await request(app).get('/api/admin/review-queue').set('Cookie', cookie);
     expect(res.status).toBe(200);
     expect(res.body.items).toHaveLength(2);
     // Newest first.
@@ -125,9 +126,7 @@ describe('GET /api/admin/review-queue', () => {
 
   it('returns an empty list when the queue is clear', async () => {
     const cookie = await adminCookie();
-    const res = await request(app)
-      .get('/api/admin/review-queue')
-      .set('Cookie', cookie);
+    const res = await request(app).get('/api/admin/review-queue').set('Cookie', cookie);
     expect(res.status).toBe(200);
     expect(res.body.items).toEqual([]);
   });
@@ -143,9 +142,7 @@ describe('GET /api/admin/review-queue', () => {
       })
     );
     const cookie = await adminCookie();
-    const res = await request(app)
-      .get('/api/admin/review-queue')
-      .set('Cookie', cookie);
+    const res = await request(app).get('/api/admin/review-queue').set('Cookie', cookie);
     expect(res.status).toBe(200);
     expect(res.body.items).toHaveLength(1);
     expect(res.body.items[0].submitter).toEqual({
@@ -157,9 +154,7 @@ describe('GET /api/admin/review-queue', () => {
 
 describe('POST /api/admin/review-queue/:id/approve', () => {
   it('rejects unauthenticated requests with 401', async () => {
-    const res = await request(app).post(
-      `/api/admin/review-queue/${UNKNOWN_ID}/approve`
-    );
+    const res = await request(app).post(`/api/admin/review-queue/${UNKNOWN_ID}/approve`);
     expect(res.status).toBe(401);
   });
 
@@ -206,9 +201,7 @@ describe('POST /api/admin/review-queue/:id/approve', () => {
     const fresh = await Recipe.findById(recipe._id);
     expect(fresh?.tags).toEqual(['soup']);
     expect(fresh?.aiReviewPending).toBe(false);
-    const list = await request(app)
-      .get('/api/admin/review-queue')
-      .set('Cookie', cookie);
+    const list = await request(app).get('/api/admin/review-queue').set('Cookie', cookie);
     expect(list.body.items).toEqual([]);
   });
 
@@ -224,9 +217,7 @@ describe('POST /api/admin/review-queue/:id/approve', () => {
     const fresh = await Recipe.findById(recipe._id);
     expect(fresh?.aiReviewPending).toBe(false);
     expect(fresh?.tags ?? []).not.toContain('needs-review');
-    const list = await request(app)
-      .get('/api/admin/review-queue')
-      .set('Cookie', cookie);
+    const list = await request(app).get('/api/admin/review-queue').set('Cookie', cookie);
     expect(list.body.items).toEqual([]);
   });
 });
@@ -265,9 +256,7 @@ describe('stored gatekeeper verification in the review queue', () => {
       })
     );
     const cookie = await adminCookie();
-    const res = await request(app)
-      .get('/api/admin/review-queue')
-      .set('Cookie', cookie);
+    const res = await request(app).get('/api/admin/review-queue').set('Cookie', cookie);
     expect(res.status).toBe(200);
     expect(res.body.items[0].verification).toEqual({
       score: 55,
@@ -292,5 +281,27 @@ describe('stored gatekeeper verification in the review queue', () => {
     const fresh = await Recipe.findById(recipe._id);
     expect(fresh?.verification?.score).toBe(55);
     expect(fresh?.verification?.summary).toBe(verification.summary);
+  });
+});
+
+describe('review approve version precondition', () => {
+  it('stale If-Match approve 409s and leaves the recipe queued', async () => {
+    const recipe = await Recipe.create(
+      recipeAttrs({ title: 'Stale Soup', tags: ['needs-review'] })
+    );
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post(`/api/admin/review-queue/${recipe._id}/approve`)
+      .set('Cookie', cookie)
+      .set('If-Match', '99');
+    expect(res.status).toBe(409);
+    const fresh = await Recipe.findById(recipe._id).lean();
+    expect(fresh?.tags).toContain('needs-review');
+    const ok = await request(app)
+      .post(`/api/admin/review-queue/${recipe._id}/approve`)
+      .set('Cookie', cookie)
+      .set('If-Match', String(fresh?.__v ?? 0));
+    expect(ok.status).toBe(200);
+    expect(ok.body.recipe.version).toBe((fresh?.__v ?? 0) + 1);
   });
 });

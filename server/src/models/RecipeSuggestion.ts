@@ -40,6 +40,10 @@ export interface IRecipeSuggestion {
   /** Who submitted the suggested version. */
   suggestedBy: Types.ObjectId;
   status: RecipeSuggestionStatus;
+  /** Atomic apply claim (token + expiry); cleared on decision/release. */
+  claimToken?: string;
+  claimedAt?: Date;
+  claimExpiresAt?: Date;
   /** The submitted recipe, exactly as the user sent it. */
   title: string;
   description?: string;
@@ -73,6 +77,9 @@ const RecipeSuggestionSchema = new Schema<IRecipeSuggestion>(
       default: 'pending',
       index: true,
     },
+    claimToken: { type: String },
+    claimedAt: { type: Date },
+    claimExpiresAt: { type: Date },
     title: { type: String, required: true, trim: true, minlength: 2, maxlength: 200 },
     description: { type: String, trim: true, maxlength: 2000 },
     ingredients: {

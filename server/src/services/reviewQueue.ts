@@ -29,6 +29,8 @@ export interface ReviewQueueItem {
   /** Which stored fact queued the recipe. */
   reason: 'ai-unavailable' | 'needs-review';
   aiReviewPending: boolean;
+  /** Recipe __v, for If-Match approve precondition. */
+  version: number;
   /** Last stored gatekeeper result; null for legacy recipes. */
   verification: {
     score: number;
@@ -55,6 +57,7 @@ interface QueuedRecipeLean {
   createdBy?: Types.ObjectId;
   tags?: string[];
   aiReviewPending?: boolean;
+  __v?: number;
   verification?: IRecipeVerification;
   createdAt: Date;
 }
@@ -81,9 +84,9 @@ function toItem(
     slug: recipe.slug,
     submitter,
     verdict: 'needs_review',
-    reason:
-      recipe.aiReviewPending === true ? 'ai-unavailable' : 'needs-review',
+    reason: recipe.aiReviewPending === true ? 'ai-unavailable' : 'needs-review',
     aiReviewPending: recipe.aiReviewPending === true,
+    version: recipe.__v ?? 0,
     verification: recipe.verification
       ? {
           score: recipe.verification.score,
@@ -132,9 +135,7 @@ export async function listReviewQueue(): Promise<ReviewQueueItem[]> {
           .lean()
       : [];
   const byId = new Map(owners.map((u) => [String(u._id), u]));
-  return recipes.map((r) =>
-    toItem(r as unknown as QueuedRecipeLean, byId)
-  );
+  return recipes.map((r) => toItem(r as unknown as QueuedRecipeLean, byId));
 }
 
 /**
@@ -146,43 +147,60 @@ export async function listReviewQueue(): Promise<ReviewQueueItem[]> {
  * reviewable state.
  */
 export async function approveReviewQueueItem(
-  id: string
+  id: string,
+  expectedVersion?: number
 ): Promise<ReviewQueueItem> {
   const recipe = await Recipe.findById(id);
   if (!recipe) throw AppError.notFound('No recipe with that id.');
-  const inQueue =
-    recipe.aiReviewPending === true ||
-    (recipe.tags ?? []).includes(NEEDS_REVIEW_TAG);
+  const inQueue = recipe.aiReviewPending === true || (recipe.tags ?? []).includes(NEEDS_REVIEW_TAG);
   if (!inQueue) {
     throw AppError.badRequest('This recipe does not need review.');
   }
-  recipe.aiReviewPending = false;
-  recipe.tags = applyVerificationTag(recipe.tags, 'verified');
-  await recipe.save();
-  // Tags are part of the RAG payload; approval must re-index.
+  if (expectedVersion !== undefined && (recipe.__v ?? 0) !== expectedVersion) {
+    throw AppError.conflict('Recipe changed since it was loaded. Reload and try again.');
+  }
+  // Version-conditional update: a concurrent edit/approve between read
+  // and write 409s instead of being silently overwritten; __v bumps.
+  const updated = await Recipe.findOneAndUpdate(
+    {
+      _id: recipe._id,
+      __v: recipe.__v ?? 0,
+      $or: [{ aiReviewPending: true }, { tags: NEEDS_REVIEW_TAG }],
+    },
+    {
+      $set: {
+        aiReviewPending: false,
+        tags: applyVerificationTag(recipe.tags, 'verified'),
+      },
+      $inc: { __v: 1 },
+    },
+    { new: true }
+  );
+  if (!updated) {
+    const current = await Recipe.findById(id).select('aiReviewPending tags').lean();
+    if (!current) throw AppError.notFound('No recipe with that id.');
+    if (current.aiReviewPending !== true && !(current.tags ?? []).includes(NEEDS_REVIEW_TAG)) {
+      throw AppError.badRequest('This recipe does not need review.');
+    }
+    throw AppError.conflict('Recipe changed since it was loaded. Reload and try again.');
+  }
   void syncRecipesToRag();
-
   const owners = new Map<string, { email: string; name: string }>();
-  if (
-    recipe.createdBy &&
-    String(recipe.createdBy) !== String(COMMUNITY_OWNER_ID)
-  ) {
-    const owner = await User.findById(recipe.createdBy)
-      .select('email name')
-      .lean();
-    if (owner) owners.set(String(recipe.createdBy), owner);
+  if (updated.createdBy && String(updated.createdBy) !== String(COMMUNITY_OWNER_ID)) {
+    const owner = await User.findById(updated.createdBy).select('email name').lean();
+    if (owner) owners.set(String(updated.createdBy), owner);
   }
   return toItem(
     {
-      _id: recipe._id,
-      title: recipe.title,
-      slug: recipe.slug,
-      createdBy: recipe.createdBy,
-      tags: recipe.tags,
-      aiReviewPending: recipe.aiReviewPending,
-      // Approval keeps the stored verification as history.
-      verification: recipe.verification ?? undefined,
-      createdAt: recipe.createdAt,
+      _id: updated._id,
+      title: updated.title,
+      slug: updated.slug,
+      createdBy: updated.createdBy,
+      tags: updated.tags,
+      aiReviewPending: updated.aiReviewPending,
+      __v: updated.__v,
+      verification: updated.verification ?? undefined,
+      createdAt: updated.createdAt,
     },
     owners
   );

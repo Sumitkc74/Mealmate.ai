@@ -43,6 +43,8 @@ export interface INutrition {
 
 export interface IRecipe {
   title: string;
+  /** slugifyRecipeTitle(title); unique (partial) — duplicate-title guard. Absent when title slugifies empty. */
+  normalizedTitle?: string;
   slug: string;
   description?: string;
   ingredients: IRecipeIngredient[];
@@ -77,7 +79,12 @@ export interface IRecipeVirtuals {
 }
 
 export type RecipeDocument = HydratedDocument<IRecipe, Record<string, never>, IRecipeVirtuals>;
-export type RecipeModel = Model<IRecipe, Record<string, never>, Record<string, never>, IRecipeVirtuals>;
+export type RecipeModel = Model<
+  IRecipe,
+  Record<string, never>,
+  Record<string, never>,
+  IRecipeVirtuals
+>;
 
 export const IngredientSchema = new Schema<IRecipeIngredient>(
   {
@@ -122,9 +129,16 @@ function slugify(text: string): string {
   return slugifyRecipeTitle(text);
 }
 
-const RecipeSchema = new Schema<IRecipe, RecipeModel, Record<string, never>, Record<string, never>, IRecipeVirtuals>(
+const RecipeSchema = new Schema<
+  IRecipe,
+  RecipeModel,
+  Record<string, never>,
+  Record<string, never>,
+  IRecipeVirtuals
+>(
   {
     title: { type: String, required: true, trim: true, minlength: 2, maxlength: 200 },
+    normalizedTitle: { type: String, lowercase: true, trim: true },
     slug: { type: String, unique: true, lowercase: true, trim: true, index: true },
     description: { type: String, trim: true, maxlength: 2000 },
     ingredients: {
@@ -182,11 +196,17 @@ const RecipeSchema = new Schema<IRecipe, RecipeModel, Record<string, never>, Rec
     },
   },
   {
+    // Indexes built at startup after duplicate titles are consolidated
+    // and normalizedTitle backfilled (services/recipeDuplicates
+    // ensureRecipeIndexes, wired in server.ts like grocery): autoIndex
+    // would race that and fail the unique build on pre-existing dups.
+    autoIndex: false,
     timestamps: true,
     toJSON: {
       virtuals: true,
       transform: (_doc, ret: Record<string, unknown>) => {
         ret.id = ret._id;
+        ret.version = ret.__v;
         delete ret._id;
         delete ret.__v;
         return ret;
@@ -204,13 +224,32 @@ RecipeSchema.virtual('totalTime').get(function (this: RecipeDocument) {
 // Full-text index on title + description + tags + ingredient names
 RecipeSchema.index(
   { title: 'text', description: 'text', tags: 'text', 'ingredients.name': 'text' },
-  { weights: { title: 10, tags: 5, 'ingredients.name': 3, description: 1 }, name: 'recipe_text_index' }
+  {
+    weights: { title: 10, tags: 5, 'ingredients.name': 3, description: 1 },
+    name: 'recipe_text_index',
+  }
 );
 RecipeSchema.index({ cuisine: 1 });
+// One recipe per normalized title. Partial: titles that slugify empty
+// store no normalizedTitle and stay unrestricted.
+RecipeSchema.index(
+  { normalizedTitle: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { normalizedTitle: { $type: 'string' } },
+    name: 'unique_normalized_title',
+  }
+);
 RecipeSchema.index({ createdAt: -1 });
 
-// Auto-slug from title
+// Auto-slug from title; normalizedTitle always tracks the title so
+// create/save/rename/suggestion-apply all maintain the unique key.
+// (Query updates bypass hooks — writers that rename via updateOne must
+// set normalizedTitle themselves; none currently do.)
 RecipeSchema.pre('validate', function (next) {
+  if (this.title) {
+    this.normalizedTitle = slugify(this.title) || undefined;
+  }
   if (!this.slug && this.title) {
     this.slug = `${slugify(this.title)}-${Date.now().toString(36)}`;
   }

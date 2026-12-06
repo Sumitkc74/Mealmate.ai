@@ -72,6 +72,8 @@ export interface IGroceryItem {
 export interface IGroceryList {
   user: Types.ObjectId;
   mealPlan?: Types.ObjectId;
+  /** MealPlan __v the generated items were aggregated from (stale-regen guard). */
+  sourceMealPlanVersion?: number;
   name?: string;
   items: IGroceryItem[];
   generatedAt: Date;
@@ -126,6 +128,7 @@ const GroceryListSchema = new Schema<IGroceryList, GroceryListModel>(
   {
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     mealPlan: { type: Schema.Types.ObjectId, ref: 'MealPlan', index: true },
+    sourceMealPlanVersion: { type: Number, min: 0 },
     name: { type: String, trim: true, maxlength: 100 },
     items: { type: [GroceryItemSchema], default: [] },
     generatedAt: { type: Date, default: Date.now },
@@ -141,6 +144,7 @@ const GroceryListSchema = new Schema<IGroceryList, GroceryListModel>(
       virtuals: true,
       transform: (_doc, ret: Record<string, unknown>) => {
         ret.id = ret._id;
+        ret.version = ret.__v;
         delete ret._id;
         delete ret.__v;
         return ret;

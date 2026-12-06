@@ -122,10 +122,16 @@ async function repairLegacyRecipeImagesRun(): Promise<{
       doc.cuisine,
       (doc.ingredients ?? []).map((i: { name: string }) => i.name)
     );
-    await Recipe.updateOne(
-      { _id: doc._id },
-      { $set: { imageUrl: fresh, imageSource: deriveImageSource(fresh) } }
+    // Conditional on imageUrl unchanged since read + __v bump (pending
+    // suggestion staleness must see the change).
+    const updated = await Recipe.updateOne(
+      { _id: doc._id, imageUrl },
+      { $set: { imageUrl: fresh, imageSource: deriveImageSource(fresh) }, $inc: { __v: 1 } }
     );
+    if (updated.modifiedCount === 0) {
+      skipped += 1;
+      continue;
+    }
     logger.info(
       { id: doc._id, title: doc.title, before: doc.imageUrl, after: fresh },
       'imageRepair: rewrote missing-file legacy image URL'
@@ -225,10 +231,14 @@ async function normalizePollinationsImageUrlsRun(): Promise<{
       const bare = stripPollinationsQuery(imageUrl);
       if (bare === imageUrl) return;
       if (await urlLoads(bare)) {
-        await Recipe.updateOne(
-          { _id: doc._id },
-          { $set: { imageUrl: bare, imageSource: deriveImageSource(bare) } }
+        const updated = await Recipe.updateOne(
+          { _id: doc._id, imageUrl },
+          { $set: { imageUrl: bare, imageSource: deriveImageSource(bare) }, $inc: { __v: 1 } }
         );
+        if (updated.modifiedCount === 0) {
+          stillBroken += 1;
+          return;
+        }
         logger.info(
           { id: doc._id, title: doc.title, before: imageUrl, after: bare },
           'imageRepair: normalized Pollinations image URL to bare form'

@@ -3,7 +3,7 @@ import { createApp } from '../app';
 import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
 import { User } from '../models/User';
 import { DeletionSettings } from '../models/DeletionSettings';
-import { getDeletionSettings } from '../services/deletionSettings';
+import { getDeletionSettings, upsertDeletionSettings } from '../services/deletionSettings';
 import { tokenFromCookie } from '../test/auth';
 
 const app = createApp();
@@ -171,5 +171,18 @@ describe('GET /api/auth/deletion-policy', () => {
     const res = await request(app).get('/api/auth/deletion-policy');
     expect(res.status).toBe(200);
     expect(res.body.policy).toEqual({ graceDays: 14 });
+  });
+});
+
+describe('concurrent first-time settings upsert', () => {
+  it('parallel first saves both succeed and leave one singleton', async () => {
+    await DeletionSettings.syncIndexes();
+    const results = await Promise.all([
+      upsertDeletionSettings({ graceDays: 10 }),
+      upsertDeletionSettings({ graceDays: 20 }),
+      upsertDeletionSettings({ graceDays: 30 }),
+    ]);
+    expect(results).toHaveLength(3);
+    expect(await DeletionSettings.countDocuments({})).toBe(1);
   });
 });

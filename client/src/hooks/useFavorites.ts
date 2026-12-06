@@ -45,7 +45,7 @@ export function useFavorites() {
             `/recipes/${recipeId}/favorite`
           );
       const latest = useAuthStore.getState().user;
-      if (latest) {
+      if (latest && latest.id === currentUser.id) {
         useAuthStore
           .getState()
           .setUser({ ...latest, favoriteRecipes: data.favoriteRecipes });

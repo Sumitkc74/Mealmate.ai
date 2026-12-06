@@ -13,6 +13,7 @@ import { initRealtime } from './services/realtime';
 import { repairLegacyRecipeImages, normalizePollinationsImageUrls } from './services/imageRepair';
 import { runLinkCheck, LINK_CHECK_INTERVAL_MS } from './services/linkCheck';
 import { ensureGroceryListIndexes } from './services/groceryGeneration';
+import { ensureRecipeIndexes } from './services/recipeDuplicates';
 
 async function bootstrap() {
   await connectDB();
@@ -23,6 +24,11 @@ async function bootstrap() {
   // serving without the uniqueness guarantee would re-open the
   // duplicate-list race.
   await ensureGroceryListIndexes();
+
+  // Same pattern for recipes: fold pre-existing duplicate titles into
+  // the oldest recipe, backfill normalizedTitle, then build its
+  // partial unique index before serving.
+  await ensureRecipeIndexes();
 
   // Repair recipes whose image points at a file on the server disk that a
   // deploy wiped: the disk is only a cache, so a missing file means the

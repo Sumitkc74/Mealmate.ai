@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import mongoose from 'mongoose';
-import { User, type UserDocument } from '../models/User';
+import { User, issuePasswordResetToken, type UserDocument } from '../models/User';
 import { Recipe } from '../models/Recipe';
 import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
@@ -10,6 +10,7 @@ import {
   countSurvivingAdmins,
   deleteUserAccount,
   findScheduledDeletion,
+  supportsTransactions,
 } from './accountDeletion';
 import { syncRecipesToRag } from './ragSync';
 import { AppError } from '../utils/AppError';
@@ -242,18 +243,35 @@ export async function changeAdminUserRole(
   if (String(target._id) === adminId) {
     throw AppError.badRequest('You cannot change your own role.');
   }
-  if (role === 'admin') {
-    // Promotion cannot remove an admin, so it needs no guard.
+  // Promotion AND demotion run inside the shared admin-guard
+  // transaction. Promotion cannot remove an admin by itself, but a
+  // promotion racing a demotion/deletion/scheduling/restore must
+  // serialize with it: outside the guard, the demotion's survivor
+  // recount could miss the promotion (refusing a safe demotion) or —
+  // worse, with the writes landing in the other order — count a
+  // not-yet-committed promotion as the survivor. Inside the guard,
+  // exactly one ordering happens and every recount sees it.
+  // tokenVersion bumps with $inc in the same atomic update as the
+  // role, never a read-modify-write of a stale absolute value.
+  if (!(await supportsTransactions())) {
+    // Standalone mongod (dev only; production is a replica set):
+    // transactions cannot run, so fall back to the atomic conditional
+    // update alone. The survivor recount is then best-effort.
     if (target.role === role) return toSummary(target);
-    target.role = role;
-    target.tokenVersion = (target.tokenVersion ?? 0) + 1;
-    await target.save();
-    return toSummary(target);
+    if (
+      role === 'user' &&
+      (await countSurvivingAdmins(String(target._id))) === 0
+    ) {
+      throw AppError.badRequest('Cannot demote the last remaining admin.');
+    }
+    const updated = await User.findOneAndUpdate(
+      { _id: targetId, role: target.role },
+      { $set: { role }, $inc: { tokenVersion: 1 } },
+      { new: true }
+    ).select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil');
+    if (!updated) throw AppError.conflict('The user changed concurrently. Retry.');
+    return toSummary(updated);
   }
-  // Demotion (or a no-op already-user write that a concurrent
-  // promotion could have turned into a demotion): recount and write
-  // in one transaction behind the shared admin guard, so simultaneous
-  // mutual demotions serialize and exactly one of them can land.
   const session = await mongoose.startSession();
   try {
     let summary: AdminUserSummary | undefined;
@@ -263,19 +281,25 @@ export async function changeAdminUserRole(
         .select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil')
         .session(session);
       if (!current) throw AppError.notFound('No user with that id.');
-      if (current.role === 'user') {
+      if (current.role === role) {
         summary = toSummary(current);
         return;
       }
       if (
+        role === 'user' &&
         (await countSurvivingAdmins(String(current._id), session)) === 0
       ) {
         throw AppError.badRequest('Cannot demote the last remaining admin.');
       }
-      current.role = 'user';
-      current.tokenVersion = (current.tokenVersion ?? 0) + 1;
-      await current.save({ session });
-      summary = toSummary(current);
+      const updated = await User.findOneAndUpdate(
+        { _id: targetId, role: current.role },
+        { $set: { role }, $inc: { tokenVersion: 1 } },
+        { new: true, session }
+      ).select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil');
+      if (!updated) {
+        throw AppError.conflict('The user changed concurrently. Retry.');
+      }
+      summary = toSummary(updated);
     });
     return summary as AdminUserSummary;
   } finally {
@@ -297,9 +321,15 @@ export async function sendAdminPasswordReset(
   }
   const target = await requireTarget(targetId);
   const token = randomBytes(32).toString('hex');
-  target.passwordResetToken = createHash('sha256').update(token).digest('hex');
-  target.passwordResetExpires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
-  await target.save();
+  // Atomic append (see issuePasswordResetToken): this link does not
+  // invalidate a forgot-password link the user already holds, and a
+  // concurrent issuance does not invalidate this one.
+  const issued = await issuePasswordResetToken(
+    String(target._id),
+    createHash('sha256').update(token).digest('hex'),
+    new Date(Date.now() + RESET_TOKEN_TTL_MS)
+  );
+  if (!issued) throw AppError.notFound('No user with that id.');
   const resetUrl = `${frontendBaseUrl()}/reset-password?token=${token}`;
   await sendPasswordResetEmail(target.email, resetUrl);
   return { email: target.email };
@@ -314,9 +344,15 @@ export async function sendAdminPasswordReset(
 export async function signOutAdminUser(
   targetId: string
 ): Promise<AdminUserSummary> {
-  const target = await requireTarget(targetId);
-  target.tokenVersion = (target.tokenVersion ?? 0) + 1;
-  await target.save();
+  // $inc, not read-modify-write: two concurrent force-sign-outs (or one
+  // racing a password reset) must each move the version, never write
+  // back the same stale absolute value and revive a revoked session.
+  const target = await User.findOneAndUpdate(
+    { _id: targetId },
+    { $inc: { tokenVersion: 1 } },
+    { new: true }
+  ).select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil');
+  if (!target) throw AppError.notFound('No user with that id.');
   return toSummary(target);
 }
 
@@ -329,13 +365,23 @@ export async function signOutAdminUser(
 export async function unlockAdminUser(
   targetId: string
 ): Promise<AdminUserSummary> {
-  const target = await requireTarget(targetId);
-  if (!isLocked(target)) {
+  // One atomic update filtered on a live lock: concurrent unlocks
+  // cannot both succeed, and bumping loginLockEpoch means a failed
+  // login that started before the unlock cannot count afterwards and
+  // re-lock the account (see the login handler).
+  const target = await User.findOneAndUpdate(
+    { _id: targetId, lockUntil: { $gt: new Date() } },
+    {
+      $set: { failedLoginAttempts: 0, failedLoginAttemptTimes: [] },
+      $unset: { lockUntil: '' },
+      $inc: { loginLockEpoch: 1 },
+    },
+    { new: true }
+  ).select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil');
+  if (!target) {
+    // Distinguish unknown id (404) from not-locked (400).
+    await requireTarget(targetId);
     throw AppError.badRequest('This account is not locked.');
   }
-  target.lockUntil = undefined;
-  target.failedLoginAttempts = 0;
-  target.failedLoginAttemptTimes = [];
-  await target.save();
   return toSummary(target);
 }

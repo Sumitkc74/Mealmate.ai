@@ -8,11 +8,16 @@ import {
   disconnectReplicaSetDB,
 } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
-import { User } from '../models/User';
+import { User, issuePasswordResetToken } from '../models/User';
+import { createHash } from 'node:crypto';
 import { MealPlan, DAYS_OF_WEEK } from '../models/MealPlan';
 import { DeletionRequest } from '../models/DeletionRequest';
 import { OpsRunReport } from '../models/OpsRunReport';
 import { DeletionSettings } from '../models/DeletionSettings';
+import { GroceryList } from '../models/GroceryList';
+import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
+import { AccountTombstone } from '../models/AccountTombstone';
+import { deleteAdminUser } from '../services/adminUsers';
 import {
   processPendingDeletions,
   pauseDeletionWorker,
@@ -296,6 +301,8 @@ describe('POST /api/admin/restore', () => {
       cancelledLegacy: 2,
       preservedCancellations: 0,
       heldForReview: 1,
+      tombstonesApplied: 0,
+      suppressedTombstoned: 0,
     });
     expect(res.body.skipped).toEqual(
       expect.arrayContaining([
@@ -318,14 +325,35 @@ describe('POST /api/admin/restore', () => {
     expect(settingsRes.status).toBe(200);
     expect(settingsRes.body.settings).toEqual({ graceDays: 45 });
 
-    // (1) The restored user can sign in.
+    // (1) Clean-database credential policy: the backup-era password
+    // does NOT work for an account with no live copy; the owner sets
+    // a new one through the reset flow, which clears the flag.
+    const rejected = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'restored@example.com', password: 'restoredpass123' });
+    expect(rejected.status).toBe(401);
+    const restoredUser = await User.findOne({ email: 'restored@example.com' });
+    expect(restoredUser!.passwordResetRequired).toBe(true);
+    const resetToken = 'restore-reset-token-1234567890';
+    await issuePasswordResetToken(
+      String(restoredUser!._id),
+      createHash('sha256').update(resetToken).digest('hex'),
+      new Date(Date.now() + 60 * 60 * 1000)
+    );
+    const reset = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: resetToken, password: 'brandnewpass123' });
+    expect(reset.status).toBe(200);
     const restoredCookie = await loginCookie(
       'restored@example.com',
-      'restoredpass123'
+      'brandnewpass123'
     );
+    expect(
+      (await User.findOne({ email: 'restored@example.com' }))!
+        .passwordResetRequired
+    ).toBe(false);
 
     // (2) The meal plan still references its recipe.
-    const restoredUser = await User.findOne({ email: 'restored@example.com' });
     const plan = await MealPlan.findOne({ user: restoredUser!._id });
     const planRes = await request(app)
       .get(`/api/mealplans/${String(plan!._id)}`)
@@ -400,6 +428,8 @@ describe('POST /api/admin/restore', () => {
       cancelledLegacy: 2,
       preservedCancellations: 2,
       heldForReview: 1,
+      tombstonesApplied: 0,
+      suppressedTombstoned: 0,
     });
     expect(res.body.skipped).toEqual(
       expect.arrayContaining([
@@ -472,6 +502,8 @@ describe('POST /api/admin/restore', () => {
       cancelledLegacy: 2,
       preservedCancellations: 1,
       heldForReview: 1,
+      tombstonesApplied: 0,
+      suppressedTombstoned: 0,
     });
 
     // The live document survived whole: status, claim, and deleteAt
@@ -783,5 +815,257 @@ describe('deletion worker pause', () => {
     expect(isDeletionWorkerPaused()).toBe(false);
     expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1, due: 1, claimed: 1, failed: 0, held: 0 });
     expect(await User.findById(u._id)).toBeNull();
+  });
+});
+
+describe('restore concurrency and invariants', () => {
+  it('concurrent restores are serialized and both succeed', async () => {
+    const cookie = await adminCookie();
+    const fixture = buildFixtureBackup();
+    const [a, b] = await Promise.all([
+      request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture),
+      request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture),
+    ]);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    expect(isDeletionWorkerPaused()).toBe(false);
+  });
+
+  it('refuses a restore that would leave no admin, importing nothing', async () => {
+    const cookie = await adminCookie();
+    const liveAdmin = await User.findOne({ email: admin.email });
+    const fixture = buildFixtureBackup();
+    const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
+    // The backup holds the sole live admin demoted to a plain user.
+    collections.users = [
+      {
+        _id: String(liveAdmin!._id),
+        name: 'Admin',
+        email: admin.email,
+        password: '$2a$10$abcdefghijklmnopqrstuv',
+        role: 'user',
+        tokenVersion: 0,
+        pantry: [],
+        dietaryPreferences: [],
+        allergies: [],
+        favoriteRecipes: [],
+        dismissedHints: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+    (fixture.counts as Record<string, number>).users = 1;
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/no admin/i);
+    expect((await User.findOne({ email: admin.email }))!.role).toBe('admin');
+    expect(await MealPlan.countDocuments()).toBe(0);
+  });
+
+  it('preserves live lockout and reset-token state across a restore', async () => {
+    const cookie = await adminCookie();
+    const fixture = buildFixtureBackup();
+    const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
+    const userA = collections.users![0] as Record<string, unknown>;
+    const lockUntil = new Date(Date.now() + 15 * 60 * 1000);
+    await User.create({
+      _id: new Types.ObjectId(userA._id as string),
+      name: 'Live',
+      email: 'restored@example.com',
+      password: 'livepassword123',
+      failedLoginAttempts: 4,
+      failedLoginAttemptTimes: [new Date()],
+      lockUntil,
+      passwordResetToken: 'live-reset-hash',
+      passwordResetExpires: new Date(Date.now() + 60 * 60 * 1000),
+      passwordResetTokens: [
+        { tokenHash: 'live-reset-hash', expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+      ],
+    });
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(200);
+    const restored = await User.findOne({ email: 'restored@example.com' })
+      .select('+failedLoginAttempts +lockUntil +passwordResetToken +passwordResetTokens')
+      .lean();
+    expect(restored!.name).toBe('Restored');
+    expect(restored!.failedLoginAttempts).toBe(4);
+    expect(new Date(restored!.lockUntil!).getTime()).toBe(lockUntil.getTime());
+    expect(restored!.passwordResetToken).toBe('live-reset-hash');
+    expect(restored!.passwordResetTokens).toHaveLength(1);
+  });
+});
+
+describe('restore tombstones + credentials (staging scenario)', () => {
+  it('backup before deletion + password change: deleted stays gone, old password rejected, new works', async () => {
+    const cookie = await adminCookie();
+    const adminUser = await User.findOne({ email: admin.email });
+    const victim = await User.create({
+      name: 'Victim',
+      email: 'victim@example.com',
+      password: 'victimpass123',
+    });
+    const changer = await User.create({
+      name: 'Changer',
+      email: 'changer@example.com',
+      password: 'oldpassword123',
+    });
+    await MealPlan.create({ user: victim._id, weekStartDate: new Date() });
+    await GroceryList.create({
+      user: victim._id,
+      items: [{ ingredient: 'water' }],
+    });
+    const recipe = await Recipe.create({
+      title: 'Victim Soup',
+      ingredients: [{ name: 'water', quantity: 1, unit: 'cup' }],
+      instructions: ['Boil.'],
+      prepTime: 5,
+      cookTime: 10,
+      servings: 2,
+      imageUrl: 'https://example.com/images/victim-soup.jpg',
+      createdBy: victim._id,
+    });
+
+    // Backup taken BEFORE the deletion and the password change.
+    const exported = await request(app)
+      .get('/api/admin/backup')
+      .set('Cookie', cookie);
+    expect(exported.status).toBe(200);
+    expect(exported.body.collections.accounttombstones).toEqual([]);
+
+    // Admin deletes the victim (no deletion request exists), and the
+    // changer changes their password.
+    await deleteAdminUser(String(adminUser!._id), String(victim._id));
+    expect(await AccountTombstone.findById(victim._id)).not.toBeNull();
+    const changerDoc = await User.findById(changer._id).select('+password');
+    changerDoc!.password = 'newpassword123';
+    await changerDoc!.save();
+
+    // Restore the pre-deletion backup over the live database.
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(exported.body);
+    expect(res.status).toBe(200);
+    expect(res.body.reconciled.tombstonesApplied).toBe(1);
+    // user + meal plan + grocery list + recipe suppressed.
+    expect(res.body.reconciled.suppressedTombstoned).toBe(4);
+
+    // Deleted account and its data stay gone; the recipe survives as
+    // a community recipe (the deletion kept it), not re-owned.
+    expect(await User.findById(victim._id)).toBeNull();
+    expect(await MealPlan.countDocuments({ user: victim._id })).toBe(0);
+    expect(await GroceryList.countDocuments({ user: victim._id })).toBe(0);
+    const keptRecipe = await Recipe.findById(recipe._id);
+    expect(String(keptRecipe!.createdBy)).toBe(String(COMMUNITY_OWNER_ID));
+    const victimLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'victim@example.com', password: 'victimpass123' });
+    expect(victimLogin.status).toBe(401);
+
+    // Old password stays rejected; the current one works.
+    const oldLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'changer@example.com', password: 'oldpassword123' });
+    expect(oldLogin.status).toBe(401);
+    await loginCookie('changer@example.com', 'newpassword123');
+
+    // Tombstones ride the next export... (restore bumped the admin's
+    // tokenVersion too, so sign in again first)
+    const exported2 = await request(app)
+      .get('/api/admin/backup')
+      .set('Cookie', await adminCookie());
+    expect(exported2.body.collections.accounttombstones).toHaveLength(1);
+    expect(exported2.body.collections.accounttombstones[0]._id).toBe(
+      String(victim._id)
+    );
+
+    // ...and a backup-carried tombstone alone (no live tombstone,
+    // clean-database style) still suppresses the account.
+    await AccountTombstone.deleteMany({});
+    const withTombstone = JSON.parse(JSON.stringify(exported.body)) as {
+      collections: Record<string, unknown[]>;
+      counts: Record<string, number>;
+    };
+    withTombstone.collections.accounttombstones =
+      exported2.body.collections.accounttombstones;
+    withTombstone.counts.accounttombstones = 1;
+    const res2 = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', await adminCookie())
+      .send(withTombstone);
+    expect(res2.status).toBe(200);
+    expect(await User.findById(victim._id)).toBeNull();
+    expect(await MealPlan.countDocuments({ user: victim._id })).toBe(0);
+    expect(await AccountTombstone.findById(victim._id)).not.toBeNull();
+  });
+});
+
+describe('restore recipe normalizedTitle', () => {
+  it('sets normalizedTitle and suffixes duplicate titles within the backup', async () => {
+    const cookie = await adminCookie();
+    const fixture = buildFixtureBackup();
+    const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
+    const original = collections.recipes![0] as Record<string, unknown>;
+    const duplicate = {
+      ...original,
+      _id: new Types.ObjectId().toString(),
+      slug: 'restored-soup-copy',
+    };
+    delete (original as Record<string, unknown>).normalizedTitle;
+    collections.recipes = [original, duplicate];
+    (fixture.counts as Record<string, number>).recipes = 2;
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(200);
+    const db = mongoose.connection.db!;
+    const recipes = await db
+      .collection('recipes')
+      .find({})
+      .sort({ title: 1 })
+      .toArray();
+    expect(recipes).toHaveLength(2);
+    expect(recipes.map((r) => r.normalizedTitle).sort()).toEqual([
+      'restored-soup',
+      'restored-soup-2',
+    ]);
+    expect(recipes.map((r) => r.title).sort()).toEqual([
+      'Restored Soup',
+      'Restored Soup (2)',
+    ]);
+  });
+
+  it('suffixes a restored recipe whose title collides with a live recipe', async () => {
+    const cookie = await adminCookie();
+    const adminUser = await User.findOne({ email: admin.email });
+    const db = mongoose.connection.db!;
+    await db.collection('recipes').insertOne({
+      _id: new Types.ObjectId(),
+      title: 'Restored Soup',
+      slug: 'restored-soup-live',
+      normalizedTitle: 'restored-soup',
+      ingredients: [],
+      instructions: [],
+      createdBy: adminUser!._id,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(buildFixtureBackup());
+    expect(res.status).toBe(200);
+    const recipes = await db.collection('recipes').find({}).toArray();
+    expect(recipes).toHaveLength(2);
+    expect(
+      recipes.map((r) => r.normalizedTitle).sort()
+    ).toEqual(['restored-soup', 'restored-soup-2']);
   });
 });

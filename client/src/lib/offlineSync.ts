@@ -1,7 +1,15 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
+import {
+  GROCERY_CACHE_PREFIX,
+  clearGroceryCache,
+  isAccountStillCurrent,
+} from '@/lib/accountScope';
+import { queryClient } from '@/lib/queryClient';
 import type { GroceryList } from '@/types';
+
+export { clearGroceryCache };
 
 export interface PendingGroceryUpdate {
   id: string;
@@ -20,7 +28,9 @@ export interface PendingGroceryUpdate {
 }
 
 const QUEUE_KEY = 'mealmate_offline_grocery_queue';
-const CACHE_PREFIX = 'mealmate_grocery_cache_';
+const CACHE_PREFIX = GROCERY_CACHE_PREFIX;
+/** Cached lists older than this are evicted instead of served offline. */
+export const GROCERY_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const GUEST_SCOPE = 'guest';
 
 let idCounter = 0;
@@ -54,25 +64,6 @@ function cacheScope(): string {
 
 function cacheKey(listId: string): string {
   return `${CACHE_PREFIX}${cacheScope()}:${listId}`;
-}
-
-/**
- * Remove every grocery-cache key (all scopes, including legacy unscoped
- * keys written before per-account scoping). Called on sign-out so a cached
- * list never survives into the next account's session. The offline queue
- * is deliberately NOT cleared here — unsynced edits must survive sign-out.
- */
-export function clearGroceryCache(): void {
-  try {
-    const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith(CACHE_PREFIX)) keys.push(key);
-    }
-    keys.forEach((key) => localStorage.removeItem(key));
-  } catch (err) {
-    console.warn('Could not clear grocery cache in localStorage', err);
-  }
 }
 
 export function getOfflineGroceryQueue(): PendingGroceryUpdate[] {
@@ -124,6 +115,10 @@ export function retireSupersededQueuedFields(
 ): void {
   const queue = getOfflineGroceryQueue();
   const userId = useAuthStore.getState().user?.id;
+  // If the account switched while the superseding write was in flight,
+  // that write may have landed on the other account: retiring this
+  // account's queued fields would lose them. Retain for replay instead.
+  if (userId && !isAccountStillCurrent(userId, userId)) return;
   let changed = false;
   const next: PendingGroceryUpdate[] = [];
   for (const entry of queue) {
@@ -200,7 +195,10 @@ export function queueOfflineGroceryUpdate(
 
 export function cacheGroceryList(list: GroceryList): void {
   try {
-    localStorage.setItem(cacheKey(list.id), JSON.stringify(list));
+    localStorage.setItem(
+      cacheKey(list.id),
+      JSON.stringify({ cachedAt: Date.now(), list })
+    );
   } catch (err) {
     console.warn('Could not cache grocery list in localStorage', err);
   }
@@ -208,11 +206,89 @@ export function cacheGroceryList(list: GroceryList): void {
 
 export function getCachedGroceryList(listId: string): GroceryList | null {
   try {
-    const raw = localStorage.getItem(cacheKey(listId));
-    return raw ? JSON.parse(raw) : null;
+    const key = cacheKey(listId);
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as
+      | { cachedAt?: unknown; list?: GroceryList }
+      | GroceryList;
+    // Legacy entries (bare list, no timestamp) and expired entries are
+    // evicted, never served: their age/account provenance is unprovable.
+    const cachedAt = (parsed as { cachedAt?: unknown }).cachedAt;
+    const list = (parsed as { list?: GroceryList }).list;
+    if (
+      typeof cachedAt !== 'number' ||
+      !list ||
+      Date.now() - cachedAt > GROCERY_CACHE_TTL_MS
+    ) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    return list;
   } catch {
     return null;
   }
+}
+
+/** Evict one list's cached copy (current account scope) — on delete. */
+export function evictCachedGroceryList(listId: string): void {
+  try {
+    localStorage.removeItem(cacheKey(listId));
+  } catch {
+    // Storage unavailable: nothing cached to evict.
+  }
+}
+
+/**
+ * Overlay this account's queued offline patches onto a freshly fetched
+ * list. A refetch must never overwrite queued edits in the UI/cache:
+ * the server copy predates them, so the queued values win until flush.
+ */
+export function applyQueuedGroceryPatches(
+  list: GroceryList,
+  userId: string | undefined = useAuthStore.getState().user?.id
+): GroceryList {
+  const queued = getOfflineGroceryQueue().filter(
+    (entry) => entry.userId === userId && entry.listId === list.id
+  );
+  if (queued.length === 0) return list;
+  const patchByItem = new Map<string, GroceryPatch>();
+  for (const entry of queued) {
+    patchByItem.set(entry.itemId, {
+      ...patchByItem.get(entry.itemId),
+      ...entry.patch,
+    });
+  }
+  return {
+    ...list,
+    items: list.items.map((it) => {
+      const patch = patchByItem.get(it._id);
+      return patch ? ({ ...it, ...patch } as typeof it) : it;
+    }),
+  };
+}
+
+/**
+ * Drop queued patches for a list (or specific items of it) belonging to
+ * the current tab identity only — transfer/delete retire them so replay
+ * cannot resurrect removed items, without touching another account's
+ * queued edits for a coincidentally identical list id.
+ */
+export function purgeQueuedGroceryPatches(
+  listId: string,
+  itemIds?: Set<string>
+): void {
+  const userId = useAuthStore.getState().user?.id;
+  const queue = getOfflineGroceryQueue();
+  const kept = queue.filter(
+    (entry) =>
+      // Legacy unscoped entries for this exact list are retired too:
+      // the list/item is gone, so they can never replay usefully.
+      (entry.userId !== undefined && entry.userId !== userId) ||
+      entry.listId !== listId ||
+      (itemIds !== undefined && !itemIds.has(entry.itemId))
+  );
+  if (kept.length !== queue.length) saveOfflineGroceryQueue(kept);
 }
 
 /**
@@ -262,6 +338,7 @@ async function runFlushOfflineGroceryQueue(
   // Entries that arrived during a pass have new ids (a merge mints a fresh
   // id), so they are never mistaken for the entry that just synced.
   for (;;) {
+    if (!isAccountStillCurrent(userId, useAuthStore.getState().user?.id)) break;
     const pending = getOfflineGroceryQueue().filter(
       (item) => item.userId === userId && !attempted.has(item.id)
     );
@@ -269,15 +346,34 @@ async function runFlushOfflineGroceryQueue(
 
     const syncedIds = new Set<string>();
     for (const item of pending) {
+      // Pinned to the starting account: if the account changed (this
+      // tab or another) since the flush began, stop before sending
+      // anything else — the remaining entries stay queued for their
+      // owning account and are never written as the new account.
+      if (!isAccountStillCurrent(userId, useAuthStore.getState().user?.id)) {
+        break;
+      }
       attempted.add(item.id);
       try {
         await api.patch(`/grocery/${item.listId}/items`, {
           itemId: item.itemId,
           ...item.patch,
         });
+        if (!isAccountStillCurrent(userId, useAuthStore.getState().user?.id)) {
+          // The account switched while this PATCH was in flight, so it
+          // may have landed on the other account. Retain the entry:
+          // replaying the same patch as the owning account later is
+          // idempotent, discarding it could lose the edit entirely.
+          break;
+        }
         synced++;
         syncedIds.add(item.id);
       } catch (err) {
+        if (!isAccountStillCurrent(userId, useAuthStore.getState().user?.id)) {
+          // A rejection under the new account (e.g. its 404) must not
+          // drop the starting account's entry.
+          break;
+        }
         if (!isRetryableGroceryError(err)) {
           // Permanent rejection (400/404/409 only): drop it instead
           // of retrying on every flush forever. Auth failures
@@ -302,6 +398,9 @@ async function runFlushOfflineGroceryQueue(
   return synced;
 }
 
+/** Backoff for the offline-queue retry timer (ms), capped at the last. */
+export const OFFLINE_RETRY_DELAYS_MS = [5_000, 15_000, 30_000, 60_000];
+
 export function useNetworkStatus() {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' && 'onLine' in navigator ? navigator.onLine : true
@@ -309,16 +408,48 @@ export function useNetworkStatus() {
   const [pendingCount, setPendingCount] = useState<number>(() => getOfflineGroceryQueue().length);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncCount, setLastSyncCount] = useState<number | null>(null);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryAttempt = useRef(0);
 
-  const sync = useCallback(async () => {
+  const sync = useCallback(async (): Promise<void> => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     setIsSyncing(true);
     try {
       const count = await flushOfflineGroceryQueue();
-      setPendingCount(getOfflineGroceryQueue().length);
+      const queue = getOfflineGroceryQueue();
+      setPendingCount(queue.length);
       if (count > 0) {
         setLastSyncCount(count);
         setTimeout(() => setLastSyncCount(null), 4000);
+        // The server now holds the flushed edits: refetch grocery
+        // queries so the UI/cache converge on server state (any
+        // still-queued patches are overlaid back on by the queryFn).
+        void queryClient.invalidateQueries({ queryKey: ['grocery'] });
+      }
+      // Retry timer: entries for the current account that are still
+      // queued after a flush (5xx / transient failure while "online")
+      // must not wait for the next mount/online event. Back off so a
+      // down server is not hammered; reset once the queue drains.
+      const userId = useAuthStore.getState().user?.id;
+      const stillPending = userId
+        ? queue.some((entry) => entry.userId === userId)
+        : false;
+      if (retryTimer.current) {
+        clearTimeout(retryTimer.current);
+        retryTimer.current = null;
+      }
+      if (stillPending) {
+        const delay =
+          OFFLINE_RETRY_DELAYS_MS[
+            Math.min(retryAttempt.current, OFFLINE_RETRY_DELAYS_MS.length - 1)
+          ]!;
+        retryAttempt.current += 1;
+        retryTimer.current = setTimeout(() => {
+          retryTimer.current = null;
+          void sync();
+        }, delay);
+      } else {
+        retryAttempt.current = 0;
       }
     } finally {
       setIsSyncing(false);
@@ -328,10 +459,15 @@ export function useNetworkStatus() {
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      sync();
+      retryAttempt.current = 0;
+      void sync();
     };
     const handleOffline = () => {
       setIsOnline(false);
+      if (retryTimer.current) {
+        clearTimeout(retryTimer.current);
+        retryTimer.current = null;
+      }
     };
 
     window.addEventListener('online', handleOnline);
@@ -341,18 +477,22 @@ export function useNetworkStatus() {
     // by that account before sign-out replay now that it is
     // authenticated again. A guest mount flushes nothing.
     const unsubscribe = useAuthStore.subscribe((state, prev) => {
-      if (state.user?.id && state.user.id !== prev.user?.id) sync();
+      if (state.user?.id && state.user.id !== prev.user?.id) {
+        retryAttempt.current = 0;
+        void sync();
+      }
     });
 
     // Initial sync check on mount if online and has pending
     if (navigator.onLine && getOfflineGroceryQueue().length > 0) {
-      sync();
+      void sync();
     }
 
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       unsubscribe();
+      if (retryTimer.current) clearTimeout(retryTimer.current);
     };
   }, [sync]);
 

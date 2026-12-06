@@ -32,6 +32,9 @@ beforeEach(async () => {
   await User.create({
     ...transient,
     passwordResetToken: 'reset-hash-value',
+    passwordResetTokens: [
+      { tokenHash: 'reset-hash-value', expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+    ],
     passwordResetExpires: new Date(Date.now() + 60 * 60 * 1000),
     failedLoginAttempts: 3,
     failedLoginAttemptTimes: [new Date()],
@@ -108,6 +111,7 @@ describe('GET /api/admin/backup', () => {
     // collections exist too (created at app startup) — empty here, but
     // still exported, which is the point: nothing is a hardcoded list.
     expect(res.body.counts).toEqual({
+      accounttombstones: 0,
       users: 3,
       recipes: 1,
       mealplans: 1,
@@ -121,6 +125,7 @@ describe('GET /api/admin/backup', () => {
       opsrunreports: 0,
     });
     expect(Object.keys(res.body.collections).sort()).toEqual([
+      'accounttombstones',
       'deletionrequests',
       'deletionsettings',
       'grocerylists',
@@ -136,12 +141,19 @@ describe('GET /api/admin/backup', () => {
     expect(res.body.collections.recipes[0].title).toBe('Backup Test Soup');
     expect(res.body.collections.deletionrequests[0].deleteRecipes).toBe(false);
     expect(res.body.collections.deletionsettings[0].graceDays).toBe(45);
-    // Password hashes are included (a restore must preserve logins);
+    // Password hashes are included (restore preserves live hashes and
+    // forces a reset where there is no live copy — never installs
+    // the backup hash as a working credential);
     // reset-token and lockout fields stay out.
     const dumped = res.body.collections.users.find((u: { email: string }) => u.email === transient.email);
     expect(typeof dumped.password).toBe('string');
     expect(dumped.password.startsWith('$2')).toBe(true);
     expect(dumped.passwordResetToken).toBeUndefined();
+    expect(dumped.passwordResetTokens).toBeUndefined();
+    expect(dumped.loginLockEpoch).toBeUndefined();
+    // Standalone in-memory mongod cannot snapshot; the header says so
+    // (production Atlas reads in a snapshot transaction).
+    expect(res.headers['x-backup-snapshot']).toBe('unavailable-standalone');
     expect(dumped.passwordResetExpires).toBeUndefined();
     expect(dumped.failedLoginAttempts).toBeUndefined();
     expect(dumped.failedLoginAttemptTimes).toBeUndefined();

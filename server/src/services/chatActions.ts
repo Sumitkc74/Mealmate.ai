@@ -16,26 +16,26 @@
  * fails just because the assistant asked for something impossible.
  */
 import { Types } from 'mongoose';
-import { MealPlan, DAYS_OF_WEEK, type DayOfWeek, type IDayPlan } from '../models/MealPlan';
-import { Recipe, type IRecipe, type IRecipeIngredient } from '../models/Recipe';
-import { User } from '../models/User';
 import {
-  aggregateGroceryItems,
-  collectRecipesFromPlan,
-} from '../utils/groceryAggregator';
+  MealPlan,
+  DAYS_OF_WEEK,
+  assignMealPlanSlot,
+  type DayOfWeek,
+  type IDayPlan,
+} from '../models/MealPlan';
+import { Recipe, slugifyRecipeTitle, type IRecipe, type IRecipeIngredient } from '../models/Recipe';
+import { User } from '../models/User';
+import { aggregateGroceryItems, collectRecipesFromPlan } from '../utils/groceryAggregator';
 import { findAllergyConflict } from '../utils/allergens';
 import { broadcastMealPlan } from './realtime';
 import { cacheRemoteImage } from './imageCache';
 import { deriveImageSource } from '../utils/imageSource';
 import { generateRecipe, type GeneratedRecipe } from './aiClient';
-import {
-  assertRecipeSafe,
-  applyVerificationTag,
-  toStoredVerification,
-} from './recipeVerifier';
+import { assertRecipeSafe, applyVerificationTag, toStoredVerification } from './recipeVerifier';
 import { logger } from '../config/logger';
 import { syncRecipesToRag } from './ragSync';
 import { upsertGeneratedGroceryList } from './groceryGeneration';
+import { isDuplicateKeyError } from './recipeDuplicates';
 
 const DAY_SET = new Set<DayOfWeek>(DAYS_OF_WEEK);
 const SLOTS = ['breakfast', 'lunch', 'dinner'] as const;
@@ -111,18 +111,30 @@ const JS_DAY_NAMES: DayOfWeek[] = [
 ];
 
 const MONTH_INDEX: Record<string, number> = {
-  jan: 0, january: 0,
-  feb: 1, february: 1,
-  mar: 2, march: 2,
-  apr: 3, april: 3,
+  jan: 0,
+  january: 0,
+  feb: 1,
+  february: 1,
+  mar: 2,
+  march: 2,
+  apr: 3,
+  april: 3,
   may: 4,
-  jun: 5, june: 5,
-  jul: 6, july: 6,
-  aug: 7, august: 7,
-  sep: 8, sept: 8, september: 8,
-  oct: 9, october: 9,
-  nov: 10, november: 10,
-  dec: 11, december: 11,
+  jun: 5,
+  june: 5,
+  jul: 6,
+  july: 6,
+  aug: 7,
+  august: 7,
+  sep: 8,
+  sept: 8,
+  september: 8,
+  oct: 9,
+  october: 9,
+  nov: 10,
+  november: 10,
+  dec: 11,
+  december: 11,
 };
 
 /**
@@ -141,9 +153,7 @@ const MONTH_INDEX: Record<string, number> = {
 function parseExplicitDate(text: string, now: Date = new Date()): Date | null {
   if (!text) return null;
   const lower = text.toLowerCase();
-  const todayUtc = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-  );
+  const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
   // Relative day words.
   if (/\btoday\b/.test(lower)) return todayUtc;
@@ -266,23 +276,93 @@ function escapeRegex(text: string): string {
  */
 const MATCH_STOPWORDS = new Set<string>([
   // Quality / heat / texture adjectives
-  'spicy', 'mild', 'medium', 'hot', 'sweet', 'savory', 'savoury', 'salty',
-  'sour', 'bitter', 'tangy', 'creamy', 'crispy', 'crunchy', 'tender', 'juicy',
+  'spicy',
+  'mild',
+  'medium',
+  'hot',
+  'sweet',
+  'savory',
+  'savoury',
+  'salty',
+  'sour',
+  'bitter',
+  'tangy',
+  'creamy',
+  'crispy',
+  'crunchy',
+  'tender',
+  'juicy',
   // Difficulty / time / health adjectives
-  'easy', 'quick', 'simple', 'fast', 'classic', 'traditional', 'authentic',
-  'healthy', 'hearty', 'light', 'fresh', 'homemade', 'gourmet', 'fancy',
-  'best', 'perfect', 'ultimate', 'amazing', 'delicious', 'tasty',
+  'easy',
+  'quick',
+  'simple',
+  'fast',
+  'classic',
+  'traditional',
+  'authentic',
+  'healthy',
+  'hearty',
+  'light',
+  'fresh',
+  'homemade',
+  'gourmet',
+  'fancy',
+  'best',
+  'perfect',
+  'ultimate',
+  'amazing',
+  'delicious',
+  'tasty',
   // Cuisine / region words
-  'indian', 'italian', 'asian', 'chinese', 'japanese', 'mexican', 'french',
-  'american', 'korean', 'vietnamese', 'thai', 'mediterranean', 'european',
-  'southern', 'northern', 'eastern', 'western', 'greek', 'turkish', 'spanish',
-  'moroccan', 'lebanese', 'persian',
+  'indian',
+  'italian',
+  'asian',
+  'chinese',
+  'japanese',
+  'mexican',
+  'french',
+  'american',
+  'korean',
+  'vietnamese',
+  'thai',
+  'mediterranean',
+  'european',
+  'southern',
+  'northern',
+  'eastern',
+  'western',
+  'greek',
+  'turkish',
+  'spanish',
+  'moroccan',
+  'lebanese',
+  'persian',
   // Meal slots / serving style
-  'breakfast', 'brunch', 'lunch', 'dinner', 'supper', 'snack', 'dessert',
-  'appetizer', 'starter', 'side', 'main', 'course',
+  'breakfast',
+  'brunch',
+  'lunch',
+  'dinner',
+  'supper',
+  'snack',
+  'dessert',
+  'appetizer',
+  'starter',
+  'side',
+  'main',
+  'course',
   // Filler
-  'style', 'recipe', 'dish', 'meal', 'food', 'with', 'and', 'the', 'for',
-  'new', 'old', 'real',
+  'style',
+  'recipe',
+  'dish',
+  'meal',
+  'food',
+  'with',
+  'and',
+  'the',
+  'for',
+  'new',
+  'old',
+  'real',
 ]);
 
 function significantTokens(query: string): string[] {
@@ -300,7 +380,9 @@ function significantTokens(query: string): string[] {
 }
 
 /** Find a recipe matching the LLM-provided query, with several fallbacks. */
-export async function resolveRecipe(query: string): Promise<IRecipe & { _id: Types.ObjectId } | null> {
+export async function resolveRecipe(
+  query: string
+): Promise<(IRecipe & { _id: Types.ObjectId }) | null> {
   const trimmed = query.trim();
   if (!trimmed) return null;
   const slug = slugifyQuery(trimmed);
@@ -393,26 +475,34 @@ export async function saveGeneratedRecipe(
   if (!slug) return null;
 
   try {
-    // If a recipe with this slug already exists, prefer it (avoid
-    // duplicates) — but never reuse one that bypasses the screens a new
-    // save must pass: imageless/non-https, or conflicting with the
-    // caller's allergies. A violating match falls through and the fresh
-    // generated recipe is saved under a suffixed slug instead.
-    const existing = await Recipe.findOne({ slug });
+    // Existing by slug OR normalized title (manual recipes store a
+    // timestamped slug, so slug alone misses same-title recipes):
+    // prefer it, unless it bypasses screens a new save must pass
+    // (imageless/non-https, allergy conflict) — then the fresh recipe
+    // is saved under a suffixed title+slug, since normalizedTitle is
+    // unique and the bare title cannot repeat.
+    const usable = (doc: InstanceType<typeof Recipe>) =>
+      Boolean(doc.imageUrl) &&
+      /^https:\/\//i.test(doc.imageUrl ?? '') &&
+      !findAllergyConflict(
+        (doc.ingredients ?? []).map((i) => i.name),
+        allergies
+      );
+    const findExisting = async (candidateSlug: string, candidateTitle: string) =>
+      Recipe.findOne({
+        $or: [{ slug: candidateSlug }, { normalizedTitle: slugifyRecipeTitle(candidateTitle) }],
+      });
     let saveSlug = slug;
+    let saveTitle = gen.title.trim().slice(0, 200);
+    const existing = await findExisting(slug, saveTitle);
     if (existing) {
-      const existingUsable =
-        Boolean(existing.imageUrl) &&
-        /^https:\/\//i.test(existing.imageUrl ?? '') &&
-        !findAllergyConflict(
-          (existing.ingredients ?? []).map((i) => i.name),
-          allergies
-        );
-      if (existingUsable) return existing as IRecipe & { _id: Types.ObjectId };
+      if (usable(existing)) return existing as IRecipe & { _id: Types.ObjectId };
       for (let n = 2; ; n += 1) {
-        const candidate = `${slug}-${n}`;
-        if (!(await Recipe.exists({ slug: candidate }))) {
-          saveSlug = candidate;
+        const candidateSlug = `${slug}-${n}`;
+        const candidateTitle = `${saveTitle.slice(0, 190)} (${n})`;
+        if (!(await findExisting(candidateSlug, candidateTitle))) {
+          saveSlug = candidateSlug;
+          saveTitle = candidateTitle;
           break;
         }
       }
@@ -443,17 +533,18 @@ export async function saveGeneratedRecipe(
       return null;
     }
 
-    const title = gen.title.trim().slice(0, 200);
+    const title = saveTitle;
     const description = (gen.description ?? '').slice(0, 2000);
     const ingredients = (gen.ingredients ?? []).map((i) => ({
-      name: String(i.name ?? '').toLowerCase().trim().slice(0, 100),
+      name: String(i.name ?? '')
+        .toLowerCase()
+        .trim()
+        .slice(0, 100),
       quantity: typeof i.quantity === 'number' && i.quantity >= 0 ? i.quantity : undefined,
       unit: i.unit ? String(i.unit).toLowerCase().trim().slice(0, 20) : undefined,
     }));
     const instructions = (gen.instructions ?? []).map((s) => String(s)).filter(Boolean);
-    const cuisine = gen.cuisine
-      ? String(gen.cuisine).toLowerCase().trim().slice(0, 50)
-      : undefined;
+    const cuisine = gen.cuisine ? String(gen.cuisine).toLowerCase().trim().slice(0, 50) : undefined;
     const tags = (gen.tags ?? []).map((t) => String(t).toLowerCase()).slice(0, 20);
     const prepTime = Math.max(0, Math.min(1440, Math.trunc(gen.prep_time ?? 0)));
     const cookTime = Math.max(0, Math.min(1440, Math.trunc(gen.cook_time ?? 0)));
@@ -476,38 +567,52 @@ export async function saveGeneratedRecipe(
       imageUrl,
     });
 
-    const doc = await Recipe.create({
-      title,
-      slug: saveSlug,
-      description,
-      ingredients,
-      instructions,
-      cuisine,
-      tags: applyVerificationTag(tags, verification.verdict),
-      prepTime,
-      cookTime,
-      servings,
-      aiReviewPending: verification.aiUnavailable === true,
-      verification: toStoredVerification(verification),
-      nutrition: {
-        calories: gen.nutrition?.calories ?? undefined,
-        protein: gen.nutrition?.protein ?? undefined,
-        carbs: gen.nutrition?.carbs ?? undefined,
-        fat: gen.nutrition?.fat ?? undefined,
-        fiber: gen.nutrition?.fiber ?? undefined,
-        sugar: gen.nutrition?.sugar ?? undefined,
-        sodium: gen.nutrition?.sodium ?? undefined,
-      },
-      imageUrl: imageUrl ?? undefined,
-      imageSource,
-      source: gen.source ?? 'ai-generated',
-      difficulty: gen.difficulty ?? 'medium',
-      createdBy: new Types.ObjectId(userId),
-    });
-    // Chat-created (and generate-endpoint) recipes must reach the AI
-    // index; fire-and-forget, retry-on-failed covers failures.
-    void syncRecipesToRag();
-    return doc as IRecipe & { _id: Types.ObjectId };
+    // Slug/title race: concurrent save wins the unique index — return
+    // the winner when usable (never a 502/null for a mere race), else
+    // retry under the next suffix.
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const doc = await Recipe.create({
+          title: saveTitle,
+          slug: saveSlug,
+          description,
+          ingredients,
+          instructions,
+          cuisine,
+          tags: applyVerificationTag(tags, verification.verdict),
+          prepTime,
+          cookTime,
+          servings,
+          aiReviewPending: verification.aiUnavailable === true,
+          verification: toStoredVerification(verification),
+          nutrition: {
+            calories: gen.nutrition?.calories ?? undefined,
+            protein: gen.nutrition?.protein ?? undefined,
+            carbs: gen.nutrition?.carbs ?? undefined,
+            fat: gen.nutrition?.fat ?? undefined,
+            fiber: gen.nutrition?.fiber ?? undefined,
+            sugar: gen.nutrition?.sugar ?? undefined,
+            sodium: gen.nutrition?.sodium ?? undefined,
+          },
+          imageUrl: imageUrl ?? undefined,
+          imageSource,
+          source: gen.source ?? 'ai-generated',
+          difficulty: gen.difficulty ?? 'medium',
+          createdBy: new Types.ObjectId(userId),
+        });
+        void syncRecipesToRag();
+        return doc as IRecipe & { _id: Types.ObjectId };
+      } catch (err) {
+        if (!isDuplicateKeyError(err) || attempt >= 4) throw err;
+        const winner = await findExisting(saveSlug, saveTitle);
+        if (winner && usable(winner)) {
+          return winner as IRecipe & { _id: Types.ObjectId };
+        }
+        const n = attempt + 2;
+        saveSlug = `${slug}-${n}`;
+        saveTitle = `${gen.title.trim().slice(0, 190)} (${n})`;
+      }
+    }
   } catch (err) {
     logger.error({ err, title: gen.title }, 'chatActions: failed to persist generated recipe');
     return null;
@@ -528,32 +633,38 @@ async function upsertGroceryListForPlan(
   mealPlanId: Types.ObjectId,
   weekStartDate: Date
 ): Promise<void> {
-  const populated = await MealPlan.findById(mealPlanId).populate(
-    'days.breakfast days.lunch days.dinner days.snacks',
-    'ingredients servings title'
-  );
-  if (!populated) return;
-
-  const recipes = collectRecipesFromPlan(
-    populated.days as unknown as Parameters<typeof collectRecipesFromPlan>[0]
-  );
-  if (recipes.length === 0) return;
-
-  // Pantry is passed so chat regeneration keeps (and refreshes) the
-  // In pantry badges instead of clearing them.
-  const user = await User.findById(userId);
-  const pantry = user?.pantry ?? [];
-  const freshItems = aggregateGroceryItems(recipes, { pantry });
-  // Same atomic upsert as POST /grocery/generate: one generated list
-  // per plan, duplicates folded, concurrent generates cannot both
-  // create.
-  await upsertGeneratedGroceryList({
-    userId,
-    mealPlanId,
-    name: `Groceries for week of ${weekStartDate.toISOString().slice(0, 10)}`,
-    freshItems,
-    pantry,
-  });
+  // Snapshot guard like POST /grocery/generate: re-check plan __v
+  // before writing and pass sourceMealPlanVersion; stale retries fresh.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const populated = await MealPlan.findById(mealPlanId).populate(
+      'days.breakfast days.lunch days.dinner days.snacks',
+      'ingredients servings title'
+    );
+    if (!populated) return;
+    const planVersion = populated.__v ?? 0;
+    const recipes = collectRecipesFromPlan(
+      populated.days as unknown as Parameters<typeof collectRecipesFromPlan>[0]
+    );
+    if (recipes.length === 0) return;
+    const user = await User.findById(userId);
+    const pantry = user?.pantry ?? [];
+    const freshItems = aggregateGroceryItems(recipes, { pantry });
+    if (!(await MealPlan.exists({ _id: mealPlanId, __v: planVersion }))) continue;
+    try {
+      await upsertGeneratedGroceryList({
+        userId,
+        mealPlanId,
+        name: `Groceries for week of ${weekStartDate.toISOString().slice(0, 10)}`,
+        freshItems,
+        pantry,
+        sourceMealPlanVersion: planVersion,
+      });
+      return;
+    } catch (err) {
+      const code = (err as { details?: { code?: string } })?.details?.code;
+      if (code !== 'STALE_PLAN_SNAPSHOT' || attempt >= 2) throw err;
+    }
+  }
 }
 
 /**
@@ -572,7 +683,11 @@ function normalizeGeneratedRecipeTitle(gen: GeneratedRecipe, query: string): Gen
   const rawTitle = String(gen.title ?? '').trim();
   if (!rawTitle) return gen;
 
-  const normalize = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const normalize = (text: string) =>
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
   const normalizedTitle = normalize(rawTitle);
   const normalizedQuery = normalize(requested);
 
@@ -580,9 +695,7 @@ function normalizeGeneratedRecipeTitle(gen: GeneratedRecipe, query: string): Gen
     return gen;
   }
 
-  gen.title = requested
-    .replace(/\s+/g, ' ')
-    .replace(/\b\w/g, (match) => match.toUpperCase());
+  gen.title = requested.replace(/\s+/g, ' ').replace(/\b\w/g, (match) => match.toUpperCase());
   return gen;
 }
 
@@ -614,8 +727,7 @@ function simplifyCompoundQuery(query: string): string | null {
 export async function generateRecipeWithRetry(
   query: string,
   options: { dietary_preferences?: string[]; allergies?: string[] } = {}
-): Promise<{ result: Awaited<ReturnType<typeof generateRecipe>>; usedQuery: string }>
-{
+): Promise<{ result: Awaited<ReturnType<typeof generateRecipe>>; usedQuery: string }> {
   const first = await generateRecipe({ query, ...options });
   if (first.success && first.recipe) {
     return { result: first, usedQuery: query };
@@ -665,8 +777,7 @@ async function applyAddToPlan(
       ? new Date(`${raw.target_date}T00:00:00Z`)
       : null;
   const messageTarget = userMessage ? parseExplicitDate(userMessage) : null;
-  const explicitTarget =
-    aiTarget && !Number.isNaN(aiTarget.getTime()) ? aiTarget : messageTarget;
+  const explicitTarget = aiTarget && !Number.isNaN(aiTarget.getTime()) ? aiTarget : messageTarget;
 
   if (explicitTarget) {
     const resolved = resolveDateToSlot(explicitTarget);
@@ -703,6 +814,19 @@ async function applyAddToPlan(
     };
   }
 
+  // Re-read allergies/preferences: ctx is a snapshot from before the
+  // (slow) chat AI call and may be stale by apply time.
+  const freshUser = await User.findById(userId)
+    .select('allergies dietaryPreferences')
+    .lean()
+    .catch(() => null);
+  const freshCtx: ChatActionContext = freshUser
+    ? {
+        allergies: freshUser.allergies ?? [],
+        dietaryPreferences: freshUser.dietaryPreferences ?? [],
+      }
+    : ctx;
+
   let recipe = await resolveRecipe(recipeQuery);
   let wasGenerated = false;
 
@@ -713,11 +837,16 @@ async function applyAddToPlan(
   if (!recipe) {
     try {
       const { result: gen, usedQuery } = await generateRecipeWithRetry(recipeQuery, {
-        dietary_preferences: ctx.dietaryPreferences,
-        allergies: ctx.allergies,
+        dietary_preferences: freshCtx.dietaryPreferences,
+        allergies: freshCtx.allergies,
       });
       if (gen.success && gen.recipe) {
-        const saved = await saveGeneratedRecipe(userId, gen.recipe, recipeQuery, ctx.allergies);
+        const saved = await saveGeneratedRecipe(
+          userId,
+          gen.recipe,
+          recipeQuery,
+          freshCtx.allergies
+        );
         if (saved) {
           recipe = saved;
           wasGenerated = true;
@@ -742,22 +871,24 @@ async function applyAddToPlan(
     };
   }
 
-  // Library recipes bypass the allergy-aware generation path above, so
-  // screen them explicitly before writing anything to the plan. A
-  // conflicting recipe is refused, never added.
-  if (!wasGenerated) {
-    const conflict = findAllergyConflict(
-      (recipe.ingredients ?? []).map((i) => i.name),
-      ctx.allergies
-    );
-    if (conflict) {
-      return {
-        type: 'add_to_plan',
-        status: 'allergy_conflict',
-        requested,
-        message: `I didn't add "${recipe.title}" to your plan because it contains ${conflict.ingredient}, which conflicts with your saved ${conflict.allergy} allergy.`,
-      };
-    }
+  // Screen every recipe (library or just-generated) against allergies
+  // re-read now — they may have changed during generation.
+  const latestUser = await User.findById(userId)
+    .select('allergies')
+    .lean()
+    .catch(() => null);
+  const latestAllergies = latestUser ? (latestUser.allergies ?? []) : freshCtx.allergies;
+  const conflict = findAllergyConflict(
+    (recipe.ingredients ?? []).map((i) => i.name),
+    latestAllergies
+  );
+  if (conflict) {
+    return {
+      type: 'add_to_plan',
+      status: 'allergy_conflict',
+      requested,
+      message: `I didn't add "${recipe.title}" to your plan because it contains ${conflict.ingredient}, which conflicts with your saved ${conflict.allergy} allergy.`,
+    };
   }
 
   try {
@@ -767,22 +898,29 @@ async function applyAddToPlan(
       snacks: [] as Types.ObjectId[],
     }));
 
-    const plan = await MealPlan.findOneAndUpdate(
-      { user: new Types.ObjectId(userId), weekStartDate },
-      { $setOnInsert: { days: defaultDays, user: new Types.ObjectId(userId), weekStartDate } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
-
-    let dayDoc = plan.days.find((d) => d.day === resolvedDay);
-    if (!dayDoc) {
-      dayDoc = { day: resolvedDay as DayOfWeek, snacks: [] } as IDayPlan;
-      plan.days.push(dayDoc);
+    // Find-or-create (upsert race loses to unique index -> re-read),
+    // then atomic slot assign: chat-vs-chat never VersionErrors and a
+    // missing day is never duplicated.
+    let basePlan;
+    try {
+      basePlan = await MealPlan.findOneAndUpdate(
+        { user: new Types.ObjectId(userId), weekStartDate },
+        { $setOnInsert: { days: defaultDays, user: new Types.ObjectId(userId), weekStartDate } },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
+    } catch (err) {
+      if (!isDuplicateKeyError(err)) throw err;
+      basePlan = await MealPlan.findOne({ user: new Types.ObjectId(userId), weekStartDate });
+      if (!basePlan) throw err;
     }
-    if (slotRaw === 'breakfast') dayDoc.breakfast = recipe._id;
-    else if (slotRaw === 'lunch') dayDoc.lunch = recipe._id;
-    else dayDoc.dinner = recipe._id;
-
-    await plan.save();
+    const plan = await assignMealPlanSlot({
+      planId: basePlan._id,
+      userId,
+      day: resolvedDay as DayOfWeek,
+      slot: slotRaw,
+      recipeId: recipe._id,
+    });
+    if (!plan) throw new Error('Meal plan disappeared during chat assign');
     broadcastMealPlan({
       type: 'mealplan:updated',
       mealPlanId: String(plan._id),

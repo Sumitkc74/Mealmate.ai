@@ -30,6 +30,8 @@ export interface ReviewQueueItem {
   } | null;
   /** ISO date string. */
   createdAt: string;
+  /** Optimistic-concurrency version; sent as If-Match on approve. */
+  version?: number;
 }
 
 export const REVIEW_QUEUE_QUERY_KEY = ['admin', 'review-queue'];
@@ -57,10 +59,19 @@ export function useReviewQueue() {
 export function useApproveReviewQueueItem() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (recipeId: string) => {
-      const { data } = await api.post<{ message: string }>(
-        `/admin/review-queue/${recipeId}/approve`
-      );
+    mutationFn: async (input: string | { id: string; version?: number }) => {
+      const recipeId = typeof input === 'string' ? input : input.id;
+      const version = typeof input === 'string' ? undefined : input.version;
+      const { data } =
+        version !== undefined
+          ? await api.post<{ message: string }>(
+              `/admin/review-queue/${recipeId}/approve`,
+              undefined,
+              { headers: { 'If-Match': String(version) } }
+            )
+          : await api.post<{ message: string }>(
+              `/admin/review-queue/${recipeId}/approve`
+            );
       return data;
     },
     onSuccess: () => {

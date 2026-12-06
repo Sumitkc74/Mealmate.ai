@@ -1,56 +1,59 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { io, type Socket } from 'socket.io-client';
 import { useAuthStore } from '@/stores/authStore';
-
-let socket: Socket | null = null;
-
-function getSocket(): Socket | null {
-  if (socket && socket.connected) return socket;
-  if (socket) socket.disconnect();
-  // Auth rides on the httpOnly cookie (withCredentials sends it); the server
-  // reads the token from the cookie during the Socket.IO handshake.
-  socket = io({
-    path: '/api/realtime',
-    transports: ['websocket', 'polling'],
-    withCredentials: true,
-    reconnection: true,
-  });
-  return socket;
-}
+import { getRealtimeSocket } from '@/lib/realtime';
+import { mealPlanQueryKey, mealPlansQueryKey } from '@/lib/accountScope';
 
 /**
- * Subscribe the current user to live updates for a meal plan. Whenever another
- * client edits the same plan, React-Query caches for that plan / week / groceries
- * are invalidated so the UI refreshes automatically.
+ * Subscribe the current user to live updates for a meal plan. Whenever
+ * another client edits the same plan, the account-scoped React Query
+ * caches for that plan / plan list / groceries / nutrition are
+ * invalidated so the UI refreshes automatically.
+ *
+ * The socket is pinned to the account (lib/realtime): an account switch
+ * disconnects it and this effect re-runs with the new user id, opening a
+ * fresh handshake under the new cookie. Rooms are (re)joined on every
+ * 'connect', so a reconnect after a drop rejoins instead of silently
+ * missing updates.
  */
 export function useMealPlanRealtime(mealPlanId: string | undefined): void {
-  const isAuthed = useAuthStore((s) => Boolean(s.user));
+  const userId = useAuthStore((s) => s.user?.id);
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!mealPlanId || !isAuthed) return;
-    const s = getSocket();
-    if (!s) return;
+    if (!mealPlanId || !userId) return;
+    const s = getRealtimeSocket(userId);
 
+    const join = () => s.emit('mealplan:join', mealPlanId);
     const handleUpdate = () => {
-      void queryClient.invalidateQueries({ queryKey: ['mealPlan', mealPlanId] });
-      void queryClient.invalidateQueries({ queryKey: ['mealPlans'] });
-      void queryClient.invalidateQueries({ queryKey: ['grocery', mealPlanId] });
+      void queryClient.invalidateQueries({
+        queryKey: mealPlanQueryKey(userId, mealPlanId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: mealPlansQueryKey(userId),
+      });
+      void queryClient.invalidateQueries({ queryKey: ['grocery', userId] });
       void queryClient.invalidateQueries({ queryKey: ['nutrition', mealPlanId] });
     };
     const handleDelete = () => {
-      void queryClient.invalidateQueries({ queryKey: ['mealPlans'] });
+      queryClient.removeQueries({
+        queryKey: mealPlanQueryKey(userId, mealPlanId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: mealPlansQueryKey(userId),
+      });
     };
 
-    s.emit('mealplan:join', mealPlanId);
+    if (s.connected) join();
+    s.on('connect', join);
     s.on('mealplan:updated', handleUpdate);
     s.on('mealplan:deleted', handleDelete);
 
     return () => {
-      s.emit('mealplan:leave', mealPlanId);
+      if (s.connected) s.emit('mealplan:leave', mealPlanId);
+      s.off('connect', join);
       s.off('mealplan:updated', handleUpdate);
       s.off('mealplan:deleted', handleDelete);
     };
-  }, [mealPlanId, isAuthed, queryClient]);
+  }, [mealPlanId, userId, queryClient]);
 }

@@ -29,3 +29,10 @@ export type {
   DeletionRequestDocument,
   DeletionRequestModel,
 } from './DeletionRequest';
+
+export { AccountTombstone } from './AccountTombstone';
+export type {
+  IAccountTombstone,
+  AccountTombstoneDocument,
+  AccountTombstoneModel,
+} from './AccountTombstone';

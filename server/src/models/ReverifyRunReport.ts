@@ -19,6 +19,10 @@ export interface IReverifyRunReport {
   stillPending: number;
   /** Recipes whose verification itself threw (left pending). */
   failed: number;
+  /** Persisted run claim so manual + interval (or two instances) cannot overlap. */
+  claimToken?: string;
+  claimedAt?: Date;
+  claimExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,10 +33,7 @@ export type ReverifyRunReportModel = Model<IReverifyRunReport>;
 /** The singleton key: exactly one re-verify run report ever exists. */
 export const REVERIFY_RUN_REPORT_KEY = 'reverify-run';
 
-const ReverifyRunReportSchema = new Schema<
-  IReverifyRunReport,
-  ReverifyRunReportModel
->(
+const ReverifyRunReportSchema = new Schema<IReverifyRunReport, ReverifyRunReportModel>(
   {
     key: {
       type: String,
@@ -45,6 +46,9 @@ const ReverifyRunReportSchema = new Schema<
     cleared: { type: Number, required: true, default: 0 },
     stillPending: { type: Number, required: true, default: 0 },
     failed: { type: Number, required: true, default: 0 },
+    claimToken: { type: String },
+    claimedAt: { type: Date },
+    claimExpiresAt: { type: Date },
   },
   { timestamps: true }
 );

@@ -1,4 +1,10 @@
+import { Types } from 'mongoose';
 import { Recipe, slugifyRecipeTitle } from '../models/Recipe';
+import { MealPlan } from '../models/MealPlan';
+import { GroceryList } from '../models/GroceryList';
+import { RecipeSuggestion } from '../models/RecipeSuggestion';
+import { User } from '../models/User';
+import { logger } from '../config/logger';
 
 /** The public identity of an existing recipe, for links and messages. */
 export interface ExistingRecipeRef {
@@ -21,27 +27,20 @@ interface TitleSlug {
   slug: string;
 }
 
-/**
- * Load every recipe's title/slug (oldest first, so the original is the
- * match when several share a title). A plain scan is deliberate: the
- * stored slug cannot be queried for this — manual creates store
- * `slugify(title)-<timestamp>` and AI creates store the bare slug, so
- * neither an equality nor a prefix query on the stored slug identifies
- * a same-title recipe. Recomputing slugify(title) from the title is the
- * only comparison that agrees with how the slug was derived. The
- * library is small (tens of recipes), so this stays cheap.
- */
+/** True for a Mongo duplicate-key error (unique slug / normalizedTitle). */
+export function isDuplicateKeyError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 11000;
+}
+
+/** All title/slugs, oldest first (similar warnings). */
 async function loadTitleSlugs(): Promise<TitleSlug[]> {
-  return Recipe.find({})
-    .select('_id title slug')
-    .sort({ createdAt: 1 })
-    .lean();
+  return Recipe.find({}).select('_id title slug').sort({ createdAt: 1 }).lean();
 }
 
 /**
- * The recipe whose title slugifies to the same value as `title`
- * ("Momo" vs "MOMO" vs "Momo!"), or null. `excludeId` keeps an edit
- * from colliding with the recipe being edited.
+ * The recipe whose title slugifies to the same value as `title`, or
+ * null. Indexed normalizedTitle lookup first; scan fallback only for
+ * rows missing the field (pre-backfill / restore inserts).
  */
 export async function findDuplicateRecipe(
   title: string,
@@ -49,8 +48,21 @@ export async function findDuplicateRecipe(
 ): Promise<ExistingRecipeRef | null> {
   const bare = slugifyRecipeTitle(title);
   if (!bare) return null;
-  const recipes = await loadTitleSlugs();
-  const match = recipes.find(
+  const indexed = await Recipe.findOne({
+    normalizedTitle: bare,
+    ...(excludeId ? { _id: { $ne: excludeId } } : {}),
+  })
+    .select('_id title slug')
+    .sort({ createdAt: 1 })
+    .lean();
+  if (indexed) return toRef(indexed);
+  const legacy = await Recipe.find({
+    $or: [{ normalizedTitle: { $exists: false } }, { normalizedTitle: null }],
+  })
+    .select('_id title slug')
+    .sort({ createdAt: 1 })
+    .lean();
+  const match = legacy.find(
     (r) => slugifyRecipeTitle(r.title) === bare && String(r._id) !== excludeId
   );
   return match ? toRef(match) : null;
@@ -83,4 +95,114 @@ export async function findSimilarRecipes(
     }
   }
   return similar;
+}
+
+/** Repoint refs to a duplicate at the keeper, then delete the duplicate. */
+async function foldDuplicateIntoKeeper(
+  keeperId: Types.ObjectId,
+  duplicateId: Types.ObjectId
+): Promise<void> {
+  const plans = await MealPlan.find({
+    $or: [
+      { 'days.breakfast': duplicateId },
+      { 'days.lunch': duplicateId },
+      { 'days.dinner': duplicateId },
+      { 'days.snacks': duplicateId },
+    ],
+  });
+  for (const plan of plans) {
+    for (const day of plan.days) {
+      if (String(day.breakfast) === String(duplicateId)) day.breakfast = keeperId;
+      if (String(day.lunch) === String(duplicateId)) day.lunch = keeperId;
+      if (String(day.dinner) === String(duplicateId)) day.dinner = keeperId;
+      day.snacks = [
+        ...new Map(
+          (day.snacks ?? [])
+            .map((id) => (String(id) === String(duplicateId) ? keeperId : id))
+            .map((id) => [String(id), id] as const)
+        ).values(),
+      ];
+    }
+    await plan.save();
+  }
+  await GroceryList.updateMany(
+    { 'items.sources.recipe': duplicateId },
+    { $set: { 'items.$[].sources.$[s].recipe': keeperId }, $inc: { __v: 1 } },
+    { arrayFilters: [{ 's.recipe': duplicateId }] }
+  );
+  await RecipeSuggestion.updateMany(
+    { targetRecipeId: duplicateId },
+    { $set: { targetRecipeId: keeperId }, $inc: { __v: 1 } }
+  );
+  const favoriters = await User.find({ favoriteRecipes: duplicateId }).select(
+    '_id favoriteRecipes'
+  );
+  for (const user of favoriters) {
+    const next = [
+      ...new Map(
+        (user.favoriteRecipes ?? []).map((id) => {
+          const mapped = String(id) === String(duplicateId) ? keeperId : (id as Types.ObjectId);
+          return [String(mapped), mapped] as const;
+        })
+      ).values(),
+    ];
+    await User.updateOne({ _id: user._id }, { $set: { favoriteRecipes: next } });
+  }
+  await Recipe.deleteOne({ _id: duplicateId });
+}
+
+/**
+ * Bootstrap for the normalizedTitle unique index, mirroring the grocery
+ * pattern: fold pre-existing same-title duplicates into the oldest
+ * recipe (repointing refs), backfill normalizedTitle, then build
+ * indexes. Recipe autoIndex is off so Mongoose cannot race this.
+ * Must run before listen (server.ts, like ensureGroceryListIndexes).
+ * Idempotent.
+ */
+export async function ensureRecipeIndexes(): Promise<{
+  backfilled: number;
+  consolidated: number;
+}> {
+  const recipes = await Recipe.find({})
+    .select('_id title normalizedTitle')
+    .sort({ createdAt: 1 })
+    .lean();
+  const groups = new Map<string, typeof recipes>();
+  for (const recipe of recipes) {
+    const bare = slugifyRecipeTitle(recipe.title);
+    if (!bare) continue;
+    const group = groups.get(bare) ?? [];
+    group.push(recipe);
+    groups.set(bare, group);
+  }
+  let consolidated = 0;
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const [keeper, ...duplicates] = group as [
+      (typeof recipes)[number],
+      ...(typeof recipes)[number][],
+    ];
+    for (const duplicate of duplicates) {
+      await Recipe.updateOne({ _id: duplicate._id }, { $unset: { normalizedTitle: '' } });
+      await foldDuplicateIntoKeeper(keeper._id as Types.ObjectId, duplicate._id as Types.ObjectId);
+      consolidated += 1;
+      logger.info(
+        { keeper: String(keeper._id), duplicate: String(duplicate._id), title: keeper.title },
+        'Consolidated duplicate-title recipe into oldest'
+      );
+    }
+  }
+  let backfilled = 0;
+  const remaining = await Recipe.find({}).select('_id title normalizedTitle').lean();
+  for (const recipe of remaining) {
+    const bare = slugifyRecipeTitle(recipe.title);
+    if (!bare || recipe.normalizedTitle === bare) continue;
+    const result = await Recipe.updateOne(
+      { _id: recipe._id, title: recipe.title },
+      { $set: { normalizedTitle: bare } }
+    );
+    if (result.modifiedCount > 0) backfilled += 1;
+  }
+  await Recipe.createIndexes();
+  return { backfilled, consolidated };
 }

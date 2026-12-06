@@ -10,7 +10,11 @@ import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { RecipeSuggestion } from '../models/RecipeSuggestion';
 import { syncRecipesToRag } from '../services/ragSync';
-import { processPendingDeletions } from '../services/accountDeletion';
+import {
+  processPendingDeletions,
+  pauseDeletionWorker,
+  resumeDeletionWorker,
+} from '../services/accountDeletion';
 import {
   sendDeletionScheduledToAccountOwner,
   sendDeletionScheduledToAdmin,
@@ -470,16 +474,15 @@ describe('processPendingDeletions sweep', () => {
       { $set: { status: 'deleting', claimedAt: new Date() } }
     );
     // The owner tries to recover after the claim: too late — the claim
-    // is the point of no return, so the request is NOT cancelled. The
-    // cancel is answered honestly (409), not with a success the sweep
-    // would undo, and no recovery emails go out.
+    // is the point of no return, so the request is NOT cancelled. Past
+    // deleteAt the session itself is rejected by protect (401) before
+    // the handler, and no recovery emails go out.
     const cookie = await loginCookie('claimed@example.com', 'longpass123');
     const cancel = await request(app)
       .post('/api/auth/cancel-deletion')
       .set('Cookie', cookie)
       .send({});
-    expect(cancel.status).toBe(409);
-    expect(cancel.body.message).toMatch(/already in progress/i);
+    expect(cancel.status).toBe(401);
     expect((await DeletionRequest.findOne({ user: userId }))!.status).toBe(
       'deleting'
     );
@@ -515,9 +518,8 @@ describe('processPendingDeletions sweep', () => {
     expect(await User.findById(userId)).toBeNull();
     const done = await DeletionRequest.findOne({ user: userId });
     expect(done!.status).toBe('completed');
-    // The reclaim refreshed claimedAt — the sweep did not just process
-    // the old claim as-is.
-    expect(done!.claimedAt!.getTime()).toBeGreaterThan(Date.now() - 60 * 1000);
+    // Completion clears the claim.
+    expect(done!.claimedAt).toBeUndefined();
   });
   it('cleans up related records even when the user record is already gone', async () => {
     const past = new Date(Date.now() - 1000);
@@ -610,7 +612,11 @@ describe('processPendingDeletions sweep', () => {
       .post('/api/auth/cancel-deletion')
       .set('Cookie', cookie)
       .send({});
-    expect(res.status).toBe(409);
+    // protect rejects the session past deleteAt; the sweep (interval
+    // or run-now) is what deletes the account.
+    expect(res.status).toBe(401);
+    expect(await User.findById(dbUser!._id)).not.toBeNull();
+    await processPendingDeletions();
     expect(await User.findById(dbUser!._id)).toBeNull();
   });
 
@@ -695,4 +701,122 @@ describe('processPendingDeletions sweep', () => {
     expect(syncRecipesToRag).toHaveBeenCalled();
   });
 
+});
+
+describe('deletion scheduling concurrency', () => {
+  it('concurrent schedules for one account: one lands, one 409, one document', async () => {
+    const cookie = await loginCookie(user.email, user.password);
+    const [a, b] = await Promise.all([
+      request(app).delete('/api/auth/me').set('Cookie', cookie).send({}),
+      request(app).delete('/api/auth/me').set('Cookie', cookie).send({}),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const stored = await User.findOne({ email: user.email });
+    expect(
+      await DeletionRequest.countDocuments({
+        user: stored!._id,
+        status: { $in: ['scheduled', 'deleting'] },
+      })
+    ).toBe(1);
+  });
+
+  it('no second schedule while the first is deleting (no orphan)', async () => {
+    const cookie = await loginCookie(user.email, user.password);
+    const stored = await User.findOne({ email: user.email });
+    await DeletionRequest.create({
+      user: stored!._id,
+      status: 'deleting',
+      claimedAt: new Date(),
+      // Future deleteAt: protect lets the session through, so the
+      // scheduling handler's own live-request guard is what answers.
+      deleteAt: new Date(Date.now() + 60 * 1000),
+    });
+    const res = await request(app)
+      .delete('/api/auth/me')
+      .set('Cookie', cookie)
+      .send({});
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/already in progress/i);
+    expect(
+      await DeletionRequest.countDocuments({ user: stored!._id })
+    ).toBe(1);
+  });
+
+  it('two admins scheduling concurrently: exactly one is allowed', async () => {
+    await User.create({
+      name: 'Admin One',
+      email: 'admin-one@example.com',
+      password: 'longpass123',
+      role: 'admin',
+    });
+    await User.create({
+      name: 'Admin Two',
+      email: 'admin-two@example.com',
+      password: 'longpass123',
+      role: 'admin',
+    });
+    const cookieOne = await loginCookie('admin-one@example.com', 'longpass123');
+    const cookieTwo = await loginCookie('admin-two@example.com', 'longpass123');
+    const [a, b] = await Promise.all([
+      request(app).delete('/api/auth/me').set('Cookie', cookieOne).send({}),
+      request(app).delete('/api/auth/me').set('Cookie', cookieTwo).send({}),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 400]);
+    expect(
+      await DeletionRequest.countDocuments({ status: 'scheduled' })
+    ).toBe(1);
+  });
+
+  it('pausing stops an already-running sweep and releases its claims', async () => {
+    const past = new Date(Date.now() - 1000);
+    const seeded = [];
+    for (let i = 0; i < 3; i += 1) {
+      const u = await User.create({
+        name: 'Pause',
+        email: `pause-${i}@example.com`,
+        password: 'longpass123',
+      });
+      await DeletionRequest.create({
+        user: u._id,
+        status: 'scheduled',
+        deleteAt: past,
+      });
+      seeded.push(String(u._id));
+    }
+    const sweep = processPendingDeletions();
+    // Pause after the sweep has started (its first read is in flight).
+    void pauseDeletionWorker();
+    const result = await sweep;
+    expect(result.deleted).toBe(0);
+    for (const id of seeded) {
+      expect(await User.findById(id)).not.toBeNull();
+      const req = await DeletionRequest.findOne({ user: id });
+      // Released back to scheduled, never stranded in deleting.
+      expect(req!.status).toBe('scheduled');
+      expect(req!.claimedAt).toBeUndefined();
+    }
+    resumeDeletionWorker();
+    const after = await processPendingDeletions();
+    expect(after.deleted).toBe(3);
+  });
+
+  it('pause is refcounted: one resume does not unpause another pauser', async () => {
+    const u = await User.create({
+      name: 'Refcount',
+      email: 'refcount@example.com',
+      password: 'longpass123',
+    });
+    await DeletionRequest.create({
+      user: u._id,
+      status: 'scheduled',
+      deleteAt: new Date(Date.now() - 1000),
+    });
+    void pauseDeletionWorker();
+    void pauseDeletionWorker();
+    resumeDeletionWorker();
+    expect((await processPendingDeletions()).deleted).toBe(0);
+    expect(await User.findById(u._id)).not.toBeNull();
+    resumeDeletionWorker();
+    expect((await processPendingDeletions()).deleted).toBe(1);
+  });
 });

@@ -144,7 +144,10 @@ describe('Reset password', () => {
     const token = await requestResetToken();
     await User.updateOne(
       { email: user.email },
-      { passwordResetExpires: new Date(Date.now() - 1000) }
+      {
+        passwordResetExpires: new Date(Date.now() - 1000),
+        'passwordResetTokens.0.expiresAt': new Date(Date.now() - 1000),
+      }
     );
     const res = await request(app)
       .post('/api/auth/reset-password')
@@ -158,5 +161,65 @@ describe('Reset password', () => {
       .post('/api/auth/reset-password')
       .send({ token, password: 'short' , termsAccepted: true, dietaryConsent: true });
     expect(res.status).toBe(400);
+  });
+});
+
+describe('Reset token concurrency', () => {
+  async function requestResetToken(): Promise<string> {
+    mockedIsMailConfigured.mockReturnValue(true);
+    const before = mockedSendMail.mock.calls.length;
+    await request(app).post('/api/auth/forgot-password').send({ email: user.email });
+    const url = mockedSendMail.mock.calls[before][1] as string;
+    return new URL(url).searchParams.get('token') as string;
+  }
+
+  it('concurrent submits of one link: exactly one wins', async () => {
+    const token = await requestResetToken();
+    const [a, b] = await Promise.all([
+      request(app).post('/api/auth/reset-password').send({ token, password: 'winnerpass111' }),
+      request(app).post('/api/auth/reset-password').send({ token, password: 'winnerpass222' }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 400]);
+    const winner = a.status === 200 ? 'winnerpass111' : 'winnerpass222';
+    const loser = a.status === 200 ? 'winnerpass222' : 'winnerpass111';
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: user.email, password: winner });
+    expect(login.status).toBe(200);
+    const loserLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: user.email, password: loser });
+    expect(loserLogin.status).toBe(401);
+  });
+
+  it('a second issuance does not invalidate the first link; using one kills both', async () => {
+    const first = await requestResetToken();
+    const second = await requestResetToken();
+    expect(second).not.toBe(first);
+    const res = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: first, password: 'newpassword123' });
+    expect(res.status).toBe(200);
+    const reuseSecond = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: second, password: 'anotherpass123' });
+    expect(reuseSecond.status).toBe(400);
+  });
+
+  it('concurrent issuances both produce working links', async () => {
+    mockedIsMailConfigured.mockReturnValue(true);
+    await Promise.all([
+      request(app).post('/api/auth/forgot-password').send({ email: user.email }),
+      request(app).post('/api/auth/forgot-password').send({ email: user.email }),
+    ]);
+    expect(mockedSendMail).toHaveBeenCalledTimes(2);
+    const tokens = mockedSendMail.mock.calls.map(
+      (call) => new URL(call[1] as string).searchParams.get('token') as string
+    );
+    // The first-issued link still works after the second was issued.
+    const res = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: tokens[0], password: 'newpassword123' });
+    expect(res.status).toBe(200);
   });
 });

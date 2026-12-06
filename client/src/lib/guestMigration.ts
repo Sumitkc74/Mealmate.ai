@@ -1,7 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
-import { useGuestStore, isGuestId } from '@/stores/guestStore';
+import { useGuestStore, isGuestId, migratedIdKey } from '@/stores/guestStore';
+import { isAccountStillCurrent } from '@/lib/accountScope';
+import { profilePrecondition } from '@/hooks/useProfile';
 import { getGuestFavorites, setGuestFavorites } from '@/lib/favorites';
 import type { MealPlan, Recipe, User } from '@/types';
 import type { RecipeInput } from '@/hooks/useRecipes';
@@ -56,6 +58,7 @@ const EMPTY_RESULT: GuestMigrationResult = {
 };
 
 let migrationInFlight: Promise<GuestMigrationResult> | null = null;
+let migrationInFlightUserId: string | undefined;
 
 function recipeToInput(recipe: Recipe): RecipeInput {
   return {
@@ -173,7 +176,8 @@ function existingSlotId(value: unknown): string | null {
 async function mergePlanIntoExistingWeek(
   weekStartDate: string,
   days: PlanDaysPayload,
-  failures: string[]
+  failures: string[],
+  stillCurrent: () => boolean = () => true
 ): Promise<string | null> {
   const week = weekStartDate.slice(0, 10);
   let existing: MealPlan | undefined;
@@ -202,11 +206,13 @@ async function mergePlanIntoExistingWeek(
         );
         continue;
       }
+      if (!stillCurrent()) return null;
       await api.post(`/mealplans/${existingId}/assign`, {
         day: day.day,
         slot,
         recipeId: guestRecipeId,
       });
+      if (!stillCurrent()) return null;
     }
   }
   return existingId;
@@ -235,10 +241,26 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
   // stored), and every migration call would then 401 — clearing anything
   // would destroy guest data with nothing migrated. A failed check aborts
   // the run and leaves everything intact for a later sign-in.
+  // Pinned to the starting account for the whole run: if the account
+  // changes mid-flight (another tab, sign-out/in), the run aborts and
+  // retains everything not yet confirmed migrated, instead of writing
+  // this guest data into the new cookie account.
+  const accountId = user.id;
+  const stillCurrent = () =>
+    isAccountStillCurrent(accountId, useAuthStore.getState().user?.id);
+  if (!stillCurrent()) return { ...EMPTY_RESULT };
   let sessionUser = user;
   try {
     const res = await api.get<{ user: User }>('/auth/me');
-    if (res?.data?.user) sessionUser = res.data.user;
+    if (res?.data?.user) {
+      if (res.data.user.id !== accountId || !stillCurrent()) {
+        console.warn(
+          '[guest migration] session belongs to a different account, leaving guest data intact'
+        );
+        return { ...EMPTY_RESULT };
+      }
+      sessionUser = res.data.user;
+    }
   } catch (err) {
     console.warn(
       '[guest migration] no working session, leaving guest data intact:',
@@ -258,6 +280,77 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
   let allergiesMigrated = false;
   let dietaryMigrated = false;
   const skippedRecipeIds: string[] = [];
+  const regeneratedPlanGuestIds: string[] = [];
+  // Snapshots for snapshot-safe cleanup: items added to the guest store
+  // while migration runs were not migrated and must not be wiped.
+  const snapshotPantry = [...guest.pantry];
+  const snapshotAllergies = [...guest.allergies];
+  const snapshotDietary = [...guest.dietaryPreferences];
+
+  const cleanupConfirmed = () => {
+    const keptPlanRecipeIds = new Set<string>();
+    for (const plan of guest.mealPlans) {
+      if (migratedPlanIds.includes(plan.id)) continue;
+      for (const id of slottedGuestRecipeIds(plan)) keptPlanRecipeIds.add(id);
+    }
+    const store = useGuestStore.getState();
+    for (const id of skippedRecipeIds) store.deleteRecipe(id);
+    for (const id of migratedRecipeIds) {
+      if (!keptPlanRecipeIds.has(id)) store.deleteRecipe(id);
+    }
+    for (const id of migratedPlanIds) store.deleteMealPlan(id);
+    if (pantryMerged) {
+      // Remove only the snapshot items (multiset match), keeping any
+      // pantry items added while migration was running.
+      const toRemove = snapshotPantry.map((item) => JSON.stringify(item));
+      useGuestStore.setState((state) => ({
+        pantry: state.pantry.filter((item) => {
+          const idx = toRemove.indexOf(JSON.stringify(item));
+          if (idx === -1) return true;
+          toRemove.splice(idx, 1);
+          return false;
+        }),
+      }));
+    }
+    if (allergiesMigrated) {
+      const snap = new Set(snapshotAllergies.map((a) => a.toLowerCase().trim()));
+      useGuestStore.setState((state) => ({
+        allergies: state.allergies.filter(
+          (a) => !snap.has(a.toLowerCase().trim())
+        ),
+      }));
+    }
+    if (dietaryMigrated) {
+      const snap = new Set(snapshotDietary.map((a) => a.toLowerCase().trim()));
+      useGuestStore.setState((state) => ({
+        dietaryPreferences: state.dietaryPreferences.filter(
+          (a) => !snap.has(a.toLowerCase().trim())
+        ),
+      }));
+    }
+    for (const id of regeneratedListIds) store.deleteGroceryList(id);
+    for (const guestPlanId of new Set(regeneratedPlanGuestIds)) {
+      if (
+        !useGuestStore.getState().groceryLists.some((l) => l.mealPlan === guestPlanId)
+      ) {
+        useGuestStore.getState().forgetMigratedPlan(guestPlanId, accountId);
+      }
+    }
+    if (failures.length > 0) {
+      console.warn('[guest migration] some items could not be migrated:', failures);
+    }
+    if (qc) {
+      void qc.invalidateQueries({ queryKey: ['recipes'] });
+      void qc.invalidateQueries({ queryKey: ['mealplans'] });
+      void qc.invalidateQueries({ queryKey: ['grocery'] });
+      void qc.invalidateQueries({ queryKey: ['me'] });
+    }
+  };
+  const abortIfSwitched = (): boolean => {
+    if (stillCurrent()) return false;
+    cleanupConfirmed();
+    return true;
+  };
 
   // 0. Allergies: merge the guest's saved allergies into the account's
   // (union, deduped case-insensitively) without wiping the account's
@@ -277,9 +370,12 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
           merged.push(allergy);
         }
       }
+      if (abortIfSwitched()) return result;
       const { data } = await api.patch<{ user: User }>('/auth/me', {
         allergies: merged,
+        ...profilePrecondition(sessionUser),
       });
+      if (data.user.id !== accountId || abortIfSwitched()) return result;
       useAuthStore.getState().setUser(data.user);
       sessionUser = data.user;
       allergiesMigrated = true;
@@ -302,9 +398,12 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
           merged.push(pref);
         }
       }
+      if (abortIfSwitched()) return result;
       const { data } = await api.patch<{ user: User }>('/auth/me', {
         dietaryPreferences: merged,
+        ...profilePrecondition(sessionUser),
       });
+      if (data.user.id !== accountId || abortIfSwitched()) return result;
       useAuthStore.getState().setUser(data.user);
       sessionUser = data.user;
       dietaryMigrated = true;
@@ -321,7 +420,7 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
   // map in the guest store, so the retry creates no second server copy.
   const recipeIdMap = new Map<string, string>();
   for (const recipe of guest.recipes) {
-    const existingServerId = guest.migratedRecipeIds[recipe.id];
+    const existingServerId = guest.migratedRecipeIds[migratedIdKey(accountId, recipe.id)];
     if (existingServerId) {
       recipeIdMap.set(recipe.id, existingServerId);
       result.recipesMigrated += 1;
@@ -341,6 +440,7 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
       continue;
     }
     try {
+      if (abortIfSwitched()) return result;
       const { data } = await api.post<{
         recipe?: Recipe;
         duplicate?: boolean;
@@ -350,6 +450,10 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
       // recipe field: map the guest recipe onto the existing server
       // recipe instead of reading data.recipe.id (which threw, kept the
       // guest recipe, and created another suggestion on every retry).
+      // Switched mid-flight: the recipe may have been created under
+      // the other account. Do not record its id for this account and
+      // do not drop the guest recipe.
+      if (abortIfSwitched()) return result;
       const serverId = serverIdOf(data.recipe) ?? serverIdOf(data.existingRecipe);
       if (!serverId) {
         throw new Error('server returned no recipe id');
@@ -357,7 +461,7 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
       recipeIdMap.set(recipe.id, serverId);
       // Durable: if this recipe's plan is kept below, the recipe stays
       // too, and the retry needs this server id without re-uploading.
-      useGuestStore.getState().recordMigratedRecipe(recipe.id, serverId);
+      useGuestStore.getState().recordMigratedRecipe(recipe.id, serverId, accountId);
       result.recipesMigrated += 1;
       migratedRecipeIds.push(recipe.id);
     } catch (err) {
@@ -388,6 +492,35 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
     }
   }
 
+  // Dangling slotted ids must not wedge migration forever: a slot whose
+  // guest recipe is no longer in the store (deleted before slot cleanup
+  // existed) and has no account-scoped migrated id can never map, so
+  // clear the slot and migrate the rest of the plan. A slot whose
+  // recipe exists but failed to upload still keeps the plan for retry.
+  {
+    const guestRecipeIds = new Set(guest.recipes.map((r) => r.id));
+    for (const plan of guest.mealPlans) {
+      for (const d of plan.days) {
+        for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
+          const value = d[slot];
+          if (!value || typeof value !== 'object') continue;
+          const slotId = (value as Recipe).id;
+          if (!isGuestId(slotId) || recipeIdMap.has(slotId)) continue;
+          const scoped = guest.migratedRecipeIds[migratedIdKey(accountId, slotId)];
+          if (scoped) {
+            recipeIdMap.set(slotId, scoped);
+          } else if (!guestRecipeIds.has(slotId)) {
+            useGuestStore.getState().assignSlot(plan.id, d.day, slot, null);
+            d[slot] = null;
+            failures.push(
+              `meal plan ${plan.weekStartDate} ${d.day} ${slot}: guest recipe ${slotId} no longer exists, slot cleared`
+            );
+          }
+        }
+      }
+    }
+  }
+
   const planIdMap = new Map<string, string>();
   for (const plan of guest.mealPlans) {
     const missing = unmigratedGuestRecipeIds(plan, recipeIdMap);
@@ -399,6 +532,7 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
       continue;
     }
     try {
+      if (abortIfSwitched()) return result;
       const days = plan.days.map((d) => ({
         day: d.day,
         breakfast: slotRecipeId(d.breakfast, recipeIdMap),
@@ -412,13 +546,14 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
         notes: plan.notes,
         days,
       });
+      if (abortIfSwitched()) return result;
       const serverId = data.plan.id ?? (data.plan as unknown as { _id?: string })._id;
       if (serverId) {
         planIdMap.set(plan.id, String(serverId));
         // Durable: a grocery list whose regeneration fails below still
         // needs this server plan id on a later run, after this guest
         // plan is deleted.
-        useGuestStore.getState().recordMigratedPlan(plan.id, String(serverId));
+        useGuestStore.getState().recordMigratedPlan(plan.id, String(serverId), accountId);
       }
       result.plansMigrated += 1;
       migratedPlanIds.push(plan.id);
@@ -436,16 +571,17 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
             dinner: slotRecipeId(d.dinner, recipeIdMap),
             snacks: [] as string[],
           }));
-          mergedId = await mergePlanIntoExistingWeek(plan.weekStartDate, days, failures);
+          mergedId = await mergePlanIntoExistingWeek(plan.weekStartDate, days, failures, stillCurrent);
         } catch (mergeErr) {
           failures.push(
             `meal plan ${plan.weekStartDate} merge: ${mergeErr instanceof Error ? mergeErr.message : 'failed'}`
           );
         }
       }
+      if (mergedId && abortIfSwitched()) return result;
       if (mergedId) {
         planIdMap.set(plan.id, mergedId);
-        useGuestStore.getState().recordMigratedPlan(plan.id, mergedId);
+        useGuestStore.getState().recordMigratedPlan(plan.id, mergedId, accountId);
         result.plansMigrated += 1;
         migratedPlanIds.push(plan.id);
       } else {
@@ -469,9 +605,12 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
         return true;
       });
       if (additions.length > 0) {
+        if (abortIfSwitched()) return result;
         const { data } = await api.patch<{ user: User }>('/auth/me', {
           pantry: [...current, ...additions],
+          ...profilePrecondition(sessionUser),
         });
+        if (data.user.id !== accountId || abortIfSwitched()) return result;
         useAuthStore.getState().setUser(data.user);
         sessionUser = data.user;
         result.pantryMerged = additions.length;
@@ -490,10 +629,9 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
   // migrated-plan map in the guest store, not just this run's in-memory
   // map — otherwise a list left behind by a failed regeneration could
   // never be linked to its server plan again.
-  const regeneratedPlanGuestIds: string[] = [];
   for (const list of guest.groceryLists) {
     const newPlanId = list.mealPlan
-      ? planIdMap.get(list.mealPlan) ?? guest.migratedPlanIds[list.mealPlan]
+      ? planIdMap.get(list.mealPlan) ?? guest.migratedPlanIds[migratedIdKey(accountId, list.mealPlan)]
       : undefined;
     if (!newPlanId) {
       result.listsFailed += 1;
@@ -501,7 +639,9 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
       continue;
     }
     try {
+      if (abortIfSwitched()) return result;
       await api.post('/grocery/generate', { mealPlanId: newPlanId, usePantry: true });
+      if (abortIfSwitched()) return result;
       result.listsRegenerated += 1;
       regeneratedListIds.push(list.id);
       regeneratedPlanGuestIds.push(list.mealPlan);
@@ -533,6 +673,26 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
         additions.push(entry);
       }
     }
+    // Snapshot-safe history cleanup: remove only snapshot entries that
+    // migrated/were dropped, keeping entries added during the run.
+    const pruneSnapshotHistory = () => {
+      const keep = remainingHistory.map((e) => JSON.stringify(e));
+      const snapshot = guest.cookingHistory.map((e) => JSON.stringify(e));
+      const toRemove = snapshot.filter((entry) => {
+        const idx = keep.indexOf(entry);
+        if (idx === -1) return true;
+        keep.splice(idx, 1);
+        return false;
+      });
+      useGuestStore.setState((state) => ({
+        cookingHistory: state.cookingHistory.filter((e) => {
+          const idx = toRemove.indexOf(JSON.stringify(e));
+          if (idx === -1) return true;
+          toRemove.splice(idx, 1);
+          return false;
+        }),
+      }));
+    };
     if (additions.length > 0) {
       try {
         const current = sessionUser.cookingHistory ?? [];
@@ -546,19 +706,22 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
             merged.push(entry);
           }
         }
+        if (abortIfSwitched()) return result;
         const { data } = await api.patch<{ user: User }>('/auth/me', {
           cookingHistory: merged.slice(-500),
+          ...profilePrecondition(sessionUser),
         });
+        if (data.user.id !== accountId || abortIfSwitched()) return result;
         useAuthStore.getState().setUser(data.user);
         sessionUser = data.user;
-        useGuestStore.getState().setCookingHistory(remainingHistory);
+        pruneSnapshotHistory();
       } catch (err) {
         failures.push(
           `cooking history: ${err instanceof Error ? err.message : 'failed'}`
         );
       }
     } else if (remainingHistory.length !== guest.cookingHistory.length) {
-      useGuestStore.getState().setCookingHistory(remainingHistory);
+      pruneSnapshotHistory();
     }
   }
 
@@ -579,11 +742,13 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
         continue;
       }
       try {
+        if (abortIfSwitched()) return result;
         const { data } = await api.post<{ favoriteRecipes: string[] }>(
           `/recipes/${serverId}/favorite`
         );
+        if (abortIfSwitched()) return result;
         const latest = useAuthStore.getState().user;
-        if (latest) {
+        if (latest && latest.id === accountId) {
           useAuthStore
             .getState()
             .setUser({ ...latest, favoriteRecipes: data.favoriteRecipes });
@@ -602,52 +767,17 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
         }
       }
     }
-    setGuestFavorites(remaining);
+    // Snapshot-safe: favorites added while migration ran stay local.
+    const addedDuringRun = getGuestFavorites().filter(
+      (id) => !guestFavorites.includes(id)
+    );
+    setGuestFavorites([...remaining, ...addedDuringRun]);
   }
 
-  // Remove ONLY the items that were actually migrated. Failed items stay
-  // in the browser so a later sign-in can retry them — never clearAll().
-  // Recipes slotted into a plan that was kept (not migrated) stay too:
-  // deleting a migrated recipe out from under a kept plan would leave the
-  // plan referencing a guest recipe id that no longer exists, so the retry
-  // could never post it. A deleted recipe's durable id mapping goes with
-  // it (deleteRecipe drops the entry); a kept recipe keeps its mapping
-  // so the retry can reuse its server id without re-uploading.
-  const keptPlanRecipeIds = new Set<string>();
-  for (const plan of guest.mealPlans) {
-    if (migratedPlanIds.includes(plan.id)) continue;
-    for (const id of slottedGuestRecipeIds(plan)) keptPlanRecipeIds.add(id);
-  }
-  const store = useGuestStore.getState();
-  for (const id of skippedRecipeIds) store.deleteRecipe(id);
-  for (const id of migratedRecipeIds) {
-    if (!keptPlanRecipeIds.has(id)) store.deleteRecipe(id);
-  }
-  for (const id of migratedPlanIds) store.deleteMealPlan(id);
-  if (pantryMerged) store.clearPantry();
-  if (allergiesMigrated) store.clearAllergies();
-  if (dietaryMigrated) store.clearDietaryPreferences();
-  for (const id of regeneratedListIds) store.deleteGroceryList(id);
-  // A durable plan-id mapping is only needed while a local grocery list
-  // still references that guest plan; drop it once no such list remains
-  // (so a second list for the same plan is not stranded by the first
-  // list's successful regeneration).
-  for (const guestPlanId of new Set(regeneratedPlanGuestIds)) {
-    if (
-      !useGuestStore.getState().groceryLists.some((l) => l.mealPlan === guestPlanId)
-    ) {
-      useGuestStore.getState().forgetMigratedPlan(guestPlanId);
-    }
-  }
-  if (failures.length > 0) {
-    console.warn('[guest migration] some items could not be migrated:', failures);
-  }
-  if (qc) {
-    void qc.invalidateQueries({ queryKey: ['recipes'] });
-    void qc.invalidateQueries({ queryKey: ['mealplans'] });
-    void qc.invalidateQueries({ queryKey: ['grocery'] });
-    void qc.invalidateQueries({ queryKey: ['me'] });
-  }
+  // Remove ONLY the items confirmed migrated (cleanupConfirmed, above).
+  // Failed items stay for a later sign-in; items added during the run
+  // are not snapshot-wiped.
+  cleanupConfirmed();
   return result;
 }
 
@@ -656,10 +786,21 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
  * in-flight run so a double trigger can't post the same items twice.
  */
 export function migrateGuestData(qc?: QueryClient): Promise<GuestMigrationResult> {
-  if (!migrationInFlight) {
-    migrationInFlight = migrateOnce(qc).finally(() => {
-      migrationInFlight = null;
-    });
+  const userId = useAuthStore.getState().user?.id;
+  if (migrationInFlight) {
+    if (migrationInFlightUserId === userId) return migrationInFlight;
+    // A run pinned to the previous account is still in flight: chain a
+    // fresh run for the new account after it aborts/finishes, rather
+    // than sharing (and misattributing) the old run.
+    return migrationInFlight.then(
+      () => migrateGuestData(qc),
+      () => migrateGuestData(qc)
+    );
   }
+  migrationInFlightUserId = userId;
+  migrationInFlight = migrateOnce(qc).finally(() => {
+    migrationInFlight = null;
+    migrationInFlightUserId = undefined;
+  });
   return migrationInFlight;
 }

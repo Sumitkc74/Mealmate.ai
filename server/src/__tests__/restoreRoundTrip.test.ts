@@ -190,7 +190,9 @@ function buildLiveScaleBackup(): Record<string, unknown> {
     }),
     requestFor(userIds[2]!, 'cancelled'),
     requestFor(userIds[3]!, 'cancelled'),
-    requestFor(userIds[4]!, 'completed'),
+    // Completed belongs to a missing account: a completed request for
+    // a backed-up user would tombstone-suppress that user on restore.
+    requestFor(missingUserId, 'completed'),
     requestFor(userIds[5]!, 'pending-confirmation'),
     requestFor(userIds[6]!, 'pending-approval'),
     requestFor(userIds[7]!, 'pending-approval'),
@@ -518,7 +520,7 @@ afterAll(async () => {
 });
 
 describe('live-scale restore round-trip', () => {
-  it('restores every collection document-for-document, and the restored user can sign in', async () => {
+  it('restores every collection document-for-document; restored users must reset passwords', async () => {
     const cookie = await adminCookie();
     const fixture = buildLiveScaleBackup();
     const { expected, statusChangedIds } = expectedAfterRestore(fixture);
@@ -554,6 +556,8 @@ describe('live-scale restore round-trip', () => {
       cancelledLegacy: 5,
       preservedCancellations: 0,
       heldForReview: 2,
+      tombstonesApplied: 1,
+      suppressedTombstoned: 0,
     });
 
     // Every document equals the source document (with the reconcile
@@ -589,11 +593,34 @@ describe('live-scale restore round-trip', () => {
           // so a restore can never revive a revoked session.
           const source = sourceById.get(String(doc._id))!;
           expect(doc.tokenVersion).toBe(Number(source.tokenVersion ?? 0) + 1);
+          expect(doc.profileVersion).toBe(
+            Number(source.profileVersion ?? 0) + 1
+          );
+          // No live copy: the backup hash is replaced with an
+          // unusable value and a reset is required (credential
+          // policy), so password/flag differ from the source too.
+          expect(doc.passwordResetRequired).toBe(true);
+          expect(String(doc.password).startsWith('$2')).toBe(false);
           const copy = { ...doc };
           const match = byId(expectedDocs).find(
             (e) => String(e._id) === String(doc._id)
           )!;
           copy.tokenVersion = match.tokenVersion;
+          copy.profileVersion = match.profileVersion;
+          copy.password = match.password;
+          delete copy.passwordResetRequired;
+          return copy;
+        }
+        if (name === 'recipes') {
+          // Restore recomputes normalizedTitle from the title (the
+          // fixture rows predate the field); here slug == slugified
+          // title, so it must land equal to the slug.
+          expect(doc.normalizedTitle).toBe(doc.slug);
+          const copy = { ...doc };
+          const match = byId(expectedDocs).find(
+            (e) => String(e._id) === String(doc._id)
+          )!;
+          copy.normalizedTitle = match.normalizedTitle;
           return copy;
         }
         if (
@@ -673,11 +700,12 @@ describe('live-scale restore round-trip', () => {
       expect(req.user).toBeInstanceOf(Types.ObjectId);
     }
 
-    // The restored user can sign in: the password hash round-tripped.
+    // Clean-database credential policy: the backup-era password does
+    // not sign the restored user in; a reset is required first.
     const login = await request(app)
       .post('/api/auth/login')
       .send({ email: 'liveuser1@example.com', password: 'roundtrip-pass-123' });
-    expect(login.status).toBe(200);
+    expect(login.status).toBe(401);
 
     // The kept scheduled request is still live for its owner, and the
     // completed one belongs to the missing account.

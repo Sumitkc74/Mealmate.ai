@@ -26,7 +26,8 @@ import {
   normalizeUnit,
   planGuestPantryTransfer,
 } from '@/lib/guestPlan';
-import { getOfflineGroceryQueue, saveOfflineGroceryQueue } from '@/lib/offlineSync';
+import { purgeQueuedGroceryPatches } from '@/lib/offlineSync';
+import { useGroceryRealtime } from '@/hooks/useGroceryRealtime';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import type { GroceryCategory, GroceryItem } from '@/types';
 import { cn } from '@/lib/cn';
@@ -261,6 +262,7 @@ export function GroceryDetailPage() {
   const del = useDeleteGroceryList();
   const transfer = useTransferToPantry();
   const addItem = useAddGroceryItem();
+  useGroceryRealtime(isAuthed ? id : undefined);
 
   const [sortBy, setSortBy] = useState<GrocerySortOption>(() => {
     try {
@@ -308,15 +310,9 @@ export function GroceryDetailPage() {
   );
 
   // Queued offline edits for items/lists that no longer exist would
-  // retry forever; drop them when their target is removed.
-  function purgeOfflineQueue(listId: string, itemIds?: Set<string>) {
-    const queue = getOfflineGroceryQueue();
-    const kept = queue.filter(
-      (entry) =>
-        entry.listId !== listId || (itemIds !== undefined && !itemIds.has(entry.itemId))
-    );
-    if (kept.length !== queue.length) saveOfflineGroceryQueue(kept);
-  }
+  // retry forever; drop them (current identity only) when their
+  // target is removed.
+  const purgeOfflineQueue = purgeQueuedGroceryPatches;
 
   async function handleTransfer() {
     if (!id) return;
@@ -344,7 +340,7 @@ export function GroceryDetailPage() {
       return;
     }
     try {
-      const res = await transfer.mutateAsync(id);
+      const res = await transfer.mutateAsync({ listId: id, itemIds: [...transferableIds] });
       purgeOfflineQueue(id, transferableIds);
       setTransferMsg(res.message || 'Transferred checked items to your pantry!');
       setTimeout(() => setTransferMsg(null), 5000);

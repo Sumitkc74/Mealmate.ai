@@ -15,6 +15,8 @@ import {
 import {
   deleteAdminUser,
   changeAdminUserRole,
+  signOutAdminUser,
+  unlockAdminUser,
 } from '../services/adminUsers';
 import { syncRecipesToRag } from '../services/ragSync';
 
@@ -744,5 +746,47 @@ describe('POST /api/admin/users/:id/unlock', () => {
       .post(`/api/admin/users/${await userId(victim.email)}/unlock`)
       .set('Cookie', cookie);
     expect(res.status).toBe(400);
+  });
+});
+
+describe('admin user concurrency', () => {
+  it('concurrent force-sign-outs each bump tokenVersion ($inc, not stale write)', async () => {
+    const id = await userId(victim.email);
+    const before = (await User.findById(id))!.tokenVersion;
+    await Promise.all([signOutAdminUser(id), signOutAdminUser(id)]);
+    expect((await User.findById(id))!.tokenVersion).toBe(before + 2);
+  });
+
+  it('promotion racing a demotion serializes inside the admin guard', async () => {
+    const adminId = await userId(admin.email);
+    const admin2Id = await userId(admin2.email);
+    const regularId = await userId(regular.email);
+    const [promote, demote] = await Promise.allSettled([
+      changeAdminUserRole(adminId, regularId, 'admin'),
+      changeAdminUserRole(adminId, admin2Id, 'user'),
+    ]);
+    expect(promote.status).toBe('fulfilled');
+    expect(demote.status).toBe('fulfilled');
+    const admins = await User.find({ role: 'admin' }).select('email');
+    expect(admins.map((a) => a.email).sort()).toEqual(
+      [admin.email, regular.email].sort()
+    );
+    // Both role changes invalidated sessions exactly once.
+    expect((await User.findById(regularId))!.tokenVersion).toBe(1);
+    expect((await User.findById(admin2Id))!.tokenVersion).toBe(1);
+  });
+
+  it('concurrent unlocks: one succeeds, the other is a 400, epoch bumps once', async () => {
+    await lockUser(victim.email);
+    const id = await userId(victim.email);
+    const results = await Promise.allSettled([
+      unlockAdminUser(id),
+      unlockAdminUser(id),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+    const stored = await User.findById(id).select('+lockUntil +loginLockEpoch');
+    expect(stored?.lockUntil).toBeUndefined();
+    expect(stored?.loginLockEpoch).toBe(1);
   });
 });

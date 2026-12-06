@@ -3,6 +3,8 @@ import { createApp } from '../app';
 import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { User } from '../models/User';
+import { LoginSecuritySettings } from '../models/LoginSecuritySettings';
+import { upsertLoginSecuritySettings } from '../services/loginSecuritySettings';
 
 const app = createApp();
 
@@ -255,5 +257,50 @@ describe('failed login attempts decay', () => {
     );
     expect(user?.lockUntil).toBeUndefined();
     expect(user?.failedLoginAttempts).toBe(1);
+  });
+});
+
+describe('parallel failed logins', () => {
+  it('parallel failures accumulate atomically and lock the account', async () => {
+    // 10 parallel wrong passwords against the default 5-attempt limit:
+    // a stale absolute count would record ~1 attempt and never lock.
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => failedLogin(regular.email))
+    );
+    expect(results.every((status) => status === 401)).toBe(true);
+    const stored = await User.findOne({ email: regular.email }).select(
+      '+lockUntil +failedLoginAttempts'
+    );
+    expect(stored?.lockUntil?.getTime()).toBeGreaterThan(Date.now());
+    // Correct password is refused while locked.
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: regular.email, password: regular.password });
+    expect(res.status).toBe(401);
+    expect(res.body.message).toMatch(/locked/i);
+  });
+
+  it('failures below the limit count each parallel attempt', async () => {
+    await Promise.all(
+      Array.from({ length: 3 }, () => failedLogin(regular.email))
+    );
+    const stored = await User.findOne({ email: regular.email }).select(
+      '+failedLoginAttempts +failedLoginAttemptTimes'
+    );
+    expect(stored?.failedLoginAttempts).toBe(3);
+    expect(stored?.failedLoginAttemptTimes).toHaveLength(3);
+  });
+});
+
+describe('concurrent first-time security settings upsert', () => {
+  it('parallel first saves both succeed and leave one singleton', async () => {
+    await LoginSecuritySettings.syncIndexes();
+    const results = await Promise.all([
+      upsertLoginSecuritySettings({ maxFailedLogins: 3 }),
+      upsertLoginSecuritySettings({ maxFailedLogins: 4 }),
+      upsertLoginSecuritySettings({ lockDurationMinutes: 30 }),
+    ]);
+    expect(results).toHaveLength(3);
+    expect(await LoginSecuritySettings.countDocuments({})).toBe(1);
   });
 });

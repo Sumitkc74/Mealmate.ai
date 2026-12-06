@@ -2,13 +2,24 @@ import mongoose, { Types } from 'mongoose';
 import { AppError } from '../utils/AppError';
 import { DeletionRequest } from '../models/DeletionRequest';
 import { User } from '../models/User';
+import { slugifyRecipeTitle, COMMUNITY_OWNER_ID } from '../models/Recipe';
 import {
+  bumpAdminInvariantGuard,
   pauseDeletionWorker,
   resumeDeletionWorker,
 } from './accountDeletion';
 
 /** The only backup format this restore understands. */
 export const BACKUP_FORMAT_VERSION = 1;
+
+/**
+ * Password value written for an account restored with no live copy:
+ * not a bcrypt hash, so no candidate password ever matches it
+ * (bcrypt.compare returns false). The owner sets a real password
+ * through the forgot-password flow; see the restore header.
+ */
+export const RESTORE_RESET_REQUIRED_PASSWORD =
+  '!password-reset-required-after-restore!';
 
 /**
  * Collections with exactly one row per `key` (enforced by a unique
@@ -58,6 +69,12 @@ export interface RestoreReport {
      * after the backup was taken.
      */
     heldForReview: number;
+    /** Deletion tombstones applied (live + backup + completed
+     * deletion requests) before any user data was imported. */
+    tombstonesApplied: number;
+    /** Backed-up documents suppressed because their owner is
+     * tombstoned (the deleted account and its data stay gone). */
+    suppressedTombstoned: number;
   };
   /** Things deliberately not done (see the restore notes). */
   skipped: string[];
@@ -138,16 +155,95 @@ export interface RestoreReport {
  * backup would roll tokenVersion back and revive a still-unexpired
  * JWT that a password reset or forced sign-out had revoked. Every
  * restored account must sign in again after a restore.
+ *
+ * Restores are serialized in-process (a queue) and inside the
+ * transaction the shared admin guard is bumped first, so a restore
+ * serializes against demotions, admin deletes, promotions, and
+ * deletion scheduling: none of them can interleave with the import
+ * and leave zero admins. As a backstop the post-restore admin count
+ * is recounted in the same transaction — a restore that would remove
+ * the last admin (e.g. the backup holds the sole admin demoted)
+ * aborts with a conflict and imports nothing. (A backup with no
+ * admin restored into a database with no admin is allowed: disaster
+ * recovery of an admin-less backup must not be blocked.)
+ *
+ * Restored recipes get `normalizedTitle` recomputed from the title
+ * (the native-driver import bypasses the model hook that maintains
+ * it, and a partial unique index enforces it). Duplicate titles —
+ * within the backup, or against a live recipe the backup does not
+ * replace — are suffixed (`Title (2)`, slug/normalizedTitle to
+ * match) instead of landing as duplicates that would abort the
+ * restore on the index or be folded away at next boot.
+ *
+ * Live transient user state survives: password-reset tokens and
+ * login-lockout fields are not in the backup (the export strips
+ * them), so replacing the user document would silently clear a live
+ * lockout and kill an outstanding reset link. For a user with a live
+ * copy those fields are carried over from the live document; for a
+ * user with no live copy any transient fields in the file are
+ * dropped, never revived from an old backup.
+ *
+ * Deleted accounts stay deleted. Every account deletion writes a
+ * tombstone (`accounttombstones`, _id = the user id) in the deletion
+ * transaction, and tombstones are part of the backup export. Before
+ * importing any user data, a restore merges tombstones from three
+ * sources — live tombstones, tombstones in the backup, and completed
+ * deletion requests (live or backed up, for deletions that predate
+ * tombstones) — writes the merged set back, purges any live data
+ * owned by a tombstoned id, and suppresses backed-up documents owned
+ * by one (the user, meal plans, grocery lists, recipes, suggestions).
+ * So restoring a backup taken before an account was deleted cannot
+ * resurrect it, and a clean-database recovery that imports a newer
+ * backup's tombstones first keeps the account gone even if an older
+ * backup is restored afterwards. Deletion requests themselves are
+ * kept as records; a tombstoned account's scheduled/in-progress
+ * request reconciles to `completed`, never held or re-armed.
+ *
+ * Credentials never roll back. Restoring over an existing account
+ * preserves the LIVE password hash (and reset-required flag): a
+ * password changed after the backup was taken stays changed, and the
+ * old password stays rejected. An account with no live copy
+ * (clean-database recovery) is restored with an unusable password
+ * and `passwordResetRequired: true` — the backup-era password may
+ * have been changed or compromised since, so it must not work; the
+ * owner sets a new one through the forgot-password flow, which
+ * clears the flag. (This is also why the export may keep carrying
+ * hashes: a restore never installs them as working credentials for
+ * an account the target database does not already hold, and never
+ * overwrites a live one.)
  */
-export async function restoreBackup(body: unknown): Promise<RestoreReport> {
+let restoreQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Public entry: restores run one at a time. Two concurrent restores
+ * would otherwise fight over the deletion-worker pause (refcounted,
+ * but still) and write-conflict each other's transactions; queueing
+ * makes the second simply run after the first, against its result.
+ */
+export function restoreBackup(body: unknown): Promise<RestoreReport> {
+  const run = restoreQueue.then(() => restoreBackupSerialized(body));
+  restoreQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function restoreBackupSerialized(
+  body: unknown
+): Promise<RestoreReport> {
   const { collections } = validateBackupFile(body);
 
-  pauseDeletionWorker();
+  // Pause AND wait for any deletion already in flight: the import
+  // must not start while the sweep is mid-delete. The pause is
+  // refcounted, so a concurrent restore's resume cannot unpause this.
+  await pauseDeletionWorker();
   let session: mongoose.ClientSession | undefined;
   try {
     session = await mongoose.startSession();
-    session.startTransaction();
-    const report: RestoreReport = {
+    let report!: RestoreReport;
+    // withTransaction retries transient write conflicts (e.g. an
+    // admin-guard bump racing a demotion): the whole import is
+    // idempotent under rollback, and the report is rebuilt per attempt.
+    await session.withTransaction(async () => {
+    report = {
       imported: {},
       verified: {},
       reconciled: {
@@ -156,11 +252,151 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
         cancelledLegacy: 0,
         preservedCancellations: 0,
         heldForReview: 0,
+        tombstonesApplied: 0,
+        suppressedTombstoned: 0,
       },
       skipped: [],
     };
     const db = mongoose.connection.db;
     if (!db) throw new Error('Database is not connected');
+    // Serialize against every admin-removing/adding path (demote,
+    // delete, promote, schedule deletion) for the whole import.
+    await bumpAdminInvariantGuard(session as mongoose.ClientSession);
+    const adminsBefore = await User.countDocuments({ role: 'admin' }).session(
+      session as mongoose.ClientSession
+    );
+
+    // Deletion tombstones first, before any user data (see header):
+    // merge live tombstones, backup tombstones, and completed
+    // deletion requests from both sides (legacy deletions that
+    // predate tombstones, incl. admin deletes with no request —
+    // those only ever had the tombstone). Actual tombstones win over
+    // derived ones for the recipe choice.
+    interface Tombstone {
+      _id: Types.ObjectId;
+      user: Types.ObjectId;
+      deleteRecipes: boolean;
+      deletedAt: Date;
+      createdAt?: Date;
+      updatedAt?: Date;
+    }
+    const tombstones = new Map<string, Tombstone>();
+    const addTombstone = (
+      raw: Record<string, unknown>,
+      derived: boolean
+    ): void => {
+      const idValue = raw.user ?? raw._id;
+      if (!(idValue instanceof Types.ObjectId)) return;
+      const key = String(idValue);
+      if (derived && tombstones.has(key)) return;
+      const deletedAt =
+        raw.deletedAt instanceof Date
+          ? raw.deletedAt
+          : raw.updatedAt instanceof Date
+            ? raw.updatedAt
+            : new Date();
+      tombstones.set(key, {
+        _id: idValue,
+        user: idValue,
+        deleteRecipes: Boolean(raw.deleteRecipes),
+        deletedAt,
+        ...(raw.createdAt instanceof Date
+          ? { createdAt: raw.createdAt }
+          : {}),
+        ...(raw.updatedAt instanceof Date
+          ? { updatedAt: raw.updatedAt }
+          : {}),
+      });
+    };
+    for (const doc of collections.deletionrequests ?? []) {
+      const revived = reviveDocument(doc);
+      if (String(revived.status ?? '') === 'completed') {
+        addTombstone(revived, true);
+      }
+    }
+    const liveCompleted = await db
+      .collection('deletionrequests')
+      .find({ status: 'completed' }, { session })
+      .toArray();
+    for (const doc of liveCompleted) {
+      addTombstone(doc as Record<string, unknown>, true);
+    }
+    for (const doc of collections.accounttombstones ?? []) {
+      addTombstone(reviveDocument(doc), false);
+    }
+    const liveTombstones = await db
+      .collection('accounttombstones')
+      .find({}, { session })
+      .toArray();
+    for (const doc of liveTombstones) {
+      addTombstone(doc as Record<string, unknown>, false);
+    }
+    const tombstoneIds = [...tombstones.values()].map((t) => t._id);
+    if (tombstoneIds.length > 0) {
+      // Write the merged set back first, so tombstones from the
+      // backup (clean-database recovery) and derived ones persist
+      // even if this backup holds no tombstone collection.
+      await db.collection('accounttombstones').bulkWrite(
+        [...tombstones.values()].map((t) => ({
+          replaceOne: {
+            filter: { _id: t._id },
+            replacement: t as unknown as Record<string, unknown>,
+            upsert: true,
+          },
+        })),
+        { ordered: false, session }
+      );
+      // Purge live data owned by tombstoned ids: the account is
+      // deleted, so a live copy (e.g. resurrected by an older
+      // restore, or present when a newer backup's tombstone lands)
+      // goes, with recipes treated as the deletion treated them.
+      const deleteRecipeIds = [...tombstones.values()]
+        .filter((t) => t.deleteRecipes)
+        .map((t) => t._id);
+      const keepRecipeIds = [...tombstones.values()]
+        .filter((t) => !t.deleteRecipes)
+        .map((t) => t._id);
+      await db
+        .collection('mealplans')
+        .deleteMany({ user: { $in: tombstoneIds } }, { session });
+      await db
+        .collection('grocerylists')
+        .deleteMany({ user: { $in: tombstoneIds } }, { session });
+      await db
+        .collection('recipesuggestions')
+        .deleteMany({ suggestedBy: { $in: tombstoneIds } }, { session });
+      if (deleteRecipeIds.length > 0) {
+        const doomedRecipes = await db
+          .collection('recipes')
+          .find(
+            { createdBy: { $in: deleteRecipeIds } },
+            { projection: { _id: 1 }, session }
+          )
+          .toArray();
+        if (doomedRecipes.length > 0) {
+          await db.collection('recipesuggestions').deleteMany(
+            { targetRecipeId: { $in: doomedRecipes.map((r) => r._id) } },
+            { session }
+          );
+        }
+        await db
+          .collection('recipes')
+          .deleteMany({ createdBy: { $in: deleteRecipeIds } }, { session });
+      }
+      if (keepRecipeIds.length > 0) {
+        await db
+          .collection('recipes')
+          .updateMany(
+            { createdBy: { $in: keepRecipeIds } },
+            { $set: { createdBy: COMMUNITY_OWNER_ID } },
+            { session }
+          );
+      }
+      await db
+        .collection('users')
+        .deleteMany({ _id: { $in: tombstoneIds } }, { session });
+    }
+    report.reconciled.tombstonesApplied = tombstones.size;
 
     // Import every collection, replacing by _id. System collections are
     // database internals, never app data.
@@ -178,12 +414,36 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
         continue;
       }
       const revived = docs.map((doc) => reviveDocument(doc));
-      const withIds = revived.filter((doc) => doc._id !== undefined);
+      let withIds = revived.filter((doc) => doc._id !== undefined);
       const skippedNoId = revived.length - withIds.length;
       if (skippedNoId > 0) {
         report.skipped.push(
           `${skippedNoId} document(s) without _id skipped in '${name}'`
         );
+      }
+      // Tombstone suppression (see header): documents owned by a
+      // deleted account never land. Deletion requests are records,
+      // not user data — they import and reconcile to completed.
+      // The tombstone collection itself imports as the merged set
+      // applied above, not just the backup's copy.
+      if (name === 'accounttombstones') {
+        withIds = [...tombstones.values()] as unknown as Record<
+          string,
+          unknown
+        >[];
+      } else if (name !== 'deletionrequests' && tombstones.size > 0) {
+        const ownerOf = (doc: Record<string, unknown>): unknown =>
+          name === 'users'
+            ? doc._id
+            : (doc.user ?? doc.createdBy ?? doc.suggestedBy);
+        const before = withIds.length;
+        withIds = withIds.filter((doc) => {
+          const owner = ownerOf(doc);
+          return !(
+            owner instanceof Types.ObjectId && tombstones.has(String(owner))
+          );
+        });
+        report.reconciled.suppressedTombstoned += before - withIds.length;
       }
       let upserted = 0;
       let modified = 0;
@@ -245,25 +505,150 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
       // The live versions are read in the same session, before the
       // replace, so the read sees the pre-restore state.
       if (name === 'users' && withIds.length > 0) {
+        const TRANSIENT_USER_FIELDS = [
+          'passwordResetToken',
+          'passwordResetExpires',
+          'passwordResetTokens',
+          'failedLoginAttempts',
+          'failedLoginAttemptTimes',
+          'lockUntil',
+          'loginLockEpoch',
+        ] as const;
         const live = await db
           .collection(name)
           .find(
             { _id: { $in: ids } },
-            { projection: { _id: 1, tokenVersion: 1 }, session }
+            {
+              projection: {
+                _id: 1,
+                password: 1,
+                passwordResetRequired: 1,
+                tokenVersion: 1,
+                profileVersion: 1,
+                passwordResetToken: 1,
+                passwordResetExpires: 1,
+                passwordResetTokens: 1,
+                failedLoginAttempts: 1,
+                failedLoginAttemptTimes: 1,
+                lockUntil: 1,
+                loginLockEpoch: 1,
+              },
+              session,
+            }
           )
           .toArray();
-        const liveVersionById = new Map(
-          live.map((doc) => [
-            String(doc._id),
-            typeof doc.tokenVersion === 'number' ? doc.tokenVersion : 0,
-          ])
-        );
+        const liveById = new Map(live.map((doc) => [String(doc._id), doc]));
         for (const doc of withIds) {
+          const liveDoc = liveById.get(String(doc._id));
           const backupVersion =
             typeof doc.tokenVersion === 'number' ? doc.tokenVersion : 0;
-          const liveVersion = liveVersionById.get(String(doc._id));
+          const liveVersion =
+            typeof liveDoc?.tokenVersion === 'number'
+              ? liveDoc.tokenVersion
+              : undefined;
           doc.tokenVersion =
             Math.max(liveVersion ?? backupVersion, backupVersion) + 1;
+          // Same for the profile version: a pre-restore snapshot must
+          // not match the restored profile's version by coincidence.
+          const backupProfileVersion =
+            typeof doc.profileVersion === 'number' ? doc.profileVersion : 0;
+          const liveProfileVersion =
+            typeof liveDoc?.profileVersion === 'number'
+              ? liveDoc.profileVersion
+              : undefined;
+          doc.profileVersion =
+            Math.max(liveProfileVersion ?? backupProfileVersion, backupProfileVersion) + 1;
+          // Preserve live transient state (reset tokens, lockout):
+          // the backup strips it, so a plain replace would clear a
+          // live lockout and kill an outstanding reset link. With no
+          // live copy, drop any transient fields in the file instead
+          // of reviving them from an old backup.
+          for (const field of TRANSIENT_USER_FIELDS) {
+            if (liveDoc && liveDoc[field] !== undefined) {
+              doc[field] = liveDoc[field];
+            } else {
+              delete doc[field];
+            }
+          }
+          // Credentials never roll back (see header): over a live
+          // account the live hash wins, so a password changed after
+          // the backup stays changed. With no live copy the backup
+          // hash is replaced with an unusable value and the account
+          // must reset via forgot-password before it can sign in.
+          if (liveDoc) {
+            doc.password = liveDoc.password;
+            doc.passwordResetRequired =
+              liveDoc.passwordResetRequired ?? false;
+          } else {
+            doc.password = RESTORE_RESET_REQUIRED_PASSWORD;
+            doc.passwordResetRequired = true;
+            report.skipped.push(
+              `account '${String(doc.email ?? doc._id)}' restored without a live copy: password reset required before sign-in`
+            );
+          }
+        }
+      }
+      if (name === 'recipes' && withIds.length > 0) {
+        // normalizedTitle maintenance (see header): recompute from
+        // title, suffix duplicates against live recipes that are not
+        // being replaced and against earlier docs in this backup.
+        const backupIds = new Set(ids.map((id) => String(id)));
+        const liveRecipes = await db
+          .collection(name)
+          .find(
+            {},
+            {
+              projection: { _id: 1, title: 1, slug: 1, normalizedTitle: 1 },
+              session,
+            }
+          )
+          .toArray();
+        const takenNormalized = new Set<string>();
+        const takenSlugs = new Set<string>();
+        for (const live of liveRecipes) {
+          if (backupIds.has(String(live._id))) continue;
+          const normalized =
+            typeof live.normalizedTitle === 'string' && live.normalizedTitle
+              ? live.normalizedTitle
+              : slugifyRecipeTitle(String(live.title ?? ''));
+          if (normalized) takenNormalized.add(normalized);
+          if (typeof live.slug === 'string' && live.slug) {
+            takenSlugs.add(live.slug);
+          }
+        }
+        let suffixed = 0;
+        for (const doc of withIds) {
+          const title = String(doc.title ?? '');
+          const bare = slugifyRecipeTitle(title);
+          if (!bare) {
+            delete doc.normalizedTitle;
+            continue;
+          }
+          let normalized = bare;
+          let slug =
+            typeof doc.slug === 'string' && doc.slug ? doc.slug : bare;
+          if (takenNormalized.has(normalized) || takenSlugs.has(slug)) {
+            let n = 2;
+            while (
+              takenNormalized.has(`${bare}-${n}`) ||
+              takenSlugs.has(`${slug}-${n}`)
+            ) {
+              n += 1;
+            }
+            doc.title = `${title} (${n})`;
+            normalized = `${bare}-${n}`;
+            slug = `${slug}-${n}`;
+            suffixed += 1;
+          }
+          doc.normalizedTitle = normalized;
+          doc.slug = slug;
+          takenNormalized.add(normalized);
+          takenSlugs.add(slug);
+        }
+        if (suffixed > 0) {
+          report.skipped.push(
+            `${suffixed} duplicate-title recipe(s) restored with a suffixed title/slug: normalizedTitle is unique`
+          );
         }
       }
       if (SINGLETON_COLLECTIONS.has(name) && withIds.length > 0) {
@@ -371,8 +756,26 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
         report.reconciled.cancelledLegacy += 1;
         continue;
       }
+      // A tombstoned account is already deleted: its request is
+      // completed, never held or re-armed.
+      if (
+        (req.status === 'scheduled' || req.status === 'deleting') &&
+        tombstones.has(String(req.user))
+      ) {
+        await DeletionRequest.updateOne(
+          { _id: req._id },
+          {
+            $set: { status: 'completed' },
+            $unset: { claimedAt: '', heldForReview: '' },
+          },
+          { session }
+        );
+        req.status = 'completed';
+        report.reconciled.completed += 1;
+        continue;
+      }
       if (req.status !== 'scheduled') continue;
-      const exists = await User.exists({ _id: req.user }).session(session);
+      const exists = await User.exists({ _id: req.user }).session(session ?? null);
       if (!exists) {
         await DeletionRequest.updateOne(
           { _id: req._id },
@@ -446,21 +849,32 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
         `${report.reconciled.preservedCancellations} deletion request(s) kept their live status: a restore never overwrites a cancellation (or in-flight / completed) decision made after the backup was taken`
       );
     }
+    if (report.reconciled.suppressedTombstoned > 0) {
+      report.skipped.push(
+        `${report.reconciled.suppressedTombstoned} document(s) suppressed: owned by a deleted (tombstoned) account, which stays deleted`
+      );
+    }
     if (report.reconciled.heldForReview > 0) {
       report.skipped.push(
         `${report.reconciled.heldForReview} scheduled/in-progress deletion request(s) held for admin review: the sweep will not process them until released`
       );
     }
 
-    await session.commitTransaction();
+    // Post-restore admin invariant, recounted inside the transaction:
+    // if an admin existed before and none would remain, abort the
+    // whole restore rather than lock every admin out.
+    if (adminsBefore > 0) {
+      const adminsAfter = await User.countDocuments({
+        role: 'admin',
+      }).session(session as mongoose.ClientSession);
+      if (adminsAfter === 0) {
+        throw AppError.conflict(
+          'Restore refused: it would leave no admin account. Nothing was restored.'
+        );
+      }
+    }
+    });
     return report;
-  } catch (err) {
-    // The transaction rolls everything back; a failed restore never
-    // leaves a half-restored database behind. The abort itself can
-    // throw when the server already aborted the transaction — that
-    // changes nothing about the outcome, so it is swallowed.
-    if (session) await session.abortTransaction().catch(() => undefined);
-    throw err;
   } finally {
     if (session) await session.endSession();
     resumeDeletionWorker();

@@ -86,8 +86,33 @@ export const updateProfileSchema = z
     marketingOptIn: z.boolean().optional(),
     dietaryConsent: z.boolean().optional(),
     dismissedHints: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+    // Optimistic-concurrency preconditions (not update fields): the
+    // updatedAt / profile version the client's snapshot was taken
+    // from. A mismatch is a 409 in the controller, compared
+    // atomically in the update filter.
+    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+    expectedVersion: z
+      .union([
+        z.number().int().min(0),
+        z.string().regex(/^\d+$/, 'expectedVersion must be a non-negative integer'),
+      ])
+      .optional(),
+    expectedProfileVersion: z.number().int().min(0).optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, { message: 'No fields to update' });
+  .refine(
+    (v) =>
+      [
+        'name',
+        'pantry',
+        'cookingHistory',
+        'dietaryPreferences',
+        'allergies',
+        'marketingOptIn',
+        'dietaryConsent',
+        'dismissedHints',
+      ].some((field) => field in v),
+    { message: 'No fields to update' }
+  );
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

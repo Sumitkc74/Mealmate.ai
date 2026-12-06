@@ -74,7 +74,12 @@ describe('generated grocery list uniqueness', () => {
         user: userId,
         mealPlan: mealPlanId,
         items: [
-          { ingredient: 'tomato', category: 'produce', checked: false, sources: [{ recipe: recipeId, title: 'Soup' }] },
+          {
+            ingredient: 'tomato',
+            category: 'produce',
+            checked: false,
+            sources: [{ recipe: recipeId, title: 'Soup' }],
+          },
           { ingredient: 'soap', category: 'other', checked: false },
         ],
       });
@@ -82,7 +87,12 @@ describe('generated grocery list uniqueness', () => {
         user: userId,
         mealPlan: mealPlanId,
         items: [
-          { ingredient: 'tomato', category: 'produce', checked: true, sources: [{ recipe: recipeId, title: 'Soup' }] },
+          {
+            ingredient: 'tomato',
+            category: 'produce',
+            checked: true,
+            sources: [{ recipe: recipeId, title: 'Soup' }],
+          },
           { ingredient: 'soap', category: 'other', checked: false },
           { ingredient: 'rice', category: 'pantry', checked: false },
         ],
@@ -121,11 +131,7 @@ describe('generated grocery list uniqueness', () => {
       expect(created).toBe(false);
       expect(String(list._id)).toBe(String(oldest._id));
       expect(await GroceryList.countDocuments({ user: userId, mealPlan: mealPlanId })).toBe(1);
-      expect(list.items.map((i) => i.ingredient).sort()).toEqual([
-        'rice',
-        'soap',
-        'tomato',
-      ]);
+      expect(list.items.map((i) => i.ingredient).sort()).toEqual(['rice', 'soap', 'tomato']);
     } finally {
       await ensureGroceryListIndexes();
     }
@@ -139,24 +145,24 @@ describe('regeneration version check', () => {
     // Inject a concurrent edit (another tab: manual item added,
     // generated line checked, __v bumped by those writers) between
     // regeneration's read/merge and its replace.
-    const spy = jest
-      .spyOn(GroceryList, 'findOneAndUpdate')
-      .mockImplementationOnce((async (...args: unknown[]) => {
-        await GroceryList.updateOne(
-          { _id: list._id },
-          {
-            $push: {
-              items: { ingredient: 'soap', category: 'other', checked: true },
-            },
-            $inc: { __v: 1 },
-          }
-        );
-        await GroceryList.updateOne(
-          { _id: list._id, 'items.ingredient': 'tomato' },
-          { $set: { 'items.$.checked': true }, $inc: { __v: 1 } }
-        );
-        return (original as (...a: unknown[]) => unknown)(...args);
-      }) as never);
+    const spy = jest.spyOn(GroceryList, 'findOneAndUpdate').mockImplementationOnce((async (
+      ...args: unknown[]
+    ) => {
+      await GroceryList.updateOne(
+        { _id: list._id },
+        {
+          $push: {
+            items: { ingredient: 'soap', category: 'other', checked: true },
+          },
+          $inc: { __v: 1 },
+        }
+      );
+      await GroceryList.updateOne(
+        { _id: list._id, 'items.ingredient': 'tomato' },
+        { $set: { 'items.$.checked': true }, $inc: { __v: 1 } }
+      );
+      return (original as (...a: unknown[]) => unknown)(...args);
+    }) as never);
     try {
       const { list: regenerated, created } = await generate();
       expect(created).toBe(false);
@@ -164,9 +170,7 @@ describe('regeneration version check', () => {
       // Both concurrent edits survive the regeneration.
       expect(byName.get('soap')?.checked).toBe(true);
       expect(byName.get('tomato')?.checked).toBe(true);
-      expect(
-        await GroceryList.countDocuments({ user: userId, mealPlan: mealPlanId })
-      ).toBe(1);
+      expect(await GroceryList.countDocuments({ user: userId, mealPlan: mealPlanId })).toBe(1);
     } finally {
       spy.mockRestore();
     }
@@ -176,5 +180,31 @@ describe('regeneration version check', () => {
 describe('mongoose connection', () => {
   it('is connected', () => {
     expect(mongoose.connection.readyState).toBe(1);
+  });
+});
+
+describe('stale plan snapshot guard', () => {
+  it('refuses a regen from an older plan version than stored', async () => {
+    const first = await upsertGeneratedGroceryList({
+      userId: String(userId),
+      mealPlanId,
+      name: 'Groceries',
+      freshItems: freshItems(),
+      pantry: [],
+      sourceMealPlanVersion: 5,
+    });
+    expect(first.list.sourceMealPlanVersion).toBe(5);
+    await expect(
+      upsertGeneratedGroceryList({
+        userId: String(userId),
+        mealPlanId,
+        name: 'Groceries',
+        freshItems: freshItems(),
+        pantry: [],
+        sourceMealPlanVersion: 3,
+      })
+    ).rejects.toMatchObject({ statusCode: 409 });
+    const stored = await GroceryList.findById(first.list._id).lean();
+    expect(stored?.sourceMealPlanVersion).toBe(5);
   });
 });

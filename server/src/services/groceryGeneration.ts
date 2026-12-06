@@ -20,9 +20,7 @@ import { logger } from '../config/logger';
  */
 
 function itemsOf(list: GroceryListDocument): IGroceryItem[] {
-  return list.items.map((i) =>
-    (i as unknown as { toObject(): IGroceryItem }).toObject()
-  );
+  return list.items.map((i) => (i as unknown as { toObject(): IGroceryItem }).toObject());
 }
 
 /**
@@ -34,17 +32,13 @@ function previousItemsFrom(lists: GroceryListDocument[]): IGroceryItem[] {
   const [oldest, ...duplicates] = lists;
   const oldestItems = oldest ? itemsOf(oldest) : [];
   const manualSignatures = new Set(
-    oldestItems
-      .filter((i) => !i.sources || i.sources.length === 0)
-      .map(manualItemSignature)
+    oldestItems.filter((i) => !i.sources || i.sources.length === 0).map(manualItemSignature)
   );
   return [
     ...oldestItems,
     ...duplicates.flatMap((l) =>
       itemsOf(l).filter(
-        (i) =>
-          (i.sources && i.sources.length > 0) ||
-          !manualSignatures.has(manualItemSignature(i))
+        (i) => (i.sources && i.sources.length > 0) || !manualSignatures.has(manualItemSignature(i))
       )
     ),
   ];
@@ -74,10 +68,7 @@ export async function consolidateDuplicateGroceryLists(): Promise<number> {
       mealPlan: group._id.mealPlan,
     }).sort({ createdAt: 1 });
     if (lists.length < 2) continue;
-    const [oldest, ...duplicates] = lists as [
-      GroceryListDocument,
-      ...GroceryListDocument[],
-    ];
+    const [oldest, ...duplicates] = lists as [GroceryListDocument, ...GroceryListDocument[]];
     const merged: IGroceryItem[] = [];
     const generatedAt = new Map<string, IGroceryItem>();
     for (const item of previousItemsFrom(lists)) {
@@ -102,11 +93,17 @@ export async function consolidateDuplicateGroceryLists(): Promise<number> {
     // save() bumps __v: regeneration's version check relies on
     // every item writer doing so.
     await oldest.save();
+    // Only duplicates unchanged since read; an edited one is folded by
+    // the next consolidation instead of losing its edit.
     await GroceryList.deleteMany({
-      _id: { $in: duplicates.map((d) => d._id) },
+      $or: duplicates.map((d) => ({ _id: d._id, __v: d.__v ?? 0 })),
     });
     logger.info(
-      { user: String(group._id.user), mealPlan: String(group._id.mealPlan), folded: duplicates.length },
+      {
+        user: String(group._id.user),
+        mealPlan: String(group._id.mealPlan),
+        folded: duplicates.length,
+      },
       'Consolidated duplicate generated grocery lists'
     );
   }
@@ -132,6 +129,10 @@ export interface UpsertGeneratedGroceryListInput {
   pantry: PantryEntryLike[];
   /** Rename the reused list when provided (generate endpoint). */
   renameTo?: string;
+  /** MealPlan __v aggregated from; a regen from an older snapshot than
+   *  the stored one is refused (STALE_PLAN_SNAPSHOT) so it cannot
+   *  overwrite a list generated from a newer plan. */
+  sourceMealPlanVersion?: number;
 }
 
 /**
@@ -160,19 +161,29 @@ export async function upsertGeneratedGroceryList(
     }).sort({ createdAt: 1 });
 
     if (existingLists.length === 0) {
-      const result = await GroceryList.findOneAndUpdate(
-        { user, mealPlan: input.mealPlanId },
-        {
-          $setOnInsert: {
-            user,
-            mealPlan: input.mealPlanId,
-            name: input.name,
-            items: input.freshItems,
-            generatedAt: new Date(),
+      let result;
+      try {
+        result = await GroceryList.findOneAndUpdate(
+          { user, mealPlan: input.mealPlanId },
+          {
+            $setOnInsert: {
+              user,
+              mealPlan: input.mealPlanId,
+              name: input.name,
+              items: input.freshItems,
+              generatedAt: new Date(),
+              ...(input.sourceMealPlanVersion !== undefined
+                ? { sourceMealPlanVersion: input.sourceMealPlanVersion }
+                : {}),
+            },
           },
-        },
-        { upsert: true, new: true, includeResultMetadata: true }
-      );
+          { upsert: true, new: true, includeResultMetadata: true }
+        );
+      } catch (err) {
+        // Concurrent create won the unique index: merge into it.
+        if ((err as { code?: unknown })?.code === 11000) continue;
+        throw err;
+      }
       if (result.lastErrorObject?.upserted) {
         return { list: result.value as GroceryListDocument, created: true };
       }
@@ -184,18 +195,42 @@ export async function upsertGeneratedGroceryList(
       GroceryListDocument,
       ...GroceryListDocument[],
     ];
+    if (
+      input.sourceMealPlanVersion !== undefined &&
+      oldest.sourceMealPlanVersion !== undefined &&
+      oldest.sourceMealPlanVersion > input.sourceMealPlanVersion
+    ) {
+      throw AppError.conflict('Meal plan changed while generating. Please try again.', {
+        code: 'STALE_PLAN_SNAPSHOT',
+      });
+    }
     const items = mergeRegeneratedItems(
       input.freshItems,
       previousItemsFrom(existingLists),
       input.pantry
     );
     const updated = await GroceryList.findOneAndUpdate(
-      { _id: oldest._id, user, __v: oldest.__v ?? 0 },
+      {
+        _id: oldest._id,
+        user,
+        __v: oldest.__v ?? 0,
+        ...(input.sourceMealPlanVersion !== undefined
+          ? {
+              $or: [
+                { sourceMealPlanVersion: { $exists: false } },
+                { sourceMealPlanVersion: { $lte: input.sourceMealPlanVersion } },
+              ],
+            }
+          : {}),
+      },
       {
         $set: {
           items,
           generatedAt: new Date(),
           ...(input.renameTo ? { name: input.renameTo } : {}),
+          ...(input.sourceMealPlanVersion !== undefined
+            ? { sourceMealPlanVersion: input.sourceMealPlanVersion }
+            : {}),
         },
         $inc: { __v: 1 },
       },
@@ -217,7 +252,5 @@ export async function upsertGeneratedGroceryList(
     }
     return { list: updated, created: false };
   }
-  throw AppError.conflict(
-    'Grocery list changed while regenerating. Please try again.'
-  );
+  throw AppError.conflict('Grocery list changed while regenerating. Please try again.');
 }

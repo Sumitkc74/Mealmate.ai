@@ -1,13 +1,12 @@
+import { randomUUID } from 'node:crypto';
+import mongoose from 'mongoose';
 import { asyncHandler } from '../utils/asyncHandler';
 import { AppError } from '../utils/AppError';
-import { Recipe } from '../models/Recipe';
-import {
-  RecipeSuggestion,
-  type RecipeSuggestionStatus,
-} from '../models/RecipeSuggestion';
+import { Recipe, slugifyRecipeTitle } from '../models/Recipe';
+import { RecipeSuggestion, type RecipeSuggestionStatus } from '../models/RecipeSuggestion';
 import { listRecipeSuggestions } from '../services/recipeSuggestionAdmin';
 import { deriveImageSource } from '../utils/imageSource';
-import { findDuplicateRecipe } from '../services/recipeDuplicates';
+import { findDuplicateRecipe, isDuplicateKeyError } from '../services/recipeDuplicates';
 import { syncRecipesToRag } from '../services/ragSync';
 import {
   assertRecipeSafe,
@@ -29,120 +28,205 @@ export const getRecipeSuggestions = asyncHandler(async (req, res) => {
   res.json({ success: true, suggestions });
 });
 
-async function loadPendingSuggestion(id: string) {
-  const suggestion = await RecipeSuggestion.findById(id);
+const CLAIM_TTL_MS = 5 * 60 * 1000;
+
+function noLiveClaim(now: Date) {
+  return {
+    $or: [
+      { claimToken: { $exists: false } },
+      { claimToken: null },
+      { claimExpiresAt: { $lte: now } },
+    ],
+  };
+}
+
+async function decisionConflict(id: string): Promise<never> {
+  const suggestion = await RecipeSuggestion.findById(id).select('status').lean();
   if (!suggestion) throw AppError.notFound('No recipe suggestion with that id.');
   if (suggestion.status !== 'pending') {
     throw AppError.badRequest(
       `Only a pending suggestion can be decided — this one is ${suggestion.status}.`
     );
   }
-  return suggestion;
+  throw AppError.conflict('This suggestion is already being decided. Try again shortly.');
+}
+
+async function releaseClaim(id: string, token: string): Promise<void> {
+  await RecipeSuggestion.updateOne(
+    { _id: id, status: 'pending', claimToken: token },
+    { $unset: { claimToken: '', claimedAt: '', claimExpiresAt: '' } }
+  ).catch(() => undefined);
 }
 
 /**
- * Apply a pending suggestion: copy its fields onto the target existing
- * recipe, title included (an edit suggestion may rename it). The target
- * keeps its slug, _id and createdBy so links and ownership stay stable.
- * A suggested title that another recipe has since taken is a 409, the
- * same guard as a direct edit. Fields the suggestion left empty do not
- * overwrite what is there.
+ * Apply a pending suggestion onto the target recipe, title included.
+ * The suggestion is atomically claimed first (a concurrent apply or
+ * discard loses), verification runs under the claim, and the target
+ * update + suggestion decision commit in one transaction — the target
+ * update is version-conditional, so a concurrent edit aborts the whole
+ * apply instead of being overwritten. Any failure releases the claim
+ * and leaves the suggestion pending.
  */
-export const applyRecipeSuggestionHandler = asyncHandler<{ id: string }>(
-  async (req, res) => {
-  const suggestion = await loadPendingSuggestion(req.params.id);
-  const target = await Recipe.findById(suggestion.targetRecipeId);
-  if (!target) {
-    throw AppError.notFound('The recipe this suggestion was for no longer exists.');
-  }
+export const applyRecipeSuggestionHandler = asyncHandler<{ id: string }>(async (req, res) => {
+  const token = randomUUID();
+  const now = new Date();
+  const suggestion = await RecipeSuggestion.findOneAndUpdate(
+    { _id: req.params.id, status: 'pending', ...noLiveClaim(now) },
+    {
+      $set: {
+        claimToken: token,
+        claimedAt: now,
+        claimExpiresAt: new Date(now.getTime() + CLAIM_TTL_MS),
+      },
+      $inc: { __v: 1 },
+    },
+    { new: true }
+  );
+  if (!suggestion) await decisionConflict(req.params.id);
+  const claimed = suggestion as NonNullable<typeof suggestion>;
 
-  // Staleness: the recipe changed after this suggestion was made, so
-  // applying it would silently overwrite the newer edit. Refuse and
-  // leave the suggestion pending for the admin to discard (or for a
-  // fresh suggestion against the current version). Legacy suggestions
-  // without a stored base fall back to their creation time.
-  const baseUpdatedAt = suggestion.baseRecipeUpdatedAt ?? suggestion.createdAt;
-  const versionChanged =
-    suggestion.baseRecipeVersion !== undefined &&
-    target.__v !== suggestion.baseRecipeVersion;
-  if (versionChanged || target.updatedAt.getTime() > baseUpdatedAt.getTime()) {
-    throw AppError.conflict(
-      'This suggestion is stale — the recipe has changed since it was suggested. Discard it or ask for a fresh suggestion.'
-    );
-  }
+  try {
+    const target = await Recipe.findById(claimed.targetRecipeId);
+    if (!target) {
+      throw AppError.notFound('The recipe this suggestion was for no longer exists.');
+    }
+    const baseUpdatedAt = claimed.baseRecipeUpdatedAt ?? claimed.createdAt;
+    const versionChanged =
+      claimed.baseRecipeVersion !== undefined && target.__v !== claimed.baseRecipeVersion;
+    if (versionChanged || target.updatedAt.getTime() > baseUpdatedAt.getTime()) {
+      throw AppError.conflict(
+        'This suggestion is stale — the recipe has changed since it was suggested. Discard it or ask for a fresh suggestion.'
+      );
+    }
+    const collision = await findDuplicateRecipe(claimed.title, String(target._id));
+    if (collision) {
+      throw AppError.conflict(`A recipe with this title already exists: ${collision.title}.`, {
+        existingRecipe: collision,
+      });
+    }
 
-  const collision = await findDuplicateRecipe(suggestion.title, String(target._id));
-  if (collision) {
-    throw AppError.conflict(
-      `A recipe with this title already exists: ${collision.title}.`,
-      { existingRecipe: collision }
-    );
-  }
-  target.title = suggestion.title;
+    const merged = {
+      title: claimed.title,
+      ingredients: claimed.ingredients.length > 0 ? claimed.ingredients : target.ingredients,
+      instructions: claimed.instructions.length > 0 ? claimed.instructions : target.instructions,
+      imageUrl: claimed.imageUrl ?? target.imageUrl,
+      imageSource: claimed.imageUrl
+        ? (deriveImageSource(claimed.imageUrl) ?? target.imageSource)
+        : target.imageSource,
+      cuisine: claimed.cuisine ?? target.cuisine,
+      difficulty: claimed.difficulty ?? target.difficulty,
+      prepTime: claimed.prepTime ?? target.prepTime,
+      cookTime: claimed.cookTime ?? target.cookTime,
+      servings: claimed.servings ?? target.servings,
+      description: claimed.description ?? target.description,
+      tags: claimed.tags ?? target.tags,
+      nutrition: claimed.nutrition ?? target.nutrition,
+    };
 
-  if (suggestion.ingredients.length > 0) {
-    target.ingredients = suggestion.ingredients;
-  }
-  if (suggestion.instructions.length > 0) {
-    target.instructions = suggestion.instructions;
-  }
-  if (suggestion.imageUrl) {
-    target.imageUrl = suggestion.imageUrl;
-    target.imageSource =
-      deriveImageSource(suggestion.imageUrl) ?? target.imageSource;
-  }
-  if (suggestion.cuisine !== undefined) target.cuisine = suggestion.cuisine;
-  if (suggestion.difficulty !== undefined) target.difficulty = suggestion.difficulty;
-  if (suggestion.prepTime !== undefined) target.prepTime = suggestion.prepTime;
-  if (suggestion.cookTime !== undefined) target.cookTime = suggestion.cookTime;
-  if (suggestion.servings !== undefined) target.servings = suggestion.servings;
-  if (suggestion.description !== undefined) target.description = suggestion.description;
-  if (suggestion.tags !== undefined) target.tags = suggestion.tags;
-  if (suggestion.nutrition !== undefined) target.nutrition = suggestion.nutrition;
+    const verification = await assertRecipeSafe({
+      title: merged.title,
+      description: merged.description,
+      cuisine: merged.cuisine,
+      ingredients: (merged.ingredients ?? []).map((i) => ({
+        name: i.name,
+        quantity: i.quantity,
+        unit: i.unit,
+      })),
+      instructions: merged.instructions ?? [],
+      prepTime: merged.prepTime,
+      cookTime: merged.cookTime,
+      servings: merged.servings,
+      imageUrl: merged.imageUrl,
+    });
 
-  // Re-verify the merged recipe before publishing it: a suggestion was
-  // never gatekeeper-checked (duplicate/edit paths hold it unchecked),
-  // and the target's stored verification described the old version.
-  // A rejection throws, leaving the target and the pending suggestion
-  // untouched for the admin to discard.
-  const verification = await assertRecipeSafe({
-    title: target.title,
-    description: target.description,
-    cuisine: target.cuisine,
-    ingredients: (target.ingredients ?? []).map((i) => ({
-      name: i.name,
-      quantity: i.quantity,
-      unit: i.unit,
-    })),
-    instructions: target.instructions ?? [],
-    prepTime: target.prepTime,
-    cookTime: target.cookTime,
-    servings: target.servings,
-    imageUrl: target.imageUrl,
-  });
-  target.tags = applyVerificationTag(target.tags, verification.verdict);
-  target.verification = toStoredVerification(verification);
-  target.aiReviewPending = verification.aiUnavailable === true;
-  await target.save();
-
-  suggestion.status = 'applied';
-  await suggestion.save();
-  void syncRecipesToRag();
-  res.json({
-    success: true,
-    suggestion: { id: String(suggestion._id), status: suggestion.status },
-    recipe: { _id: String(target._id), title: target.title, slug: target.slug },
-  });
+    const normalizedTitle = slugifyRecipeTitle(merged.title);
+    const session = await mongoose.startSession();
+    let updatedTarget: InstanceType<typeof Recipe> | undefined;
+    try {
+      await session.withTransaction(async () => {
+        updatedTarget =
+          (await Recipe.findOneAndUpdate(
+            { _id: target._id, __v: target.__v ?? 0 },
+            {
+              $set: {
+                ...merged,
+                ...(normalizedTitle ? { normalizedTitle } : {}),
+                tags: applyVerificationTag(merged.tags, verification.verdict),
+                verification: toStoredVerification(verification),
+                aiReviewPending: verification.aiUnavailable === true,
+              },
+              ...(normalizedTitle ? {} : { $unset: { normalizedTitle: '' } }),
+              $inc: { __v: 1 },
+            },
+            { new: true, session }
+          )) ?? undefined;
+        if (!updatedTarget) {
+          throw AppError.conflict(
+            'This suggestion is stale — the recipe has changed since it was suggested. Discard it or ask for a fresh suggestion.'
+          );
+        }
+        const decided = await RecipeSuggestion.findOneAndUpdate(
+          { _id: claimed._id, status: 'pending', claimToken: token },
+          {
+            $set: { status: 'applied' },
+            $unset: { claimToken: '', claimedAt: '', claimExpiresAt: '' },
+            $inc: { __v: 1 },
+          },
+          { new: true, session }
+        );
+        if (!decided) {
+          throw AppError.conflict('This suggestion is already being decided. Try again shortly.');
+        }
+      });
+    } finally {
+      await session.endSession();
+    }
+    void syncRecipesToRag();
+    res.json({
+      success: true,
+      suggestion: { id: String(claimed._id), status: 'applied' },
+      recipe: {
+        _id: String(target._id),
+        title: updatedTarget?.title ?? merged.title,
+        slug: updatedTarget?.slug ?? target.slug,
+      },
+    });
+  } catch (err) {
+    await releaseClaim(req.params.id, token);
+    if (isDuplicateKeyError(err)) {
+      const collision = await findDuplicateRecipe(claimed.title, String(claimed.targetRecipeId));
+      throw AppError.conflict(
+        collision
+          ? `A recipe with this title already exists: ${collision.title}.`
+          : 'A recipe with this title already exists.',
+        collision ? { existingRecipe: collision } : undefined
+      );
+    }
+    if (
+      (err instanceof Error && err.name === 'VersionError') ||
+      (err as { code?: unknown })?.code === 112
+    ) {
+      throw AppError.conflict('Recipe changed while applying. Please try again.');
+    }
+    throw err;
+  }
 });
 
-/** Discard a pending suggestion — the existing recipe is untouched. */
-export const discardRecipeSuggestionHandler = asyncHandler<{ id: string }>(
-  async (req, res) => {
-  const suggestion = await loadPendingSuggestion(req.params.id);
-  suggestion.status = 'discarded';
-  await suggestion.save();
+/** Discard a pending suggestion — atomic claim, recipe untouched. */
+export const discardRecipeSuggestionHandler = asyncHandler<{ id: string }>(async (req, res) => {
+  const now = new Date();
+  const suggestion = await RecipeSuggestion.findOneAndUpdate(
+    { _id: req.params.id, status: 'pending', ...noLiveClaim(now) },
+    {
+      $set: { status: 'discarded' },
+      $unset: { claimToken: '', claimedAt: '', claimExpiresAt: '' },
+      $inc: { __v: 1 },
+    },
+    { new: true }
+  );
+  if (!suggestion) await decisionConflict(req.params.id);
   res.json({
     success: true,
-    suggestion: { id: String(suggestion._id), status: suggestion.status },
+    suggestion: { id: String(suggestion?._id), status: 'discarded' },
   });
 });

@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import { clearGroceryCache } from '@/lib/offlineSync';
+import { clearAccountQueryCache } from '@/lib/accountScope';
+import { disconnectRealtimeSocket } from '@/lib/realtime';
 import type { AuthResponse, MeResponse } from '@/types';
 
 interface LoginInput {
@@ -27,6 +29,13 @@ export function useLogin() {
       return data;
     },
     onSuccess: (data) => {
+      // Drop every cached query/grocery list from the previous identity
+      // (guest or another account) before the new user lands, so nothing
+      // from the old identity is served to this account. The offline
+      // queue is retained, scoped to its owning account.
+      clearAccountQueryCache(queryClient);
+      clearGroceryCache();
+      disconnectRealtimeSocket();
       setAuth(data);
       queryClient.invalidateQueries({ queryKey: ['me'] });
     },
@@ -42,6 +51,13 @@ export function useRegister() {
       return data;
     },
     onSuccess: (data) => {
+      // Drop every cached query/grocery list from the previous identity
+      // (guest or another account) before the new user lands, so nothing
+      // from the old identity is served to this account. The offline
+      // queue is retained, scoped to its owning account.
+      clearAccountQueryCache(queryClient);
+      clearGroceryCache();
+      disconnectRealtimeSocket();
       setAuth(data);
       queryClient.invalidateQueries({ queryKey: ['me'] });
     },
@@ -104,6 +120,7 @@ export type { MeResponse } from '@/types';
 export function useMe() {
   const setUser = useAuthStore((s) => s.setUser);
   const setScheduledDeletion = useAuthStore((s) => s.setScheduledDeletion);
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: ['me'],
     // Always re-validate the session on app load: the httpOnly cookie is
@@ -115,6 +132,15 @@ export function useMe() {
     retry: false,
     queryFn: async (): Promise<MeResponse> => {
       const { data } = await api.get<MeResponse>('/auth/me');
+      // The cookie may hold a different account than this tab shows
+      // (switched in another tab, or restored after sign-out): drop the
+      // previous identity's caches before adopting the fetched user.
+      // Keep ['me'] itself — this fetch is resolving it.
+      if ((useAuthStore.getState().user?.id ?? null) !== data.user.id) {
+        clearAccountQueryCache(queryClient, { keepMe: true });
+        clearGroceryCache();
+        disconnectRealtimeSocket();
+      }
       setUser(data.user);
       setScheduledDeletion(data.scheduledDeletion);
       return data;
@@ -164,6 +190,7 @@ export function useLogout() {
     }
     logout();
     queryClient.clear();
+    disconnectRealtimeSocket();
     // Drop every cached grocery list so a cached copy from this account can
     // never be served to the next account (or a guest) on this browser.
     // The offline queue is NOT cleared: unsynced edits must survive sign-out.

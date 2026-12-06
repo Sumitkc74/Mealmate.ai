@@ -38,11 +38,44 @@ export interface IUser {
   /** Expiry of the active password-reset token. */
   passwordResetExpires?: Date;
   /**
+   * Hashes of the most recent password-reset tokens (capped, newest
+   * last). Issuing a second link appends instead of replacing, so a
+   * concurrent forgot-password/admin reset does not invalidate the
+   * first link; a successful reset clears the whole list (single-use
+   * for every outstanding link). The legacy single-token fields above
+   * mirror the newest entry for older readers.
+   */
+  passwordResetTokens?: Array<{ tokenHash: string; expiresAt: Date }>;
+  /**
+   * Optimistic-concurrency version for profile-array writes. Bumped
+   * atomically ($inc) on every PATCH /auth/me; exposed in the profile
+   * JSON so a client can send it back as expectedProfileVersion.
+   */
+  profileVersion: number;
+  /**
+   * Lockout epoch, bumped ($inc) whenever the failed-login state is
+   * cleared (successful login, password reset, admin unlock). A failed
+   * login only counts if the epoch it read is still current, so an
+   * attempt that started before a reset/unlock cannot re-lock the
+   * account afterwards with a stale count.
+   */
+  loginLockEpoch: number;
+  /**
    * Token version, embedded in every JWT. Bumped on password reset/change so
    * all previously issued tokens are invalidated at once (a stolen token
    * stops working the moment the user resets their password).
    */
   tokenVersion: number;
+  /**
+   * Set by a backup restore for an account with no live copy
+   * (clean-database recovery): the restored password hash is replaced
+   * with an unusable value, so the backup-era password — which may
+   * have been changed after the backup was taken — never works. The
+   * account must set a new password through the forgot-password flow;
+   * a successful reset clears this. Accounts restored over a live
+   * copy keep the live hash and never get this flag from a restore.
+   */
+  passwordResetRequired?: boolean;
   /** Unexpired failed login attempts (resets on a successful login). */
   failedLoginAttempts: number;
   /** When each unexpired failed login happened; old entries decay. */
@@ -132,8 +165,24 @@ const UserSchema = new Schema<IUser, UserModel, IUserMethods>(
     // returned by default; the reset handler selects them explicitly.
     passwordResetToken: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
+    passwordResetTokens: {
+      type: [
+        new Schema(
+          {
+            tokenHash: { type: String, required: true },
+            expiresAt: { type: Date, required: true },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+      select: false,
+    },
+    profileVersion: { type: Number, default: 0 },
+    loginLockEpoch: { type: Number, default: 0, select: false },
     // Bumped on password reset/change to invalidate all prior JWTs.
     tokenVersion: { type: Number, default: 0 },
+    passwordResetRequired: { type: Boolean, default: false },
     // Per-account brute-force protection: consecutive failed logins, and a
     // lockout timestamp once the threshold is hit. select:false so they are
     // never returned; the login handler selects them explicitly.
@@ -149,11 +198,20 @@ const UserSchema = new Schema<IUser, UserModel, IUserMethods>(
       virtuals: true,
       transform: (_doc, ret: Record<string, unknown>) => {
         ret.id = ret._id;
+        // Client optimistic-concurrency precondition field: mirrors
+        // profileVersion (the client sends it back as expectedVersion).
+        ret.version =
+          typeof ret.profileVersion === 'number' ? ret.profileVersion : 0;
         delete ret._id;
         delete ret.__v;
         delete ret.password;
         delete ret.passwordResetToken;
         delete ret.passwordResetExpires;
+        delete ret.passwordResetTokens;
+        delete ret.loginLockEpoch;
+        delete ret.failedLoginAttempts;
+        delete ret.failedLoginAttemptTimes;
+        delete ret.lockUntil;
         return ret;
       },
     },
@@ -184,3 +242,50 @@ export const User =
   mongoose.model<IUser, UserModel>('User', UserSchema);
 
 export default User;
+
+/** Outstanding reset links kept per account (newest wins beyond this). */
+export const MAX_PASSWORD_RESET_TOKENS = 3;
+
+/**
+ * Issue a password-reset token atomically: append its hash to the
+ * outstanding list (pruning expired entries, capped at
+ * MAX_PASSWORD_RESET_TOKENS) and mirror it into the legacy
+ * single-token fields. Appending — not replacing — means a second
+ * concurrent issuance (forgot-password + admin reset, or two
+ * forgot-password submits) does not invalidate the first link; every
+ * outstanding link dies together when one is successfully used.
+ * Returns false when the account no longer exists.
+ */
+export async function issuePasswordResetToken(
+  userId: string,
+  tokenHash: string,
+  expiresAt: Date
+): Promise<boolean> {
+  const now = new Date();
+  const result = await User.updateOne({ _id: userId }, [
+    {
+      $set: {
+        passwordResetTokens: {
+          $slice: [
+            {
+              $concatArrays: [
+                {
+                  $filter: {
+                    input: { $ifNull: ['$passwordResetTokens', []] },
+                    as: 't',
+                    cond: { $gt: ['$$t.expiresAt', now] },
+                  },
+                },
+                [{ tokenHash, expiresAt }],
+              ],
+            },
+            -MAX_PASSWORD_RESET_TOKENS,
+          ],
+        },
+        passwordResetToken: tokenHash,
+        passwordResetExpires: expiresAt,
+      },
+    },
+  ] as never);
+  return result.matchedCount > 0;
+}

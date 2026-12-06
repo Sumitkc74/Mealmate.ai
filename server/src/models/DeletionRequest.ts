@@ -86,6 +86,20 @@ DeletionRequestSchema.index(
   { unique: true, partialFilterExpression: { status: 'scheduled' } }
 );
 
+// Same guarantee across the whole live window, not just 'scheduled': a
+// second schedule while the sweep has claimed the first ('deleting')
+// must not create an orphan request for an account being deleted.
+// Explicit name so it can be built alongside the older scheduled-only
+// index above without a name conflict.
+DeletionRequestSchema.index(
+  { user: 1 },
+  {
+    unique: true,
+    name: 'one_live_deletion_per_user',
+    partialFilterExpression: { status: { $in: ['scheduled', 'deleting'] } },
+  }
+);
+
 export const DeletionRequest =
   (mongoose.models.DeletionRequest as DeletionRequestModel) ||
   mongoose.model<IDeletionRequest, DeletionRequestModel>(
