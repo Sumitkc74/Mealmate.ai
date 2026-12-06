@@ -1,6 +1,7 @@
 # MealMate Comprehensive Legal, Privacy & Regulatory Compliance Audit
 
 **Audit Date:** September 28, 2026
+> **Addendum (6 Dec 2026):** historical document. Current live state, features and test counts (server 537 / client 464 / AI 146) are in the root README; hosting is Vercel + Render free tier + Atlas M0.
 **Auditor:** Principal Software Architect & Application Security Engineer
 **Classification:** Legal & Compliance Engineering Audit
 **Status:** Remediated & Verified

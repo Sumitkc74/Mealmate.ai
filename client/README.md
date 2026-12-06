@@ -30,3 +30,7 @@ npm test           # Vitest
 ## Env
 
 Copy `.env.example` → `.env` and adjust as needed.
+
+## Current state (6 Dec 2026)
+
+464 Vitest tests (59 files). Guest mode keeps non-AI data locally and migrates on sign-in; navbar order Recipes, Planner, Pantry, Grocery; Favorites filter on Recipes; recipe delete is admin-only (users suggest edits); grocery portions with Total / 1-portion toggle; per-page guided tour; service worker auto-updates and reloads once on new deploy. Live: https://mealmate-ai-three.vercel.app/ (Vercel, auto-deploys).

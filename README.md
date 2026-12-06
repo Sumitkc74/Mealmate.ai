@@ -6,17 +6,27 @@
 
 AI-powered meal planning, pantry tracking, smart grocery list generation, and nutrition analytics — built as a 3-tier full-stack application.
 
+**Live demo:** <https://mealmate-ai-three.vercel.app/> · API health: <https://mealmate-server-utnx.onrender.com/api/health>
+(deployed 6 Dec 2026, commit `3b21cff`; free-tier hosting — first load after idle can take ~30–60 s while Render wakes).
+
+> Screenshots: none are checked in yet. Fresh captures of Home / Recipes / Planner / Pantry / Grocery belong in `docs/screenshots/` (binary files — upload via the GitHub web UI, they cannot ride a text-only push).
+
 ---
 
 ## ✨ Features
 
 ### Core (all original, fully tested)
-- **Auth** — JWT-based register / login, role-aware routes, persisted Zustand store on the client.
-- **Recipes** — full CRUD with debounced URL-synced search, faceted filters (cuisine / tag / difficulty / max prep time), pagination, slug-based detail pages.
-- **Pantry** — chip-style ingredient editor, dietary preferences, allergies — all persisted on the user document.
-- **Drag-and-drop meal planner** — `react-dnd` weekly grid with sidebar drawer + mobile picker fallback, auto-creates plans on demand.
-- **Smart grocery lists** — generated from a meal plan with category-grouped UI, optimistic checkbox toggles and progress bar.
-- **Nutrition dashboard** — Recharts bar / stacked-bar visualisations of weekly calories and macros, plus daily breakdown table.
+- **Guest mode** — guests can try every non-AI feature (recipes, pantry, planner, grocery, favorites) with data kept locally in the browser. AI chat / generate / verify / RAG / vision / nutrition-estimate require sign-in. On sign-in, guest data migrates to the account and the local copy clears (live-verified 6 Dec 2026).
+- **Auth** — JWT in an httpOnly cookie, role-aware routes, password policy 8–128 chars with a letter + number, login lockout (default 5 attempts / 15 min, admin-configurable), password reset by email (Resend).
+- **Recipes** — search, faceted filters (cuisine / tag / difficulty / max prep time), pagination, slug detail pages. **Recipes must have an image** — create/import/AI-save all reject imageless recipes. **Delete is admin-only**; regular users suggest edits, which an admin applies or discards from the Recipe Suggestions queue (stale suggestions are blocked). Spreadsheet import requires an HTTPS Image URL per row.
+- **Favorites** — heart toggle on recipe cards/detail, a visible **Favorites** filter on the Recipes page; guest favorites are local and merge on sign-in.
+- **Pantry** — ingredient editor with quantities/expiry, dietary preferences, allergies.
+- **Meal planner** — weekly grid (all 7 days fit on desktop, sideways scroll on mobile), recipe sidebar equal-height with the planner cards, **Fill my week** / **Use this plan** control groups, always-visible Sustainability panel, allergy warn-and-confirm on manual adds, Mark-as-cooked popup (nothing removed from pantry unless ticked).
+- **Smart grocery lists** — one list per meal plan (regenerating reuses/folds duplicates, never creates a second list). Ingredients stay **separate per recipe** — shared items show the recipe in brackets, e.g. `chicken (Thukpa)` / `chicken (Momo)`. **Portions**: a recipe planned N times shows `×N portions` with scaled quantities and a Total / 1-portion toggle; adding a duplicate prompts to add another portion. In-pantry lines are quantity/expiry-aware and excluded from left-to-buy. Group by Recipe (default) / store section / none, Select all / Deselect all, add-to-pantry transfer, PDF export follows the portion toggle.
+- **Nutrition dashboard** — Recharts visualisations, average per planned day, incomplete-data warnings.
+- **Admin** — users (list/search/detail, role change, force sign-out, unlock, password-reset email), deletion requests + settings, recipe review queue, recipe suggestions, operations, link health, backup download. The last admin can never be deleted/demoted/scheduled away (guarded transactionally).
+- **Account deletion** — self-delete with a grace period (default 30 days); signing in alone does **not** cancel it — recovery is the explicit **Recover my account** action. Community recipes survive deletion (reassigned to a community owner) unless the user chose recipe deletion.
+- **Guided tour** — navbar walkthrough for new users plus a one-time "This page" card per page; replayable via footer "How it works".
 - **Animated UI** — framer-motion page transitions, staggered card entrance for similar recipes, animated AI status banners and assistant typing indicator, springy floating action button.
 - **Production polish** — global error boundary, helmet + rate-limit + CORS on the API, Zod validation on every endpoint, structured pino logs, central error handler, optimistic React Query mutations, accessible UI primitives.
 
@@ -36,8 +46,14 @@ AI-powered meal planning, pantry tracking, smart grocery list generation, and nu
 - **AI recommendations** — the *Suggested for you* panel now exposes the strategy dropdown and per-card signal breakdowns.
 - **Similar recipes (nearest-neighbour)** — every recipe detail page renders a *You might also like* panel; strategy is configurable on the same query.
 - **AI “Generate my week” planner** — one-click, auto-fills the entire 7-day × 3-meal plan from your pantry + dietary preferences + allergies + chosen objective. Deterministic heuristic by default; optional Gemini-backed strategy with graceful heuristic fallback.
-- **Gemini cooking assistant** — floating chat widget available everywhere once you log in. Multi-turn, profile-aware (knows your pantry, preferences and allergies), with auto-generated follow-up suggestion chips. Falls back to a deterministic offline reply when no API key is configured.
+- **Gemini cooking assistant** — floating chat widget available everywhere once you log in. Multi-turn, profile-aware (knows your pantry, preferences and allergies), with auto-generated follow-up suggestion chips. Falls back to a deterministic heuristic reply when Gemini is unavailable.
 - **Smart pantry paste** — paste freeform text (“half a red onion, 200 g chicken breast, leftover rice…”) and the AI service extracts structured ingredient/quantity/unit triples. Gemini path when configured, regex/keyword fallback otherwise — always works offline.
+
+### AI fallbacks & quota
+Chat, planner, recommendations, substitutes and vision degrade to local/heuristic paths when Gemini is unavailable or unconfigured. Recipe generation and gatekeeper verification depend on Gemini and fail gracefully rather than inventing results. AI endpoints are rate-limited per account (30 requests / 15 min, IP fallback for guests, admins exempt). Production model: `models/gemini-3.5-flash-lite`.
+
+### Backup & restore
+`GET /api/admin/backup` exports the whole database as JSON (`formatVersion: 1`); `POST /api/admin/restore` restores it transactionally (gzip supported for large files). Restore is hardened: deleted accounts stay deleted via **account tombstones** (written in the same transaction as every deletion and carried in the backup), a restored account never revives an old password or a revoked session (live password hash preserved; `tokenVersion` bumped), and a restore that would leave zero admins is refused. A weekly age-encrypted backup is taken off-server.
 
 ### Legal, Privacy & Compliance (GDPR / CCPA / COPPA)
 - **Data Subject Rights & Portability** — dedicated self-service portal at `/privacy/manage` with single-click GDPR Art. 15 / 20 / CCPA machine-readable JSON data export (`GET /api/auth/me/export`) and GDPR Art. 17 cascading erasure (`DELETE /api/auth/me`) wiping user profiles, meal plans, grocery lists, and recipes.
@@ -58,7 +74,7 @@ AI-powered meal planning, pantry tracking, smart grocery list generation, and nu
 | Frontend | React 18 · Vite 5 · TypeScript · Tailwind · TanStack Query · Zustand · React DnD · Recharts · framer-motion | [`client/`](client) |
 | Backend API | Node.js 20 · Express 4 · TypeScript · Mongoose · Zod · pino · JWT | [`server/`](server) |
 | AI / ML Service | Python 3.12 · FastAPI · scikit-learn (TF-IDF + cosine) · Google Gemini SDK (optional) | [`ai-service/`](ai-service) |
-| Database | MongoDB 7 — system install **not required**; the repo ships an embedded dev Mongo via [`server/scripts/dev-mongo.mjs`](server/scripts/dev-mongo.mjs) | local: `.mongo-data/` · docker: `mongo` service |
+| Database | MongoDB 7 **replica set** (transactions required for deletion/transfer/restore; server refuses standalone Mongo at startup) — embedded dev replica set via [`server/scripts/dev-mongo.mjs`](server/scripts/dev-mongo.mjs) | local: `.mongo-data/` · docker: `mongo` + `mongo-init` · live: Atlas free M0 |
 | Orchestration | Docker Compose (optional) | [`docker-compose.yml`](docker-compose.yml) |
 | CI | GitHub Actions (lint, typecheck, tests, docker build) | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
 
@@ -154,7 +170,7 @@ The defaults already work out of the box:
 
 - `server/.env` — `MONGO_URI=mongodb://127.0.0.1:27017/mealmate`, dev `JWT_SECRET`, `AI_SERVICE_URL=http://localhost:8000`. **Replace `JWT_SECRET` with a fresh 48+ char random string before any deployment.**
 - `client/.env` — points Vite at the local API and AI service.
-- `ai-service/.env` — leaves `GEMINI_API_KEY=` empty. Paste your Google AI Studio key here to enable the cooking assistant, smart pantry paste, vision pantry capture, and the LLM-backed week planner. The default model is **`gemini-3.5-flash`** (override via `GEMINI_MODEL`). Without a key, every AI surface degrades gracefully to its deterministic offline path.
+- `ai-service/.env` — leaves `GEMINI_API_KEY=` empty. Paste your Google AI Studio key here to enable the cooking assistant, smart pantry paste, vision pantry capture, and the LLM-backed week planner. The default model is **`models/gemini-3.5-flash-lite`** (override via `GEMINI_MODEL`). Without a key, chat/planner/recommendations/substitutes/vision degrade to local paths; recipe generation and verification report unavailable.
 
 ### 4. Start the four services (four terminals)
 
@@ -213,7 +229,7 @@ Open a fifth, short-lived terminal:
 ```bash
 cd server
 npm run seed
-# → Seed complete. Upserted 64 recipes; collection now has 64.
+# → Seed complete. (The live library is a curated 10 recipes; the seed corpus is larger.)
 ```
 
 ### 6. Open the app
@@ -274,7 +290,7 @@ docker compose down -v   # -v also wipes the Mongo volume
 | Client | `cd mealmate/client && npm test` | Vitest + React Testing Library + jsdom |
 | AI service | `cd mealmate/ai-service && pytest -q` | pytest + FastAPI TestClient |
 
-Current totals: **59 server** · **14 client** · **55 AI** · = **128 tests, all green**.
+Current totals (6 Dec 2026): **537 server** (41 suites) · **464 client** (59 files) · **146 AI** · = **1,147 tests, all green**, CI green on `3b21cff`.
 
 The server suite covers auth, recipes CRUD + search/filter, meal plans (with realtime broadcasts), grocery aggregation, nutrition rollups, and the AI proxy routes (recommend / similar / plan-week / chat / pantry-parse / pantry-vision / footprint / interactions / capabilities) with the Python service mocked at the `aiClient` boundary. The AI suite covers TF-IDF + LSA + collab training, hybrid recommendation ranking, similar-recipe lookup, both heuristic and LLM-fallback paths of the week-planner (across all four objectives), sustainability scoring, TTL-LRU cache invariants, the cooking-assistant chat (Gemini mocked), the smart pantry parser, the pantry-vision graceful-degradation path, and the capabilities probe.
 
@@ -319,14 +335,25 @@ mealmate/
 
 ---
 
+## 🌐 Live deployment (free tier)
+
+| Piece | Host | Notes |
+|---|---|---|
+| Client | Vercel | auto-deploys on push to `main` |
+| Server + AI service | Render free tier | **Manual Deploy** required after pushes (no auto-deploy); spins down when idle, so background timers pause overnight and catch up on wake |
+| Database | MongoDB Atlas free M0 | replica set; server disk is cache only, never persistent storage |
+| Email | Resend | password-reset / deletion mail (Render free tier blocks outbound SMTP) |
+
+`GET /api/health` is a **deep health check**: it pings MongoDB and the AI service (2 s timeouts, 10 s cache). Mongo down → `503 down`; AI down → `200 degraded` with `success: true` (core app works without AI). Kubernetes manifests under `k8s/base/` are checked in but **not deployed**; server/AI are pinned to 1 replica (single-process RAG coordinator/timers, per-replica in-memory index).
+
 ## 🔐 Security notes
 
-- Passwords are hashed with `bcryptjs` (cost 10).
-- JWTs are signed with HS256 and expire in 7 days by default.
-- API: `helmet`, CORS allow-list, `express-rate-limit`, body-size limits.
+- Passwords are hashed with `bcryptjs` (cost 10); policy 8–128 chars, letter + number; login lockout with decaying attempt window.
+- JWT in an httpOnly cookie, HS256, 7-day expiry; `tokenVersion` revokes sessions on password reset / force sign-out / restore.
+- API: `helmet`, CORS allow-list, `express-rate-limit` (AI limiter keyed per account), body-size limits, admin routes role-gated.
 - Validation: every request body / params / query is validated with Zod before the controller runs.
-- Mongoose schemas are strict; user input never leaks into queries.
-- `.env` files are gitignored; rotate the demo `JWT_SECRET` before any public deployment.
+- Concurrency: admin-invariant guard transactions, atomic favorites, version-checked grocery regeneration, account-scoped offline queue, serialized RAG refresh with retry-on-failed.
+- `.env` files are gitignored; secrets live only in the Render/Vercel dashboards.
 
 ---
 

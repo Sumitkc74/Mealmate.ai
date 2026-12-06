@@ -1,6 +1,7 @@
 # MealMate — Research-grade design notes
 
 > Companion technical document for the CS628 paper. Pairs with the engineering
+> **Addendum (6 Dec 2026):** historical document. Current live state, features and test counts (server 537 / client 464 / AI 146) are in the root README; hosting is Vercel + Render free tier + Atlas M0.
 > README. Captures the design decisions, datasets, algorithms, evaluation
 > protocol and quantitative results that distinguish MealMate from a classroom
 > CRUD assignment.

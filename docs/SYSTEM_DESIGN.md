@@ -2,6 +2,8 @@
 
 This document details the production architecture, distributed system topology, machine learning pipelines, and cloud-native infrastructure for MealMate.ai.
 
+> **Current live state (6 Dec 2026, `3b21cff`):** the deployed system is the simple topology — Vercel client, Render free-tier server + AI service (Manual Deploy, spin-down when idle), MongoDB Atlas free M0. The Kubernetes/Azure topology below is a reference design, **not deployed**; checked-in manifests pin server/AI to 1 replica because the RAG coordinator/timers are single-process and each AI replica holds its own in-memory index. Guests use all non-AI features locally and migrate on sign-in; recipe delete is admin-only (users suggest edits); grocery lists are one-per-plan with per-recipe lines and portion scaling; `/api/health` deep-checks Mongo (503 if down) and AI (200 degraded if down); backup/restore uses account tombstones so deleted accounts and old passwords never revive. Tests: server 537, client 464, AI 146.
+
 ---
 
 ## 1. System Topology & Distributed Components

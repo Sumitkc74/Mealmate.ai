@@ -2,6 +2,8 @@
 
 MealMate.ai is designed following cloud-native Twelve-Factor App principles and can be deployed across major public cloud providers.
 
+> **Actual live deployment (6 Dec 2026):** Vercel (client, auto-deploy) + Render free tier (`mealmate-server`, `mealmate-ai-service`; Manual Deploy, spin-down when idle) + MongoDB Atlas free M0 + Resend email. Live: <https://mealmate-ai-three.vercel.app/>. Everything below is reference architecture for a future paid/always-on move, not the current hosting. Known free-tier limits: cold starts, in-process timers pause while asleep (catch up on wake), no SLA.
+
 ---
 
 ## 1. Microsoft Azure Reference Architecture
@@ -84,6 +86,6 @@ kubectl apply -k k8s/
 | **Orchestration** | Google Kubernetes Engine (GKE) | Autopilot or Standard cluster with node auto-provisioning. |
 | **Alternative** | Google Cloud Run | Fully managed serverless container runtime. |
 | **Database** | MongoDB Atlas on GCP / Cloud Firestore | High-availability document database. |
-| **LLM & Embeddings** | Google Vertex AI / Gemini API | Native integration using `gemini-1.5-flash` and `text-embedding-004`. |
+| **LLM & Embeddings** | Google Vertex AI / Gemini API | Native integration using Gemini (live model `models/gemini-3.5-flash-lite`). |
 | **Observability** | Cloud Monitoring & Cloud Logging | Prometheus-compatible managed service for metrics. |
 
