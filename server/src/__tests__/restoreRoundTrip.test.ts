@@ -583,6 +583,19 @@ describe('live-scale restore round-trip', () => {
         ).map((d) => [String(d._id), d])
       );
       const normalized = byId(scoped).map((doc) => {
+        if (name === 'users') {
+          // Restored users are written with tokenVersion bumped past
+          // any JWT that could exist (here backup + 1: no live copy),
+          // so a restore can never revive a revoked session.
+          const source = sourceById.get(String(doc._id))!;
+          expect(doc.tokenVersion).toBe(Number(source.tokenVersion ?? 0) + 1);
+          const copy = { ...doc };
+          const match = byId(expectedDocs).find(
+            (e) => String(e._id) === String(doc._id)
+          )!;
+          copy.tokenVersion = match.tokenVersion;
+          return copy;
+        }
         if (
           name === 'deletionrequests' &&
           statusChangedIds.has(String(doc._id))

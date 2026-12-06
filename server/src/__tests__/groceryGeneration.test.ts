@@ -132,6 +132,47 @@ describe('generated grocery list uniqueness', () => {
   });
 });
 
+describe('regeneration version check', () => {
+  it('an edit landing mid-regeneration is re-merged, not overwritten', async () => {
+    const { list } = await generate();
+    const original = GroceryList.findOneAndUpdate.bind(GroceryList);
+    // Inject a concurrent edit (another tab: manual item added,
+    // generated line checked, __v bumped by those writers) between
+    // regeneration's read/merge and its replace.
+    const spy = jest
+      .spyOn(GroceryList, 'findOneAndUpdate')
+      .mockImplementationOnce((async (...args: unknown[]) => {
+        await GroceryList.updateOne(
+          { _id: list._id },
+          {
+            $push: {
+              items: { ingredient: 'soap', category: 'other', checked: true },
+            },
+            $inc: { __v: 1 },
+          }
+        );
+        await GroceryList.updateOne(
+          { _id: list._id, 'items.ingredient': 'tomato' },
+          { $set: { 'items.$.checked': true }, $inc: { __v: 1 } }
+        );
+        return (original as (...a: unknown[]) => unknown)(...args);
+      }) as never);
+    try {
+      const { list: regenerated, created } = await generate();
+      expect(created).toBe(false);
+      const byName = new Map(regenerated.items.map((i) => [i.ingredient, i]));
+      // Both concurrent edits survive the regeneration.
+      expect(byName.get('soap')?.checked).toBe(true);
+      expect(byName.get('tomato')?.checked).toBe(true);
+      expect(
+        await GroceryList.countDocuments({ user: userId, mealPlan: mealPlanId })
+      ).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe('mongoose connection', () => {
   it('is connected', () => {
     expect(mongoose.connection.readyState).toBe(1);

@@ -525,6 +525,28 @@ describe('PATCH /api/admin/users/:id/role', () => {
     expect((await User.findOne({ email: admin2.email }))!.role).toBe('admin');
   });
 
+  it('simultaneous mutual demotions leave exactly one admin', async () => {
+    // Two admins demote each other at the same time: each recount
+    // alone would see one survivor, so the removals must serialize
+    // through the shared guard — exactly one lands, the loser is
+    // refused against the winner's committed state.
+    const adminId = await userId(admin.email);
+    const admin2Id = await userId(admin2.email);
+    const results = await Promise.allSettled([
+      changeAdminUserRole(adminId, admin2Id, 'user'),
+      changeAdminUserRole(admin2Id, adminId, 'user'),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const rejected = results.filter(
+      (r): r is PromiseRejectedResult => r.status === 'rejected'
+    );
+    expect(rejected).toHaveLength(1);
+    expect(String(rejected[0]!.reason)).toMatch(
+      /Cannot demote the last remaining admin/
+    );
+    expect(await User.countDocuments({ role: 'admin' })).toBe(1);
+  });
+
   it('refuses to demote the last remaining admin (service-level guard)', async () => {
     // Same reachability note as the delete guard: through the API the
     // caller is always a second admin, so this is exercised directly.

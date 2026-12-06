@@ -130,6 +130,14 @@ export interface RestoreReport {
  * sweep (both its due-claim and its stale-claim reclaim) until an
  * admin releases them; the owner can still cancel a held `scheduled`
  * request, and the admin can cancel or release it.
+ *
+ * Restored users never keep a tokenVersion any existing JWT could
+ * match: each restored user is written with
+ * `max(live, backup) + 1` (backup + 1 when there is no live copy),
+ * read inside the transaction. Without this, restoring an older
+ * backup would roll tokenVersion back and revive a still-unexpired
+ * JWT that a password reset or forced sign-out had revoked. Every
+ * restored account must sign in again after a restore.
  */
 export async function restoreBackup(body: unknown): Promise<RestoreReport> {
   const { collections } = validateBackupFile(body);
@@ -229,6 +237,35 @@ export async function restoreBackup(body: unknown): Promise<RestoreReport> {
       // back to the normal _id upsert, as does a row with no `key`
       // field. The guard mutates the docs before the replace, so the
       // verification below counts the effective ids.
+      // Session revocation survives a restore: a restored user is
+      // written with tokenVersion max(live, backup) + 1, so no JWT
+      // issued before the restore — including one a password reset
+      // or forced sign-out already revoked, and one from the backup
+      // era for a user with no live copy — can match afterwards.
+      // The live versions are read in the same session, before the
+      // replace, so the read sees the pre-restore state.
+      if (name === 'users' && withIds.length > 0) {
+        const live = await db
+          .collection(name)
+          .find(
+            { _id: { $in: ids } },
+            { projection: { _id: 1, tokenVersion: 1 }, session }
+          )
+          .toArray();
+        const liveVersionById = new Map(
+          live.map((doc) => [
+            String(doc._id),
+            typeof doc.tokenVersion === 'number' ? doc.tokenVersion : 0,
+          ])
+        );
+        for (const doc of withIds) {
+          const backupVersion =
+            typeof doc.tokenVersion === 'number' ? doc.tokenVersion : 0;
+          const liveVersion = liveVersionById.get(String(doc._id));
+          doc.tokenVersion =
+            Math.max(liveVersion ?? backupVersion, backupVersion) + 1;
+        }
+      }
       if (SINGLETON_COLLECTIONS.has(name) && withIds.length > 0) {
         const keys = withIds
           .map((doc) => (typeof doc.key === 'string' ? doc.key : undefined))

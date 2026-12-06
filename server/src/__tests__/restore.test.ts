@@ -624,6 +624,74 @@ describe('POST /api/admin/restore', () => {
     expect(await DeletionRequest.countDocuments()).toBe(4);
   });
 
+  it('a restore never revives a revoked session: tokenVersion is max(live, backup) + 1', async () => {
+    const victim = await User.create({
+      name: 'Victim',
+      email: 'victim@example.com',
+      password: 'victimpass123',
+    });
+    const revokedCookie = await loginCookie(victim.email, 'victimpass123');
+    // Password reset / forced sign-out revoked that JWT (version 0 -> 1).
+    await User.updateOne({ _id: victim._id }, { $set: { tokenVersion: 1 } });
+    expect(
+      (await request(app).get('/api/auth/me').set('Cookie', revokedCookie)).status
+    ).toBe(401);
+
+    // An older backup holding the victim at tokenVersion 0, plus a
+    // user with no live copy at tokenVersion 5.
+    const absentId = new Types.ObjectId();
+    const now = new Date();
+    const backupUser = (id: Types.ObjectId, email: string, tokenVersion: number) => ({
+      _id: id,
+      name: 'Backed Up',
+      email,
+      password: bcrypt.hashSync('victimpass123', 10),
+      role: 'user',
+      tokenVersion,
+      pantry: [],
+      dietaryPreferences: [],
+      allergies: [],
+      favoriteRecipes: [],
+      dismissedHints: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    const fixture = JSON.parse(
+      JSON.stringify({
+        success: true,
+        formatVersion: 1,
+        exportedAt: now.toISOString(),
+        counts: { users: 2 },
+        collections: {
+          users: [
+            backupUser(victim._id as Types.ObjectId, victim.email, 0),
+            backupUser(absentId, 'absent@example.com', 5),
+          ],
+        },
+      })
+    ) as Record<string, unknown>;
+
+    const cookie = await adminCookie();
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(200);
+
+    // max(live 1, backup 0) + 1, and backup + 1 with no live copy.
+    expect((await User.findById(victim._id))!.tokenVersion).toBe(2);
+    expect((await User.findById(absentId))!.tokenVersion).toBe(6);
+    // The pre-revocation JWT stays rejected after the restore...
+    expect(
+      (await request(app).get('/api/auth/me').set('Cookie', revokedCookie)).status
+    ).toBe(401);
+    // ...while a fresh sign-in works.
+    const fresh = await loginCookie(victim.email, 'victimpass123');
+    expect(
+      (await request(app).get('/api/auth/me').set('Cookie', fresh)).status
+    ).toBe(200);
+  });
+
   it('replace-not-merge: a live document loses fields the backup does not have', async () => {
     const cookie = await adminCookie();
     const fixture = buildFixtureBackup();

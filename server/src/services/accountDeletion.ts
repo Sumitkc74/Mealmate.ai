@@ -98,19 +98,52 @@ export async function deleteUserAccount(
  * admin delete, demotion — counts survivors this way instead.
  */
 export async function countSurvivingAdmins(
-  excludeUserId?: string
+  excludeUserId?: string,
+  session?: ClientSession
 ): Promise<number> {
-  const admins = await User.find({ role: 'admin' }).select('_id');
+  const admins = await User.find({ role: 'admin' })
+    .select('_id')
+    .session(session ?? null);
   const adminIds = admins.map((a) => String(a._id));
   if (adminIds.length === 0) return 0;
   const active = await DeletionRequest.find({
     user: { $in: adminIds },
     status: { $in: ['scheduled', 'deleting'] },
-  }).select('user');
+  })
+    .select('user')
+    .session(session ?? null);
   const leaving = new Set(active.map((r) => String(r.user)));
   return adminIds.filter(
     (id) => id !== excludeUserId && !leaving.has(id)
   ).length;
+}
+
+/**
+ * Serialize admin removals (demotion, admin delete) through one shared
+ * guard document. The survivor check and the role/delete write used to
+ * be separate operations: with two admins, simultaneous mutual
+ * demotions could each count one survivor before either write landed
+ * and leave zero admins. Every removal transaction $incs this single
+ * document first, then recounts and writes inside the same
+ * transaction — concurrent removals write-conflict on the guard, so
+ * `withTransaction` retries the loser, which recounts against the
+ * winner's committed state and is refused if it would leave no admin.
+ * The fixed string _id needs no unique index: there is exactly one
+ * guard document by construction.
+ */
+export async function bumpAdminInvariantGuard(
+  session: ClientSession
+): Promise<void> {
+  const db = mongoose.connection.db;
+  if (!db) throw new Error('Database is not connected');
+  await db.collection('adminguards').updateOne(
+    { _id: 'admin-invariant' as unknown as mongoose.Types.ObjectId },
+    {
+      $inc: { counter: 1 },
+      $setOnInsert: { key: 'admin-invariant' },
+    },
+    { upsert: true, session }
+  );
 }
 
 /**

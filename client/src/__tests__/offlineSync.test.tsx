@@ -83,7 +83,7 @@ describe('offline grocery queue flush', () => {
     patch.mockReset();
     patch.mockResolvedValue({ data: {} });
     setOnline(true);
-    useAuthStore.setState({ user: null, authedAt: null });
+    useAuthStore.setState({ user: makeUser('user-a'), authedAt: null });
   });
 
   afterEach(() => {
@@ -148,16 +148,19 @@ describe('queue retryability and superseded fields', () => {
     patch.mockReset();
     patch.mockResolvedValue({ data: {} });
     setOnline(true);
-    useAuthStore.setState({ user: null, authedAt: null });
+    useAuthStore.setState({ user: makeUser('user-a'), authedAt: null });
   });
 
-  it('only network and 5xx failures are retryable', () => {
+  it('only permanent rejections (400/404/409) are not retryable', () => {
     expect(isRetryableGroceryError(new Error('Network Error'))).toBe(true);
     expect(isRetryableGroceryError({ response: { status: 500 } })).toBe(true);
     expect(isRetryableGroceryError({ response: { status: 503 } })).toBe(true);
     expect(isRetryableGroceryError({ response: { status: 404 } })).toBe(false);
     expect(isRetryableGroceryError({ response: { status: 400 } })).toBe(false);
-    expect(isRetryableGroceryError({ response: { status: 401 } })).toBe(false);
+    expect(isRetryableGroceryError({ response: { status: 409 } })).toBe(false);
+    // Auth failures retain the edit for replay after sign-in.
+    expect(isRetryableGroceryError({ response: { status: 401 } })).toBe(true);
+    expect(isRetryableGroceryError({ response: { status: 403 } })).toBe(true);
   });
 
   it('flush drops a permanently rejected entry instead of retrying forever', async () => {
@@ -246,7 +249,7 @@ describe('flush does not lose edits made during replay (Fix 4)', () => {
     patch.mockReset();
     patch.mockResolvedValue({ data: {} });
     setOnline(true);
-    useAuthStore.setState({ user: null, authedAt: null });
+    useAuthStore.setState({ user: makeUser('user-a'), authedAt: null });
   });
 
   afterEach(() => {
@@ -337,5 +340,102 @@ describe('flush does not lose edits made during replay (Fix 4)', () => {
     const remaining = getOfflineGroceryQueue();
     expect(remaining).toHaveLength(1);
     expect(remaining[0]!.itemId).toBe('item-1');
+  });
+});
+
+describe('offline queue is scoped by account', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    patch.mockReset();
+    patch.mockResolvedValue({ data: {} });
+    setOnline(true);
+    useAuthStore.setState({ user: makeUser('user-a'), authedAt: null });
+  });
+
+  it('stamps the account and flushes only for that account', async () => {
+    queueOfflineGroceryUpdate('list-1', 'item-1', { checked: true });
+    expect(getOfflineGroceryQueue()[0]!.userId).toBe('user-a');
+
+    // Another account's session neither sends nor discards the edit.
+    useAuthStore.setState({ user: makeUser('user-b'), authedAt: null });
+    expect(await flushOfflineGroceryQueue()).toBe(0);
+    expect(patch).not.toHaveBeenCalled();
+    expect(getOfflineGroceryQueue()).toHaveLength(1);
+
+    // A guest session flushes nothing either.
+    useAuthStore.setState({ user: null, authedAt: null });
+    expect(await flushOfflineGroceryQueue()).toBe(0);
+    expect(patch).not.toHaveBeenCalled();
+    expect(getOfflineGroceryQueue()).toHaveLength(1);
+
+    // The owning account replays it.
+    useAuthStore.setState({ user: makeUser('user-a'), authedAt: null });
+    expect(await flushOfflineGroceryQueue()).toBe(1);
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(getOfflineGroceryQueue()).toHaveLength(0);
+  });
+
+  it('retains edits across 401/403 and replays after sign-in', async () => {
+    queueOfflineGroceryUpdate('list-1', 'item-1', { checked: true });
+    patch.mockRejectedValue({ response: { status: 401 } });
+    await flushOfflineGroceryQueue();
+    expect(getOfflineGroceryQueue()).toHaveLength(1);
+    patch.mockRejectedValue({ response: { status: 403 } });
+    await flushOfflineGroceryQueue();
+    expect(getOfflineGroceryQueue()).toHaveLength(1);
+
+    patch.mockResolvedValue({ data: {} });
+    expect(await flushOfflineGroceryQueue()).toBe(1);
+    expect(getOfflineGroceryQueue()).toHaveLength(0);
+  });
+
+  it('drops only 400/404/409 on replay', async () => {
+    for (const status of [400, 409]) {
+      queueOfflineGroceryUpdate('list-1', `item-${status}`, { checked: true });
+      patch.mockRejectedValue({ response: { status } });
+      await flushOfflineGroceryQueue();
+      expect(getOfflineGroceryQueue()).toHaveLength(0);
+    }
+  });
+
+  it('legacy unscoped entries are retained, never flushed blindly', async () => {
+    localStorage.setItem(
+      'mealmate_offline_grocery_queue',
+      JSON.stringify([
+        {
+          id: 'legacy-1',
+          listId: 'list-1',
+          itemId: 'item-1',
+          patch: { checked: true },
+          timestamp: 1,
+        },
+      ])
+    );
+    expect(await flushOfflineGroceryQueue()).toBe(0);
+    expect(patch).not.toHaveBeenCalled();
+    expect(getOfflineGroceryQueue()).toHaveLength(1);
+
+    // A new edit for the same item does not merge into the legacy
+    // entry; it queues as this account's own entry and replays.
+    queueOfflineGroceryUpdate('list-1', 'item-1', { quantity: 3 });
+    expect(getOfflineGroceryQueue()).toHaveLength(2);
+    expect(await flushOfflineGroceryQueue()).toBe(1);
+    const remaining = getOfflineGroceryQueue();
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]!.id).toBe('legacy-1');
+  });
+
+  it('sign-in triggers replay of that account’s queued edits', async () => {
+    queueOfflineGroceryUpdate('list-1', 'item-1', { checked: true });
+    useAuthStore.setState({ user: null, authedAt: null });
+
+    const { unmount } = renderHook(() => useNetworkStatus());
+    // Guest mount sends nothing.
+    expect(patch).not.toHaveBeenCalled();
+
+    useAuthStore.setState({ user: makeUser('user-a'), authedAt: null });
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(getOfflineGroceryQueue()).toHaveLength(0));
+    unmount();
   });
 });

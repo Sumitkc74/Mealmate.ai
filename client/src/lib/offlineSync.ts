@@ -5,6 +5,14 @@ import type { GroceryList } from '@/types';
 
 export interface PendingGroceryUpdate {
   id: string;
+  /**
+   * Account that made the edit. Replay only ever sends an entry while
+   * that same account is signed in, so a queued edit can never be
+   * flushed as (or discarded by) another account or a guest session.
+   * Absent on legacy entries queued before scoping existed: those are
+   * retained, never flushed blindly.
+   */
+  userId?: string;
   listId: string;
   itemId: string;
   patch: { checked?: boolean; quantity?: number; unit?: string; category?: string; portions?: number };
@@ -87,16 +95,20 @@ export function saveOfflineGroceryQueue(queue: PendingGroceryUpdate[]): void {
 type GroceryPatch = PendingGroceryUpdate['patch'];
 
 /**
- * Only connectivity failures and server errors are worth replaying.
- * A 4xx is the server rejecting the edit itself (404 list/item gone,
- * 400 invalid) — queueing it would retry a permanent rejection on
- * every flush and could overwrite a newer successful edit.
+ * Only a permanent rejection of the edit itself is dropped: 400
+ * (invalid), 404 (list/item gone), 409 (conflict). Everything else
+ * is worth replaying — connectivity failures, server errors, and
+ * auth failures (401/403: the session expired or the account signed
+ * out; the edit is retained and replayed once that account is
+ * authenticated again, never discarded for an auth failure).
  */
+const PERMANENT_REJECTION_STATUSES = new Set([400, 404, 409]);
+
 export function isRetryableGroceryError(err: unknown): boolean {
   const status = (err as { response?: { status?: unknown } } | null)?.response
     ?.status;
   if (typeof status !== 'number') return true; // no response: network
-  return status >= 500;
+  return !PERMANENT_REJECTION_STATUSES.has(status);
 }
 
 /**
@@ -111,10 +123,17 @@ export function retireSupersededQueuedFields(
   patch: GroceryPatch
 ): void {
   const queue = getOfflineGroceryQueue();
+  const userId = useAuthStore.getState().user?.id;
   let changed = false;
   const next: PendingGroceryUpdate[] = [];
   for (const entry of queue) {
-    if (entry.listId !== listId || entry.itemId !== itemId) {
+    // Only this account's entries are superseded by its newer write;
+    // another account's (or a legacy unscoped) entry is left alone.
+    if (
+      entry.userId !== userId ||
+      entry.listId !== listId ||
+      entry.itemId !== itemId
+    ) {
       next.push(entry);
       continue;
     }
@@ -140,12 +159,16 @@ export function queueOfflineGroceryUpdate(
   patch: { checked?: boolean; quantity?: number; unit?: string; category?: string; portions?: number }
 ): void {
   const queue = getOfflineGroceryQueue();
-  // If an update for the same itemId is already in queue, merge patch.
-  // The merged entry MUST get a fresh id: the old entry may be mid-flush,
-  // and the flush removes entries by id once their PATCH succeeds — if the
-  // merge kept the old id, removing the synced old id would delete the
-  // newer merged patch that was never sent.
-  const existingIdx = queue.findIndex((q) => q.listId === listId && q.itemId === itemId);
+  const userId = useAuthStore.getState().user?.id;
+  // If an update for the same itemId is already in queue FOR THIS
+  // ACCOUNT, merge patch. The merged entry MUST get a fresh id: the
+  // old entry may be mid-flush, and the flush removes entries by id
+  // once their PATCH succeeds — if the merge kept the old id,
+  // removing the synced old id would delete the newer merged patch
+  // that was never sent.
+  const existingIdx = queue.findIndex(
+    (q) => q.userId === userId && q.listId === listId && q.itemId === itemId
+  );
   if (existingIdx >= 0) {
     queue[existingIdx] = {
       ...queue[existingIdx]!,
@@ -156,6 +179,7 @@ export function queueOfflineGroceryUpdate(
   } else {
     queue.push({
       id: newPendingUpdateId(),
+      userId,
       listId,
       itemId,
       patch,
@@ -192,21 +216,42 @@ export function getCachedGroceryList(listId: string): GroceryList | null {
 }
 
 /**
- * Shared in-flight flush promise: two concurrent flushes (e.g. a mount
- * sync racing an online-event sync) share one pass instead of each
- * snapshotting the queue and clobbering the other's removals.
+ * Shared in-flight flush promise: two concurrent flushes for the same
+ * account (e.g. a mount sync racing an online-event sync) share one
+ * pass instead of each snapshotting the queue and clobbering the
+ * other's removals. A flush requested after an account change
+ * (guest mount pass still in flight when sign-in lands) chains a
+ * fresh pass for the new account instead of sharing the old one.
  */
 let flushInFlight: Promise<number> | null = null;
+let flushInFlightUserId: string | undefined;
 
 export function flushOfflineGroceryQueue(): Promise<number> {
-  if (flushInFlight) return flushInFlight;
-  flushInFlight = runFlushOfflineGroceryQueue().finally(() => {
+  const userId = useAuthStore.getState().user?.id;
+  if (flushInFlight) {
+    if (flushInFlightUserId === userId) return flushInFlight;
+    return flushInFlight.then(
+      () => flushOfflineGroceryQueue(),
+      () => flushOfflineGroceryQueue()
+    );
+  }
+  flushInFlightUserId = userId;
+  flushInFlight = runFlushOfflineGroceryQueue(userId).finally(() => {
     flushInFlight = null;
+    flushInFlightUserId = undefined;
   });
   return flushInFlight;
 }
 
-async function runFlushOfflineGroceryQueue(): Promise<number> {
+async function runFlushOfflineGroceryQueue(
+  userId: string | undefined
+): Promise<number> {
+  // Replay only the signed-in account's own entries. Another
+  // account's edits stay queued for that account, legacy unscoped
+  // entries are retained and never flushed blindly, and a guest
+  // session flushes nothing — so an expired session or account
+  // switch can never discard a valid edit via a 401/404.
+  if (!userId) return 0;
   let synced = 0;
   // Ids attempted in this flush call. A failed entry stays queued for a
   // later trigger and must NOT be retried in a tight loop within this call.
@@ -217,7 +262,9 @@ async function runFlushOfflineGroceryQueue(): Promise<number> {
   // Entries that arrived during a pass have new ids (a merge mints a fresh
   // id), so they are never mistaken for the entry that just synced.
   for (;;) {
-    const pending = getOfflineGroceryQueue().filter((item) => !attempted.has(item.id));
+    const pending = getOfflineGroceryQueue().filter(
+      (item) => item.userId === userId && !attempted.has(item.id)
+    );
     if (pending.length === 0) break;
 
     const syncedIds = new Set<string>();
@@ -232,8 +279,9 @@ async function runFlushOfflineGroceryQueue(): Promise<number> {
         syncedIds.add(item.id);
       } catch (err) {
         if (!isRetryableGroceryError(err)) {
-          // Permanent rejection (e.g. 404): drop it instead of
-          // retrying on every flush forever.
+          // Permanent rejection (400/404/409 only): drop it instead
+          // of retrying on every flush forever. Auth failures
+          // (401/403) retain the entry for after sign-in.
           syncedIds.add(item.id);
           console.warn('Dropping permanently rejected offline item:', item, err);
         } else {
@@ -289,6 +337,13 @@ export function useNetworkStatus() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
+    // Sign-in (or account switch) is a flush trigger: entries queued
+    // by that account before sign-out replay now that it is
+    // authenticated again. A guest mount flushes nothing.
+    const unsubscribe = useAuthStore.subscribe((state, prev) => {
+      if (state.user?.id && state.user.id !== prev.user?.id) sync();
+    });
+
     // Initial sync check on mount if online and has pending
     if (navigator.onLine && getOfflineGroceryQueue().length > 0) {
       sync();
@@ -297,6 +352,7 @@ export function useNetworkStatus() {
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      unsubscribe();
     };
   }, [sync]);
 

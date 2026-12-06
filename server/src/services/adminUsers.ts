@@ -6,6 +6,7 @@ import { MealPlan } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { DeletionRequest } from '../models/DeletionRequest';
 import {
+  bumpAdminInvariantGuard,
   countSurvivingAdmins,
   deleteUserAccount,
   findScheduledDeletion,
@@ -171,30 +172,43 @@ export async function deleteAdminUser(
   if (String(target._id) === adminId) {
     throw AppError.badRequest('You cannot delete your own account.');
   }
-  if (
-    target.role === 'admin' &&
-    (await countSurvivingAdmins(String(target._id))) === 0
-  ) {
-    throw AppError.badRequest('Cannot delete the last remaining admin.');
-  }
-  const scheduled = await DeletionRequest.findOne({
-    user: target._id,
-    status: { $in: ['scheduled', 'deleting'] },
-  }).sort({ createdAt: -1 });
-  // Cleanup and completing the scheduled deletion commit together:
-  // a failure between them must not leave a deleted user with a live
-  // deletion request (or a completed request for a live user).
+  // The survivor recount and the delete run in one transaction behind
+  // the shared admin guard: concurrent removals (mutual demote/delete)
+  // serialize on the guard document, and the loser recounts against
+  // the winner's committed state instead of both passing a stale
+  // check. Cleanup and completing the scheduled deletion commit in
+  // the same transaction: a failure between them must not leave a
+  // deleted user with a live deletion request (or a completed
+  // request for a live user).
   const session = await mongoose.startSession();
   let ragSyncNeeded = false;
+  let email = target.email;
   try {
     await session.withTransaction(async () => {
+      ragSyncNeeded = false;
+      await bumpAdminInvariantGuard(session);
+      const current = await User.findById(targetId).session(session);
+      if (!current) throw AppError.notFound('No user with that id.');
+      email = current.email;
+      if (
+        current.role === 'admin' &&
+        (await countSurvivingAdmins(String(current._id), session)) === 0
+      ) {
+        throw AppError.badRequest('Cannot delete the last remaining admin.');
+      }
+      const scheduled = await DeletionRequest.findOne({
+        user: current._id,
+        status: { $in: ['scheduled', 'deleting'] },
+      })
+        .sort({ createdAt: -1 })
+        .session(session);
       ragSyncNeeded = await deleteUserAccount(
         targetId,
         scheduled?.deleteRecipes ?? false,
         session
       );
       await DeletionRequest.updateMany(
-        { user: target._id, status: { $in: ['scheduled', 'deleting'] } },
+        { user: current._id, status: { $in: ['scheduled', 'deleting'] } },
         { $set: { status: 'completed' } },
         { session }
       );
@@ -207,7 +221,7 @@ export async function deleteAdminUser(
   if (ragSyncNeeded) {
     void syncRecipesToRag();
   }
-  return { email: target.email };
+  return { email };
 }
 
 /**
@@ -228,18 +242,45 @@ export async function changeAdminUserRole(
   if (String(target._id) === adminId) {
     throw AppError.badRequest('You cannot change your own role.');
   }
-  if (
-    target.role === 'admin' &&
-    role === 'user' &&
-    (await countSurvivingAdmins(String(target._id))) === 0
-  ) {
-    throw AppError.badRequest('Cannot demote the last remaining admin.');
+  if (role === 'admin') {
+    // Promotion cannot remove an admin, so it needs no guard.
+    if (target.role === role) return toSummary(target);
+    target.role = role;
+    target.tokenVersion = (target.tokenVersion ?? 0) + 1;
+    await target.save();
+    return toSummary(target);
   }
-  if (target.role === role) return toSummary(target);
-  target.role = role;
-  target.tokenVersion = (target.tokenVersion ?? 0) + 1;
-  await target.save();
-  return toSummary(target);
+  // Demotion (or a no-op already-user write that a concurrent
+  // promotion could have turned into a demotion): recount and write
+  // in one transaction behind the shared admin guard, so simultaneous
+  // mutual demotions serialize and exactly one of them can land.
+  const session = await mongoose.startSession();
+  try {
+    let summary: AdminUserSummary | undefined;
+    await session.withTransaction(async () => {
+      await bumpAdminInvariantGuard(session);
+      const current = await User.findById(targetId)
+        .select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil')
+        .session(session);
+      if (!current) throw AppError.notFound('No user with that id.');
+      if (current.role === 'user') {
+        summary = toSummary(current);
+        return;
+      }
+      if (
+        (await countSurvivingAdmins(String(current._id), session)) === 0
+      ) {
+        throw AppError.badRequest('Cannot demote the last remaining admin.');
+      }
+      current.role = 'user';
+      current.tokenVersion = (current.tokenVersion ?? 0) + 1;
+      await current.save({ session });
+      summary = toSummary(current);
+    });
+    return summary as AdminUserSummary;
+  } finally {
+    await session.endSession();
+  }
 }
 
 /**

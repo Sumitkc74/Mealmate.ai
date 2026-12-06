@@ -84,9 +84,11 @@ export function useUpdateGroceryItem() {
         cacheGroceryList(data.list);
         return data.list;
       } catch (err) {
-        // Queue only retryable failures (network / 5xx). A 4xx
-        // rejection is permanent — queueing it would replay a stale
-        // edit over newer state and retry forever.
+        // Queue only retryable failures (network / 5xx / auth).
+        // A permanent rejection (400/404/409) is thrown — queueing
+        // it would replay a stale edit over newer state forever.
+        // An auth failure queues under this account and replays
+        // after sign-in instead of discarding the edit.
         if (!isRetryableGroceryError(err)) throw err;
         queueOfflineGroceryUpdate(listId, itemId, patch);
         const cached = getCachedGroceryList(listId);

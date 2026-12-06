@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { GroceryList, type GroceryListDocument, type IGroceryItem } from '../models/GroceryList';
+import { AppError } from '../utils/AppError';
 import {
   manualItemSignature,
   mergeRegeneratedItems,
@@ -98,6 +99,8 @@ export async function consolidateDuplicateGroceryLists(): Promise<number> {
       }
     }
     oldest.items = merged as unknown as typeof oldest.items;
+    // save() bumps __v: regeneration's version check relies on
+    // every item writer doing so.
     await oldest.save();
     await GroceryList.deleteMany({
       _id: { $in: duplicates.map((d) => d._id) },
@@ -136,62 +139,85 @@ export interface UpsertGeneratedGroceryListInput {
  * Existing duplicates are folded in (checked/manual state preserved
  * via mergeRegeneratedItems); creation is a single upsert so
  * concurrent generates yield exactly one list.
+ *
+ * Regeneration is version-checked: the merged items replace the
+ * stored array only if __v is still the version that was read (every
+ * item writer bumps __v). An edit saved in another tab between the
+ * read and the replace therefore conflicts instead of being
+ * overwritten — the merge is recomputed from the fresh state and
+ * retried, bounded, so the concurrent checkbox/manual item survives.
  */
+const REGENERATE_MAX_ATTEMPTS = 5;
+
 export async function upsertGeneratedGroceryList(
   input: UpsertGeneratedGroceryListInput
 ): Promise<{ list: GroceryListDocument; created: boolean }> {
   const user = new Types.ObjectId(input.userId);
-  const existingLists = await GroceryList.find({
-    user,
-    mealPlan: input.mealPlanId,
-  }).sort({ createdAt: 1 });
+  for (let attempt = 0; attempt < REGENERATE_MAX_ATTEMPTS; attempt += 1) {
+    const existingLists = await GroceryList.find({
+      user,
+      mealPlan: input.mealPlanId,
+    }).sort({ createdAt: 1 });
 
-  if (existingLists.length === 0) {
-    const result = await GroceryList.findOneAndUpdate(
-      { user, mealPlan: input.mealPlanId },
-      {
-        $setOnInsert: {
-          user,
-          mealPlan: input.mealPlanId,
-          name: input.name,
-          items: input.freshItems,
-          generatedAt: new Date(),
+    if (existingLists.length === 0) {
+      const result = await GroceryList.findOneAndUpdate(
+        { user, mealPlan: input.mealPlanId },
+        {
+          $setOnInsert: {
+            user,
+            mealPlan: input.mealPlanId,
+            name: input.name,
+            items: input.freshItems,
+            generatedAt: new Date(),
+          },
         },
-      },
-      { upsert: true, new: true, includeResultMetadata: true }
-    );
-    const list = result.value as GroceryListDocument;
-    if (result.lastErrorObject?.upserted) {
-      return { list, created: true };
+        { upsert: true, new: true, includeResultMetadata: true }
+      );
+      if (result.lastErrorObject?.upserted) {
+        return { list: result.value as GroceryListDocument, created: true };
+      }
+      // Lost the create race: re-read and merge into the winner.
+      continue;
     }
-    // Lost the create race: merge into the winner's list below.
-    existingLists.push(list);
-  }
 
-  const [oldest, ...duplicates] = existingLists as [
-    GroceryListDocument,
-    ...GroceryListDocument[],
-  ];
-  const items = mergeRegeneratedItems(
-    input.freshItems,
-    previousItemsFrom(existingLists),
-    input.pantry
-  );
-  const updated = await GroceryList.findOneAndUpdate(
-    { _id: oldest._id, user },
-    {
-      $set: {
-        items,
-        generatedAt: new Date(),
-        ...(input.renameTo ? { name: input.renameTo } : {}),
+    const [oldest, ...duplicates] = existingLists as [
+      GroceryListDocument,
+      ...GroceryListDocument[],
+    ];
+    const items = mergeRegeneratedItems(
+      input.freshItems,
+      previousItemsFrom(existingLists),
+      input.pantry
+    );
+    const updated = await GroceryList.findOneAndUpdate(
+      { _id: oldest._id, user, __v: oldest.__v ?? 0 },
+      {
+        $set: {
+          items,
+          generatedAt: new Date(),
+          ...(input.renameTo ? { name: input.renameTo } : {}),
+        },
+        $inc: { __v: 1 },
       },
-    },
-    { new: true }
-  );
-  if (duplicates.length > 0) {
-    await GroceryList.deleteMany({
-      _id: { $in: duplicates.map((d) => d._id) },
-    });
+      { new: true }
+    );
+    if (!updated) {
+      // Version conflict (or the list was deleted): re-read and
+      // recompute the merge from the fresh state.
+      continue;
+    }
+    if (duplicates.length > 0) {
+      // Delete only duplicates unchanged since the read; one edited
+      // mid-regeneration is folded in by the next attempt instead of
+      // being discarded with its edit.
+      const deleted = await GroceryList.deleteMany({
+        $or: duplicates.map((d) => ({ _id: d._id, __v: d.__v ?? 0 })),
+      });
+      if (deleted.deletedCount < duplicates.length) continue;
+    }
+    return { list: updated, created: false };
   }
-  return { list: updated ?? oldest, created: false };
+  throw AppError.conflict(
+    'Grocery list changed while regenerating. Please try again.'
+  );
 }

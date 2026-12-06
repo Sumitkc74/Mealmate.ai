@@ -136,6 +136,7 @@ export const addGroceryItem = asyncHandler<{ id: string }, unknown, AddGroceryIt
       inPantry: assessment.inPantry,
       pantryStatus: assessment.pantryStatus,
     } as (typeof list.items)[number]);
+    // save() bumps __v, so a concurrent regeneration detects this edit.
     await list.save();
     broadcastGrocery({
       type: 'grocery:updated',
@@ -213,7 +214,7 @@ export const updateGroceryItem = asyncHandler<{ id: string }, unknown, UpdateGro
         user: req.user.sub,
         'items._id': new Types.ObjectId(itemId),
       },
-      { $set: setFields },
+      { $set: setFields, $inc: { __v: 1 } },
       { new: true }
     );
     if (!list) throw AppError.notFound('Grocery list or item not found');
@@ -327,7 +328,7 @@ export const transferCheckedToPantry = asyncHandler<{ id: string }>(async (req, 
       await user.save({ session });
 
       list.items = plan.remaining as unknown as typeof list.items;
-      await list.save({ session });
+          await list.save({ session });
     });
   } finally {
     await session.endSession();

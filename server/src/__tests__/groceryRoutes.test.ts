@@ -271,3 +271,55 @@ describe('grocery manual add / portions / transfer details', () => {
     expect(after?.items.map((i) => i.ingredient)).toEqual(['rice']);
   });
 });
+
+describe('grocery item writers bump __v', () => {
+  it('add, patch, portions, bulk, and transfer each bump the version', async () => {
+    const version = async (): Promise<number> =>
+      (await GroceryList.findById(listId))!.__v ?? 0;
+    const seen: number[] = [await version()];
+
+    const added = await request(app)
+      .post(`/api/grocery/${listId}/items`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ingredient: 'soap', quantity: 1 });
+    expect(added.status).toBe(201);
+    seen.push(await version());
+
+    const list = await GroceryList.findById(listId);
+    const tomatoId = (
+      list!.items.find((i) => i.ingredient === 'tomato') as unknown as {
+        _id: mongoose.Types.ObjectId;
+      }
+    )._id.toString();
+    const patched = await request(app)
+      .patch(`/api/grocery/${listId}/items`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ itemId: tomatoId, checked: false });
+    expect(patched.status).toBe(200);
+    seen.push(await version());
+
+    const portioned = await request(app)
+      .patch(`/api/grocery/${listId}/items`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ itemId: tomatoId, portions: 2 });
+    expect(portioned.status).toBe(200);
+    seen.push(await version());
+
+    const bulk = await request(app)
+      .patch(`/api/grocery/${listId}/items/bulk`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ checked: true });
+    expect(bulk.status).toBe(200);
+    seen.push(await version());
+
+    const transferred = await request(app)
+      .post(`/api/grocery/${listId}/transfer-to-pantry`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(transferred.status).toBe(200);
+    seen.push(await version());
+
+    for (let i = 1; i < seen.length; i += 1) {
+      expect(seen[i]).toBeGreaterThan(seen[i - 1]!);
+    }
+  });
+});
