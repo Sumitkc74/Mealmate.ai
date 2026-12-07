@@ -9,7 +9,13 @@ AI-powered meal planning, pantry tracking, smart grocery list generation, and nu
 **Live demo:** <https://mealmate-ai-three.vercel.app/> · API health: <https://mealmate-server-utnx.onrender.com/api/health>
 (deployed 6 Dec 2026, commit `3b21cff`; free-tier hosting — first load after idle can take ~30–60 s while Render wakes).
 
-> Screenshots: none are checked in yet. Fresh captures of Home / Recipes / Planner / Pantry / Grocery belong in `docs/screenshots/` (binary files — upload via the GitHub web UI, they cannot ride a text-only push).
+## Screenshots
+
+![Home](docs/screenshots/home.png)
+![Recipes](docs/screenshots/recipes.png)
+![Planner](docs/screenshots/planner.png)
+![Pantry](docs/screenshots/pantry.png)
+![Grocery](docs/screenshots/grocery.png)
 
 ---
 
