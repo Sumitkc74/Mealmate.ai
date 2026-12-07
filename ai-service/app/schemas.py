@@ -17,6 +17,23 @@ class HealthResponse(BaseModel):
     model_loaded: bool
 
 
+class RecommendRecipeInput(BaseModel):
+    """A caller-supplied (database) recipe for the recommend contract.
+
+    The Node server sends its Mongo library recipes so recommendations can
+    be constrained to / exclude recipes that actually exist there. These
+    fields must be declared: pydantic drops undeclared fields, which
+    silently broke the database-scope and exclude behaviour.
+    """
+
+    id: str = Field(..., min_length=1, max_length=200)
+    title: str = Field(default="", max_length=300)
+    cuisine: str = Field(default="", max_length=100)
+    ingredients: list[str] = Field(default_factory=list, max_length=100)
+    tags: list[str] = Field(default_factory=list, max_length=50)
+    instructions: list[str] = Field(default_factory=list, max_length=100)
+
+
 class RecommendRequest(BaseModel):
     ingredients: list[str] = Field(
         default_factory=list, description="Ingredients available in the user's pantry."
@@ -40,6 +57,17 @@ class RecommendRequest(BaseModel):
             "Recipes the user has previously planned or favourited. Used by the "
             "collaborative-filter and hybrid strategies to personalise ranking."
         ),
+    )
+    recipes: list[RecommendRecipeInput] | None = Field(
+        default=None,
+        description=(
+            "Caller-supplied database recipes. When present they are upserted "
+            "into the corpus and results are constrained to these ids."
+        ),
+    )
+    exclude_recipe_ids: list[str] | None = Field(
+        default=None,
+        description="Recipe ids to exclude from results (e.g. already in the database).",
     )
 
 
@@ -421,6 +449,10 @@ class RAGSuggestResponse(BaseModel):
 class RAGQueryRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=500)
     top_k: int = Field(default=5, ge=1, le=10)
+    allergies: list[str] = Field(
+        default_factory=list,
+        description="Recipes containing any of these allergens are excluded from the answer.",
+    )
 
 class RAGQueryResponse(BaseModel):
     success: bool
@@ -576,6 +608,11 @@ class VerifyRecipeResponse(BaseModel):
     issues: list[RecipeVerificationIssue] = Field(default_factory=list)
     detected_allergens: list[str] = Field(default_factory=list)
     suggestions: list[str] = Field(default_factory=list)
+    # True when the LLM check could not run (no key, quota, error, or an
+    # unusable reply) and the verdict is deterministic-only. Such a result
+    # is capped at "needs_review" — never silently "verified". CamelCase
+    # to match the Node server's VerifyRecipeResponse contract.
+    aiUnavailable: bool = False
 
 
 # ---------------------------------------------------------------------------

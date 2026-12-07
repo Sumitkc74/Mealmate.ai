@@ -51,6 +51,21 @@ export function migratedIdKey(accountId: string, guestId: string): string {
   return `${accountId}:${guestId}`;
 }
 
+export interface GuestMigrationIssue {
+  id: string;
+  recipeId: string;
+  title: string;
+  reason: string;
+  imageUrl?: string;
+  accountId?: string;
+  createdAt: string;
+}
+
+/** Tags are stored in one canonical case so filters never miss on case. */
+export function normalizeTags(tags: string[] | undefined): string[] {
+  return [...new Set((tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean))];
+}
+
 function slugify(title: string): string {
   return title
     .toLowerCase()
@@ -91,7 +106,7 @@ function toGuestRecipe(input: RecipeInput): Recipe {
     totalTime: input.prepTime + input.cookTime,
     servings: input.servings,
     cuisine: input.cuisine,
-    tags: input.tags ?? [],
+    tags: normalizeTags(input.tags),
     difficulty: input.difficulty ?? 'medium',
     nutrition: input.nutrition,
     imageUrl: input.imageUrl,
@@ -141,6 +156,13 @@ interface GuestState {
    * dropped once the recipe itself is removed from the guest store.
    */
   migratedRecipeIds: Record<string, string>;
+  /**
+   * Durable record of guest items that could not migrate (e.g. a recipe
+   * whose image URL the server cannot accept). The item itself is kept
+   * in the store; this record stops every later sign-in re-reporting
+   * the same failure, and is cleared when the recipe is edited/deleted.
+   */
+  migrationIssues: GuestMigrationIssue[];
 
   // Pantry
   addPantryItem: (item: PantryItem) => void;
@@ -191,6 +213,7 @@ interface GuestState {
   updateRecipe: (id: string, input: Partial<RecipeInput>) => Recipe | null;
   deleteRecipe: (id: string) => void;
   recordMigratedRecipe: (guestRecipeId: string, serverRecipeId: string, accountId: string) => void;
+  recordMigrationIssue: (issue: Omit<GuestMigrationIssue, 'id' | 'createdAt'>) => void;
   forgetMigratedRecipe: (guestRecipeId: string, accountId?: string) => void;
 
   clearAll: () => void;
@@ -208,6 +231,7 @@ export const useGuestStore = create<GuestState>()(
       recipes: [],
       migratedPlanIds: {},
       migratedRecipeIds: {},
+      migrationIssues: [],
 
       addPantryItem: (item) => set((s) => ({ pantry: [...s.pantry, item] })),
       removePantryItem: (idx) =>
@@ -314,7 +338,14 @@ export const useGuestStore = create<GuestState>()(
         }));
         return keep.id;
       },
-      updateGroceryItem: (listId, itemId, patch) =>
+      updateGroceryItem: (listId, itemId, patch) => {
+        // A negative/zero quantity is never a valid grocery amount.
+        if (
+          patch.quantity !== undefined &&
+          (!Number.isFinite(patch.quantity) || patch.quantity <= 0)
+        ) {
+          return;
+        }
         set((s) => ({
           groceryLists: s.groceryLists.map((l) =>
             l.id === listId
@@ -346,13 +377,21 @@ export const useGuestStore = create<GuestState>()(
                 }
               : l
           ),
-        })),
-      addGroceryItem: (listId, item) =>
+        }));
+      },
+      addGroceryItem: (listId, item) => {
+        if (
+          item.quantity !== undefined &&
+          (!Number.isFinite(item.quantity) || item.quantity <= 0)
+        ) {
+          return;
+        }
         set((s) => ({
           groceryLists: s.groceryLists.map((l) =>
             l.id === listId ? { ...l, items: [...l.items, item] } : l
           ),
-        })),
+        }));
+      },
       deleteGroceryList: (listId) =>
         set((s) => ({ groceryLists: s.groceryLists.filter((l) => l.id !== listId) })),
       setAllGroceryItemsChecked: (listId, checked) =>
@@ -403,7 +442,7 @@ export const useGuestStore = create<GuestState>()(
         const updated: Recipe = {
           ...existing,
           ...input,
-          tags: input.tags ?? existing.tags,
+          tags: input.tags ? normalizeTags(input.tags) : existing.tags,
           ingredients: input.ingredients ?? existing.ingredients,
           instructions: input.instructions ?? existing.instructions,
           totalTime:
@@ -411,6 +450,8 @@ export const useGuestStore = create<GuestState>()(
           updatedAt: new Date().toISOString(),
         };
         set((s) => ({
+          // Editing the recipe may fix what blocked migration.
+          migrationIssues: s.migrationIssues.filter((i) => i.recipeId !== id),
           recipes: s.recipes.map((r) => (r.id === id ? updated : r)),
           // Refresh the copies slotted into guest plans, or the planner
           // (and migration) keeps showing/uploading the stale recipe.
@@ -439,6 +480,7 @@ export const useGuestStore = create<GuestState>()(
             if (key === id || key.endsWith(`:${id}`)) delete next[key];
           }
           return {
+            migrationIssues: s.migrationIssues.filter((i) => i.recipeId !== id),
             recipes: s.recipes.filter((r) => r.id !== id),
             migratedRecipeIds: next,
             // Clean dangling plan slots: a slot still holding the
@@ -482,6 +524,28 @@ export const useGuestStore = create<GuestState>()(
           return changed ? { migratedRecipeIds: next } : s;
         }),
 
+      recordMigrationIssue: (issue) =>
+        set((s) =>
+          s.migrationIssues.some(
+            (i) =>
+              i.recipeId === issue.recipeId &&
+              i.reason === issue.reason &&
+              i.imageUrl === issue.imageUrl &&
+              i.accountId === issue.accountId
+          )
+            ? s
+            : {
+                migrationIssues: [
+                  ...s.migrationIssues,
+                  {
+                    ...issue,
+                    id: newGuestId(),
+                    createdAt: new Date().toISOString(),
+                  },
+                ],
+              }
+        ),
+
       clearAll: () =>
         set({
           pantry: [],
@@ -493,6 +557,7 @@ export const useGuestStore = create<GuestState>()(
           recipes: [],
           migratedPlanIds: {},
           migratedRecipeIds: {},
+          migrationIssues: [],
         }),
     }),
     {
@@ -507,6 +572,7 @@ export const useGuestStore = create<GuestState>()(
         recipes: state.recipes,
         migratedPlanIds: state.migratedPlanIds,
         migratedRecipeIds: state.migratedRecipeIds,
+        migrationIssues: state.migrationIssues,
       }),
     }
   )

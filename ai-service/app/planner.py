@@ -108,7 +108,7 @@ def _has_tag(recipe: Recipe, slot: str) -> bool:
 # because the "soy" term itself matches. Keep this list and rule
 # identical in planner.py, recommender.py, recipe_gen.py, rag.py,
 # server/src/utils/allergens.ts and client/src/lib/allergens.ts.
-# Do not change the 11-group allergen hierarchy.
+# Do not change the 12-group allergen hierarchy.
 PLANT_MILK_QUALIFIERS: tuple[str, ...] = (
     "almond", "cashew", "coconut", "flax", "hazelnut", "hemp",
     "macadamia", "oat", "pea", "pecan", "pistachio", "rice",
@@ -388,7 +388,12 @@ def generate_with_llm(
         }
     )
 
-    text = gemini.generate_text(system=system, user=user, temperature=0.4, json_mode=True)
+    try:
+        text = gemini.generate_text(system=system, user=user, temperature=0.4, json_mode=True)
+    except (gemini.GeminiQuotaError, gemini.GeminiModelError):
+        # Quota/model failure: fall back to the heuristic plan instead
+        # of surfacing a 500 — the plan feature stays available.
+        return None
     if not text:
         return None
     data: Any = gemini.parse_json(text)

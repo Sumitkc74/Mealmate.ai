@@ -100,8 +100,8 @@ const COOKING_ACTIONS = new Set([
 ]);
 
 const ALLERGEN_MAP: Record<string, string[]> = {
-  dairy: ['milk', 'butter', 'cheese', 'cream', 'yogurt', 'sour cream', 'ghee', 'parmesan', 'cheddar', 'mozzarella'],
-  egg: ['egg', 'eggs', 'egg yolk', 'egg white', 'mayonnaise'],
+  dairy: ['milk', 'butter', 'cheese', 'cream', 'yogurt', 'yoghurt', 'paneer', 'sour cream', 'ghee', 'parmesan', 'cheddar', 'mozzarella'],
+  egg: ['egg', 'eggs', 'egg yolk', 'egg white', 'mayonnaise', 'mayo'],
   peanut: ['peanut', 'peanuts', 'peanut butter', 'groundnut'],
   'tree nut': ['almond', 'walnut', 'cashew', 'pecan', 'pistachio', 'hazelnut', 'macadamia', 'pine nut'],
   gluten: ['flour', 'wheat', 'pasta', 'spaghetti', 'bread', 'noodle', 'barley', 'couscous', 'semolina'],
@@ -250,6 +250,19 @@ export function verifyRecipeDeterministic(recipe: VerifyRecipeInput): VerifyReci
     }
 
     instructions.forEach((step, idx) => {
+      // Hazards hide in instructions too ("pour in the bleach"), not
+      // only in the ingredient list.
+      for (const hazardous of HAZARDOUS_SUBSTANCES) {
+        if (new RegExp(`\\b${hazardous}\\b`, 'i').test(step)) {
+          issues.push({
+            severity: 'error',
+            category: 'safety',
+            message: `Hazardous/toxic substance in instructions: "${hazardous}". This violates food safety policies.`,
+            field: `instructions[${idx}]`,
+          });
+          score = 0;
+        }
+      }
       if (checkGibberish(step)) {
         issues.push({
           severity: 'error',
@@ -312,7 +325,13 @@ export async function verifyRecipe(recipe: VerifyRecipeInput): Promise<VerifyRec
   }
 
   try {
-    return await verifyRecipeWithAiService(recipe);
+    const result = await verifyRecipeWithAiService(recipe);
+    // Defensive: an aiUnavailable result is deterministic-only and must
+    // never read as fully verified, whatever the service returned.
+    if (result.aiUnavailable && result.verdict === 'verified') {
+      return { ...result, score: Math.min(result.score, 69), verdict: 'needs_review' };
+    }
+    return result;
   } catch (err) {
     logger.warn({ err }, 'AI verification service unavailable, using deterministic verification');
     // Fail safe, not fail open: the deterministic rules alone cannot check
@@ -443,6 +462,11 @@ function getMultiplier(quantity?: number, unit?: string, ingName = ''): number {
   if (['tbsp', 'tablespoon', 'tablespoons'].includes(u)) return (qty * 14) / 100;
   if (['tsp', 'teaspoon', 'teaspoons'].includes(u)) return (qty * 5) / 100;
   if (['cup', 'cups'].includes(u)) return (qty * 200) / 100;
+  // Volume units (~1 ml = 1 g). Without these, "250 ml" fell through to
+  // the piece default (qty x 100 g) — a 100x overestimate.
+  if (['ml', 'milliliter', 'milliliters', 'millilitre', 'millilitres'].includes(u)) return qty / 100;
+  if (['l', 'liter', 'liters', 'litre', 'litres'].includes(u)) return (qty * 1000) / 100;
+  if (['fl oz', 'floz', 'fluid ounce', 'fluid ounces'].includes(u)) return (qty * 29.57) / 100;
   if (['clove', 'cloves'].includes(u)) return (qty * 4) / 100;
 
   if (ingName.includes('egg')) return (qty * 50) / 100;

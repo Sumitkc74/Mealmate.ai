@@ -7,6 +7,9 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { assessItemsPantry } from '@/lib/guestPlan';
+import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
+import { extractErrorMessage } from '@/lib/api';
 
 type GroceryListSortOption = 'newest' | 'oldest' | 'items-desc' | 'items-asc' | 'progress';
 
@@ -18,7 +21,14 @@ export function GroceryPage() {
   });
 
   const isAuthed = useAuthStore((s) => Boolean(s.user));
-  const { data: serverData, isLoading: serverLoading } = useGroceryLists(isAuthed);
+  const {
+    data: serverData,
+    isLoading: serverLoading,
+    isError: serverIsError,
+    error: serverError,
+    refetch: refetchLists,
+    isFetching: listsFetching,
+  } = useGroceryLists(isAuthed);
   // Guests see the lists generated from their local plans, in this browser only.
   const guestLists = useGuestStore((s) => s.groceryLists);
   const guestPantry = useGuestStore((s) => s.pantry);
@@ -120,12 +130,37 @@ export function GroceryPage() {
         </div>
       )}
 
+      {isAuthed && serverIsError && (
+        <Alert variant="error">
+          {extractErrorMessage(serverError, 'Could not load your grocery lists.')}{' '}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            loading={listsFetching}
+            onClick={() => void refetchLists()}
+          >
+            Retry
+          </Button>
+        </Alert>
+      )}
+
       {isLoading ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-28 w-full" />
           ))}
         </div>
+      ) : isAuthed && serverIsError && !data ? (
+        <EmptyState
+          title="Grocery lists could not be loaded"
+          description="This is a loading error, not an empty account. Check your connection and retry."
+          action={
+            <Button type="button" loading={listsFetching} onClick={() => void refetchLists()}>
+              Retry
+            </Button>
+          }
+        />
       ) : !data || data.length === 0 ? (
         <EmptyState
           title="No grocery lists yet"

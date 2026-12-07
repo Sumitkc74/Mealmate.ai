@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from typing import Any
 
 import numpy as np
@@ -35,6 +36,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 from .embeddings import LsaEmbedder
 from .knowledge_graph import get_knowledge_graph
+from .rwlock import ReadWriteLock
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +116,7 @@ def _recipe_to_text(recipe: dict[str, Any]) -> str:
 # because the "soy" term itself matches. Keep this list and rule
 # identical in planner.py, recommender.py, recipe_gen.py, rag.py,
 # server/src/utils/allergens.ts and client/src/lib/allergens.ts.
-# Do not change the 11-group allergen hierarchy.
+# Do not change the 12-group allergen hierarchy.
 PLANT_MILK_QUALIFIERS: tuple[str, ...] = (
     "almond", "cashew", "coconut", "flax", "hazelnut", "hemp",
     "macadamia", "oat", "pea", "pecan", "pistachio", "rice",
@@ -215,6 +217,9 @@ class RAGService:
         self._tfidf_vectorizer: TfidfVectorizer | None = None
         self._tfidf_matrix = None
         self._available = False
+        # Index mutations (reindex/upsert) vs concurrent suggest/query
+        # reads in FastAPI's threadpool must not tear index state.
+        self._lock = ReadWriteLock()
         self._setup(recipes or [])
 
     # ------------------------------------------------------------------
@@ -319,48 +324,50 @@ class RAGService:
         return matched
 
     def upsert_recipes(self, recipes: list[dict[str, Any]]) -> int:
-        """Incrementally embed and upsert recipes without re-embedding unchanged items."""
-        if not recipes:
-            return 0
+        with self._lock.write():
+            """Incrementally embed and upsert recipes without re-embedding unchanged items."""
+            if not recipes:
+                return 0
 
-        to_embed: list[dict[str, Any]] = []
-        for r in recipes:
-            rid = str(r.get("id") or r.get("recipe_id") or r.get("_id") or "")
-            if not rid:
-                continue
-            r["id"] = rid
-            new_text = _recipe_to_text(r)
-            existing = self._recipes.get(rid)
-            if existing is not None and _recipe_to_text(existing) == new_text:
-                continue
-            self._recipes[rid] = r
-            to_embed.append(r)
+            to_embed: list[dict[str, Any]] = []
+            for r in recipes:
+                rid = str(r.get("id") or r.get("recipe_id") or r.get("_id") or "")
+                if not rid:
+                    continue
+                r["id"] = rid
+                new_text = _recipe_to_text(r)
+                existing = self._recipes.get(rid)
+                if existing is not None and _recipe_to_text(existing) == new_text:
+                    continue
+                self._recipes[rid] = r
+                to_embed.append(r)
 
-        if not to_embed:
-            return 0
+            if not to_embed:
+                return 0
 
-        self._rebuild_index()
-        logger.info("rag_upserted", extra={"upserted": len(to_embed), "total": len(self._recipes)})
-        return len(to_embed)
+            self._rebuild_index()
+            logger.info("rag_upserted", extra={"upserted": len(to_embed), "total": len(self._recipes)})
+            return len(to_embed)
 
     def reindex(self, recipes: list[dict[str, Any]], *, incremental: bool = True) -> int:
-        """Replace or incrementally update the index with a fresh recipe set."""
-        try:
-            if not incremental:
-                self._recipes = {}
-                if recipes:
-                    self._index_recipes(recipes)
+        with self._lock.write():
+            """Replace or incrementally update the index with a fresh recipe set."""
+            try:
+                if not incremental:
+                    self._recipes = {}
+                    if recipes:
+                        self._index_recipes(recipes)
+                    else:
+                        self._rebuild_index()
                 else:
-                    self._rebuild_index()
-            else:
-                # Upsert deduplicates unchanged recipes; the count reported is
-                # still the size of the submitted set, as before.
-                self.upsert_recipes(recipes)
-            logger.info("rag_reindexed", extra={"count": len(recipes), "incremental": incremental})
-            return len(recipes)
-        except Exception as exc:
-            logger.error("rag_reindex_failed", extra={"error": str(exc)})
-            return 0
+                    # Upsert deduplicates unchanged recipes; the count reported is
+                    # still the size of the submitted set, as before.
+                    self.upsert_recipes(recipes)
+                logger.info("rag_reindexed", extra={"count": len(recipes), "incremental": incremental})
+                return len(recipes)
+            except Exception as exc:
+                logger.error("rag_reindex_failed", extra={"error": str(exc)})
+                return 0
 
     def index_recipes(self, recipes: list[dict[str, Any]]) -> int:
         """Backwards-compatible alias for a full (non-incremental) reindex."""
@@ -372,7 +379,8 @@ class RAGService:
 
     @property
     def is_available(self) -> bool:
-        return self._available
+        with self._lock.read():
+            return self._available
 
     def suggest(
         self,
@@ -381,344 +389,376 @@ class RAGService:
         allergies: list[str] | None = None,
         top_k: int = 5,
     ) -> dict[str, Any]:
-        """
-        Full RAG pipeline:
-          retrieve -> filter allergens & preferences -> augment prompt -> generate with Gemini.
-        Returns a dict with keys: success, suggestion, recipes, method.
-        """
-        if not self._available:
+        with self._lock.read():
+            """
+            Full RAG pipeline:
+              retrieve -> filter allergens & preferences -> augment prompt -> generate with Gemini.
+            Returns a dict with keys: success, suggestion, recipes, method.
+            """
+            if not self._available:
+                return {
+                    "success": False,
+                    "suggestion": "RAG service is unavailable.",
+                    "recipes": [],
+                    "method": "unavailable",
+                }
+
+            if not self._recipes:
+                return {
+                    "success": False,
+                    "suggestion": "No recipes in the database yet.",
+                    "recipes": [],
+                    "method": "rag_empty",
+                }
+
+            clean_pantry = [p.strip() for p in (pantry or []) if p.strip()]
+            clean_prefs = [d.strip() for d in (dietary_preferences or []) if d.strip()]
+            clean_allergies = [a.strip() for a in (allergies or []) if a.strip()]
+
+            # 1. Build semantic query from pantry + preferences
+            query_parts: list[str] = []
+            if clean_pantry:
+                query_parts.append("I have these ingredients: " + ", ".join(clean_pantry))
+            if clean_prefs:
+                query_parts.append("dietary preferences: " + ", ".join(clean_prefs))
+            if clean_allergies:
+                query_parts.append("allergies (must avoid): " + ", ".join(clean_allergies))
+
+            query_text = ". ".join(query_parts) if query_parts else "healthy delicious recipe"
+
+            # 2. Retrieve candidates from the LSA index (fetch extra for filtering)
+            n_fetch = max(top_k * 3, 10)
+            retrieved = self._retrieve(query_text, n_results=n_fetch)
+
+            # 3. Hard-filter allergens. Expand group terms (e.g. "dairy") to
+            # their concrete members (milk, butter, cheese, ...) first, so a
+            # saved group allergy blocks recipes containing a member
+            # ingredient — mirroring planner._violates_allergy, including
+            # the plant-milk rule in _term_matches_ingredient. Only the
+            # filtered safe_recipes are returned AND fed to _generate().
+            expanded_allergies = (
+                sorted(get_knowledge_graph().expand_allergens(clean_allergies))
+                if clean_allergies
+                else []
+            )
+            safe_recipes = [r for r in retrieved if not _contains_allergen(r, expanded_allergies)]
+
+            # Filter dietary preferences
+            pref_lower = [p.lower() for p in clean_prefs]
+            if "vegan" in pref_lower:
+                safe_recipes = [r for r in safe_recipes if _is_vegan(r)]
+            elif "vegetarian" in pref_lower:
+                safe_recipes = [r for r in safe_recipes if _is_vegetarian(r)]
+
+            safe_recipes = safe_recipes[:top_k]
+
+            if not safe_recipes:
+                return {
+                    "success": False,
+                    "suggestion": "No safe recipes found matching your pantry and dietary restrictions.",
+                    "recipes": [],
+                    "method": "rag_no_results",
+                }
+
+            # 4. Generate recommendation with Gemini or deterministic fallback
+            suggestion, method = self._generate(
+                pantry=clean_pantry,
+                dietary_preferences=clean_prefs,
+                allergies=clean_allergies,
+                recipes=safe_recipes,
+            )
+
             return {
-                "success": False,
-                "suggestion": "RAG service is unavailable.",
-                "recipes": [],
-                "method": "unavailable",
+                "success": True,
+                "suggestion": suggestion,
+                "recipes": safe_recipes,
+                "method": method,
             }
-
-        if not self._recipes:
-            return {
-                "success": False,
-                "suggestion": "No recipes in the database yet.",
-                "recipes": [],
-                "method": "rag_empty",
-            }
-
-        clean_pantry = [p.strip() for p in (pantry or []) if p.strip()]
-        clean_prefs = [d.strip() for d in (dietary_preferences or []) if d.strip()]
-        clean_allergies = [a.strip() for a in (allergies or []) if a.strip()]
-
-        # 1. Build semantic query from pantry + preferences
-        query_parts: list[str] = []
-        if clean_pantry:
-            query_parts.append("I have these ingredients: " + ", ".join(clean_pantry))
-        if clean_prefs:
-            query_parts.append("dietary preferences: " + ", ".join(clean_prefs))
-        if clean_allergies:
-            query_parts.append("allergies (must avoid): " + ", ".join(clean_allergies))
-
-        query_text = ". ".join(query_parts) if query_parts else "healthy delicious recipe"
-
-        # 2. Retrieve candidates from the LSA index (fetch extra for filtering)
-        n_fetch = max(top_k * 3, 10)
-        retrieved = self._retrieve(query_text, n_results=n_fetch)
-
-        # 3. Hard-filter allergens. Expand group terms (e.g. "dairy") to
-        # their concrete members (milk, butter, cheese, ...) first, so a
-        # saved group allergy blocks recipes containing a member
-        # ingredient — mirroring planner._violates_allergy, including
-        # the plant-milk rule in _term_matches_ingredient. Only the
-        # filtered safe_recipes are returned AND fed to _generate().
-        expanded_allergies = (
-            sorted(get_knowledge_graph().expand_allergens(clean_allergies))
-            if clean_allergies
-            else []
-        )
-        safe_recipes = [r for r in retrieved if not _contains_allergen(r, expanded_allergies)]
-
-        # Filter dietary preferences
-        pref_lower = [p.lower() for p in clean_prefs]
-        if "vegan" in pref_lower:
-            safe_recipes = [r for r in safe_recipes if _is_vegan(r)]
-        elif "vegetarian" in pref_lower:
-            safe_recipes = [r for r in safe_recipes if _is_vegetarian(r)]
-
-        safe_recipes = safe_recipes[:top_k]
-
-        if not safe_recipes:
-            return {
-                "success": False,
-                "suggestion": "No safe recipes found matching your pantry and dietary restrictions.",
-                "recipes": [],
-                "method": "rag_no_results",
-            }
-
-        # 4. Generate recommendation with Gemini or deterministic fallback
-        suggestion, method = self._generate(
-            pantry=clean_pantry,
-            dietary_preferences=clean_prefs,
-            allergies=clean_allergies,
-            recipes=safe_recipes,
-        )
-
-        return {
-            "success": True,
-            "suggestion": suggestion,
-            "recipes": safe_recipes,
-            "method": method,
-        }
 
     def query(
         self,
         question: str,
         top_k: int = 5,
+        allergies: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Answer a question strictly using recipes pulled from the vector database."""
-        if not self._available:
-            return {
-                "success": False,
-                "answer": "RAG service is unavailable.",
-                "recipes": [],
-                "method": "unavailable",
-            }
+        """Answer a question strictly using recipes pulled from the vector database.
 
-        if not self._recipes:
-            return {
-                "success": True,
-                "answer": "No recipes in the database yet.",
-                "recipes": [],
-                "method": "rag_empty",
-            }
+        Recipes conflicting with ``allergies`` are hard-filtered from
+        retrieval, the catalogue listing, and the prompt context — the
+        same guarantee suggest() gives. Previously query() took no
+        allergies at all, so it could recommend an allergen recipe.
+        """
+        with self._lock.read():
+            if not self._available:
+                return {
+                    "success": False,
+                    "answer": "RAG service is unavailable.",
+                    "recipes": [],
+                    "method": "unavailable",
+                }
 
-        question_lower = question.lower().strip()
-        clean_q = re.sub(r"[^a-z0-9 ]+", " ", question_lower).strip()
-        q_tokens = [w for w in clean_q.split() if w]
+            if not self._recipes:
+                return {
+                    "success": True,
+                    "answer": "No recipes in the database yet.",
+                    "recipes": [],
+                    "method": "rag_empty",
+                }
 
-        all_titles = [r.get("title", "") for r in self._recipes.values() if r.get("title")]
-        available_recipes_str = ", ".join(all_titles)
+            question_lower = question.lower().strip()
+            clean_q = re.sub(r"[^a-z0-9 ]+", " ", question_lower).strip()
+            q_tokens = [w for w in clean_q.split() if w]
 
-        # ------------------------------------------------------------------
-        # 1. CATALOGUE / BROAD QUERY CHECK (Whole word / phrase matching)
-        # ------------------------------------------------------------------
-        broad_patterns = [
-            r"\b(all recipes|list recipes|what recipes|what do you have|browse recipes|show recipes|show all|list all|everything in)\b",
-            r"\bwhat('?s| is) in the database\b",
-        ]
-        is_broad_query = any(re.search(pat, question_lower) for pat in broad_patterns) or (
-            "recipes" in q_tokens and ("all" in q_tokens or "list" in q_tokens or "every" in q_tokens)
-        )
-
-        # ------------------------------------------------------------------
-        # 2. EXACT OR PARTIAL TITLE MATCH CHECK
-        # ------------------------------------------------------------------
-        exact_match_recipe: dict[str, Any] | None = None
-        for r in self._recipes.values():
-            rtitle = str(r.get("title", "")).lower().strip()
-            if not rtitle:
-                continue
-            # Verbatim exact match or title completely contained in clean question
-            if rtitle == clean_q or (len(rtitle) > 4 and rtitle in clean_q):
-                exact_match_recipe = r
-                break
-
-        # ------------------------------------------------------------------
-        # 3. RETRIEVAL
-        # ------------------------------------------------------------------
-        if exact_match_recipe:
-            retrieved_recipes = [dict(exact_match_recipe)]
-        elif is_broad_query:
-            retrieved_recipes = list(self._recipes.values())
-        else:
-            # Semantic search
-            n_results = max(top_k * 2, 6)
-            retrieved_recipes = self._retrieve(question, n_results=n_results)
-
-        # ------------------------------------------------------------------
-        # 4. KEYWORD & INGREDIENT RELEVANCE CHECK
-        # ------------------------------------------------------------------
-        has_partial_ingredient_match = False
-        matched_ingredient_name = ""
-
-        if retrieved_recipes and not is_broad_query and not exact_match_recipe:
-            stop_words = {
-                "how", "to", "cook", "make", "recipe", "recipes", "for", "steps",
-                "instructions", "give", "me", "show", "what", "can", "i", "with",
-                "any", "the", "a", "an", "do", "you", "have", "please", "tell",
-                "about", "some", "good", "best", "want", "like", "need",
-            }
-            search_keywords = [w for w in q_tokens if w not in stop_words and len(w) > 2]
-
-            if search_keywords:
-                matched_items: list[dict[str, Any]] = []
-                for r in retrieved_recipes:
-                    title = str(r.get("title", "")).lower()
-                    cuisine = str(r.get("cuisine", "")).lower()
-                    tags = [str(t).lower() for t in r.get("tags", [])]
-                    ingredients = _extract_ingredient_names(r)
-
-                    keyword_in_title = False
-                    keyword_in_meta = False
-                    keyword_in_ingredients = False
-
-                    for kw in search_keywords:
-                        kw_stem = kw.rstrip("s") if len(kw) > 3 else kw
-
-                        if kw in title or kw_stem in title:
-                            keyword_in_title = True
-                        if kw in cuisine or kw_stem in cuisine or any(kw in t or kw_stem in t for t in tags):
-                            keyword_in_meta = True
-
-                        for ing in ingredients:
-                            ing_stem = ing.rstrip("s") if len(ing) > 3 else ing
-                            if (
-                                kw in ing
-                                or ing in kw
-                                or kw_stem in ing
-                                or ing_stem in kw
-                            ):
-                                keyword_in_ingredients = True
-                                matched_ingredient_name = kw
-                                break
-
-                    if keyword_in_title or keyword_in_meta or keyword_in_ingredients:
-                        matched_items.append(r)
-                        if keyword_in_ingredients and not keyword_in_title:
-                            has_partial_ingredient_match = True
-
-                # If we found direct keyword/cuisine/ingredient matches among retrieved items, prioritize them
-                if matched_items:
-                    retrieved_recipes = matched_items
-                else:
-                    # Check if top semantic results have strong similarity (> 0.40)
-                    strong_semantic = [
-                        r for r in retrieved_recipes if r.get("similarity_score", 0.0) >= 0.40
-                    ]
-                    if strong_semantic:
-                        retrieved_recipes = strong_semantic
-                    else:
-                        # Nothing in context actually matched the query
-                        retrieved_recipes = []
-
-        retrieved_recipes = retrieved_recipes[:top_k]
-
-        # ------------------------------------------------------------------
-        # 5. REJECTION HANDLING
-        # ------------------------------------------------------------------
-        if not retrieved_recipes:
-            return {
-                "success": True,
-                "answer": (
-                    "Our database doesn't have any recipes matching your query. "
-                    f"The recipes we currently have are: {available_recipes_str}."
-                ),
-                "recipes": [],
-                "method": "rag_rejected",
-            }
-
-        # ------------------------------------------------------------------
-        # 6. CALL GEMINI IF AVAILABLE
-        # ------------------------------------------------------------------
-        try:
-            from . import gemini as gemini_mod
-
-            if gemini_mod.is_available():
-                context_str = ""
-                for r in retrieved_recipes:
-                    raw_inst = r.get("instructions") or []
-                    inst_str = (
-                        " | ".join(str(s) for s in raw_inst)
-                        if isinstance(raw_inst, list)
-                        else str(raw_inst)
-                    )
-                    raw_ing = _extract_ingredient_names(r)
-                    ing_str = ", ".join(raw_ing)
-
-                    context_str += f"Recipe: {r.get('title')}\n"
-                    if r.get("cuisine"):
-                        context_str += f"Cuisine: {r.get('cuisine')}\n"
-                    context_str += f"Ingredients: {ing_str}\n"
-                    if inst_str:
-                        context_str += f"Instructions: {inst_str}\n"
-                    context_str += "\n"
-
-                system_instruction = (
-                    "You are a strict recipe assistant for MealMate.\n"
-                    f"Available recipes in database: {available_recipes_str}.\n\n"
-                    "CRITICAL VISUAL & CONTENT RULES:\n"
-                    "1. Unless the user explicitly asks for 'ingredients', 'steps', 'instructions', or 'how to make/cook', output the titles and a brief 1-sentence summary. Do not dump the entire step list unless explicitly asked.\n"
-                    "2. PARTIAL INGREDIENT MATCH: If the user asked for a specific dish not in the database, but a context recipe contains that ingredient, state: "
-                    "'That specific recipe is not present in our database. However, the recipe [Title] contains [Ingredient].' Then offer the steps.\n"
-                    "3. TITLES SUPERSEDE INGREDIENTS: If a recipe has a meat keyword (chicken, beef, pork, bacon, fish) in its title or ingredients, you are forbidden from calling it vegetarian or vegan under any circumstance.\n"
-                    "4. Stay strictly grounded in the provided context recipes. Do not hallucinate external recipes."
-                )
-
-                user_prompt = f"Context Recipes:\n{context_str}\n"
-                if has_partial_ingredient_match:
-                    user_prompt += (
-                        f"Note: The exact requested dish is missing, but a recipe contains: '{matched_ingredient_name}'.\n"
-                    )
-                user_prompt += f"User Question: {question}"
-
-                response = gemini_mod.generate_text(user=user_prompt, system=system_instruction)
-                if response:
-                    return {
-                        "success": True,
-                        "answer": response.strip(),
-                        "recipes": retrieved_recipes,
-                        "method": "rag_gemini",
-                    }
-        except Exception as exc:
-            logger.warning("rag_gemini_query_failed", extra={"error": str(exc)})
-
-        # ------------------------------------------------------------------
-        # 7. CONTEXT-AWARE FALLBACK SYNTHESIS
-        # ------------------------------------------------------------------
-        wants_steps = any(
-            w in question_lower
-            for w in ["steps", "instructions", "how to", "cook", "make", "prepare", "method"]
-        )
-        wants_ingredients = any(
-            w in question_lower
-            for w in ["ingredients", "need", "contains", "what's in", "what do i need"]
-        )
-
-        lines: list[str] = []
-        if is_broad_query:
-            lines.append(f"The recipes we currently have are: {available_recipes_str}.")
-        elif has_partial_ingredient_match:
-            lines.append(
-                "That specific recipe is not present in our database. However, these recipes contain your ingredient:"
+            clean_allergies = [a.strip() for a in (allergies or []) if a and a.strip()]
+            expanded_allergies = (
+                sorted(get_knowledge_graph().expand_allergens(clean_allergies))
+                if clean_allergies
+                else []
             )
-        else:
-            lines.append("I found the following matching recipes:")
 
-        for r in retrieved_recipes:
-            lines.append(f"\n### {r.get('title')}")
-            cuisine = r.get("cuisine")
-            if cuisine:
-                lines.append(f"*Cuisine: {cuisine}*")
+            def _is_safe(recipe: dict[str, Any]) -> bool:
+                return not _contains_allergen(recipe, expanded_allergies)
 
-            raw_ing = _extract_ingredient_names(r)
-            ing_list_str = ", ".join(raw_ing)
+            all_titles = [
+                r.get("title", "")
+                for r in self._recipes.values()
+                if r.get("title") and _is_safe(r)
+            ]
+            available_recipes_str = ", ".join(all_titles)
 
-            if wants_ingredients or not wants_steps:
-                lines.append(f"**Ingredients:** {ing_list_str}")
+            # ------------------------------------------------------------------
+            # 1. CATALOGUE / BROAD QUERY CHECK (Whole word / phrase matching)
+            # ------------------------------------------------------------------
+            broad_patterns = [
+                r"\b(all recipes|list recipes|what recipes|what do you have|browse recipes|show recipes|show all|list all|everything in)\b",
+                r"\bwhat('?s| is) in the database\b",
+            ]
+            is_broad_query = any(re.search(pat, question_lower) for pat in broad_patterns) or (
+                "recipes" in q_tokens and ("all" in q_tokens or "list" in q_tokens or "every" in q_tokens)
+            )
 
-            if wants_steps:
-                lines.append("**Steps:**")
-                raw_inst = r.get("instructions") or []
-                if isinstance(raw_inst, list) and raw_inst:
-                    for j, step in enumerate(raw_inst, 1):
-                        lines.append(f"{j}. {step}")
-                elif raw_inst:
-                    lines.append(str(raw_inst))
-                else:
-                    lines.append("_Steps not recorded for this recipe._")
+            # ------------------------------------------------------------------
+            # 2. EXACT OR PARTIAL TITLE MATCH CHECK
+            # ------------------------------------------------------------------
+            exact_match_recipe: dict[str, Any] | None = None
+            for r in self._recipes.values():
+                rtitle = str(r.get("title", "")).lower().strip()
+                if not rtitle:
+                    continue
+                # Verbatim exact match or title completely contained in clean question
+                if (rtitle == clean_q or (len(rtitle) > 4 and rtitle in clean_q)) and _is_safe(r):
+                    exact_match_recipe = r
+                    break
 
-        return {
-            "success": True,
-            "answer": "\n".join(lines),
-            "recipes": retrieved_recipes,
-            "method": "rag_fallback",
-        }
+            # ------------------------------------------------------------------
+            # 3. RETRIEVAL
+            # ------------------------------------------------------------------
+            if exact_match_recipe:
+                retrieved_recipes = [dict(exact_match_recipe)]
+            elif is_broad_query:
+                retrieved_recipes = [dict(r) for r in self._recipes.values() if _is_safe(r)]
+            else:
+                # Semantic search (fetch extra when allergy filtering
+                # will drop some candidates)
+                n_results = max(top_k * 4, 12) if expanded_allergies else max(top_k * 2, 6)
+                retrieved_recipes = [
+                    r for r in self._retrieve(question, n_results=n_results) if _is_safe(r)
+                ]
+
+            # ------------------------------------------------------------------
+            # 4. KEYWORD & INGREDIENT RELEVANCE CHECK
+            # ------------------------------------------------------------------
+            has_partial_ingredient_match = False
+            matched_ingredient_name = ""
+
+            if retrieved_recipes and not is_broad_query and not exact_match_recipe:
+                stop_words = {
+                    "how", "to", "cook", "make", "recipe", "recipes", "for", "steps",
+                    "instructions", "give", "me", "show", "what", "can", "i", "with",
+                    "any", "the", "a", "an", "do", "you", "have", "please", "tell",
+                    "about", "some", "good", "best", "want", "like", "need",
+                }
+                search_keywords = [w for w in q_tokens if w not in stop_words and len(w) > 2]
+
+                if search_keywords:
+                    matched_items: list[dict[str, Any]] = []
+                    for r in retrieved_recipes:
+                        title = str(r.get("title", "")).lower()
+                        cuisine = str(r.get("cuisine", "")).lower()
+                        tags = [str(t).lower() for t in r.get("tags", [])]
+                        ingredients = _extract_ingredient_names(r)
+
+                        keyword_in_title = False
+                        keyword_in_meta = False
+                        keyword_in_ingredients = False
+
+                        for kw in search_keywords:
+                            kw_stem = kw.rstrip("s") if len(kw) > 3 else kw
+
+                            if kw in title or kw_stem in title:
+                                keyword_in_title = True
+                            if kw in cuisine or kw_stem in cuisine or any(kw in t or kw_stem in t for t in tags):
+                                keyword_in_meta = True
+
+                            for ing in ingredients:
+                                ing_stem = ing.rstrip("s") if len(ing) > 3 else ing
+                                if (
+                                    kw in ing
+                                    or ing in kw
+                                    or kw_stem in ing
+                                    or ing_stem in kw
+                                ):
+                                    keyword_in_ingredients = True
+                                    matched_ingredient_name = kw
+                                    break
+
+                        if keyword_in_title or keyword_in_meta or keyword_in_ingredients:
+                            matched_items.append(r)
+                            if keyword_in_ingredients and not keyword_in_title:
+                                has_partial_ingredient_match = True
+
+                    # If we found direct keyword/cuisine/ingredient matches among retrieved items, prioritize them
+                    if matched_items:
+                        retrieved_recipes = matched_items
+                    else:
+                        # Check if top semantic results have strong similarity (> 0.40)
+                        strong_semantic = [
+                            r for r in retrieved_recipes if r.get("similarity_score", 0.0) >= 0.40
+                        ]
+                        if strong_semantic:
+                            retrieved_recipes = strong_semantic
+                        else:
+                            # Nothing in context actually matched the query
+                            retrieved_recipes = []
+
+            retrieved_recipes = retrieved_recipes[:top_k]
+
+            # ------------------------------------------------------------------
+            # 5. REJECTION HANDLING
+            # ------------------------------------------------------------------
+            if not retrieved_recipes:
+                return {
+                    "success": True,
+                    "answer": (
+                        "Our database doesn't have any recipes matching your query. "
+                        f"The recipes we currently have are: {available_recipes_str}."
+                    ),
+                    "recipes": [],
+                    "method": "rag_rejected",
+                }
+
+            # ------------------------------------------------------------------
+            # 6. CALL GEMINI IF AVAILABLE
+            # ------------------------------------------------------------------
+            try:
+                from . import gemini as gemini_mod
+
+                if gemini_mod.is_available():
+                    context_str = ""
+                    for r in retrieved_recipes:
+                        raw_inst = r.get("instructions") or []
+                        inst_str = (
+                            " | ".join(str(s) for s in raw_inst)
+                            if isinstance(raw_inst, list)
+                            else str(raw_inst)
+                        )
+                        raw_ing = _extract_ingredient_names(r)
+                        ing_str = ", ".join(raw_ing)
+
+                        context_str += f"Recipe: {r.get('title')}\n"
+                        if r.get("cuisine"):
+                            context_str += f"Cuisine: {r.get('cuisine')}\n"
+                        context_str += f"Ingredients: {ing_str}\n"
+                        if inst_str:
+                            context_str += f"Instructions: {inst_str}\n"
+                        context_str += "\n"
+
+                    system_instruction = (
+                        "You are a strict recipe assistant for MealMate.\n"
+                        f"Available recipes in database: {available_recipes_str}.\n\n"
+                        "CRITICAL VISUAL & CONTENT RULES:\n"
+                        "1. Unless the user explicitly asks for 'ingredients', 'steps', 'instructions', or 'how to make/cook', output the titles and a brief 1-sentence summary. Do not dump the entire step list unless explicitly asked.\n"
+                        "2. PARTIAL INGREDIENT MATCH: If the user asked for a specific dish not in the database, but a context recipe contains that ingredient, state: "
+                        "'That specific recipe is not present in our database. However, the recipe [Title] contains [Ingredient].' Then offer the steps.\n"
+                        "3. TITLES SUPERSEDE INGREDIENTS: If a recipe has a meat keyword (chicken, beef, pork, bacon, fish) in its title or ingredients, you are forbidden from calling it vegetarian or vegan under any circumstance.\n"
+                        "4. Stay strictly grounded in the provided context recipes. Do not hallucinate external recipes."
+                    )
+                    if clean_allergies:
+                        system_instruction += (
+                            "\n5. ALLERGIES (NEVER suggest these or anything containing them): "
+                            + ", ".join(clean_allergies)
+                            + ". The context recipes are already filtered for these."
+                        )
+
+                    user_prompt = f"Context Recipes:\n{context_str}\n"
+                    if has_partial_ingredient_match:
+                        user_prompt += (
+                            f"Note: The exact requested dish is missing, but a recipe contains: '{matched_ingredient_name}'.\n"
+                        )
+                    user_prompt += f"User Question: {question}"
+
+                    response = gemini_mod.generate_text(user=user_prompt, system=system_instruction)
+                    if response:
+                        return {
+                            "success": True,
+                            "answer": response.strip(),
+                            "recipes": retrieved_recipes,
+                            "method": "rag_gemini",
+                        }
+            except Exception as exc:
+                logger.warning("rag_gemini_query_failed", extra={"error": str(exc)})
+
+            # ------------------------------------------------------------------
+            # 7. CONTEXT-AWARE FALLBACK SYNTHESIS
+            # ------------------------------------------------------------------
+            wants_steps = any(
+                w in question_lower
+                for w in ["steps", "instructions", "how to", "cook", "make", "prepare", "method"]
+            )
+            wants_ingredients = any(
+                w in question_lower
+                for w in ["ingredients", "need", "contains", "what's in", "what do i need"]
+            )
+
+            lines: list[str] = []
+            if is_broad_query:
+                lines.append(f"The recipes we currently have are: {available_recipes_str}.")
+            elif has_partial_ingredient_match:
+                lines.append(
+                    "That specific recipe is not present in our database. However, these recipes contain your ingredient:"
+                )
+            else:
+                lines.append("I found the following matching recipes:")
+
+            for r in retrieved_recipes:
+                lines.append(f"\n### {r.get('title')}")
+                cuisine = r.get("cuisine")
+                if cuisine:
+                    lines.append(f"*Cuisine: {cuisine}*")
+
+                raw_ing = _extract_ingredient_names(r)
+                ing_list_str = ", ".join(raw_ing)
+
+                if wants_ingredients or not wants_steps:
+                    lines.append(f"**Ingredients:** {ing_list_str}")
+
+                if wants_steps:
+                    lines.append("**Steps:**")
+                    raw_inst = r.get("instructions") or []
+                    if isinstance(raw_inst, list) and raw_inst:
+                        for j, step in enumerate(raw_inst, 1):
+                            lines.append(f"{j}. {step}")
+                    elif raw_inst:
+                        lines.append(str(raw_inst))
+                    else:
+                        lines.append("_Steps not recorded for this recipe._")
+
+            return {
+                "success": True,
+                "answer": "\n".join(lines),
+                "recipes": retrieved_recipes,
+                "method": "rag_fallback",
+            }
 
     # ------------------------------------------------------------------
     # Private Helpers
@@ -822,10 +862,19 @@ class RAGService:
                 f"ingredients: {', '.join(ingredients[:10])})"
             )
 
+        def _clean(values: list[str]) -> str:
+            # Strip delimiter/newline characters so profile text cannot
+            # break out of its prompt section and issue instructions.
+            return ", ".join(
+                str(v).replace("<", "").replace(">", "").replace("\n", " ").strip()
+                for v in values
+                if str(v).strip()
+            )
+
         recipes_text = "\n".join(recipe_summaries)
-        prefs_text = ", ".join(dietary_preferences) if dietary_preferences else "none"
-        allergies_text = ", ".join(allergies) if allergies else "none"
-        pantry_text = ", ".join(pantry) if pantry else "various items"
+        prefs_text = _clean(dietary_preferences) or "none"
+        allergies_text = _clean(allergies) or "none"
+        pantry_text = _clean(pantry) or "various items"
 
         return f"""You are a helpful cooking assistant for MealMate.
 
@@ -852,13 +901,15 @@ Be conversational, friendly, and concise (under 150 words)."""
 # ---------------------------------------------------------------------------
 
 _rag_service: RAGService | None = None
+_rag_lock = threading.Lock()
 
 
 def init_rag(recipes: list[dict[str, Any]] | None = None) -> RAGService:
     """Initialize the RAG service with the given recipe list."""
     global _rag_service
-    _rag_service = RAGService(recipes or [])
-    return _rag_service
+    with _rag_lock:
+        _rag_service = RAGService(recipes or [])
+        return _rag_service
 
 
 def get_rag() -> RAGService | None:
@@ -868,21 +919,31 @@ def get_rag() -> RAGService | None:
     """
     global _rag_service
     if _rag_service is None:
-        try:
-            from .recommender import get_recommender
+        with _rag_lock:
+            if _rag_service is not None:
+                return _rag_service
+            return _init_rag_locked()
+    return _rag_service
 
-            rec = get_recommender()
-            recipes = [
-                {
-                    "id": r.recipe_id,
-                    "title": r.title,
-                    "cuisine": r.cuisine or "",
-                    "ingredients": list(r.ingredients),
-                    "tags": list(r.tags),
-                }
-                for r in rec.recipes
-            ]
-            init_rag(recipes)
-        except Exception as exc:
-            logger.warning("rag_auto_init_failed", extra={"error": str(exc)})
+
+def _init_rag_locked() -> RAGService | None:
+    """Lazy-init body; caller must hold _rag_lock."""
+    global _rag_service
+    try:
+        from .recommender import get_recommender
+
+        rec = get_recommender()
+        recipes = [
+            {
+                "id": r.recipe_id,
+                "title": r.title,
+                "cuisine": r.cuisine or "",
+                "ingredients": list(r.ingredients),
+                "tags": list(r.tags),
+            }
+            for r in rec.recipes
+        ]
+        _rag_service = RAGService(recipes)
+    except Exception as exc:
+        logger.warning("rag_auto_init_failed", extra={"error": str(exc)})
     return _rag_service

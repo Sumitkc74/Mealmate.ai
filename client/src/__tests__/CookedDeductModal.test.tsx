@@ -43,4 +43,29 @@ describe('CookedDeductModal (guest)', () => {
     ]);
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('duplicate recipe lines in incomparable units: comparable line still deducts', async () => {
+    const s = useGuestStore.getState();
+    s.addPantryItem({ ingredient: 'garlic', quantity: '500', unit: 'g' });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CookedDeductModal
+          isOpen
+          onClose={vi.fn()}
+          recipeId="guest-r2"
+          recipeTitle="Garlic Bread"
+          recipeIngredients={[
+            { name: 'garlic', quantity: 2, unit: 'cloves' },
+            { name: 'garlic', quantity: 100, unit: 'g' },
+          ]}
+        />
+      </QueryClientProvider>
+    );
+    expect(screen.getByText(/uses 2 cloves \+ 100 g of/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(
+      screen.getByRole('button', { name: /Remove 1 ticked item & save/ })
+    );
+    expect(useGuestStore.getState().pantry[0]?.quantity).toBe('400');
+  });
 });

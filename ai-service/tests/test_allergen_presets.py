@@ -50,3 +50,24 @@ def test_allergen_preset_blocks_representative_ingredient(preset: str, ingredien
         "preset-safe", "Safe test", ("rice", "tomato"), ("dinner",), "test"
     )
     assert _violates_allergy(safe, [preset]) is False
+
+
+@pytest.mark.parametrize(
+    "preset,ingredient",
+    [
+        ("sesame", "tahini"),
+        ("dairy", "paneer"),
+        ("dairy", "yoghurt"),
+        ("eggs", "mayo"),
+        ("shellfish", "squid"),
+    ],
+)
+def test_allergen_new_member_mappings(preset: str, ingredient: str) -> None:
+    recipe = Recipe(
+        f"member-{preset}-{ingredient}",
+        "Member test",
+        (ingredient, "rice"),
+        ("dinner",),
+        "test",
+    )
+    assert _violates_allergy(recipe, [preset]) is True

@@ -9,6 +9,7 @@ import { stripPollinationsQuery } from './imageRepair';
 import { deriveImageSource } from '../utils/imageSource';
 import { frontendBaseUrl, isMailConfigured, ownerInbox, sendLinkCheckAlert } from './mailer';
 import { logger } from '../config/logger';
+import { fetchStatusSafely } from '../utils/ssrfGuard';
 
 /**
  * The internal broken links/images check. It lives in the server
@@ -130,16 +131,22 @@ let running = false;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** One GET with a 15s timeout; the body is cancelled once the status is known. */
-async function fetchStatus(url: string): Promise<{ ok: boolean; status: number | 'error' }> {
-  try {
-    const resp = await fetch(url, { signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
-    const result = { ok: resp.ok, status: resp.status as number | 'error' };
-    await resp.body?.cancel().catch(() => undefined);
-    return result;
-  } catch {
-    return { ok: false, status: 'error' };
-  }
+/**
+ * One GET with a 15s timeout; the body is cancelled once the status is
+ * known. Goes through the SSRF guard: recipe image URLs are
+ * user-supplied and external links can redirect anywhere, so private /
+ * metadata addresses are blocked and every redirect hop is
+ * revalidated. Site pages are the operator-configured frontend (which
+ * is localhost in dev), so only they may start private — a redirect
+ * off that origin still gets the full check.
+ */
+async function fetchStatus(
+  url: string,
+  kind?: LinkCheckItemKind
+): Promise<{ ok: boolean; status: number | 'error' }> {
+  return fetchStatusSafely(url, CHECK_TIMEOUT_MS, {
+    allowPrivateInitial: kind === 'site-page',
+  });
 }
 
 function isPollinationsUrl(url: string): boolean {
@@ -191,7 +198,7 @@ export async function runLinkCheck(options: LinkCheckOptions = {}): Promise<Link
     ];
 
     // First pass, all in parallel.
-    const first = await Promise.all(targets.map((t) => fetchStatus(t.url)));
+    const first = await Promise.all(targets.map((t) => fetchStatus(t.url, t.kind)));
     // One retry for the failures, also in parallel — a flaky moment
     // (Pollinations 402s come and go) must not condemn a working image.
     const failedIndexes = first.map((r, i) => (r.ok ? -1 : i)).filter((i) => i >= 0);
@@ -202,7 +209,7 @@ export async function runLinkCheck(options: LinkCheckOptions = {}): Promise<Link
         failedIndexes.map((i) => {
           const target = targets[i];
           return target
-            ? fetchStatus(target.url)
+            ? fetchStatus(target.url, target.kind)
             : Promise.resolve({ ok: false, status: 'error' as const });
         })
       );
@@ -228,7 +235,7 @@ export async function runLinkCheck(options: LinkCheckOptions = {}): Promise<Link
           isPollinationsUrl(target.url)
         ) {
           const bare = stripPollinationsQuery(target.url);
-          if (bare !== target.url && (await fetchStatus(bare)).ok) {
+          if (bare !== target.url && (await fetchStatus(bare, target.kind)).ok) {
             // Conditional on imageUrl unchanged since read + __v bump,
             // so a concurrent edit / pending suggestion staleness wins.
             const healed = await Recipe.updateOne(

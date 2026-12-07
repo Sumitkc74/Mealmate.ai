@@ -7,6 +7,7 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
+import { reloadForSwUpdate, trackDirtyEdits } from './lib/swUpdateReload';
 
 // Service worker updates: without this, an open tab keeps running the old
 // build after a deploy; once the new SW activates and cleans the old
@@ -14,11 +15,17 @@ import './index.css';
 // Reload exactly once when a new SW takes control. The first install also
 // fires controllerchange (clientsClaim) but must not reload — there was no
 // previous controller and the page is already on the current build.
+trackDirtyEdits();
 let reloading = false;
 const reloadOnce = () => {
   if (reloading) return;
-  reloading = true;
-  window.location.reload();
+  // Defer/prompt instead of reloading mid-edit (dirty form or focused
+  // editable field); reload immediately when idle.
+  reloadForSwUpdate(() => {
+    if (reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
 };
 
 if ('serviceWorker' in navigator) {

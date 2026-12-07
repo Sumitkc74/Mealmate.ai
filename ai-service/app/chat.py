@@ -488,6 +488,11 @@ def stream_reply(req: ChatRequest) -> Iterator[str]:
         stream_error_reply = _quota_error_reply(req, quota_exc)
     except gemini.GeminiModelError as model_exc:
         stream_error_reply = _model_unavailable_reply(req, model_exc)
+    except Exception:
+        # Mid-stream failure after partial tokens (or any other stream
+        # error): still terminate with a done event instead of letting
+        # the SSE connection die without one.
+        stream_error_reply = _model_error_reply(req)
     if stream_error_reply is not None:
         # The model failed mid-stream (e.g. quota hit while the
         # SDK was retrying): discard any partial reply and end the

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Alert } from '@/components/ui/Alert';
@@ -49,6 +49,21 @@ export function RegisterPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const register = useRegister();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  // Preserve the return destination (e.g. sent to sign in from the
+  // planner, then choosing to register): same-origin paths only.
+  const rawReturnTo = searchParams.get('returnTo');
+  const stateFrom = (location.state as { from?: string } | null)?.from;
+  const candidate =
+    rawReturnTo && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//')
+      ? rawReturnTo
+      : stateFrom;
+  const from =
+    candidate && candidate.startsWith('/') && !candidate.startsWith('//')
+      ? candidate
+      : '/recipes';
+  const notice = (location.state as { message?: string } | null)?.message;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -66,7 +81,7 @@ export function RegisterPage() {
         dietaryConsent,
         marketingOptIn,
       });
-      navigate('/recipes', { replace: true });
+      navigate(from, { replace: true });
     } catch (err) {
       setFormError(extractErrorMessage(err, 'Could not create account'));
     }
@@ -210,7 +225,11 @@ export function RegisterPage() {
 
         <p className="mt-7 text-center text-sm text-ink-soft">
           Already have an account?{' '}
-          <Link to="/login" className="font-medium text-brand-700 hover:underline">
+          <Link
+            to="/login"
+            state={{ from, message: notice }}
+            className="font-medium text-brand-700 hover:underline"
+          >
             Sign in
           </Link>
         </p>

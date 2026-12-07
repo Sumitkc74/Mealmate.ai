@@ -9,6 +9,8 @@ import { CookieConsentBanner } from '@/components/ui/CookieConsentBanner';
 import { ScheduledDeletionBanner } from '@/components/ui/ScheduledDeletionBanner';
 import { openCookiePreferencesModal } from '@/components/ui/cookiePreferences';
 import { GuidedTour, TOUR_REPLAY_EVENT } from '@/components/ui/GuidedTour';
+import { UserNotices } from '@/components/ui/UserNotices';
+import { OfflineSyncNotice } from '@/components/ui/OfflineSyncNotice';
 
 export function AppLayout() {
   const location = useLocation();
@@ -17,6 +19,8 @@ export function AppLayout() {
       <Navbar />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 sm:px-6 sm:py-10 md:pb-10">
         <ScheduledDeletionBanner />
+        <UserNotices />
+        <OfflineSyncNotice />
         <AnimatePresence mode="wait">
           <motion.div
             key={location.pathname}

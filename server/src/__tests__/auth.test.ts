@@ -121,8 +121,9 @@ describe('Auth routes', () => {
   it('GET /api/auth/me/export exports user data bundle for GDPR portability', async () => {
     const reg = await request(app).post('/api/auth/register').send(creds);
     const res = await request(app)
-      .get('/api/auth/me/export')
-      .set('Authorization', `Bearer ${tokenFromCookie(reg)}`);
+      .post('/api/auth/me/export')
+      .set('Authorization', `Bearer ${tokenFromCookie(reg)}`)
+      .send({ password: creds.password });
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.user.email).toBe(creds.email);
@@ -135,7 +136,8 @@ describe('Auth routes', () => {
     const reg = await request(app).post('/api/auth/register').send(creds);
     const res = await request(app)
       .delete('/api/auth/me')
-      .set('Authorization', `Bearer ${tokenFromCookie(reg)}`);
+      .set('Authorization', `Bearer ${tokenFromCookie(reg)}`)
+      .send({ password: creds.password });
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(typeof res.body.deleteAt).toBe('string');
@@ -184,7 +186,8 @@ describe('Auth routes', () => {
 
     const res = await request(app)
       .delete('/api/auth/me')
-      .set('Authorization', `Bearer ${tokenFromCookie(reg)}`);
+      .set('Authorization', `Bearer ${tokenFromCookie(reg)}`)
+      .send({ password: creds.password });
     expect(res.status).toBe(200);
 
     // Nothing is deleted yet: the user, the recipe, the plan and the
@@ -228,7 +231,7 @@ describe('Auth routes', () => {
     const res = await request(app)
       .delete('/api/auth/me')
       .set('Authorization', `Bearer ${tokenFromCookie(reg)}`)
-      .send({ deleteRecipes: true });
+      .send({ deleteRecipes: true, password: creds.password });
     expect(res.status).toBe(200);
 
     // Still nothing deleted at schedule time — the sweep applies the
@@ -262,7 +265,7 @@ describe('Auth routes', () => {
     const res = await request(app)
       .delete('/api/auth/me')
       .set('Authorization', `Bearer ${tokenFromCookie(reg)}`)
-      .send({ deleteRecipes: false });
+      .send({ deleteRecipes: false, password: creds.password });
     expect(res.status).toBe(200);
 
     expect(await User.findOne({ email: creds.email })).not.toBeNull();
@@ -273,5 +276,91 @@ describe('Auth routes', () => {
     const scheduled = await DeletionRequest.findOne({ user: user!._id });
     expect(scheduled).not.toBeNull();
     expect(scheduled!.deleteRecipes).toBe(false);
+  });
+
+  it('export and deletion require password re-confirmation', async () => {
+    const reg = await request(app).post('/api/auth/register').send(creds);
+    const auth = `Bearer ${tokenFromCookie(reg)}`;
+
+    const noPasswordExport = await request(app)
+      .post('/api/auth/me/export')
+      .set('Authorization', auth)
+      .send({});
+    expect(noPasswordExport.status).toBe(400);
+
+    const wrongPasswordExport = await request(app)
+      .post('/api/auth/me/export')
+      .set('Authorization', auth)
+      .send({ password: 'wrongpass123' });
+    expect(wrongPasswordExport.status).toBe(401);
+
+    const headerExport = await request(app)
+      .get('/api/auth/me/export')
+      .set('Authorization', auth)
+      .set('X-Password-Confirmation', creds.password);
+    expect(headerExport.status).toBe(200);
+
+    const noPasswordDelete = await request(app)
+      .delete('/api/auth/me')
+      .set('Authorization', auth)
+      .send({});
+    expect(noPasswordDelete.status).toBe(400);
+
+    const wrongPasswordDelete = await request(app)
+      .delete('/api/auth/me')
+      .set('Authorization', auth)
+      .send({ password: 'wrongpass123' });
+    expect(wrongPasswordDelete.status).toBe(401);
+    expect(await DeletionRequest.countDocuments({})).toBe(0);
+  });
+
+  it('logout revokes the presented JWT (tokenVersion bump)', async () => {
+    const reg = await request(app).post('/api/auth/register').send(creds);
+    const token = tokenFromCookie(reg);
+    const before = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+    expect(before.status).toBe(200);
+
+    const out = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${token}`);
+    expect(out.status).toBe(200);
+
+    const after = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+    expect(after.status).toBe(401);
+
+    // The account itself is fine: a fresh sign-in works.
+    const backIn = await request(app)
+      .post('/api/auth/login')
+      .send({ email: creds.email, password: creds.password });
+    expect(backIn.status).toBe(200);
+  });
+
+  it('login answers are generic: unknown email, wrong password, locked+wrong', async () => {
+    await request(app).post('/api/auth/register').send(creds);
+    await User.updateOne(
+      { email: creds.email },
+      { $set: { lockUntil: new Date(Date.now() + 15 * 60 * 1000) } }
+    );
+
+    const unknown = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'nobody@example.com', password: 'whatever123' });
+    const wrongOnLocked = await request(app)
+      .post('/api/auth/login')
+      .send({ email: creds.email, password: 'wrongpass123' });
+    expect(unknown.status).toBe(401);
+    expect(wrongOnLocked.status).toBe(401);
+    expect(wrongOnLocked.body.message).toBe(unknown.body.message);
+
+    // Only the correct password learns the account is locked.
+    const correctOnLocked = await request(app)
+      .post('/api/auth/login')
+      .send({ email: creds.email, password: creds.password });
+    expect(correctOnLocked.status).toBe(401);
+    expect(correctOnLocked.body.message).toMatch(/locked/i);
   });
 });

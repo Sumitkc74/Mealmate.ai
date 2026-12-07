@@ -19,7 +19,8 @@ declare global {
  * source (the browser sends it automatically); the Authorization header is
  * still accepted for API clients and for the transition from localStorage.
  */
-function extractToken(req: Request): string | null {
+/** Exported for logout, which revokes the presented token if valid. */
+export function extractToken(req: Request): string | null {
   const fromCookie = (req.cookies as Record<string, unknown> | undefined)?.[AUTH_COOKIE_NAME];
   if (typeof fromCookie === 'string' && fromCookie) return fromCookie;
   const header = req.headers.authorization;

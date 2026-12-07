@@ -1,6 +1,7 @@
 import { RecipeSuggestion, type RecipeSuggestionStatus } from '../models/RecipeSuggestion';
 import { Recipe } from '../models/Recipe';
 import { User } from '../models/User';
+import { normalizePagination, type Pagination, type PagedResult } from '../utils/pagination';
 
 /** One recipe suggestion, as the admin list shows it. */
 export interface RecipeSuggestionSummary {
@@ -33,17 +34,20 @@ export interface RecipeSuggestionSummary {
 }
 
 /**
- * All recipe suggestions, newest first, capped at 100. There are only a
- * handful in practice, so a plain list (no cursor) is enough; the cap
- * is a guard against an unbounded response.
+ * Recipe suggestions, newest first. Default page is the historical
+ * 100; limit/offset reach beyond it and `total` says how many there
+ * are, so the list never silently truncates.
  */
 export async function listRecipeSuggestions(
-  status?: RecipeSuggestionStatus
-): Promise<RecipeSuggestionSummary[]> {
-  const suggestions = await RecipeSuggestion.find(status ? { status } : {})
-    .sort({ createdAt: -1 })
-    .limit(100)
-    .lean();
+  status?: RecipeSuggestionStatus,
+  pagination?: Partial<Pagination>
+): Promise<PagedResult<RecipeSuggestionSummary>> {
+  const { limit, offset } = normalizePagination(pagination, 100);
+  const filter = status ? { status } : {};
+  const [suggestions, total] = await Promise.all([
+    RecipeSuggestion.find(filter).sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
+    RecipeSuggestion.countDocuments(filter),
+  ]);
   const targetIds = [...new Set(suggestions.map((s) => String(s.targetRecipeId)))];
   const targets = await Recipe.find({ _id: { $in: targetIds } })
     .select('_id title slug updatedAt __v')
@@ -54,7 +58,7 @@ export async function listRecipeSuggestions(
     .select('email name')
     .lean();
   const userById = new Map(users.map((u) => [String(u._id), u]));
-  return suggestions.map((s) => {
+  const items = suggestions.map((s) => {
     const target = targetById.get(String(s.targetRecipeId));
     const suggester = userById.get(String(s.suggestedBy));
     return {
@@ -95,4 +99,5 @@ export async function listRecipeSuggestions(
       },
     };
   });
+  return { items, total, limit, offset };
 }

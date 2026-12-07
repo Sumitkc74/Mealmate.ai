@@ -17,6 +17,18 @@ interface State {
  * Query's `isError` state - this boundary is for genuine render crashes.
  */
 const CHUNK_RELOAD_KEY = 'mealmate-chunk-reload';
+/** Auto-reload at most once per cooldown, not once per session: a
+ * later deploy in the same session may stale the chunks again. */
+const CHUNK_RELOAD_COOLDOWN_MS = 60_000;
+
+function chunkReloadDue(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) ?? 0);
+    return !last || Date.now() - last > CHUNK_RELOAD_COOLDOWN_MS;
+  } catch {
+    return true;
+  }
+}
 
 /**
  * A lazy route chunk that no longer exists on the server — happens after a
@@ -39,7 +51,7 @@ export class ErrorBoundary extends Component<Props, State> {
     // For a stale-chunk failure we reload (once) instead of showing the
     // error screen — unless we already reloaded and it still fails, in
     // which case the error UI is the honest outcome.
-    if (isChunkLoadError(error) && !sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+    if (isChunkLoadError(error) && chunkReloadDue()) {
       return { error: null };
     }
     return { error };
@@ -49,17 +61,32 @@ export class ErrorBoundary extends Component<Props, State> {
     // Surface to the console for dev; in production this is where a Sentry
     // (or similar) hook would go.
     console.error('Unhandled render error:', error, info.componentStack);
-    if (isChunkLoadError(error) && !sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
-      sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+    if (isChunkLoadError(error) && chunkReloadDue()) {
+      try {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+      } catch {
+        // Storage unavailable: reload anyway.
+      }
       window.location.reload();
     }
   }
 
   private handleReset = (): void => {
+    // Manual retry re-arms the chunk auto-reload.
+    try {
+      sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    } catch {
+      // ignore
+    }
     this.setState({ error: null });
   };
 
   private handleReload = (): void => {
+    try {
+      sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    } catch {
+      // ignore
+    }
     window.location.reload();
   };
 

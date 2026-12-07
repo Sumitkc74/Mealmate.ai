@@ -16,18 +16,19 @@
 /**
  * Allergen group → concrete ingredient terms, copied verbatim from the
  * ai-service `_ALLERGEN_HIERARCHY`. Keys and entries are lowercase.
- * 11 groups: the 7 original groups plus "wheat" (mirrors the gluten
+ * 12 groups: the 7 original groups plus "wheat" (mirrors the gluten
  * members — the UI preset label is "Wheat / Gluten"), "tree-nuts",
- * "peanuts" and "alliums", which are keys because the built-in UI
- * presets (client/src/components/pantry/allergenPresets.ts) are saved
- * verbatim and must expand. "sesame", "mustard", "celery" and
- * "sulfites" are not groups; they match themselves.
+ * "peanuts", "alliums" and "sesame" (so a sesame allergy also catches
+ * tahini), which are keys because the built-in UI presets
+ * (client/src/components/pantry/allergenPresets.ts) are saved verbatim
+ * and must expand. "mustard", "celery" and "sulfites" are not groups;
+ * they match themselves.
  */
 export const ALLERGEN_HIERARCHY: Record<string, readonly string[]> = {
   dairy: [
     'milk', 'butter', 'cheese', 'yogurt', 'cream', 'sour cream',
     'heavy cream', 'buttermilk', 'ghee', 'casein', 'whey', 'ricotta',
-    'parmesan', 'mozzarella', 'cheddar', 'brie', 'feta',
+    'parmesan', 'mozzarella', 'cheddar', 'brie', 'feta', 'yoghurt', 'paneer',
   ],
   gluten: [
     'wheat', 'flour', 'all-purpose flour', 'bread', 'pasta', 'barley',
@@ -50,17 +51,42 @@ export const ALLERGEN_HIERARCHY: Record<string, readonly string[]> = {
     'macadamia', 'brazil nut', 'pine nut', 'chestnut',
   ],
   peanuts: ['peanut', 'peanut butter', 'peanut oil'],
-  eggs: ['egg', 'egg yolk', 'egg white', 'mayonnaise', 'meringue'],
+  eggs: ['egg', 'egg yolk', 'egg white', 'mayonnaise', 'mayo', 'meringue'],
   fish: [
     'salmon', 'tuna', 'cod', 'anchovy', 'fish sauce', 'tilapia', 'trout',
   ],
   shellfish: [
     'shrimp', 'prawn', 'crab', 'lobster', 'clam', 'mussel', 'oyster', 'scallop',
+    'squid', 'calamari',
   ],
+  sesame: ['sesame', 'tahini', 'sesame oil', 'sesame seed'],
   alliums: [
     'garlic', 'onion', 'shallot', 'leek', 'chive', 'scallion', 'spring onion',
   ],
 };
+
+/**
+ * Union of profile and payload allergies (case-insensitive dedupe).
+ * Profile allergies are authoritative for signed-in users: a payload
+ * can add allergies but can never remove profile ones — an empty
+ * `allergies: []` (or opting out of profile preferences) must not
+ * override the profile and screen nothing.
+ */
+export function mergeAllergies(
+  profileAllergies: string[] | undefined,
+  payloadAllergies: string[] | undefined
+): string[] {
+  const merged: string[] = [];
+  const seen = new Set<string>();
+  for (const allergy of [...(profileAllergies ?? []), ...(payloadAllergies ?? [])]) {
+    const trimmed = allergy.trim();
+    const key = trimmed.toLowerCase();
+    if (!trimmed || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(trimmed);
+  }
+  return merged;
+}
 
 /**
  * Expand saved allergy terms (e.g. 'dairy') into concrete ingredient terms,
@@ -89,7 +115,7 @@ export function expandAllergies(allergies: string[]): Set<string> {
  * identical in server/src/utils/allergens.ts, client/src/lib/allergens.ts,
  * ai-service/app/planner.py, ai-service/app/recommender.py,
  * ai-service/app/recipe_gen.py and ai-service/app/rag.py.
- * Do not change the 11-group hierarchy.
+ * Do not change the 12-group hierarchy.
  */
 export const PLANT_MILK_QUALIFIERS: readonly string[] = [
   'almond', 'cashew', 'coconut', 'flax', 'hazelnut', 'hemp',

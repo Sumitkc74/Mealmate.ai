@@ -166,19 +166,21 @@ _CORE_INGREDIENTS: dict[str, dict[str, Any]] = {
 }
 
 _ALLERGEN_HIERARCHY: dict[str, set[str]] = {
-    # 11 groups, mirrored verbatim in server/src/utils/allergens.ts and
+    # 12 groups, mirrored verbatim in server/src/utils/allergens.ts and
     # client/src/lib/allergens.ts (keep keys and members identical in all
     # three). The built-in UI presets (client/src/components/pantry/
     # allergenPresets.ts) are saved verbatim, so every preset id must be a
     # key here or expand to itself only: "tree-nuts", "alliums", "peanuts"
     # and "wheat" are keys for that reason ("wheat" mirrors the gluten
-    # members — the preset label is "Wheat / Gluten"). "sesame",
-    # "mustard", "celery" and "sulfites" are not groups; they match
-    # themselves (with plural handling in the matchers).
+    # members — the preset label is "Wheat / Gluten"). "sesame" is a
+    # group so a sesame allergy also catches tahini. "mustard", "celery"
+    # and "sulfites" are not groups; they match themselves (with plural
+    # handling in the matchers).
     "dairy": {
         "milk", "butter", "cheese", "yogurt", "cream", "sour cream",
         "heavy cream", "buttermilk", "ghee", "casein", "whey", "ricotta",
-        "parmesan", "mozzarella", "cheddar", "brie", "feta"
+        "parmesan", "mozzarella", "cheddar", "brie", "feta", "yoghurt",
+        "paneer"
     },
     "gluten": {
         "wheat", "flour", "all-purpose flour", "bread", "pasta", "barley",
@@ -204,13 +206,17 @@ _ALLERGEN_HIERARCHY: dict[str, set[str]] = {
         "peanut", "peanut butter", "peanut oil"
     },
     "eggs": {
-        "egg", "egg yolk", "egg white", "mayonnaise", "meringue"
+        "egg", "egg yolk", "egg white", "mayonnaise", "mayo", "meringue"
     },
     "fish": {
         "salmon", "tuna", "cod", "anchovy", "fish sauce", "tilapia", "trout"
     },
     "shellfish": {
-        "shrimp", "prawn", "crab", "lobster", "clam", "mussel", "oyster", "scallop"
+        "shrimp", "prawn", "crab", "lobster", "clam", "mussel", "oyster", "scallop",
+        "squid", "calamari"
+    },
+    "sesame": {
+        "sesame", "tahini", "sesame oil", "sesame seed"
     },
     "alliums": {
         "garlic", "onion", "shallot", "leek", "chive", "scallion", "spring onion"

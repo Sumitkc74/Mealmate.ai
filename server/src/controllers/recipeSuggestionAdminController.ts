@@ -5,6 +5,7 @@ import { AppError } from '../utils/AppError';
 import { Recipe, slugifyRecipeTitle } from '../models/Recipe';
 import { RecipeSuggestion, type RecipeSuggestionStatus } from '../models/RecipeSuggestion';
 import { listRecipeSuggestions } from '../services/recipeSuggestionAdmin';
+import { parsePagination } from '../utils/pagination';
 import { deriveImageSource } from '../utils/imageSource';
 import { findDuplicateRecipe, isDuplicateKeyError } from '../services/recipeDuplicates';
 import { syncRecipesToRag } from '../services/ragSync';
@@ -22,10 +23,12 @@ import {
  */
 export const getRecipeSuggestions = asyncHandler(async (req, res) => {
   const query = req.query as Record<string, string | undefined>;
-  const suggestions = await listRecipeSuggestions(
-    query.status as RecipeSuggestionStatus | undefined
-  );
-  res.json({ success: true, suggestions });
+  const { items: suggestions, total, limit, offset } =
+    await listRecipeSuggestions(
+      query.status as RecipeSuggestionStatus | undefined,
+      parsePagination(query, 100)
+    );
+  res.json({ success: true, suggestions, total, limit, offset });
 });
 
 const CLAIM_TTL_MS = 5 * 60 * 1000;

@@ -15,7 +15,14 @@ export default defineConfig({
       // so open tabs kept running the old build after a deploy and lazy
       // route chunks 404'd once the old precache was cleaned up.
       injectRegister: false,
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
+      includeAssets: [
+        'favicon.ico',
+        'favicon.svg',
+        'apple-touch-icon.png',
+        'pwa-192.png',
+        'pwa-512.png',
+        'pwa-512-maskable.png',
+      ],
       manifest: {
         name: 'MealMate',
         short_name: 'MealMate',

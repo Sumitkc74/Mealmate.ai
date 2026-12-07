@@ -12,7 +12,15 @@ describe('expandAllergies', () => {
   });
 
   it('keeps a non-group term as itself only', () => {
-    expect(expandAllergies(['sesame'])).toEqual(new Set(['sesame']));
+    expect(expandAllergies(['mustard'])).toEqual(new Set(['mustard']));
+  });
+
+  it('expands sesame to tahini and new dairy/egg/shellfish members', () => {
+    expect(expandAllergies(['sesame']).has('tahini')).toBe(true);
+    expect(expandAllergies(['dairy']).has('paneer')).toBe(true);
+    expect(expandAllergies(['dairy']).has('yoghurt')).toBe(true);
+    expect(expandAllergies(['eggs']).has('mayo')).toBe(true);
+    expect(expandAllergies(['shellfish']).has('squid')).toBe(true);
   });
 
   it('returns an empty set for no allergies', () => {
@@ -84,6 +92,18 @@ describe('findAllergyConflict', () => {
       allergy: 'soy',
     });
     expect(findAllergyConflict(['soy milk', 'sugar'], ['dairy'])).toBeNull();
+  });
+});
+
+describe('new allergen member mappings', () => {
+  it.each([
+    ['sesame', 'tahini'],
+    ['dairy', 'paneer'],
+    ['dairy', 'yoghurt'],
+    ['eggs', 'mayo'],
+    ['shellfish', 'squid'],
+  ])('%s allergy blocks %s', (preset, ingredient) => {
+    expect(findAllergyConflict([ingredient, 'rice'], [preset])).not.toBeNull();
   });
 });
 

@@ -110,12 +110,13 @@ describe('migrateGuestData', () => {
       (d) => d.day === 'Monday'
     );
     expect(monday?.lunch).toBe('server-recipe-1');
-    // Pantry merged without duplicating 'tomato' (already present as 'Tomato').
+    // Pantry merged without duplicating 'tomato': same-name quantities
+    // are summed (account 2 pcs + guest 3 pcs = 5), never discarded.
     expect(mockedPatch).toHaveBeenCalledWith(
       '/auth/me',
       expect.objectContaining({
         pantry: expect.arrayContaining([
-          expect.objectContaining({ ingredient: 'Tomato' }),
+          expect.objectContaining({ ingredient: 'Tomato', quantity: '5', unit: 'pcs' }),
           expect.objectContaining({ ingredient: 'Onion' }),
         ]),
       })
@@ -128,13 +129,15 @@ describe('migrateGuestData', () => {
       usePantry: true,
     });
     expect(result).toEqual({
-      pantryMerged: 1,
+      pantryMerged: 2,
       recipesMigrated: 1,
       recipesFailed: 0,
       plansMigrated: 1,
       plansFailed: 0,
       listsRegenerated: 1,
       listsFailed: 0,
+      failures: [],
+      warnings: [],
     });
     // Store cleared, and the auth user carries the merged pantry.
     expect(useGuestStore.getState().pantry).toEqual([]);
@@ -538,7 +541,7 @@ describe('migrateGuestData', () => {
     expect(mockedPost).not.toHaveBeenCalled();
   });
 
-  it('upgrades an http image to https and skips an unusable image without getting stuck', async () => {
+  it('upgrades an http image to https and keeps/reports an unusable-image recipe', async () => {
     const s = useGuestStore.getState();
     s.addRecipe({ ...soupInput, title: 'Http Soup', imageUrl: 'http://example.com/a.jpg' });
     const bad = s.addRecipe({ ...soupInput, title: 'Bad Soup', imageUrl: 'data:image/png;base64,x' });
@@ -558,10 +561,19 @@ describe('migrateGuestData', () => {
     expect(result.recipesMigrated).toBe(1);
     expect(result.recipesFailed).toBe(1);
     expect(result.plansMigrated).toBe(1);
-    // Skipped recipe, its slot and its favorite are gone: not stuck.
-    expect(useGuestStore.getState().recipes).toEqual([]);
+    // The unusable recipe is KEPT with a durable issue record and
+    // reported in warnings; its plan still migrated (slot cleared)
+    // and its favorite stays local with it.
+    expect(useGuestStore.getState().recipes.map((r) => r.title)).toEqual(['Bad Soup']);
+    expect(useGuestStore.getState().migrationIssues).toHaveLength(1);
+    expect(useGuestStore.getState().migrationIssues[0]?.title).toBe('Bad Soup');
+    expect(result.warnings.join(' ')).toMatch(/Bad Soup.*kept in this browser/);
     expect(useGuestStore.getState().mealPlans).toEqual([]);
-    expect(getGuestFavorites()).toEqual([]);
+    expect(getGuestFavorites()).toEqual([bad.id]);
+    // A later sign-in does not re-report the same recorded issue.
+    const again = await migrateGuestData();
+    expect(again.warnings).toEqual([]);
+    expect(useGuestStore.getState().recipes.map((r) => r.title)).toEqual(['Bad Soup']);
   });
 
   it('merges guest plan slots into the existing same-week plan on 409', async () => {
@@ -595,21 +607,26 @@ describe('migrateGuestData', () => {
       if (url === '/mealplans') {
         throw Object.assign(new Error('conflict'), { response: { status: 409 } });
       }
-      if (url === '/mealplans/existing-plan/assign') return { data: { plan: { id: 'existing-plan' } } };
       throw new Error(`unexpected POST ${url}`);
     });
+    mockedPatch.mockResolvedValue({ data: { plan: { id: 'existing-plan' } } });
     const result = await migrateGuestData();
     expect(result.plansMigrated).toBe(1);
     expect(result.plansFailed).toBe(0);
-    // Empty Tuesday dinner merged; occupied Monday lunch kept as-is.
-    expect(mockedPost).toHaveBeenCalledWith('/mealplans/existing-plan/assign', {
-      day: 'Tuesday',
-      slot: 'dinner',
-      recipeId: 'server-recipe-1',
-    });
-    expect(
-      mockedPost.mock.calls.filter((c) => String(c[0]).includes('/assign'))
-    ).toHaveLength(1);
+    // Empty Tuesday dinner merged into the slot; occupied Monday lunch
+    // keeps the account recipe and the guest recipe is merged as an
+    // extra (snacks), not discarded. One PATCH writes the merged week.
+    const patchCall = mockedPatch.mock.calls.find(
+      (c) => c[0] === '/mealplans/existing-plan'
+    );
+    expect(patchCall).toBeDefined();
+    const mergedDays = (patchCall?.[1] as { days: Array<Record<string, unknown>> }).days;
+    const monday = mergedDays.find((d) => d.day === 'Monday');
+    const tuesday = mergedDays.find((d) => d.day === 'Tuesday');
+    expect(monday?.lunch).toBe('other-recipe');
+    expect(monday?.snacks).toEqual(['server-recipe-1']);
+    expect(tuesday?.dinner).toBe('server-recipe-1');
+    expect(result.warnings.join(' ')).toMatch(/kept as an extra/);
     expect(useGuestStore.getState().mealPlans).toEqual([]);
   });
 

@@ -45,7 +45,8 @@ export function RecipesPage() {
   const debouncedSearch = useDebounce(search, 350);
 
   const cuisine = searchParams.get('cuisine') ?? '';
-  const tag = searchParams.get('tag') ?? '';
+  // Tags are stored lowercase; normalize the filter so 'Vegan' matches.
+  const tag = (searchParams.get('tag') ?? '').trim().toLowerCase();
   const difficulty = (searchParams.get('difficulty') ?? '') as '' | 'easy' | 'medium' | 'hard';
   const maxPrepTimeRaw = searchParams.get('maxPrepTime');
   const sort = (searchParams.get('sort') ?? 'recent') as 'recent' | 'fastest' | 'relevance';

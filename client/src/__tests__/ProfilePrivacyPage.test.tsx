@@ -74,10 +74,11 @@ describe('ProfilePrivacyPage delete-account recipe choice', () => {
   it('sends deleteRecipes=false by default', async () => {
     const user = await openDeleteModal();
     await user.type(screen.getByLabelText(/type leave to confirm/i), 'LEAVE');
+    await user.type(screen.getByLabelText(/confirm your password/i), 'secret-pass');
     await user.click(screen.getByRole('button', { name: /schedule deletion/i }));
     await waitFor(() => {
       expect(mockedDelete).toHaveBeenCalledWith('/auth/me', {
-        data: { deleteRecipes: false },
+        data: { deleteRecipes: false, password: 'secret-pass' },
       });
     });
   });
@@ -86,10 +87,11 @@ describe('ProfilePrivacyPage delete-account recipe choice', () => {
     const user = await openDeleteModal();
     await user.click(screen.getByRole('radio', { name: /^delete/i }));
     await user.type(screen.getByLabelText(/type delete to confirm/i), 'DELETE');
+    await user.type(screen.getByLabelText(/confirm your password/i), 'secret-pass');
     await user.click(screen.getByRole('button', { name: /schedule deletion/i }));
     await waitFor(() => {
       expect(mockedDelete).toHaveBeenCalledWith('/auth/me', {
-        data: { deleteRecipes: true },
+        data: { deleteRecipes: true, password: 'secret-pass' },
       });
     });
   });
@@ -162,6 +164,7 @@ describe('ProfilePrivacyPage delete-account recipe choice', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /delete my account/i }));
     await user.type(screen.getByLabelText(/type leave to confirm/i), 'LEAVE');
+    await user.type(screen.getByLabelText(/confirm your password/i), 'secret-pass');
     await user.click(screen.getByRole('button', { name: /schedule deletion/i }));
     expect(
       await screen.findByText(/your account deletion is scheduled/i)
@@ -172,5 +175,24 @@ describe('ProfilePrivacyPage delete-account recipe choice', () => {
     expect(
       screen.getByText(/signing in alone does not cancel it/i)
     ).toBeInTheDocument();
+  });
+
+  it('sends the password with the data export', async () => {
+    const user = userEvent.setup();
+    mockedPost.mockResolvedValue({ data: new Blob(['{}'], { type: 'application/json' }) });
+    const createObjectURL = vi.fn(() => 'blob:export');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(window.URL, 'createObjectURL', { value: createObjectURL, configurable: true });
+    Object.defineProperty(window.URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true });
+    renderWithClient(<ProfilePrivacyPage />);
+    await user.type(screen.getByLabelText(/password for export/i), 'secret-pass');
+    await user.click(screen.getByRole('button', { name: /export complete personal data/i }));
+    await waitFor(() => {
+      expect(mockedPost).toHaveBeenCalledWith(
+        '/auth/me/export',
+        { password: 'secret-pass' },
+        { responseType: 'blob' }
+      );
+    });
   });
 });

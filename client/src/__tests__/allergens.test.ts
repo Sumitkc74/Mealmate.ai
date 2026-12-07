@@ -14,7 +14,16 @@ describe('expandAllergies', () => {
   });
 
   it('keeps a non-group term as itself only', () => {
-    expect(expandAllergies(['sesame'])).toEqual(new Set(['sesame']));
+    expect(expandAllergies(['mustard'])).toEqual(new Set(['mustard']));
+  });
+
+  it('expands sesame to tahini and catches the added members', () => {
+    expect(expandAllergies(['sesame']).has('tahini')).toBe(true);
+    expect(findAllergyConflict(['tahini'], ['sesame'])?.allergy).toBe('sesame');
+    expect(findAllergyConflict(['squid'], ['shellfish'])?.allergy).toBe('shellfish');
+    expect(findAllergyConflict(['yoghurt'], ['dairy'])?.allergy).toBe('dairy');
+    expect(findAllergyConflict(['paneer'], ['dairy'])?.allergy).toBe('dairy');
+    expect(findAllergyConflict(['mayo'], ['eggs'])?.allergy).toBe('eggs');
   });
 
   it('returns an empty set for no allergies', () => {

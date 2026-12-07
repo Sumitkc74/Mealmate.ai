@@ -7,6 +7,7 @@ import {
   isAccountStillCurrent,
 } from '@/lib/accountScope';
 import { queryClient } from '@/lib/queryClient';
+import { publishUserNotice } from '@/lib/userNotices';
 import type { GroceryList } from '@/types';
 
 export { clearGroceryCache };
@@ -75,12 +76,29 @@ export function getOfflineGroceryQueue(): PendingGroceryUpdate[] {
   }
 }
 
+export const OFFLINE_QUEUE_CHANGED_EVENT = 'mealmate:offline-queue-changed';
+
 export function saveOfflineGroceryQueue(queue: PendingGroceryUpdate[]): void {
   try {
     localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
   } catch (err) {
     console.error('Failed to save offline grocery queue', err);
+    publishUserNotice(
+      'A grocery edit could not be saved for offline sync in this browser.',
+      'error'
+    );
   }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(OFFLINE_QUEUE_CHANGED_EVENT));
+  }
+}
+
+/** Queued edits belonging to the signed-in account (what will replay). */
+export function pendingOfflineCountForCurrentUser(): number {
+  const userId = useAuthStore.getState().user?.id;
+  if (!userId) return 0;
+  return getOfflineGroceryQueue().filter((entry) => entry.userId === userId)
+    .length;
 }
 
 type GroceryPatch = PendingGroceryUpdate['patch'];
@@ -329,6 +347,7 @@ async function runFlushOfflineGroceryQueue(
   // switch can never discard a valid edit via a 401/404.
   if (!userId) return 0;
   let synced = 0;
+  let rejectedCount = 0;
   // Ids attempted in this flush call. A failed entry stays queued for a
   // later trigger and must NOT be retried in a tight loop within this call.
   const attempted = new Set<string>();
@@ -377,9 +396,15 @@ async function runFlushOfflineGroceryQueue(
         if (!isRetryableGroceryError(err)) {
           // Permanent rejection (400/404/409 only): drop it instead
           // of retrying on every flush forever. Auth failures
-          // (401/403) retain the entry for after sign-in.
+          // (401/403) retain the entry for after sign-in. The user is
+          // told the edit was reverted — never a silent revert — and
+          // grocery queries refetch below so the UI matches the server.
           syncedIds.add(item.id);
-          console.warn('Dropping permanently rejected offline item:', item, err);
+          rejectedCount += 1;
+          publishUserNotice(
+            'A queued grocery edit was rejected by the server and has been reverted.',
+            'error'
+          );
         } else {
           console.warn('Failed to sync offline item, will retry later:', item, err);
         }
@@ -395,6 +420,9 @@ async function runFlushOfflineGroceryQueue(
     }
   }
 
+  if (rejectedCount > 0) {
+    void queryClient.invalidateQueries({ queryKey: ['grocery'] });
+  }
   return synced;
 }
 
@@ -405,7 +433,7 @@ export function useNetworkStatus() {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' && 'onLine' in navigator ? navigator.onLine : true
   );
-  const [pendingCount, setPendingCount] = useState<number>(() => getOfflineGroceryQueue().length);
+  const [pendingCount, setPendingCount] = useState<number>(() => pendingOfflineCountForCurrentUser());
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncCount, setLastSyncCount] = useState<number | null>(null);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -417,7 +445,7 @@ export function useNetworkStatus() {
     try {
       const count = await flushOfflineGroceryQueue();
       const queue = getOfflineGroceryQueue();
-      setPendingCount(queue.length);
+      setPendingCount(pendingOfflineCountForCurrentUser());
       if (count > 0) {
         setLastSyncCount(count);
         setTimeout(() => setLastSyncCount(null), 4000);
@@ -472,11 +500,16 @@ export function useNetworkStatus() {
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    const handleQueueChanged = () =>
+      setPendingCount(pendingOfflineCountForCurrentUser());
+    window.addEventListener(OFFLINE_QUEUE_CHANGED_EVENT, handleQueueChanged);
+    window.addEventListener('storage', handleQueueChanged);
 
     // Sign-in (or account switch) is a flush trigger: entries queued
     // by that account before sign-out replay now that it is
     // authenticated again. A guest mount flushes nothing.
     const unsubscribe = useAuthStore.subscribe((state, prev) => {
+      setPendingCount(pendingOfflineCountForCurrentUser());
       if (state.user?.id && state.user.id !== prev.user?.id) {
         retryAttempt.current = 0;
         void sync();
@@ -491,6 +524,8 @@ export function useNetworkStatus() {
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      window.removeEventListener(OFFLINE_QUEUE_CHANGED_EVENT, handleQueueChanged);
+      window.removeEventListener('storage', handleQueueChanged);
       unsubscribe();
       if (retryTimer.current) clearTimeout(retryTimer.current);
     };
@@ -502,7 +537,7 @@ export function useNetworkStatus() {
     patch: { checked?: boolean; quantity?: number; unit?: string; portions?: number }
   ) => {
     queueOfflineGroceryUpdate(listId, itemId, patch);
-    setPendingCount(getOfflineGroceryQueue().length);
+    setPendingCount(pendingOfflineCountForCurrentUser());
   };
 
   return {

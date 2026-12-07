@@ -168,6 +168,8 @@ export function GuidedTour() {
   // new user eligible for page cards; an account dismissal that shows
   // up without it means an existing user on a fresh browser.
   const mainFinishedThisSession = useRef(false);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
   const prevUserId = useRef<string | null>(null);
 
   const dismissedHints = user?.dismissedHints ?? [];
@@ -286,8 +288,6 @@ export function GuidedTour() {
     return () => window.removeEventListener('resize', measure);
   }, [measure]);
 
-  if (!open && !activePage) return null;
-
   function finish() {
     mainFinishedThisSession.current = true;
     setOpen(false);
@@ -313,6 +313,65 @@ export function GuidedTour() {
       }
     }
   }
+
+  const tourVisible = open || Boolean(activePage);
+  const activePageId = activePage?.id;
+
+  // Modal behaviour: move focus into the card, trap Tab inside it,
+  // Escape closes it, and focus returns to where it was on close.
+  useEffect(() => {
+    if (!tourVisible) return;
+    if (!restoreFocusRef.current) {
+      restoreFocusRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+    }
+    const card = cardRef.current;
+    const focusables = () =>
+      card
+        ? [...card.querySelectorAll<HTMLElement>('button:not([disabled])')]
+        : [];
+    // Focus the primary action (last button) so keyboard users land
+    // on Next/Done/Got it.
+    const buttons = focusables();
+    (buttons[buttons.length - 1] ?? card)?.focus();
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (open) finish();
+        else if (activePageId) dismissPage([activePageId]);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+    // finish/dismissPage are stable enough for this listener; re-arm
+    // when the visible card or step changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourVisible, open, step, activePageId]);
+
+  useEffect(() => {
+    if (tourVisible) return;
+    const restore = restoreFocusRef.current;
+    restoreFocusRef.current = null;
+    if (restore && document.contains(restore)) restore.focus();
+  }, [tourVisible]);
+
+  if (!open && !activePage) return null;
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
@@ -348,7 +407,9 @@ export function GuidedTour() {
         />
       )}
       <div
-        className="fixed rounded-2xl border border-line bg-card p-4 shadow-soft"
+        ref={cardRef}
+        tabIndex={-1}
+        className="fixed rounded-2xl border border-line bg-card p-4 shadow-soft outline-none"
         style={cardStyle}
       >
         {children}

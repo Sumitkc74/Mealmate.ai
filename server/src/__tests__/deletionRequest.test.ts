@@ -93,7 +93,7 @@ describe('DELETE /api/auth/me schedules the deletion', () => {
     const res = await request(app)
       .delete('/api/auth/me')
       .set('Cookie', cookie)
-      .send({});
+      .send({ password: user.password });
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/scheduled/i);
     expectDeleteAtNear(res, 30);
@@ -115,7 +115,7 @@ describe('DELETE /api/auth/me schedules the deletion', () => {
     const res = await request(app)
       .delete('/api/auth/me')
       .set('Cookie', cookie)
-      .send({ deleteRecipes: true });
+      .send({ deleteRecipes: true, password: user.password });
     expect(res.status).toBe(200);
     const dbUser = await User.findOne({ email: user.email });
     const scheduled = await DeletionRequest.findOne({ user: dbUser!._id });
@@ -128,7 +128,7 @@ describe('DELETE /api/auth/me schedules the deletion', () => {
     const res = await request(app)
       .delete('/api/auth/me')
       .set('Cookie', cookie)
-      .send({});
+      .send({ password: user.password });
     expect(res.status).toBe(200);
     expectDeleteAtNear(res, 14);
   });
@@ -138,13 +138,13 @@ describe('DELETE /api/auth/me schedules the deletion', () => {
     const first = await request(app)
       .delete('/api/auth/me')
       .set('Cookie', cookie)
-      .send({});
+      .send({ password: user.password });
     expect(first.status).toBe(200);
 
     const again = await request(app)
       .delete('/api/auth/me')
       .set('Cookie', await loginCookie(user.email, user.password))
-      .send({});
+      .send({ password: user.password });
     expect(again.status).toBe(409);
     expect(again.body.message).toMatch(/already scheduled for deletion on/);
     // Still exactly one scheduled request.
@@ -159,7 +159,7 @@ describe('DELETE /api/auth/me schedules the deletion', () => {
     const res = await request(app)
       .delete('/api/auth/me')
       .set('Cookie', cookie)
-      .send({ deleteRecipes: true });
+      .send({ deleteRecipes: true, password: user.password });
     expect(res.status).toBe(200);
 
     expect(mockedScheduledToOwner).toHaveBeenCalledTimes(1);
@@ -182,7 +182,7 @@ describe('DELETE /api/auth/me schedules the deletion', () => {
     const res = await request(app)
       .delete('/api/auth/me')
       .set('Cookie', cookie)
-      .send({});
+      .send({ password: user.password });
     expect(res.status).toBe(200);
     const dbUser = await User.findOne({ email: user.email });
     expect(
@@ -191,7 +191,7 @@ describe('DELETE /api/auth/me schedules the deletion', () => {
   });
 
   it('rejects unauthenticated requests with 401', async () => {
-    const res = await request(app).delete('/api/auth/me').send({});
+    const res = await request(app).delete('/api/auth/me').send({ password: user.password });
     expect(res.status).toBe(401);
   });
 });
@@ -206,7 +206,7 @@ describe('GET /api/auth/me surfaces the scheduled deletion', () => {
 
   it('shows deleteAt and requestedAt after scheduling, and null after recovery', async () => {
     const cookie = await loginCookie(user.email, user.password);
-    await request(app).delete('/api/auth/me').set('Cookie', cookie).send({});
+    await request(app).delete('/api/auth/me').set('Cookie', cookie).send({ password: user.password });
     // The owner signs back in: the banner reads from /me.
     const backIn = await loginCookie(user.email, user.password);
     const res = await request(app).get('/api/auth/me').set('Cookie', backIn);
@@ -222,7 +222,7 @@ describe('GET /api/auth/me surfaces the scheduled deletion', () => {
     const cancel = await request(app)
       .post('/api/auth/cancel-deletion')
       .set('Cookie', backIn)
-      .send({});
+      .send({ password: user.password });
     expect(cancel.status).toBe(200);
     const after = await request(app).get('/api/auth/me').set('Cookie', backIn);
     expect(after.body.scheduledDeletion).toBeNull();
@@ -231,7 +231,7 @@ describe('GET /api/auth/me surfaces the scheduled deletion', () => {
 
 describe('POST /api/auth/cancel-deletion', () => {
   it('rejects unauthenticated requests with 401', async () => {
-    const res = await request(app).post('/api/auth/cancel-deletion').send({});
+    const res = await request(app).post('/api/auth/cancel-deletion').send({ password: user.password });
     expect(res.status).toBe(401);
   });
 
@@ -240,19 +240,19 @@ describe('POST /api/auth/cancel-deletion', () => {
     const res = await request(app)
       .post('/api/auth/cancel-deletion')
       .set('Cookie', cookie)
-      .send({});
+      .send({ password: user.password });
     expect(res.status).toBe(404);
   });
 
   it('cancels a scheduled deletion and emails the owner and the admin', async () => {
     const cookie = await loginCookie(user.email, user.password);
-    await request(app).delete('/api/auth/me').set('Cookie', cookie).send({});
+    await request(app).delete('/api/auth/me').set('Cookie', cookie).send({ password: user.password });
     const backIn = await loginCookie(user.email, user.password);
 
     const res = await request(app)
       .post('/api/auth/cancel-deletion')
       .set('Cookie', backIn)
-      .send({});
+      .send({ password: user.password });
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/cancelled/i);
 
@@ -273,12 +273,12 @@ describe('POST /api/auth/cancel-deletion', () => {
     mockedRecoveredToOwner.mockRejectedValue(new Error('Resend down'));
     mockedRecoveredToAdmin.mockRejectedValue(new Error('Resend down'));
     const cookie = await loginCookie(user.email, user.password);
-    await request(app).delete('/api/auth/me').set('Cookie', cookie).send({});
+    await request(app).delete('/api/auth/me').set('Cookie', cookie).send({ password: user.password });
     const backIn = await loginCookie(user.email, user.password);
     const res = await request(app)
       .post('/api/auth/cancel-deletion')
       .set('Cookie', backIn)
-      .send({});
+      .send({ password: user.password });
     expect(res.status).toBe(200);
     const dbUser = await User.findOne({ email: user.email });
     expect((await DeletionRequest.findOne({ user: dbUser!._id }))!.status).toBe(
@@ -288,17 +288,17 @@ describe('POST /api/auth/cancel-deletion', () => {
 
   it('a second cancel finds nothing scheduled', async () => {
     const cookie = await loginCookie(user.email, user.password);
-    await request(app).delete('/api/auth/me').set('Cookie', cookie).send({});
+    await request(app).delete('/api/auth/me').set('Cookie', cookie).send({ password: user.password });
     const backIn = await loginCookie(user.email, user.password);
     const first = await request(app)
       .post('/api/auth/cancel-deletion')
       .set('Cookie', backIn)
-      .send({});
+      .send({ password: user.password });
     expect(first.status).toBe(200);
     const second = await request(app)
       .post('/api/auth/cancel-deletion')
       .set('Cookie', backIn)
-      .send({});
+      .send({ password: user.password });
     expect(second.status).toBe(404);
   });
 });
@@ -340,7 +340,7 @@ describe('at most one live scheduled deletion per user', () => {
 describe('sign-in does NOT cancel a scheduled deletion', () => {
   it('a successful login leaves the scheduled request alone', async () => {
     const cookie = await loginCookie(user.email, user.password);
-    await request(app).delete('/api/auth/me').set('Cookie', cookie).send({});
+    await request(app).delete('/api/auth/me').set('Cookie', cookie).send({ password: user.password });
 
     const res = await request(app)
       .post('/api/auth/login')
@@ -455,7 +455,7 @@ describe('processPendingDeletions sweep', () => {
     const cancel = await request(app)
       .post('/api/auth/cancel-deletion')
       .set('Cookie', cookie)
-      .send({});
+      .send({ password: user.password });
     expect(cancel.status).toBe(200);
     expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0, held: 0 });
     expect(await User.findById(userId)).not.toBeNull();
@@ -481,7 +481,7 @@ describe('processPendingDeletions sweep', () => {
     const cancel = await request(app)
       .post('/api/auth/cancel-deletion')
       .set('Cookie', cookie)
-      .send({});
+      .send({ password: user.password });
     expect(cancel.status).toBe(401);
     expect((await DeletionRequest.findOne({ user: userId }))!.status).toBe(
       'deleting'
@@ -611,7 +611,7 @@ describe('processPendingDeletions sweep', () => {
     const res = await request(app)
       .post('/api/auth/cancel-deletion')
       .set('Cookie', cookie)
-      .send({});
+      .send({ password: user.password });
     // protect rejects the session past deleteAt; the sweep (interval
     // or run-now) is what deletes the account.
     expect(res.status).toBe(401);
@@ -626,7 +626,7 @@ describe('processPendingDeletions sweep', () => {
     const res = await request(app)
       .delete('/api/auth/me')
       .set('Cookie', cookie)
-      .send({});
+      .send({ password: user.password });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/only admin/i);
     expect(await DeletionRequest.countDocuments({})).toBe(0);
@@ -641,14 +641,14 @@ describe('processPendingDeletions sweep', () => {
     const first = await request(app)
       .delete('/api/auth/me')
       .set('Cookie', await loginCookie(user.email, user.password))
-      .send({});
+      .send({ password: user.password });
     expect(first.status).toBe(200);
     // Scheduling left the first admin's role intact; the second must
     // still be refused — otherwise the sweep deletes both.
     const second = await request(app)
       .delete('/api/auth/me')
       .set('Cookie', await loginCookie('admin2@example.com', 'longpass123'))
-      .send({});
+      .send({ password: user.password });
     expect(second.status).toBe(400);
     expect(second.body.message).toMatch(/only admin/i);
     expect(await DeletionRequest.countDocuments({ status: 'scheduled' })).toBe(1);
@@ -707,8 +707,8 @@ describe('deletion scheduling concurrency', () => {
   it('concurrent schedules for one account: one lands, one 409, one document', async () => {
     const cookie = await loginCookie(user.email, user.password);
     const [a, b] = await Promise.all([
-      request(app).delete('/api/auth/me').set('Cookie', cookie).send({}),
-      request(app).delete('/api/auth/me').set('Cookie', cookie).send({}),
+      request(app).delete('/api/auth/me').set('Cookie', cookie).send({ password: user.password }),
+      request(app).delete('/api/auth/me').set('Cookie', cookie).send({ password: user.password }),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
     const stored = await User.findOne({ email: user.email });
@@ -734,7 +734,7 @@ describe('deletion scheduling concurrency', () => {
     const res = await request(app)
       .delete('/api/auth/me')
       .set('Cookie', cookie)
-      .send({});
+      .send({ password: user.password });
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/already in progress/i);
     expect(
@@ -758,8 +758,8 @@ describe('deletion scheduling concurrency', () => {
     const cookieOne = await loginCookie('admin-one@example.com', 'longpass123');
     const cookieTwo = await loginCookie('admin-two@example.com', 'longpass123');
     const [a, b] = await Promise.all([
-      request(app).delete('/api/auth/me').set('Cookie', cookieOne).send({}),
-      request(app).delete('/api/auth/me').set('Cookie', cookieTwo).send({}),
+      request(app).delete('/api/auth/me').set('Cookie', cookieOne).send({ password: user.password }),
+      request(app).delete('/api/auth/me').set('Cookie', cookieTwo).send({ password: user.password }),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 400]);
     expect(

@@ -3,6 +3,7 @@ import {
   categorize,
   mergeRegeneratedItems,
   normalizeUnit,
+  parsePantryQuantity,
   planPantryTransfer,
 } from '../utils/groceryAggregator';
 import type { IGroceryItem } from '../models/GroceryList';
@@ -367,5 +368,106 @@ describe('planPantryTransfer', () => {
     // Rice entry untouched, rice line stays on the list.
     expect(plan.pantry.find((p) => p.ingredient === 'rice')?.quantity).toBe('1000');
     expect(plan.remaining.map((i) => i.ingredient)).toEqual(['rice']);
+  });
+});
+
+describe('count-unit aliases and fraction parsing', () => {
+  it('folds count-unit spellings to one unit', () => {
+    expect(normalizeUnit(1, 'bunch')).toEqual({ quantity: 1, unit: 'bunches' });
+    expect(normalizeUnit(2, 'bunches')).toEqual({ quantity: 2, unit: 'bunches' });
+    expect(normalizeUnit(1, 'can')).toEqual({ quantity: 1, unit: 'cans' });
+    expect(normalizeUnit(1, 'box')).toEqual({ quantity: 1, unit: 'boxes' });
+    expect(normalizeUnit(1, 'loaf')).toEqual({ quantity: 1, unit: 'loaves' });
+    expect(normalizeUnit(3, 'count')).toEqual({ quantity: 3, unit: 'pcs' });
+    expect(normalizeUnit(3, 'whole')).toEqual({ quantity: 3, unit: 'pcs' });
+    const out = aggregateGroceryItems([
+      {
+        title: 'A',
+        ingredients: [
+          { name: 'Cilantro', quantity: 1, unit: 'bunch' },
+          { name: 'cilantro', quantity: 2, unit: 'bunches' },
+        ],
+      },
+    ]);
+    expect(out[0]?.quantity).toBe(3);
+    expect(out[0]?.unit).toBe('bunches');
+  });
+
+  it('parses fractions as fractions, not as their numerator', () => {
+    expect(parsePantryQuantity('1/2')).toBe(0.5);
+    expect(parsePantryQuantity('1 1/2')).toBe(1.5);
+    expect(parsePantryQuantity('1/2 cup')).toBe(0.5);
+    expect(parsePantryQuantity('½')).toBe(0.5);
+    expect(parsePantryQuantity('1½')).toBe(1.5);
+    expect(parsePantryQuantity('500g')).toBe(500);
+    expect(parsePantryQuantity('1/0')).toBeNull();
+    expect(parsePantryQuantity('some')).toBeNull();
+    // Half a cup in the pantry covers a 100 ml need, not a 200 ml one.
+    const covered = aggregateGroceryItems(
+      [{ title: 'A', ingredients: [{ name: 'Milk', quantity: 100, unit: 'ml' }] }],
+      { pantry: [{ ingredient: 'milk', quantity: '1/2', unit: 'cup' }] }
+    );
+    expect(covered[0]?.inPantry).toBe(true);
+    const short = aggregateGroceryItems(
+      [{ title: 'A', ingredients: [{ name: 'Milk', quantity: 200, unit: 'ml' }] }],
+      { pantry: [{ ingredient: 'milk', quantity: '1/2', unit: 'cup' }] }
+    );
+    expect(short[0]?.inPantry).toBe(false);
+  });
+});
+
+describe('planPantryTransfer expiry handling', () => {
+  const now = new Date('2026-01-05T12:00:00.000Z');
+  const milkLine: IGroceryItem[] = [
+    {
+      ingredient: 'milk',
+      category: 'dairy',
+      checked: true,
+      quantity: 500,
+      unit: 'ml',
+      portions: 1,
+      portionAmounts: [{ quantity: 500, unit: 'ml' }],
+    },
+  ];
+
+  it('does not resurrect expired stock by merging fresh into it', () => {
+    const plan = planPantryTransfer(
+      milkLine,
+      [
+        {
+          ingredient: 'milk',
+          quantity: '1000',
+          unit: 'ml',
+          expiresAt: new Date('2026-01-01T00:00:00.000Z'),
+        },
+      ],
+      { dairy: 7 },
+      now
+    );
+    expect(plan.count).toBe(1);
+    const milks = plan.pantry.filter((p) => p.ingredient === 'milk');
+    expect(milks).toHaveLength(2);
+    const expired = milks.find((p) => p.quantity === '1000');
+    expect(expired?.expiresAt?.toISOString()).toBe('2026-01-01T00:00:00.000Z');
+    const fresh = milks.find((p) => p.quantity === '500');
+    expect(fresh?.expiresAt?.getTime()).toBeGreaterThan(now.getTime());
+  });
+
+  it('imposes no expiry on no-expiry entries, merged or untouched', () => {
+    const plan = planPantryTransfer(
+      milkLine,
+      [
+        { ingredient: 'milk', quantity: '100', unit: 'ml' },
+        { ingredient: 'rice', quantity: '1000', unit: 'g' },
+      ],
+      { dairy: 7 },
+      now
+    );
+    // Milk line is not covered (100 < 500), so it transfers and merges.
+    const milk = plan.pantry.find((p) => p.ingredient === 'milk');
+    expect(milk?.quantity).toBe('600');
+    expect(milk?.expiresAt).toBeUndefined();
+    const rice = plan.pantry.find((p) => p.ingredient === 'rice');
+    expect(rice?.expiresAt).toBeUndefined();
   });
 });

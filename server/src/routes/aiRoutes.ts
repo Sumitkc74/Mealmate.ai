@@ -29,7 +29,7 @@ import {
   type RecommendStrategy,
 } from '../services/aiClient';
 import { applyChatActions } from '../services/chatActions';
-import { findAllergyConflict } from '../utils/allergens';
+import { findAllergyConflict, mergeAllergies } from '../utils/allergens';
 import { logger } from '../config/logger';
 import { aiCostLimiter } from '../middleware/aiCostLimiter';
 
@@ -113,18 +113,15 @@ router.post(
     let allergies: string[] = bodyAllergies ?? [];
 
     // Single consolidated database query if user profile data is needed.
-    // Allergies must load even when the caller supplied pantry/prefs —
-    // otherwise a signed-in "From your pantry" request screened nothing.
-    if (
-      req.user &&
-      ((ings.length === 0 && usePantry) || !prefs || bodyAllergies === undefined)
-    ) {
+    // Profile allergies always merge in for signed-in users — an empty
+    // payload list must not override them and screen nothing.
+    if (req.user) {
       const user = await User.findById(req.user.sub);
       if (ings.length === 0 && usePantry) {
         ings = user?.pantry?.map((p) => p.ingredient) ?? [];
       }
       prefs = prefs ?? user?.dietaryPreferences ?? [];
-      if (bodyAllergies === undefined) allergies = user?.allergies ?? [];
+      allergies = mergeAllergies(user?.allergies, bodyAllergies);
     }
 
     const hasPrefs = prefs && prefs.length > 0;
@@ -464,15 +461,18 @@ const similarSchema = z.object({
   allergies: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 
-/** Explicit allergies win; otherwise fall back to the signed-in profile. */
+/**
+ * Allergies for a request: guests use their explicit list; signed-in
+ * users always get their profile allergies merged in (payload entries
+ * can only add, never override — including an empty payload list).
+ */
 async function resolveAllergies(
   req: { user?: { sub: string } },
   explicit?: string[]
 ): Promise<string[]> {
-  if (explicit !== undefined) return explicit;
-  if (!req.user) return [];
+  if (!req.user) return explicit ?? [];
   const user = await User.findById(req.user.sub).select('allergies').lean();
-  return user?.allergies ?? [];
+  return mergeAllergies(user?.allergies, explicit);
 }
 
 /**
@@ -607,13 +607,14 @@ router.post(
 
     let ings = body.ingredients ?? [];
     let prefs = body.dietary_preferences ?? [];
-    let allergies = body.allergies ?? [];
+    // Profile allergies always apply, even with useProfile=false or an
+    // empty payload list; the payload can only add to them.
+    const user = await User.findById(req.user.sub);
+    const allergies = mergeAllergies(user?.allergies, body.allergies);
 
     if (body.useProfile) {
-      const user = await User.findById(req.user.sub);
       if (ings.length === 0) ings = user?.pantry?.map((p) => p.ingredient) ?? [];
       if (prefs.length === 0) prefs = user?.dietaryPreferences ?? [];
-      if (allergies.length === 0) allergies = user?.allergies ?? [];
     }
 
     try {
@@ -733,6 +734,14 @@ const chatSchema = z.object({
   recipe_context: z.string().max(4000).optional(),
   /** When true, fold the user's pantry / prefs / allergies into the system prompt. */
   useProfile: z.boolean().default(true),
+  /** Client IANA timezone, so chat date resolution uses the user's day. */
+  timezone: z.string().trim().min(1).max(64).optional(),
+  /** Client's local Monday (`YYYY-MM-DD`); wins for week identity. */
+  weekStartDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
 });
 
 router.post(
@@ -745,12 +754,12 @@ router.post(
     const body = req.body as z.infer<typeof chatSchema>;
     let pantry: string[] = [];
     let prefs: string[] = [];
-    let allergies: string[] = [];
+    // Profile allergies always apply (useProfile only gates pantry/prefs).
+    const user = await User.findById(req.user.sub);
+    const allergies = user?.allergies ?? [];
     if (body.useProfile) {
-      const user = await User.findById(req.user.sub);
       pantry = user?.pantry?.map((p) => p.ingredient) ?? [];
       prefs = user?.dietaryPreferences ?? [];
-      allergies = user?.allergies ?? [];
     }
     try {
       const result = await getAssistantReply({
@@ -771,7 +780,12 @@ router.post(
         [...body.messages].reverse().find((m) => m.role === 'user')?.content ?? '';
       const appliedActions = await applyChatActions(
         req.user.sub,
-        { dietaryPreferences: prefs, allergies },
+        {
+          dietaryPreferences: prefs,
+          allergies,
+          timezone: body.timezone,
+          weekStartDate: body.weekStartDate,
+        },
         result.actions,
         lastUserMessage
       );
@@ -793,12 +807,12 @@ router.post(
     const body = req.body as z.infer<typeof chatSchema>;
     let pantry: string[] = [];
     let prefs: string[] = [];
-    let allergies: string[] = [];
+    // Profile allergies always apply (useProfile only gates pantry/prefs).
+    const user = await User.findById(userId);
+    const allergies = user?.allergies ?? [];
     if (body.useProfile) {
-      const user = await User.findById(userId);
       pantry = user?.pantry?.map((p) => p.ingredient) ?? [];
       prefs = user?.dietaryPreferences ?? [];
-      allergies = user?.allergies ?? [];
     }
 
     res.setHeader('Content-Type', 'text/event-stream');
@@ -820,7 +834,9 @@ router.post(
       });
 
       let buffer = '';
+      let doneSeen = false;
       stream.on('data', async (chunk: Buffer) => {
+        if (doneSeen || res.writableEnded) return;
         const text = chunk.toString();
         buffer += text;
         const lines = buffer.split('\n\n');
@@ -828,33 +844,61 @@ router.post(
 
         for (const line of lines) {
           if (!line.startsWith('data: ')) continue;
+          let parsed: { type?: string; actions?: unknown };
           try {
-            const parsed = JSON.parse(line.slice(6));
-            if (parsed.type === 'done') {
-              const appliedActions = await applyChatActions(
-                userId,
-                { dietaryPreferences: prefs, allergies },
-                parsed.actions,
-                lastUserMessage
-              );
-              res.write(
-                `data: ${JSON.stringify({ ...parsed, applied_actions: appliedActions })}\n\n`
-              );
-              res.end();
-              return;
-            } else {
-              res.write(`${line}\n\n`);
-            }
+            parsed = JSON.parse(line.slice(6));
           } catch {
             res.write(`${line}\n\n`);
+            continue;
           }
+          if (parsed.type === 'done') {
+            doneSeen = true;
+            try {
+              const appliedActions = await applyChatActions(
+                userId,
+                {
+                  dietaryPreferences: prefs,
+                  allergies,
+                  timezone: body.timezone,
+                  weekStartDate: body.weekStartDate,
+                },
+                parsed.actions as Parameters<typeof applyChatActions>[2],
+                lastUserMessage
+              );
+              if (!res.writableEnded) {
+                res.write(
+                  `data: ${JSON.stringify({ ...parsed, applied_actions: appliedActions })}\n\n`
+                );
+              }
+            } catch (err) {
+              // Actions failed to apply: still terminate the stream
+              // with the done payload (no applied_actions) rather
+              // than hanging or forwarding a raw duplicate.
+              logger.error({ err }, 'Streaming chat action application failed');
+              if (!res.writableEnded) {
+                res.write(
+                  `data: ${JSON.stringify({ ...parsed, applied_actions: [] })}\n\n`
+                );
+              }
+            }
+            if (!res.writableEnded) res.end();
+            return;
+          }
+          res.write(`${line}\n\n`);
         }
       });
 
       stream.on('end', () => {
-        if (!res.writableEnded) {
-          res.end();
+        if (res.writableEnded) return;
+        if (!doneSeen) {
+          // Upstream ended mid-reply (partial failure): tell the
+          // client instead of silently closing after partial tokens.
+          logger.error('Streaming chat ended without a done event');
+          res.write(
+            `data: ${JSON.stringify({ type: 'error', message: 'Stream ended unexpectedly' })}\n\n`
+          );
         }
+        res.end();
       });
 
       stream.on('error', (err) => {
@@ -1039,13 +1083,13 @@ router.post(
 
     let pantry = body.pantry ?? [];
     let prefs = body.dietary_preferences ?? [];
-    let allergies = body.allergies ?? [];
+    // Profile allergies always merge in; payload can only add.
+    const user = await User.findById(req.user.sub);
+    const allergies = mergeAllergies(user?.allergies, body.allergies);
 
     if (body.useProfile) {
-      const user = await User.findById(req.user.sub);
       if (pantry.length === 0) pantry = user?.pantry?.map((p) => p.ingredient) ?? [];
       if (prefs.length === 0) prefs = user?.dietaryPreferences ?? [];
-      if (allergies.length === 0) allergies = user?.allergies ?? [];
     }
 
     if (pantry.length === 0) {
@@ -1069,6 +1113,7 @@ router.post(
 const ragQuerySchema = z.object({
   question: z.string().trim().min(1).max(500),
   top_k: z.number().int().min(1).max(10).default(5),
+  allergies: z.array(z.string().trim()).optional(),
 });
 
 router.post(
@@ -1078,9 +1123,13 @@ router.post(
   validate({ body: ragQuerySchema }),
   asyncHandler(async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
-    const { question, top_k } = req.body as z.infer<typeof ragQuerySchema>;
+    const { question, top_k, allergies: bodyAllergies } =
+      req.body as z.infer<typeof ragQuerySchema>;
+    // Send the profile allergies so RAG Q&A hard-filters allergen
+    // recipes (it previously received none and could suggest them).
+    const allergies = await resolveAllergies(req, bodyAllergies);
     try {
-      const result = await ragQuery({ question, top_k });
+      const result = await ragQuery({ question, top_k, allergies });
       res.json(result);
     } catch {
       throw new AppError('AI service unavailable', 503);
@@ -1175,8 +1224,12 @@ router.post(
   asyncHandler(async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
     const body = req.body as z.infer<typeof agentChatSchema>;
+    // Server profile is authoritative for allergies: client-supplied
+    // allergies can only add to the profile list, never replace it
+    // (an empty list previously screened nothing).
+    const allergies = await resolveAllergies(req, body.allergies);
     try {
-      const result = await agentChat(body);
+      const result = await agentChat({ ...body, allergies });
       res.json(result);
     } catch {
       throw new AppError('AI service unavailable', 503);

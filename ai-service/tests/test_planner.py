@@ -159,3 +159,18 @@ def test_plan_endpoint_returns_full_week():
     assert body["success"] is True
     assert body["strategy"] == "heuristic"
     assert len(body["days"]) == 7
+
+
+def test_generate_plan_falls_back_on_gemini_quota(monkeypatch):
+    from app import planner as planner_mod
+    from app.gemini import GeminiQuotaError
+
+    def raise_quota(**kwargs):
+        raise GeminiQuotaError("429 quota", model="m", retry_after=60)
+
+    monkeypatch.setattr(planner_mod.gemini, "is_available", lambda: True)
+    monkeypatch.setattr(planner_mod.gemini, "generate_text", raise_quota)
+    s = _service()
+    plan = generate_plan(s, pantry=["rice"], prefs=[], allergies=[], use_llm=True)
+    assert plan.strategy == "heuristic"
+    assert len(plan.days) == 7

@@ -270,6 +270,22 @@ describe('POST /api/admin/restore', () => {
     expect(await User.countDocuments()).toBe(1);
   });
 
+  it('rejects unknown/arbitrary collections and imports nothing', async () => {
+    const cookie = await adminCookie();
+    const bad = buildFixtureBackup();
+    const collections = bad.collections as Record<string, unknown>;
+    collections.evilcollection = [{ _id: new Types.ObjectId().toHexString(), planted: true }];
+    (bad.counts as Record<string, number>).evilcollection = 1;
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(bad);
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/unknown collection 'evilcollection'/i);
+    expect(await User.countDocuments()).toBe(1);
+    expect(isDeletionWorkerPaused()).toBe(false);
+  });
+
   it('restores the whole drill fixture: sign-in, plan, settings, scheduled deletions', async () => {
     const cookie = await adminCookie();
     const res = await request(app)

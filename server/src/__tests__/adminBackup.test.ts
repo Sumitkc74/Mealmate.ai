@@ -185,16 +185,16 @@ describe('GET /api/admin/backup', () => {
   });
 
   it('accepts a valid X-Backup-Token with no session', async () => {
-    env.BACKUP_TOKEN = 'test-backup-token';
+    env.BACKUP_TOKEN = 'test-backup-token-at-least-32-chars';
     const res = await request(app)
       .get('/api/admin/backup')
-      .set('X-Backup-Token', 'test-backup-token');
+      .set('X-Backup-Token', 'test-backup-token-at-least-32-chars');
     expect(res.status).toBe(200);
     expect(res.body.counts.users).toBe(3);
   });
 
   it('rejects a wrong X-Backup-Token with 401', async () => {
-    env.BACKUP_TOKEN = 'test-backup-token';
+    env.BACKUP_TOKEN = 'test-backup-token-at-least-32-chars';
     const res = await request(app).get('/api/admin/backup').set('X-Backup-Token', 'wrong-token');
     expect(res.status).toBe(401);
   });

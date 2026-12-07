@@ -99,7 +99,14 @@ export function PlannerPage() {
   const guestGroceryLists = useGuestStore((s) => s.groceryLists);
   const guestUpsertGroceryList = useGuestStore((s) => s.upsertGroceryList);
 
-  const { data: serverPlans, isLoading: loadingPlans } = useMealPlans(isAuthed);
+  const {
+    data: serverPlans,
+    isLoading: loadingPlans,
+    isError: plansIsError,
+    error: plansError,
+    refetch: refetchPlans,
+    isFetching: plansFetching,
+  } = useMealPlans(isAuthed);
   const plans = isAuthed ? serverPlans : guestPlans;
   const weekIso = toIsoDate(weekStart);
 
@@ -110,9 +117,14 @@ export function PlannerPage() {
 
   // For guests the plan in the store already holds full recipe objects, so
   // it is the plan. For signed-in users the detail query populates them.
-  const { data: serverPlan, isLoading: loadingPlan } = useMealPlan(
-    isAuthed ? planForWeek?.id : undefined
-  );
+  const {
+    data: serverPlan,
+    isLoading: loadingPlan,
+    isError: planIsError,
+    error: planError,
+    refetch: refetchPlan,
+    isFetching: planFetching,
+  } = useMealPlan(isAuthed ? planForWeek?.id : undefined);
   const plan = isAuthed ? serverPlan : planForWeek;
   const createPlan = useCreateMealPlan();
   const assignSlot = useAssignSlot();
@@ -374,6 +386,32 @@ export function PlannerPage() {
           </div>
         )}
 
+        {isAuthed && (plansIsError || planIsError) && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+          >
+            {extractErrorMessage(
+              planIsError ? planError : plansError,
+              'Could not load your meal plan.'
+            )}{' '}
+            The calendar below may be incomplete — this is a loading
+            error, not an empty week.{' '}
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              loading={plansFetching || planFetching}
+              onClick={() => {
+                void refetchPlans();
+                if (planForWeek?.id) void refetchPlan();
+              }}
+            >
+              Retry
+            </Button>
+          </div>
+        )}
+
         {error && (
           <div
             role="alert"
@@ -598,6 +636,31 @@ export function PlannerPage() {
                 </div>
 
               </>
+            )}
+
+            {plan && plan.days.some((d) => (d.snacks ?? []).length > 0) && (
+              <div className="mt-4 rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink-soft">
+                <p className="font-semibold text-ink">Also planned (extras)</p>
+                <ul className="mt-1 space-y-1">
+                  {plan.days.flatMap((d) =>
+                    (d.snacks ?? []).map((snack, i) => {
+                      const r = recipeFromSlot(snack);
+                      return (
+                        <li key={`${d.day}-${i}`}>
+                          {d.day}:{' '}
+                          {r ? (
+                            <Link to={`/recipes/${r.id}`} className="font-medium text-brand-700 hover:underline">
+                              {r.title}
+                            </Link>
+                          ) : (
+                            'extra recipe'
+                          )}
+                        </li>
+                      );
+                    })
+                  )}
+                </ul>
+              </div>
             )}
 
             <div

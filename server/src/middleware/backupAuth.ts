@@ -16,8 +16,15 @@ import { protect, requireRole } from './authMiddleware';
  * wrong token never authenticates, and the request falls through to the
  * admin-session check.
  */
+export const MIN_BACKUP_TOKEN_LENGTH = 32;
+
 export function backupAuth(req: Request, res: Response, next: NextFunction) {
-  const configured = env.BACKUP_TOKEN;
+  // Defence in depth alongside the env schema: a too-short configured
+  // token (e.g. injected past validation) never authenticates.
+  const configured =
+    env.BACKUP_TOKEN && env.BACKUP_TOKEN.length >= MIN_BACKUP_TOKEN_LENGTH
+      ? env.BACKUP_TOKEN
+      : undefined;
   const presented = req.headers['x-backup-token'];
   if (configured && typeof presented === 'string' && presented.length > 0) {
     const a = Buffer.from(presented);

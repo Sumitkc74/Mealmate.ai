@@ -393,4 +393,37 @@ describe('chat concurrency and stale allergy snapshot', () => {
     expect(monday[0]?.lunch).toBeDefined();
     expect(monday[0]?.dinner).toBeDefined();
   });
+
+  it('uses the client weekStart (normalized to Monday) for week identity', async () => {
+    const user = await User.create({
+      name: 'Week Planner',
+      email: 'weekplanner@example.com',
+      password: 'longpass123',
+    });
+    await Recipe.create({
+      title: 'Week Soup',
+      ingredients: [{ name: 'tomato' }],
+      instructions: ['boil'],
+      prepTime: 5,
+      cookTime: 10,
+      servings: 2,
+      difficulty: 'easy',
+    });
+    const results = await applyChatActions(
+      String(user._id),
+      {
+        dietaryPreferences: [],
+        allergies: [],
+        timezone: 'America/Los_Angeles',
+        // A Wednesday: normalized to that week's Monday.
+        weekStartDate: '2026-04-08',
+      },
+      [{ type: 'add_to_plan', recipe_query: 'Week Soup', day: 'Monday', slot: 'lunch' }]
+    );
+    expect(results[0]?.status).toBe('applied');
+    expect(results[0]?.weekStartDate).toBe('2026-04-06T00:00:00.000Z');
+    const plans = await MealPlan.find({ user: user._id }).lean();
+    expect(plans).toHaveLength(1);
+    expect(plans[0]?.weekStartDate.toISOString()).toBe('2026-04-06T00:00:00.000Z');
+  });
 });

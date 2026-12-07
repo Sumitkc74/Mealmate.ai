@@ -467,3 +467,43 @@ describe('meal plan concurrency', () => {
     expect(stored?.items.map((i) => i.ingredient).sort()).toEqual(['coffee', 'rice']);
   });
 });
+
+describe('week identity normalization + list pagination', () => {
+  it('normalizes a Wednesday / timestamped Monday to the Monday week', async () => {
+    const wed = await request(app)
+      .post('/api/mealplans')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ weekStartDate: '2026-04-08' }); // a Wednesday
+    expect(wed.status).toBe(201);
+    expect(String(wed.body.plan.weekStartDate)).toContain('2026-04-06');
+    // Same week via its Monday (with a time) is a conflict, not a 2nd plan.
+    const monday = await request(app)
+      .post('/api/mealplans')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ weekStartDate: '2026-04-06T15:30:00.000Z' });
+    expect(monday.status).toBe(409);
+    expect(await MealPlan.countDocuments()).toBe(1);
+  });
+
+  it('list supports limit/offset with total, default unchanged', async () => {
+    for (const week of ['2026-05-04', '2026-05-11', '2026-05-18']) {
+      await request(app)
+        .post('/api/mealplans')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ weekStartDate: week });
+    }
+    const page = await request(app)
+      .get('/api/mealplans?limit=2&offset=2')
+      .set('Authorization', `Bearer ${token}`);
+    expect(page.status).toBe(200);
+    expect(page.body.total).toBe(3);
+    expect(page.body.limit).toBe(2);
+    expect(page.body.offset).toBe(2);
+    expect(page.body.items).toHaveLength(1);
+    const all = await request(app)
+      .get('/api/mealplans')
+      .set('Authorization', `Bearer ${token}`);
+    expect(all.body.items).toHaveLength(3);
+    expect(all.body.total).toBe(3);
+  });
+});

@@ -27,6 +27,34 @@ export const RESTORE_RESET_REQUIRED_PASSWORD =
  * report. These are matched on `key` during a restore, not `_id`
  * (see the import loop).
  */
+/**
+ * The only collections a restore may write. The backup export dumps
+ * the whole database, but a restore file is attacker-shaped input
+ * once it leaves the server (a tampered "backup" handed to an admin):
+ * without an allowlist it could write arbitrary collections (e.g.
+ * plant documents in a collection a future feature trusts, or bloat
+ * the database). Unknown collections are rejected outright in
+ * validateBackupFile — nothing is imported. `adminguards` is the
+ * admin-invariant guard row the export legitimately contains.
+ * Keep in sync with src/models/* plus that guard collection.
+ */
+export const RESTORABLE_COLLECTIONS = new Set([
+  'users',
+  'recipes',
+  'mealplans',
+  'grocerylists',
+  'recipesuggestions',
+  'deletionrequests',
+  'accounttombstones',
+  'deletionsettings',
+  'loginsecuritysettings',
+  'linkcheckreports',
+  'opsrunreports',
+  'reverifyrunreports',
+  'adminguards',
+  'abuseunblocks', // legacy collection in older backups
+]);
+
 const SINGLETON_COLLECTIONS = new Set([
   'opsrunreports',
   'reverifyrunreports',
@@ -415,8 +443,9 @@ async function restoreBackupSerialized(
     }
     report.reconciled.tombstonesApplied = tombstones.size;
 
-    // Import every collection, replacing by _id. System collections are
-    // database internals, never app data.
+    // Import every (allowlisted — see validateBackupFile) collection,
+    // replacing by _id. The system.* skip below is defence in depth;
+    // validation already rejects anything off the allowlist.
     const restoredRequests: Array<{
       _id: Types.ObjectId;
       status: string;
@@ -966,6 +995,11 @@ function validateBackupFile(body: unknown): {
     throw AppError.badRequest('Invalid backup file: no users collection.');
   }
   for (const [name, docs] of Object.entries(typedCollections)) {
+    if (!RESTORABLE_COLLECTIONS.has(name)) {
+      throw AppError.badRequest(
+        `Invalid backup file: unknown collection '${name}'. Nothing was restored.`
+      );
+    }
     if (!Array.isArray(docs)) {
       throw AppError.badRequest(
         `Invalid backup file: '${name}' is not a list of documents.`

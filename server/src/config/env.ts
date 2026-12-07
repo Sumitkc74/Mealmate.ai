@@ -16,7 +16,14 @@ const EnvSchema = z.object({
   AI_SERVICE_KEY: z.string().optional(),
   // Shared secret for the unattended backup download (X-Backup-Token).
   // Optional: when unset, only an admin session can download a backup.
-  BACKUP_TOKEN: z.string().optional(),
+  // When set it must be at least 32 characters: it alone unlocks a
+  // whole-database download, so a short/guessable value fails startup
+  // loudly instead of silently weakening the endpoint. Rotate any
+  // shorter existing token before deploying this.
+  BACKUP_TOKEN: z
+    .string()
+    .min(32, 'BACKUP_TOKEN must be at least 32 characters')
+    .optional(),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   // Base URL of the frontend, used to build links sent in emails (e.g. the
   // password-reset link). Falls back to CORS_ORIGIN when unset.

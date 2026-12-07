@@ -49,11 +49,15 @@ router.post('/bulk', protect, aiCostLimiter, validate({ body: bulkCreateRecipeSc
 // Gemini calls re-verifying pending recipes. The 10-minute interval run
 // in server.ts is the system's own schedule and is unchanged.
 router.post('/reverify-pending', protect, requireRole('admin'), aiCostLimiter, reverifyPendingRecipesController);
-router.get('/:id', validate({ params: recipeIdOrSlugParamSchema }), getRecipe);
-router.post('/', protect, validate({ body: createRecipeSchema }), createRecipe);
+router.get('/:id', optionalProtect, validate({ params: recipeIdOrSlugParamSchema }), getRecipe);
+// Create/update run AI verification (assertRecipeSafe) like /verify, so
+// they share the AI cost limiter — without it they were the bypass
+// around the quota every other AI-backed route enforces.
+router.post('/', protect, aiCostLimiter, validate({ body: createRecipeSchema }), createRecipe);
 router.patch(
   '/:id',
   protect,
+  aiCostLimiter,
   validate({ params: recipeIdParamSchema, body: updateRecipeSchema }),
   updateRecipe
 );

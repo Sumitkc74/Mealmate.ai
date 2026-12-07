@@ -19,7 +19,8 @@ import { getLoginSecuritySettings } from '../services/loginSecuritySettings';
 import { DAY_MS, getDeletionSettings } from '../services/deletionSettings';
 import { AppError } from '../utils/AppError';
 import { logger } from '../config/logger';
-import { signAccessToken } from '../utils/jwt';
+import { signAccessToken, verifyAccessToken } from '../utils/jwt';
+import { extractToken } from '../middleware/authMiddleware';
 import { setAuthCookie, clearAuthCookie } from '../utils/authCookie';
 import { asyncHandler } from '../utils/asyncHandler';
 import {
@@ -40,6 +41,37 @@ import type {
   UpdateProfileInput,
 } from '../validators/authSchemas';
 
+/**
+ * A real bcrypt hash of a throwaway value, compared against when the
+ * email is unknown so login takes the same time either way. Without
+ * it, "no such account" answered instantly while "wrong password"
+ * paid a bcrypt compare — a timing oracle for registered emails.
+ * (Generated once at module load; the plaintext is irrelevant.)
+ */
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync('mealmate-timing-equalizer', 10);
+
+/**
+ * Re-authentication for sensitive self-service actions (data export,
+ * account deletion): a stolen session cookie alone must not be enough
+ * to exfiltrate or destroy the account. The caller must re-enter the
+ * account password. Missing password is a 400 naming the requirement
+ * (the client prompts and retries); a wrong one is a generic 401.
+ */
+async function requirePasswordConfirmation(
+  userId: string,
+  presented: unknown
+): Promise<void> {
+  if (typeof presented !== 'string' || !presented) {
+    throw AppError.badRequest(
+      'Password confirmation is required for this action. Please enter your password and try again.'
+    );
+  }
+  const user = await User.findById(userId).select('+password');
+  if (!user) throw AppError.notFound('User not found');
+  const ok = await user.comparePassword(presented);
+  if (!ok) throw AppError.unauthorized('Password confirmation failed');
+}
+
 export const register = asyncHandler<unknown, unknown, RegisterInput>(async (req, res) => {
   const { name, email, password, termsAccepted, dietaryConsent, marketingOptIn } = req.body;
 
@@ -48,6 +80,9 @@ export const register = asyncHandler<unknown, unknown, RegisterInput>(async (req
   // and the client shows it as a form error (sign-in hint), so an attacker
   // cannot use registration to confirm an email exists.
   if (existing) {
+    // Pay the same bcrypt cost a successful registration pays, so the
+    // duplicate-email answer is not distinguishable by timing either.
+    await bcrypt.hash(password, 10);
     throw AppError.conflict('Unable to create an account with these details. If you already have an account, please sign in instead.');
   }
 
@@ -92,19 +127,25 @@ export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res)
     '+password +failedLoginAttempts +failedLoginAttemptTimes +lockUntil +loginLockEpoch'
   );
   if (!user) {
-    // Same generic message as a wrong password: never reveal whether the
-    // email is registered.
+    // Same generic message AND same bcrypt cost as a wrong password:
+    // never reveal whether the email is registered, by body or timing.
+    await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
     throw AppError.unauthorized('Invalid email or password');
   }
+
+  const passwordOk = await user.comparePassword(password);
 
   // Per-account lockout (on top of the per-IP authLimiter): after too many
   // failed attempts the account is locked for a while, which stops
   // credential spraying against a known email even from many IPs.
-  if (user.lockUntil && user.lockUntil.getTime() > Date.now()) {
+  // Checked only AFTER the password verifies: answering "locked" to a
+  // wrong password would confirm the account exists (enumeration).
+  // A wrong password on a locked account falls into the failure path
+  // below, whose atomic filter excludes already-locked accounts, so it
+  // neither extends the lock nor reveals it.
+  if (passwordOk && user.lockUntil && user.lockUntil.getTime() > Date.now()) {
     throw AppError.unauthorized('Account temporarily locked after too many failed sign-in attempts. Please try again later.');
   }
-
-  const passwordOk = await user.comparePassword(password);
   if (!passwordOk) {
     // Threshold and duration are admin-editable (/admin/settings) and
     // read live: a failed login is low-traffic, so no caching — the
@@ -277,8 +318,36 @@ export const me = asyncHandler(async (req: Request, res: Response) => {
   });
 });
 
-/** Clear the httpOnly auth cookie. The client also clears its local state. */
-export const logout = asyncHandler(async (_req: Request, res: Response) => {
+/**
+ * Sign out AND revoke the presented JWT: bump the user's tokenVersion
+ * so the token stops working everywhere, not just in this browser
+ * (clearing the cookie alone left a copied token valid for 7 days).
+ * The bump is conditional on the presented token's version, so logging
+ * out with a stale token cannot revoke a newer session. An absent,
+ * invalid, or expired token still signs out cleanly — logout must
+ * never fail. Note this revokes ALL of the user's sessions (there is
+ * one tokenVersion per account, not per device).
+ */
+export const logout = asyncHandler(async (req: Request, res: Response) => {
+  const token = extractToken(req);
+  if (token) {
+    try {
+      const payload = verifyAccessToken(token);
+      await User.updateOne(
+        {
+          _id: payload.sub,
+          // Legacy accounts may have no tokenVersion field (treated
+          // as 0 by protect); match that form too.
+          ...(payload.tokenVersion === 0
+            ? { $or: [{ tokenVersion: 0 }, { tokenVersion: { $exists: false } }] }
+            : { tokenVersion: payload.tokenVersion }),
+        },
+        { $inc: { tokenVersion: 1 } }
+      );
+    } catch {
+      // Invalid/expired token: nothing to revoke.
+    }
+  }
   clearAuthCookie(res);
   res.json({ success: true, message: 'Signed out' });
 });
@@ -599,6 +668,15 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
 export const exportData = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user) throw AppError.unauthorized();
   const userId = req.user.sub;
+  // Re-auth: the full data bundle is exactly what a stolen cookie
+  // would exfiltrate. Password in the POST body (preferred) or the
+  // X-Password-Confirmation header for the legacy GET form — never a
+  // query parameter, which would land in logs.
+  await requirePasswordConfirmation(
+    userId,
+    (req.body as { password?: unknown } | undefined)?.password ??
+      req.headers['x-password-confirmation']
+  );
 
   const [user, mealPlans, groceryLists, authoredRecipes] = await Promise.all([
     User.findById(userId),
@@ -645,6 +723,12 @@ export const exportData = asyncHandler(async (req: Request, res: Response) => {
 export const deleteAccount = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user) throw AppError.unauthorized();
   const userId = req.user.sub;
+  // Re-auth before anything is scheduled: a stolen cookie must not be
+  // able to destroy the account.
+  await requirePasswordConfirmation(
+    userId,
+    (req.body as { password?: unknown } | undefined)?.password
+  );
   const deleteRecipes =
     (req.body as { deleteRecipes?: boolean } | undefined)?.deleteRecipes === true;
 

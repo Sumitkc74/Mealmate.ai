@@ -60,6 +60,66 @@ describe('Recipe routes', () => {
     expect(res.body.recipe.totalTime).toBe(15);
   });
 
+  it('public list/detail strip createdBy and verification; admin detail keeps them', async () => {
+    const create = await request(app)
+      .post('/api/recipes')
+      .set('Authorization', `Bearer ${token}`)
+      .send(baseRecipe);
+    expect(create.status).toBe(201);
+    const id = create.body.recipe.id;
+
+    const list = await request(app).get('/api/recipes');
+    expect(list.status).toBe(200);
+    const listed = list.body.items.find(
+      (r: { _id?: string; id?: string }) => String(r._id ?? r.id) === String(id)
+    );
+    expect(listed).toBeTruthy();
+    expect(listed).not.toHaveProperty('createdBy');
+    expect(listed).not.toHaveProperty('verification');
+
+    const guestDetail = await request(app).get(`/api/recipes/${id}`);
+    expect(guestDetail.status).toBe(200);
+    expect(guestDetail.body.recipe).not.toHaveProperty('createdBy');
+    expect(guestDetail.body.recipe).not.toHaveProperty('verification');
+
+    const userDetail = await request(app)
+      .get(`/api/recipes/${id}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(userDetail.body.recipe).not.toHaveProperty('createdBy');
+    expect(userDetail.body.recipe).not.toHaveProperty('verification');
+
+    await User.create({
+      name: 'Admin',
+      email: 'admin@example.com',
+      password: 'adminpass123',
+      role: 'admin',
+    });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@example.com', password: 'adminpass123' });
+    const adminDetail = await request(app)
+      .get(`/api/recipes/${id}`)
+      .set('Authorization', `Bearer ${tokenFromCookie(login)}`);
+    expect(adminDetail.body.recipe).toHaveProperty('createdBy');
+    expect(adminDetail.body.recipe).toHaveProperty('verification');
+  });
+
+  it('create and update carry the AI cost limiter (verification is AI-backed)', async () => {
+    const create = await request(app)
+      .post('/api/recipes')
+      .set('Authorization', `Bearer ${token}`)
+      .send(baseRecipe);
+    expect(create.status).toBe(201);
+    expect(create.headers['ratelimit-limit']).toBe('30');
+
+    const update = await request(app)
+      .patch(`/api/recipes/${create.body.recipe.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ description: 'Updated description for limiter check.' });
+    expect(update.status).toBe(200);
+    expect(update.headers['ratelimit-limit']).toBe('30');
+  });
+
   it('persists the gatekeeper verification result on create', async () => {
     const res = await request(app)
       .post('/api/recipes')
@@ -304,5 +364,36 @@ describe('Recipe routes', () => {
 
     const fetch = await request(app).get(`/api/recipes/${id}`);
     expect(fetch.status).toBe(404);
+  });
+});
+
+describe('slug lookup', () => {
+  it('resolves a real slug and 404s an invalid one (never 400/500)', async () => {
+    const create = await request(app)
+      .post('/api/recipes')
+      .set('Authorization', `Bearer ${token}`)
+      .send(baseRecipe);
+    const slug = create.body.recipe.slug;
+    const bySlug = await request(app).get(`/api/recipes/${slug}`);
+    expect(bySlug.status).toBe(200);
+    expect(bySlug.body.recipe.slug).toBe(slug);
+    for (const bad of ['no-such-recipe-xyz', '%20%20', 'not%20a%20slug!', 'abcdefghijkl']) {
+      const res = await request(app).get(`/api/recipes/${bad}`);
+      expect(res.status).toBe(404);
+    }
+  });
+
+  it('list supports offset with total', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      await request(app)
+        .post('/api/recipes')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ...baseRecipe, title: `Offset Dish ${i}` });
+    }
+    const res = await request(app).get('/api/recipes?limit=2&offset=2');
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBe(3);
+    expect(res.body.offset).toBe(2);
+    expect(res.body.items).toHaveLength(1);
   });
 });

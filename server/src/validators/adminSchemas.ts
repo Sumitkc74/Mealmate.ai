@@ -40,6 +40,8 @@ export const deletionRequestStatuses = [
 /** Optional ?status= filter for the admin deletion-requests list. */
 export const deletionRequestsQuerySchema = z.object({
   status: z.enum(deletionRequestStatuses).optional(),
+  limit: z.coerce.number().int().positive().max(500).optional(),
+  offset: z.coerce.number().int().nonnegative().optional(),
 });
 
 export type DeletionRequestsQueryInput = z.infer<
@@ -63,6 +65,8 @@ export const recipeSuggestionStatuses = [
 /** Optional ?status= filter for the admin recipe-suggestions list. */
 export const recipeSuggestionsQuerySchema = z.object({
   status: z.enum(recipeSuggestionStatuses).optional(),
+  limit: z.coerce.number().int().positive().max(500).optional(),
+  offset: z.coerce.number().int().nonnegative().optional(),
 });
 
 export type RecipeSuggestionsQueryInput = z.infer<
@@ -106,6 +110,8 @@ export type AdminUserIdParamInput = z.infer<typeof adminUserIdParamSchema>;
 /** Optional ?search= for the admin users list (email or name). */
 export const adminUsersQuerySchema = z.object({
   search: z.string().max(100).optional(),
+  limit: z.coerce.number().int().positive().max(500).optional(),
+  offset: z.coerce.number().int().nonnegative().optional(),
 });
 
 export type AdminUsersQueryInput = z.infer<typeof adminUsersQuerySchema>;

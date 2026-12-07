@@ -9,6 +9,7 @@ import {
   signOutAdminUser,
   unlockAdminUser,
 } from '../services/adminUsers';
+import { parsePagination } from '../utils/pagination';
 import type { AdminUserRoleInput } from '../validators/adminSchemas';
 
 /**
@@ -17,8 +18,11 @@ import type { AdminUserRoleInput } from '../validators/adminSchemas';
  */
 export const getAdminUsers = asyncHandler(async (req, res) => {
   const query = req.query as Record<string, string | undefined>;
-  const users = await listAdminUsers(query.search);
-  res.json({ success: true, users });
+  const { items: users, total, limit, offset } = await listAdminUsers(
+    query.search,
+    parsePagination(query, 100)
+  );
+  res.json({ success: true, users, total, limit, offset });
 });
 
 /** One user with ownership counts and any scheduled deletion. */

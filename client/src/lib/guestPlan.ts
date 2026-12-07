@@ -41,6 +41,20 @@ const VOLUME_TO_ML: Record<string, number> = {
   floz: 29.5735,
   'fluid ounce': 29.5735,
   'fluid ounces': 29.5735,
+  tbsps: 15,
+  tsps: 5,
+  mls: 1,
+  ltr: 1000,
+  ltrs: 1000,
+  pint: 473.176,
+  pints: 473.176,
+  pt: 473.176,
+  quart: 946.353,
+  quarts: 946.353,
+  qt: 946.353,
+  gallon: 3785.41,
+  gallons: 3785.41,
+  gal: 3785.41,
 };
 
 const WEIGHT_TO_G: Record<string, number> = {
@@ -57,6 +71,12 @@ const WEIGHT_TO_G: Record<string, number> = {
   lbs: 453.592,
   pound: 453.592,
   pounds: 453.592,
+  gm: 1,
+  gms: 1,
+  gramme: 1,
+  grammes: 1,
+  kgs: 1000,
+  ozs: 28.3495,
 };
 
 /** Countable units folded to one spelling so clove + cloves merge. */
@@ -65,6 +85,39 @@ const COUNT_UNIT_ALIASES: Record<string, string> = {
   pc: 'pcs',
   piece: 'pcs',
   pieces: 'pcs',
+  count: 'pcs',
+  whole: 'pcs',
+  each: 'pcs',
+  ea: 'pcs',
+  unit: 'pcs',
+  units: 'pcs',
+  item: 'pcs',
+  items: 'pcs',
+  bunch: 'bunches',
+  head: 'heads',
+  stalk: 'stalks',
+  sprig: 'sprigs',
+  slice: 'slices',
+  can: 'cans',
+  package: 'packages',
+  pkg: 'packages',
+  pkgs: 'packages',
+  packet: 'packages',
+  packets: 'packages',
+  bag: 'bags',
+  box: 'boxes',
+  bottle: 'bottles',
+  jar: 'jars',
+  carton: 'cartons',
+  loaf: 'loaves',
+  fillet: 'fillets',
+  stick: 'sticks',
+  sheet: 'sheets',
+  drop: 'drops',
+  pinch: 'pinches',
+  dash: 'dashes',
+  scoop: 'scoops',
+  serving: 'servings',
 };
 
 const CATEGORY_KEYWORDS: Array<{ category: GroceryCategory; words: string[] }> = [
@@ -191,7 +244,7 @@ export function pickPrimaryAmount<T extends { quantity: number; unit?: string }>
   amounts: readonly T[] | undefined
 ): T | undefined {
   if (!amounts || amounts.length === 0) return undefined;
-  const COUNT_UNITS = new Set(['cloves', 'pcs', 'bunch', 'bunches', 'head', 'heads', 'stalk', 'stalks', 'sprig', 'sprigs']);
+  const COUNT_UNITS = new Set(Object.values(COUNT_UNIT_ALIASES));
   const rank = (unit: string | undefined): number => {
     const u = canonicalUnit(unit);
     if (u === 'g') return 0;
@@ -214,10 +267,46 @@ export interface PantryAssessment {
   pantryStatus?: 'insufficient' | 'expired';
 }
 
-function parsePantryQuantity(raw: string | number | undefined): number | null {
+const UNICODE_FRACTIONS: Record<string, number> = {
+  '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3,
+  '⅛': 1 / 8, '⅜': 3 / 8, '⅝': 5 / 8, '⅞': 7 / 8,
+};
+
+/**
+ * Parse a pantry quantity ("500", "1.5", "1/2", "1 1/2", "1½", "½",
+ * optionally with trailing unit text like "500g" / "1/2 cup"); null
+ * when not numeric. A bare fraction must not read as its numerator:
+ * "1/2" is 0.5, not 1.
+ */
+export function parsePantryQuantity(
+  raw: string | number | undefined
+): number | null {
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
   if (!raw) return null;
-  const match = String(raw).trim().match(/^-?\d+(?:\.\d+)?/);
+  const text = String(raw).trim();
+  // Mixed number: "1 1/2" or "1-1/2".
+  let match = text.match(/^(-?\d+)\s*[- ]\s*(\d+)\s*\/\s*(\d+)/);
+  if (match) {
+    const denominator = Number(match[3]);
+    if (denominator === 0) return null;
+    const whole = Number(match[1]);
+    const value = Math.abs(whole) + Number(match[2]) / denominator;
+    return whole < 0 ? -value : value;
+  }
+  // Plain fraction: "1/2".
+  match = text.match(/^(-?\d+)\s*\/\s*(\d+)/);
+  if (match) {
+    const denominator = Number(match[2]);
+    return denominator === 0 ? null : Number(match[1]) / denominator;
+  }
+  // Unicode fraction, optionally after a whole part: "½", "1½", "1 ½".
+  match = text.match(/^(-?\d+)?\s*([½¼¾⅓⅔⅛⅜⅝⅞])/);
+  if (match) {
+    const whole = match[1] ? Number(match[1]) : 0;
+    const value = Math.abs(whole) + (UNICODE_FRACTIONS[match[2]!] ?? 0);
+    return whole < 0 ? -value : value;
+  }
+  match = text.match(/^-?\d+(?:\.\d+)?/);
   if (!match) return null;
   const value = Number(match[0]);
   return Number.isFinite(value) ? value : null;
@@ -687,8 +776,13 @@ export function computeGuestWeeklyNutrition(plan: MealPlan): WeeklyNutrition {
     const dayDoc = plan.days.find((d) => d.day === day);
     const total: Required<Nutrition> = { ...EMPTY_NUTRITION };
     if (dayDoc) {
-      for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
-        const r = recipeFromSlot(dayDoc[slot]);
+      for (const value of [
+        dayDoc.breakfast,
+        dayDoc.lunch,
+        dayDoc.dinner,
+        ...(dayDoc.snacks ?? []),
+      ]) {
+        const r = recipeFromSlot(value);
         const n = r?.nutrition;
         if (!n) continue;
         total.calories += n.calories ?? 0;

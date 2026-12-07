@@ -57,6 +57,45 @@ export async function deleteUserAccount(
       { session }
     );
     if (deleteRecipes) {
+      if (ownRecipeIds.length > 0) {
+        // No dangling refs in OTHER users' data: their meal-plan
+        // slots/snacks clear, grocery sources keep the title snapshot
+        // but lose the recipe id, and favorites drop the ids — the
+        // same cleanup as deleting one recipe, bulked, in this
+        // transaction. (Cooking history keeps its title snapshot: it
+        // is a historical record, not a live reference.)
+        for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
+          await MealPlan.updateMany(
+            { [`days.${slot}`]: { $in: ownRecipeIds } },
+            {
+              $unset: { [`days.$[d].${slot}`]: '' },
+              $inc: { __v: 1 },
+            },
+            { arrayFilters: [{ [`d.${slot}`]: { $in: ownRecipeIds } }], session }
+          );
+        }
+        await MealPlan.updateMany(
+          { 'days.snacks': { $in: ownRecipeIds } },
+          { $pull: { 'days.$[].snacks': { $in: ownRecipeIds } }, $inc: { __v: 1 } },
+          { session }
+        );
+        await GroceryList.updateMany(
+          { 'items.sources.recipe': { $in: ownRecipeIds } },
+          {
+            $unset: { 'items.$[].sources.$[src].recipe': '' },
+            $inc: { __v: 1 },
+          },
+          {
+            arrayFilters: [{ 'src.recipe': { $in: ownRecipeIds } }],
+            session,
+          }
+        );
+        await User.updateMany(
+          { favoriteRecipes: { $in: ownRecipeIds } },
+          { $pull: { favoriteRecipes: { $in: ownRecipeIds } } },
+          { session }
+        );
+      }
       await Recipe.deleteMany({ createdBy: userId }, { session });
     } else {
       await Recipe.updateMany(

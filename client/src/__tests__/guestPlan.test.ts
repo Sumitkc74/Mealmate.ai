@@ -8,6 +8,7 @@ import {
   findGuestRecipeAllergyConflict,
   mergeRegeneratedGroceryItems,
   normalizeUnit,
+  parsePantryQuantity,
   planGuestPantryTransfer,
 } from '@/lib/guestPlan';
 import type { GroceryItem } from '@/types';
@@ -384,5 +385,52 @@ describe('guest allergy filtering', () => {
   it('returns the list unchanged when the guest saved no allergies', () => {
     const recipes = [pancakes, stirFry];
     expect(filterSafeGuestRecipes(recipes, [])).toBe(recipes);
+  });
+});
+
+describe('count-unit aliases and fraction parsing (server parity)', () => {
+  it('folds count-unit spellings to one unit', () => {
+    expect(normalizeUnit(1, 'bunch')).toEqual({ quantity: 1, unit: 'bunches' });
+    expect(normalizeUnit(2, 'bunches')).toEqual({ quantity: 2, unit: 'bunches' });
+    expect(normalizeUnit(1, 'can')).toEqual({ quantity: 1, unit: 'cans' });
+    expect(normalizeUnit(1, 'box')).toEqual({ quantity: 1, unit: 'boxes' });
+    expect(normalizeUnit(1, 'loaf')).toEqual({ quantity: 1, unit: 'loaves' });
+    expect(normalizeUnit(3, 'count')).toEqual({ quantity: 3, unit: 'pcs' });
+    expect(normalizeUnit(3, 'whole')).toEqual({ quantity: 3, unit: 'pcs' });
+    expect(normalizeUnit(3, 'each')).toEqual({ quantity: 3, unit: 'pcs' });
+    const plan = emptyGuestPlan('2026-11-30');
+    plan.days[0]!.dinner = makeRecipe({
+      title: 'A',
+      ingredients: [
+        { name: 'Cilantro', quantity: 1, unit: 'bunch' },
+        { name: 'cilantro', quantity: 2, unit: 'bunches' },
+      ],
+    }) as never;
+    const out = aggregateGuestGrocery(plan, []);
+    expect(out[0]?.quantity).toBe(3);
+    expect(out[0]?.unit).toBe('bunches');
+  });
+
+  it('parses fractions as fractions, not as their numerator', () => {
+    expect(parsePantryQuantity('1/2')).toBe(0.5);
+    expect(parsePantryQuantity('1 1/2')).toBe(1.5);
+    expect(parsePantryQuantity('1/2 cup')).toBe(0.5);
+    expect(parsePantryQuantity('½')).toBe(0.5);
+    expect(parsePantryQuantity('1½')).toBe(1.5);
+    expect(parsePantryQuantity('500g')).toBe(500);
+    expect(parsePantryQuantity('1/0')).toBeNull();
+    expect(parsePantryQuantity('some')).toBeNull();
+    // Half a cup in the pantry covers a 100 ml need, not a 200 ml one.
+    const planFor = (ml: number) => {
+      const plan = emptyGuestPlan('2026-11-30');
+      plan.days[0]!.dinner = makeRecipe({
+        title: 'A',
+        ingredients: [{ name: 'Milk', quantity: ml, unit: 'ml' }],
+      }) as never;
+      return plan;
+    };
+    const pantry = [{ ingredient: 'milk', quantity: '1/2', unit: 'cup' }];
+    expect(aggregateGuestGrocery(planFor(100), pantry)[0]?.inPantry).toBe(true);
+    expect(aggregateGuestGrocery(planFor(200), pantry)[0]?.inPantry).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, hasGuestData } from '@/stores/guestStore';
 import { migrateGuestData } from '@/lib/guestMigration';
 import { getGuestFavorites } from '@/lib/favorites';
+import { publishUserNotice } from '@/lib/userNotices';
 
 /**
  * Single trigger for guest-data migration. Runs once when a user is present
@@ -42,7 +43,19 @@ export function useGuestMigrationOnSignIn() {
       return;
     ranForUserRef.current = user.id;
     void migrateGuestData(qc)
-      .then(() => {
+      .then((result) => {
+        // Surface every failure/warning to the user, not the console:
+        // kept items, merged conflicts and unusable recipes must be
+        // visible, with the data retained for retry where applicable.
+        for (const failure of result.failures) {
+          publishUserNotice(
+            `Some guest data could not move to your account: ${failure}`,
+            'error'
+          );
+        }
+        for (const warning of result.warnings) {
+          publishUserNotice(warning, 'warning');
+        }
         // If anything is still waiting (items failed, or the session check
         // aborted the run), arm the hook to retry on the next sign-in
         // instead of swallowing the failure.
@@ -61,8 +74,12 @@ export function useGuestMigrationOnSignIn() {
         }
       })
       .catch((err) => {
-        // Migration is best-effort; a failure must never break sign-in.
-        console.warn('[guest migration] failed:', err);
+        // Migration is best-effort; a failure must never break sign-in,
+        // but it is shown to the user and retried on the next sign-in.
+        publishUserNotice(
+          `Guest data could not move to your account (${err instanceof Error ? err.message : 'unknown error'}); it is kept in this browser.`,
+          'error'
+        );
         ranForUserRef.current = null;
       });
   }, [user, guestHasData, qc]);

@@ -447,3 +447,26 @@ def test_rag_index_reports_recommender_failure(monkeypatch):
         # not sync: the response must say so, or the server records
         # success while deleted recipes keep being recommended.
         assert body["success"] is False
+
+
+def test_rag_query_filters_allergen_recipes(monkeypatch):
+    monkeypatch.setattr("app.gemini.is_available", lambda: False)
+    init_rag(SAMPLE_RECIPES)
+    rag = get_rag()
+    assert rag is not None
+    result = rag.query("peanut noodles", top_k=5, allergies=["peanuts"])
+    titles = [r.get("title") for r in result["recipes"]]
+    assert "Spicy Peanut Noodles" not in titles
+    assert "Peanut" not in result["answer"]
+
+
+def test_rag_query_broad_catalog_excludes_allergen_recipes(monkeypatch):
+    monkeypatch.setattr("app.gemini.is_available", lambda: False)
+    init_rag(SAMPLE_RECIPES)
+    rag = get_rag()
+    assert rag is not None
+    result = rag.query("list all recipes", top_k=10, allergies=["dairy"])
+    titles = [r.get("title") for r in result["recipes"]]
+    # Tomato Basil Pasta contains parmesan (dairy).
+    assert "Tomato Basil Pasta" not in titles
+    assert "Tomato Basil Pasta" not in result["answer"]

@@ -246,6 +246,8 @@ export function GroceryDetailPage() {
     isLoading: serverLoading,
     isError: serverError,
     error: serverErrorObj,
+    refetch: refetchList,
+    isFetching: listFetching,
   } = useGroceryList(isAuthed ? id : undefined);
   const guestList = useGuestStore((s) => (id ? s.groceryLists.find((l) => l.id === id) : undefined));
   const guestUpdateItem = useGuestStore((s) => s.updateGroceryItem);
@@ -411,6 +413,19 @@ export function GroceryDetailPage() {
     return (
       <div className="rounded-md bg-brand-50 px-4 py-3 text-sm text-brand-900" role="alert">
         {extractErrorMessage(error, 'Grocery list not found')}
+        {isAuthed && isError && (
+          <div className="mt-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              loading={listFetching}
+              onClick={() => void refetchList()}
+            >
+              Retry
+            </Button>
+          </div>
+        )}
         <div className="mt-2">
           <Link to="/grocery" className="font-medium text-brand-900 underline">
             ← Back to grocery lists
@@ -478,8 +493,14 @@ export function GroceryDetailPage() {
     const ingredient = canonicalIngredientName(addName);
     if (!ingredient) return;
     const rawQuantity = addQty.trim() ? Number(addQty) : undefined;
-    const quantity =
-      rawQuantity !== undefined && Number.isFinite(rawQuantity) ? rawQuantity : undefined;
+    if (
+      rawQuantity !== undefined &&
+      (!Number.isFinite(rawQuantity) || rawQuantity <= 0)
+    ) {
+      setActionError('Quantity must be greater than zero.');
+      return;
+    }
+    const quantity = rawQuantity;
     const unit = addUnit.trim().toLowerCase() || undefined;
     try {
       if (!isAuthed) {
@@ -521,6 +542,11 @@ export function GroceryDetailPage() {
     if (!id || !list) return;
     const ingredient = canonicalIngredientName(addName);
     if (!ingredient) return;
+    if (addQty.trim() && !(Number(addQty) > 0)) {
+      setActionError('Quantity must be greater than zero.');
+      return;
+    }
+    setActionError(null);
     // Duplicate (same canonical name, any recipe line): prompt instead of
     // silently duplicating or merging.
     const matches = assessedItems.filter(
@@ -801,7 +827,8 @@ export function GroceryDetailPage() {
           />
           <input
             type="number"
-            min="0"
+            min="0.01"
+            step="any"
             placeholder="Qty"
             value={addQty}
             onChange={(e) => setAddQty(e.target.value)}
@@ -994,7 +1021,7 @@ export function GroceryDetailPage() {
               ))}
             </div>
             <div className="mt-4 flex flex-wrap justify-end gap-2">
-              {addQty.trim() && Number.isFinite(Number(addQty)) && (
+              {addQty.trim() && Number.isFinite(Number(addQty)) && Number(addQty) > 0 && (
                 <Button
                   type="button"
                   size="sm"

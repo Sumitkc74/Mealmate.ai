@@ -161,6 +161,21 @@ def _configure() -> Any | None:
     return genai
 
 
+def _timeout_seconds() -> float:
+    """Per-call Gemini timeout (seconds), env-tunable.
+
+    Without an explicit timeout a hung upstream connection blocks the
+    calling thread indefinitely (the SDK default is effectively
+    unbounded for our purposes), tying up threadpool workers.
+    """
+    raw = os.environ.get("GEMINI_TIMEOUT_SECONDS", "").strip()
+    try:
+        value = float(raw) if raw else 30.0
+    except ValueError:
+        return 30.0
+    return value if value > 0 else 30.0
+
+
 def _request_options() -> dict[str, Any]:
     """Request options that fail fast on Gemini 429 (quota) errors.
 
@@ -169,19 +184,22 @@ def _request_options() -> dict[str, Any]:
     honest "quota exceeded" message. This policy still retries transient
     server errors (503, etc.) but never retries a 429, so the call fails
     immediately and the quota error is surfaced by _maybe_quota_error.
+    Every call also carries an explicit timeout (see _timeout_seconds).
     """
+    options: dict[str, Any] = {"timeout": _timeout_seconds()}
     try:
         from google.api_core import exceptions as api_exceptions
         from google.api_core import retry as api_retry
     except ImportError:  # pragma: no cover - defensive
-        return {}
+        return options
 
     def _retryable_excluding_quota(exc: BaseException) -> bool:
         if isinstance(exc, api_exceptions.ResourceExhausted):
             return False
         return api_retry.if_transient_error(exc)
 
-    return {"retry": api_retry.Retry(predicate=_retryable_excluding_quota)}
+    options["retry"] = api_retry.Retry(predicate=_retryable_excluding_quota)
+    return options
 
 
 def generate_text(
@@ -481,6 +499,7 @@ def generate_chat_stream(
             return
         return
 
+    yielded_any = False
     try:
         model = genai.GenerativeModel(
             model_name=_model_name(),
@@ -504,11 +523,36 @@ def generate_chat_stream(
         for chunk in resp:
             text = getattr(chunk, "text", None)
             if text:
+                yielded_any = True
                 yield text
+        if not yielded_any:
+            # Empty stream: same failover as an empty non-stream reply.
+            fallback = _get_fallback_provider()
+            if fallback and fallback.is_available():
+                res = fallback.generate_chat(
+                    system=system,
+                    history=history,
+                    user_message=user_message,
+                    temperature=temperature,
+                    json_mode=json_mode,
+                    max_output_tokens=max_output_tokens,
+                )
+                if res:
+                    yield res
+        return
     except Exception as exc:  # pragma: no cover - network path
         quota = _maybe_quota_error(exc, _model_name())
         if quota is not None:
             raise quota from exc
+        model_err = _maybe_model_error(exc, _model_name())
+        if model_err is not None:
+            raise model_err from exc
+        if yielded_any:
+            # Partial reply already sent to the client: appending a
+            # full fallback reply would garble it. Surface the failure
+            # so the caller can end the stream with an honest error.
+            _logger.warning("gemini.generate_chat_stream failed mid-stream: %s", exc)
+            raise RuntimeError("Gemini stream failed after a partial response") from exc
 
         _logger.warning("gemini.generate_chat_stream failed: %s. Attempting fallback...", exc)
         fallback = _get_fallback_provider()

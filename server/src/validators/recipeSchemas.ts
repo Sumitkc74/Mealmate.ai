@@ -76,6 +76,8 @@ export const listRecipesQuerySchema = z.object({
   difficulty: z.enum(['easy', 'medium', 'hard']).optional(),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
+  // Explicit offset wins over page when both are sent.
+  offset: z.coerce.number().int().nonnegative().optional(),
   sort: z.enum(['recent', 'fastest', 'relevance']).default('recent'),
   // 'true' only: signed-in callers get their favorites, filtered before
   // pagination. Unauthenticated + favoritesOnly returns an empty page.
@@ -91,9 +93,10 @@ export const recipeIdParamSchema = z.object({
 
 // Used for GET /:id only: a slug or old-style URL (e.g. /recipes/pho-mqa0sdys)
 // is not a 24-hex ObjectId, but that is a "recipe not found", not a bad
-// request — getRecipe turns a non-ObjectId into a 404 instead of a raw 400.
+// request — getRecipe resolves a real slug and turns anything else
+// (including blank/whitespace) into a 404 instead of a raw 400.
 export const recipeIdOrSlugParamSchema = z.object({
-  id: z.string().trim().min(1, 'Invalid recipe id'),
+  id: z.string(),
 });
 
 /**
@@ -105,8 +108,9 @@ export const generateRecipeSchema = z.object({
   query: z.string().trim().min(2).max(200),
   dietaryPreferences: z.array(z.string().trim().toLowerCase().max(40)).max(20).optional(),
   allergies: z.array(z.string().trim().toLowerCase().max(40)).max(20).optional(),
-  // Explicit opt-out: false means do not load profile prefs/allergies
+  // Explicit opt-out: false means do not load profile dietary prefs
   // (omitted fields alone keep the legacy load-from-profile behaviour).
+  // Profile allergies always merge in regardless (payload can only add).
   useProfilePreferences: z.boolean().optional(),
   save: z.boolean().optional(),
 });

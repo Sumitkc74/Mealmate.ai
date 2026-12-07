@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, getApiBaseUrl } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
+import { startOfWeekMondayUTC, toIsoDate } from '@/lib/week';
 
 // ---------------------------------------------------------------------------
 // Shared union types matching the AI service
@@ -181,6 +182,26 @@ export interface ChatResponse {
   applied_actions?: AppliedAction[];
 }
 
+/**
+ * Client clock context for chat requests: the browser's IANA timezone
+ * and the local Monday (`YYYY-MM-DD`) of the current week. The server
+ * forwards both into chatActions so "today" / "this week" resolve in
+ * the user's timezone, not UTC (Sunday afternoon in the Americas is
+ * already Monday in UTC).
+ */
+export function clientChatContext(now: Date = new Date()): {
+  timezone?: string;
+  weekStartDate: string;
+} {
+  let timezone: string | undefined;
+  try {
+    timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    timezone = undefined;
+  }
+  return { timezone, weekStartDate: toIsoDate(startOfWeekMondayUTC(now)) };
+}
+
 export function useAssistantChat() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -192,6 +213,7 @@ export function useAssistantChat() {
         messages: vars.messages,
         recipe_context: vars.recipe_context,
         useProfile: true,
+        ...clientChatContext(),
       });
       return data;
     },
@@ -236,6 +258,7 @@ export async function streamAssistantChat(
       messages: vars.messages,
       recipe_context: vars.recipe_context,
       useProfile: true,
+      ...clientChatContext(),
     }),
   });
 

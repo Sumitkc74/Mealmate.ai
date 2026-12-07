@@ -36,6 +36,12 @@ import { logger } from '../config/logger';
 import { syncRecipesToRag } from './ragSync';
 import { upsertGeneratedGroceryList } from './groceryGeneration';
 import { isDuplicateKeyError } from './recipeDuplicates';
+import {
+  addWeeks,
+  calendarDateInTimezone,
+  currentWeekStart,
+  mondayOfWeekUTC,
+} from '../utils/week';
 
 const DAY_SET = new Set<DayOfWeek>(DAYS_OF_WEEK);
 const SLOTS = ['breakfast', 'lunch', 'dinner'] as const;
@@ -82,21 +88,24 @@ export interface AppliedAction {
 export interface ChatActionContext {
   dietaryPreferences: string[];
   allergies: string[];
+  /**
+   * The client's IANA timezone (e.g. 'America/Los_Angeles'), when the
+   * route forwards it. "Today" / "this week" resolve in this zone, not
+   * UTC — Sunday afternoon in the Americas is already Monday in UTC.
+   */
+  timezone?: string;
+  /**
+   * The client's current week start (`YYYY-MM-DD`, its local Monday),
+   * when forwarded. Wins over `timezone` for week identity.
+   */
+  weekStartDate?: string;
 }
 
 /** Monday-aligned start of the week (UTC) for the given date. */
-function mondayOfWeek(d: Date): Date {
-  const day = d.getUTCDay(); // 0 = Sunday … 6 = Saturday
-  const offsetToMonday = day === 0 ? -6 : 1 - day;
-  const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  monday.setUTCDate(monday.getUTCDate() + offsetToMonday);
-  return monday;
-}
+const mondayOfWeek = mondayOfWeekUTC;
 
-function targetWeekStart(weekOffset: number): Date {
-  const monday = mondayOfWeek(new Date());
-  monday.setUTCDate(monday.getUTCDate() + weekOffset * 7);
-  return monday;
+function targetWeekStart(weekOffset: number, baseMonday: Date): Date {
+  return addWeeks(baseMonday, weekOffset);
 }
 
 /** Day-of-week names indexed by JS getUTCDay() (0 = Sunday). */
@@ -150,10 +159,18 @@ const MONTH_INDEX: Record<string, number> = {
  * the future, otherwise next year) so "add salmon on dec 1" said in late
  * November doesn't fly off to last December.
  */
-function parseExplicitDate(text: string, now: Date = new Date()): Date | null {
+function parseExplicitDate(
+  text: string,
+  now: Date = new Date(),
+  timezone?: string
+): Date | null {
   if (!text) return null;
   const lower = text.toLowerCase();
-  const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  // "today" is the user's local calendar day when their timezone is
+  // known; UTC otherwise (previous behaviour).
+  const todayUtc =
+    calendarDateInTimezone(now, timezone) ??
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
   // Relative day words.
   if (/\btoday\b/.test(lower)) return todayUtc;
@@ -192,7 +209,7 @@ function parseExplicitDate(text: string, now: Date = new Date()): Date | null {
   if (monthName && dayNum >= 1 && dayNum <= 31) {
     const monthIdx = MONTH_INDEX[monthName];
     if (monthIdx !== undefined) {
-      let year = yearRaw ? Number(yearRaw) : now.getUTCFullYear();
+      let year = yearRaw ? Number(yearRaw) : todayUtc.getUTCFullYear();
       let candidate = new Date(Date.UTC(year, monthIdx, dayNum));
       // No year given and the date has already passed by more than 1 day
       // → assume next year. (1-day grace so "today" said near midnight
@@ -214,7 +231,7 @@ function parseExplicitDate(text: string, now: Date = new Date()): Date | null {
   if (mdy) {
     const m = Number(mdy[1]);
     const d = Number(mdy[2]);
-    const y = mdy[3] ? Number(mdy[3]) : now.getUTCFullYear();
+    const y = mdy[3] ? Number(mdy[3]) : todayUtc.getUTCFullYear();
     if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
       let candidate = new Date(Date.UTC(y, m - 1, d));
       if (!mdy[3]) {
@@ -235,13 +252,15 @@ function parseExplicitDate(text: string, now: Date = new Date()): Date | null {
  * triple the rest of the pipeline uses. weekOffset is the number of full
  * Mon-Sun weeks between today's week and the target's week.
  */
-function resolveDateToSlot(target: Date): {
+function resolveDateToSlot(
+  target: Date,
+  todayMonday: Date
+): {
   day: DayOfWeek;
   weekOffset: number;
   weekStartDate: Date;
 } {
   const targetMonday = mondayOfWeek(target);
-  const todayMonday = mondayOfWeek(new Date());
   const diffDays = Math.round(
     (targetMonday.getTime() - todayMonday.getTime()) / (24 * 60 * 60 * 1000)
   );
@@ -250,8 +269,7 @@ function resolveDateToSlot(target: Date): {
   // Recompute weekStartDate from the clamped weekOffset so we never write a
   // past Monday into MongoDB even if the user asked for a date that's in the
   // past (we just place it in the current week instead).
-  const weekStartDate = new Date(todayMonday);
-  weekStartDate.setUTCDate(weekStartDate.getUTCDate() + weekOffset * 7);
+  const weekStartDate = addWeeks(todayMonday, weekOffset);
   return { day, weekOffset, weekStartDate };
 }
 
@@ -776,11 +794,17 @@ async function applyAddToPlan(
     typeof raw.target_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.target_date)
       ? new Date(`${raw.target_date}T00:00:00Z`)
       : null;
-  const messageTarget = userMessage ? parseExplicitDate(userMessage) : null;
+  const baseMonday = currentWeekStart({
+    weekStartDate: ctx.weekStartDate,
+    timezone: ctx.timezone,
+  });
+  const messageTarget = userMessage
+    ? parseExplicitDate(userMessage, new Date(), ctx.timezone)
+    : null;
   const explicitTarget = aiTarget && !Number.isNaN(aiTarget.getTime()) ? aiTarget : messageTarget;
 
   if (explicitTarget) {
-    const resolved = resolveDateToSlot(explicitTarget);
+    const resolved = resolveDateToSlot(explicitTarget, baseMonday);
     resolvedDay = resolved.day;
     resolvedWeekOffset = resolved.weekOffset;
     resolvedWeekStart = resolved.weekStartDate;
@@ -824,6 +848,8 @@ async function applyAddToPlan(
     ? {
         allergies: freshUser.allergies ?? [],
         dietaryPreferences: freshUser.dietaryPreferences ?? [],
+        timezone: ctx.timezone,
+        weekStartDate: ctx.weekStartDate,
       }
     : ctx;
 
@@ -892,7 +918,7 @@ async function applyAddToPlan(
   }
 
   try {
-    const weekStartDate = resolvedWeekStart ?? targetWeekStart(resolvedWeekOffset);
+    const weekStartDate = resolvedWeekStart ?? targetWeekStart(resolvedWeekOffset, baseMonday);
     const defaultDays: IDayPlan[] = DAYS_OF_WEEK.map((d) => ({
       day: d,
       snacks: [] as Types.ObjectId[],

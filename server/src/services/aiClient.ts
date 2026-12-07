@@ -525,6 +525,7 @@ export interface RAGQueryResponse {
 export async function ragQuery(payload: {
   question: string;
   top_k?: number;
+  allergies?: string[];
 }): Promise<RAGQueryResponse> {
   try {
     const { data } = await getClient().post<RAGQueryResponse>(

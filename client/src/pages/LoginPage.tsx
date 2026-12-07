@@ -129,7 +129,11 @@ export function LoginPage() {
 
         <p className="mt-7 text-center text-sm text-ink-soft">
           New to MealMate?{' '}
-          <Link to="/register" className="font-medium text-brand-700 hover:underline">
+          <Link
+            to="/register"
+            state={{ from, message: notice ?? undefined }}
+            className="font-medium text-brand-700 hover:underline"
+          >
             Create an account
           </Link>
         </p>

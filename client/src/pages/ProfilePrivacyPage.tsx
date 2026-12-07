@@ -49,6 +49,8 @@ export function ProfilePrivacyPage() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteRecipes, setDeleteRecipes] = useState(false);
   const [confirmInput, setConfirmInput] = useState('');
+  const [exportPassword, setExportPassword] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -57,11 +59,19 @@ export function ProfilePrivacyPage() {
   const confirmWord = deleteRecipes ? 'DELETE' : 'LEAVE';
 
   async function handleExportData() {
+    if (!exportPassword) {
+      setErrorMessage('Enter your password to confirm the data export.');
+      return;
+    }
     setExportLoading(true);
     setFeedbackMessage(null);
     setErrorMessage(null);
     try {
-      const response = await api.get('/auth/me/export', { responseType: 'blob' });
+      const response = await api.post(
+        '/auth/me/export',
+        { password: exportPassword },
+        { responseType: 'blob' }
+      );
       const blob = new Blob([response.data], { type: 'application/json' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -71,6 +81,7 @@ export function ProfilePrivacyPage() {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
+      setExportPassword('');
       setFeedbackMessage('Your data export archive has been downloaded successfully.');
     } catch (err) {
       setErrorMessage(extractErrorMessage(err, 'Failed to export your data archive.'));
@@ -99,12 +110,16 @@ export function ProfilePrivacyPage() {
       setErrorMessage(`Please type ${confirmWord} exactly to confirm account deletion.`);
       return;
     }
+    if (!deletePassword) {
+      setErrorMessage('Enter your password to confirm account deletion.');
+      return;
+    }
 
     setDeleteLoading(true);
     setErrorMessage(null);
     try {
       const { data } = await api.delete<{ deleteAt?: string }>('/auth/me', {
-        data: { deleteRecipes },
+        data: { deleteRecipes, password: deletePassword },
       });
       const deleteOn = data.deleteAt ? formatDate(data.deleteAt) : scheduledDeleteAt;
       // Account delete drops caches/socket exactly like logout: nothing
@@ -215,11 +230,25 @@ export function ProfilePrivacyPage() {
             used, and machine-readable JSON format.
           </DismissibleHint>
         </div>
-        <div>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <label htmlFor="export-password" className="block text-xs font-medium text-ink">
+              Password for export
+            </label>
+            <input
+              id="export-password"
+              type="password"
+              autoComplete="current-password"
+              value={exportPassword}
+              onChange={(e) => setExportPassword(e.target.value)}
+              className="h-11 w-56 rounded-xl border border-line-strong px-3.5 text-base sm:text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            />
+          </div>
           <Button
             type="button"
             onClick={handleExportData}
             loading={exportLoading}
+            disabled={!exportPassword}
             variant="secondary"
             className="text-xs"
           >
@@ -350,12 +379,27 @@ export function ProfilePrivacyPage() {
               />
             </div>
 
+            <div className="space-y-2">
+              <label htmlFor="delete-password" className="block text-xs font-medium text-ink">
+                Confirm your password:
+              </label>
+              <input
+                id="delete-password"
+                type="password"
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                className="h-11 w-full rounded-xl border border-line-strong px-3.5 text-base sm:text-sm text-ink focus:border-red-600 focus:outline-none focus:ring-2 focus:ring-red-100"
+              />
+            </div>
+
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-line">
               <button
                 type="button"
                 onClick={() => {
                   setShowDeleteModal(false);
                   setConfirmInput('');
+                  setDeletePassword('');
                   setDeleteRecipes(false);
                 }}
                 className="px-3 py-2 text-xs font-medium text-ink-soft hover:text-ink"
@@ -366,7 +410,7 @@ export function ProfilePrivacyPage() {
                 type="button"
                 onClick={handleDeleteAccount}
                 loading={deleteLoading}
-                disabled={confirmInput.trim().toUpperCase() !== confirmWord}
+                disabled={confirmInput.trim().toUpperCase() !== confirmWord || !deletePassword}
                 className="bg-red-600 hover:bg-red-700 text-white text-xs px-4"
               >
                 Schedule deletion

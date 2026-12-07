@@ -60,3 +60,19 @@ def test_soy_allergy_still_blocks_soy_milk():
     assert _violates_allergy(recipe, ["soy"]) is not None
     # Soy milk is not dairy, so a dairy allergy must not block it.
     assert _violates_allergy(recipe, ["dairy"]) is None
+
+
+def test_generate_quota_failure_returns_unavailable(monkeypatch):
+    from app import recipe_gen
+    from app.gemini import GeminiQuotaError
+    from app.schemas import GenerateRecipeRequest
+
+    def raise_quota(**kwargs):
+        raise GeminiQuotaError("429 quota", model="m", retry_after=60)
+
+    monkeypatch.setattr(recipe_gen.gemini, "is_available", lambda: True)
+    monkeypatch.setattr(recipe_gen.gemini, "generate_text", raise_quota)
+    result = recipe_gen.generate(GenerateRecipeRequest(query="tomato pasta"))
+    assert result.success is False
+    assert result.strategy == "unavailable"
+    assert result.recipe is None

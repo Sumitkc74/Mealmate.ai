@@ -391,7 +391,7 @@ def _pollinations_image_url(query: str, *, cuisine: str | None = None, ingredien
 # because the "soy" term itself matches. Keep this list and rule
 # identical in planner.py, recommender.py, recipe_gen.py, rag.py,
 # server/src/utils/allergens.ts and client/src/lib/allergens.ts.
-# Do not change the 11-group allergen hierarchy.
+# Do not change the 12-group allergen hierarchy.
 PLANT_MILK_QUALIFIERS: tuple[str, ...] = (
     "almond", "cashew", "coconut", "flax", "hazelnut", "hemp",
     "macadamia", "oat", "pea", "pecan", "pistachio", "rice",
@@ -461,13 +461,27 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
         )
 
     prompt = _build_prompt(req)
-    text = gemini.generate_text(
-        system="You are a professional chef. Respond with valid JSON only.",
-        user=prompt,
-        json_mode=True,
-        temperature=0.4,
-        max_output_tokens=2048,
-    )
+    try:
+        text = gemini.generate_text(
+            system="You are a professional chef. Respond with valid JSON only.",
+            user=prompt,
+            json_mode=True,
+            temperature=0.4,
+            max_output_tokens=2048,
+        )
+    except gemini.GeminiQuotaError:
+        # Quota exhausted: report unavailable instead of raising a 500.
+        return GenerateRecipeResponse(
+            success=False,
+            strategy="unavailable",
+            message="Recipe generator is temporarily unavailable (AI quota reached). Try again later.",
+        )
+    except gemini.GeminiModelError:
+        return GenerateRecipeResponse(
+            success=False,
+            strategy="unavailable",
+            message="Recipe generator is unavailable (configured AI model not available).",
+        )
     if not text:
         return GenerateRecipeResponse(
             success=False, strategy="llm", message="Model returned no content."

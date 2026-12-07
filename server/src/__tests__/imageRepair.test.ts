@@ -1,3 +1,9 @@
+// SSRF guard resolves hostnames before fetching; tests must not depend
+// on real DNS. Every host resolves to a public address here — the
+// guard's private-address blocking is covered in ssrfGuard.test.ts.
+jest.mock('node:dns/promises', () => ({
+  lookup: jest.fn(async () => [{ address: '93.184.216.34', family: 4 }]),
+}));
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';

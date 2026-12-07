@@ -206,7 +206,7 @@ def create_app() -> FastAPI:
         rec: Annotated[RecommenderService, Depends(get_recommender)],
     ) -> RecommendResponse:
         allowed_ids = None
-        db_recipes = getattr(payload, "recipes", None)
+        db_recipes = payload.recipes
         if db_recipes:
             try:
                 rec_recipes = [
@@ -225,9 +225,7 @@ def create_app() -> FastAPI:
                 logger.warning("recommender_sync_failed", error=str(e))
 
         excluded_ids = (
-            set(payload.exclude_recipe_ids)
-            if getattr(payload, "exclude_recipe_ids", None)
-            else None
+            set(payload.exclude_recipe_ids) if payload.exclude_recipe_ids else None
         )
         results = rec.recommend(
             ingredients=payload.ingredients,
@@ -352,6 +350,7 @@ def create_app() -> FastAPI:
         result = rag.query(
             question=payload.question,
             top_k=payload.top_k,
+            allergies=payload.allergies,
         )
         return RAGQueryResponse(
             success=result.get("success", False),

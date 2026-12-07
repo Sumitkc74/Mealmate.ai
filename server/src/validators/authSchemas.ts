@@ -53,6 +53,23 @@ export const resetPasswordSchema = z.object({
 export const deleteAccountSchema = z
   .object({
     deleteRecipes: z.boolean().optional().default(false),
+    // Re-authentication: scheduling deletion requires the account
+    // password, so a stolen session cookie alone cannot destroy the
+    // account. Required — a body without it is a 400.
+    password: z.string().min(1, 'Password confirmation is required'),
+  })
+  .optional()
+  .default({} as { deleteRecipes: boolean; password: string });
+
+/**
+ * Data-export re-authentication body (POST /me/export). The password
+ * is optional at the schema level because the legacy GET form carries
+ * it in the X-Password-Confirmation header instead; the controller
+ * enforces that one of the two is present and correct.
+ */
+export const exportDataSchema = z
+  .object({
+    password: z.string().min(1).optional(),
   })
   .optional()
   .default({});

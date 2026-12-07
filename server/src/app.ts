@@ -10,6 +10,7 @@ import { env } from './config/env';
 import { logger } from './config/logger';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { correlationId } from './middleware/correlationId';
+import { csrfOriginCheck } from './middleware/csrfOrigin';
 import { metricsHandler, metricsMiddleware } from './middleware/metrics';
 import { installSwagger } from './utils/swagger';
 import { getDeepHealth } from './services/healthCheck';
@@ -39,6 +40,10 @@ export function createApp(): Express {
   app.use(compression());
   // Parse cookies so the auth middleware can read the httpOnly JWT cookie.
   app.use(cookieParser());
+  // CSRF: the production auth cookie is SameSite=None (cross-site
+  // frontend), so mutating cookie-auth requests must prove they came
+  // from a configured frontend origin. See middleware/csrfOrigin.
+  app.use(csrfOriginCheck);
   // Scoped body parsing: 10mb for fridge photo vision analysis; 1mb
   // globally to prevent memory exhaustion DoS. The admin restore route
   // parses its own (50mb) body AFTER the rate limiter and admin auth

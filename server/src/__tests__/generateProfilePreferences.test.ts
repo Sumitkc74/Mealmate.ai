@@ -75,7 +75,7 @@ describe('POST /api/recipes/generate profile preferences', () => {
     });
   });
 
-  it('does not load the profile when useProfilePreferences is false', async () => {
+  it('useProfilePreferences false drops dietary prefs but never profile allergies', async () => {
     const token = await authedToken();
     const res = await request(app)
       .post('/api/recipes/generate')
@@ -84,7 +84,38 @@ describe('POST /api/recipes/generate profile preferences', () => {
     expect(res.status).toBe(200);
     expect(mockedGenerate).toHaveBeenCalledWith('Rice Bowl', {
       dietary_preferences: [],
-      allergies: [],
+      allergies: ['dairy'],
+    });
+  });
+
+  it('empty payload allergies cannot override profile allergies', async () => {
+    const token = await authedToken();
+    const res = await request(app)
+      .post('/api/recipes/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ query: 'Rice Bowl', save: false, allergies: [] });
+    expect(res.status).toBe(200);
+    expect(mockedGenerate).toHaveBeenCalledWith('Rice Bowl', {
+      dietary_preferences: ['vegetarian'],
+      allergies: ['dairy'],
+    });
+  });
+
+  it('payload allergies union with profile allergies (payload can only add)', async () => {
+    const token = await authedToken();
+    const res = await request(app)
+      .post('/api/recipes/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        query: 'Rice Bowl',
+        save: false,
+        useProfilePreferences: false,
+        allergies: ['peanut', 'Dairy'],
+      });
+    expect(res.status).toBe(200);
+    expect(mockedGenerate).toHaveBeenCalledWith('Rice Bowl', {
+      dietary_preferences: [],
+      allergies: ['dairy', 'peanut'],
     });
   });
 });

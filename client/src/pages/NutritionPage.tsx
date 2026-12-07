@@ -15,6 +15,9 @@ import { Link } from 'react-router-dom';
 import { formatWeekRange } from '@/lib/week';
 import { MedicalDisclaimerBanner } from '@/components/ui/MedicalDisclaimerBanner';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
+import { extractErrorMessage } from '@/lib/api';
 
 export function NutritionPage() {
   usePageMetadata({
@@ -24,7 +27,14 @@ export function NutritionPage() {
   });
 
   const isAuthed = useAuthStore((s) => Boolean(s.user));
-  const { data: serverPlans, isLoading: loadingPlans } = useMealPlans(isAuthed);
+  const {
+    data: serverPlans,
+    isLoading: loadingPlans,
+    isError: plansIsError,
+    error: plansError,
+    refetch: refetchPlans,
+    isFetching: plansFetching,
+  } = useMealPlans(isAuthed);
   // Guests read their local plans and compute nutrition in the browser from
   // the stored per-recipe values (no AI estimate, no API call).
   const guestPlans = useGuestStore((s) => s.mealPlans);
@@ -36,9 +46,14 @@ export function NutritionPage() {
     if (!planId && plans && plans.length > 0 && plans[0]) setPlanId(plans[0].id);
   }, [plans, planId]);
 
-  const { data: serverNutrition, isLoading: serverLoadingNutrition } = useWeeklyNutrition(
-    isAuthed ? planId || undefined : undefined
-  );
+  const {
+    data: serverNutrition,
+    isLoading: serverLoadingNutrition,
+    isError: nutritionIsError,
+    error: nutritionError,
+    refetch: refetchNutrition,
+    isFetching: nutritionFetching,
+  } = useWeeklyNutrition(isAuthed ? planId || undefined : undefined);
   const selectedPlan = plans?.find((p) => p.id === planId);
   const guestNutrition = useMemo(
     () => (!isAuthed && selectedPlan ? computeGuestWeeklyNutrition(selectedPlan) : null),
@@ -111,6 +126,20 @@ export function NutritionPage() {
     );
   }
 
+  if (isAuthed && plansIsError && !plans) {
+    return (
+      <EmptyState
+        title="Meal plans could not be loaded"
+        description={`${extractErrorMessage(plansError, 'Could not load meal plans.')} This is a loading error, not an empty account.`}
+        action={
+          <Button type="button" loading={plansFetching} onClick={() => void refetchPlans()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
+
   if (!plans || plans.length === 0) {
     return (
       <EmptyState
@@ -151,6 +180,15 @@ export function NutritionPage() {
 
       <MedicalDisclaimerBanner compact />
 
+      {isAuthed && plansIsError && (
+        <Alert variant="error">
+          {extractErrorMessage(plansError, 'Could not refresh meal plans.')}{' '}
+          <Button type="button" size="sm" variant="secondary" loading={plansFetching} onClick={() => void refetchPlans()}>
+            Retry
+          </Button>
+        </Alert>
+      )}
+
       {!isAuthed && (
         <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
           Guest view — these numbers come from the nutrition saved on your
@@ -159,10 +197,28 @@ export function NutritionPage() {
         </div>
       )}
 
-      {loadingNutrition || !nutrition ? (
+      {isAuthed && nutritionIsError && !nutrition ? (
+        <EmptyState
+          title="Nutrition could not be loaded"
+          description={`${extractErrorMessage(nutritionError, 'Could not load nutrition.')} This is a loading error, not zero nutrition.`}
+          action={
+            <Button type="button" loading={nutritionFetching} onClick={() => void refetchNutrition()}>
+              Retry
+            </Button>
+          }
+        />
+      ) : loadingNutrition || !nutrition ? (
         <Skeleton className="h-64 w-full" />
       ) : (
         <>
+          {isAuthed && nutritionIsError && (
+            <Alert variant="error">
+              {extractErrorMessage(nutritionError, 'Could not refresh nutrition.')}{' '}
+              <Button type="button" size="sm" variant="secondary" loading={nutritionFetching} onClick={() => void refetchNutrition()}>
+                Retry
+              </Button>
+            </Alert>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <SummaryCard label="Calories / planned day" value={nutrition.average.calories} unit="kcal" />
             <SummaryCard label="Protein / planned day" value={nutrition.average.protein} unit="g" />

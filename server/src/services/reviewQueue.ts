@@ -3,6 +3,7 @@ import { Recipe, COMMUNITY_OWNER_ID, type IRecipeVerification } from '../models/
 import { User } from '../models/User';
 import { NEEDS_REVIEW_TAG, applyVerificationTag } from './recipeVerifier';
 import { AppError } from '../utils/AppError';
+import { normalizePagination, type Pagination, type PagedResult } from '../utils/pagination';
 import { syncRecipesToRag } from './ragSync';
 
 /**
@@ -108,18 +109,23 @@ function toItem(
 
 /**
  * Recipes needing review: the needs-review tag OR a pending AI check.
- * Newest first, capped at 100 — the same guard as the other admin
- * lists. Publication is NOT held by this queue: these recipes are
- * already published with the needs-review tag, and this list is
- * review + act, not a publish gate.
+ * Newest first; default page is the historical 100, limit/offset
+ * reach beyond it and `total` says how many are queued. Publication
+ * is NOT held by this queue: these recipes are already published
+ * with the needs-review tag, and this list is review + act, not a
+ * publish gate.
  */
-export async function listReviewQueue(): Promise<ReviewQueueItem[]> {
-  const recipes = await Recipe.find({
+export async function listReviewQueue(
+  pagination?: Partial<Pagination>
+): Promise<PagedResult<ReviewQueueItem>> {
+  const { limit, offset } = normalizePagination(pagination, 100);
+  const filter = {
     $or: [{ tags: NEEDS_REVIEW_TAG }, { aiReviewPending: true }],
-  })
-    .sort({ createdAt: -1 })
-    .limit(100)
-    .lean();
+  };
+  const [recipes, total] = await Promise.all([
+    Recipe.find(filter).sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
+    Recipe.countDocuments(filter),
+  ]);
   const ownerIds = [
     ...new Set(
       recipes
@@ -135,7 +141,12 @@ export async function listReviewQueue(): Promise<ReviewQueueItem[]> {
           .lean()
       : [];
   const byId = new Map(owners.map((u) => [String(u._id), u]));
-  return recipes.map((r) => toItem(r as unknown as QueuedRecipeLean, byId));
+  return {
+    items: recipes.map((r) => toItem(r as unknown as QueuedRecipeLean, byId)),
+    total,
+    limit,
+    offset,
+  };
 }
 
 /**

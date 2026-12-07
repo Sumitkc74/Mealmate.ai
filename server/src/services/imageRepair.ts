@@ -5,6 +5,7 @@ import { IMAGE_CACHE_DIR } from './imageCache';
 import { deriveImageSource } from '../utils/imageSource';
 import { logger } from '../config/logger';
 import { recordImageRepairRun } from './opsStatus';
+import { fetchStatusSafely } from '../utils/ssrfGuard';
 
 /**
  * Repair recipes whose image points at a file on the server disk.
@@ -160,22 +161,15 @@ export function stripPollinationsQuery(imageUrl: string): string {
 }
 
 async function urlLoads(url: string): Promise<boolean> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
-  try {
-    // GET, not HEAD: Pollinations answers HEAD 200 even for images whose
-    // GET 402s (HEAD never triggers generation), so only GET proves the
-    // image loads. The body is cancelled once the status is known, so no
-    // image bytes are downloaded.
-    const resp = await fetch(url, { signal: controller.signal });
-    const ok = resp.ok;
-    await resp.body?.cancel().catch(() => undefined);
-    return ok;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
+  // GET, not HEAD: Pollinations answers HEAD 200 even for images whose
+  // GET 402s (HEAD never triggers generation), so only GET proves the
+  // image loads. The body is cancelled once the status is known, so no
+  // image bytes are downloaded. Through the SSRF guard: even though
+  // the host here is the fixed Pollinations host, a redirect off it
+  // must not be able to reach private / metadata addresses — every
+  // hop is revalidated.
+  const result = await fetchStatusSafely(url, CHECK_TIMEOUT_MS);
+  return result.ok;
 }
 
 /**

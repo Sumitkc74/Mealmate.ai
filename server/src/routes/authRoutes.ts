@@ -24,6 +24,7 @@ import {
   resetPasswordSchema,
   updateProfileSchema,
   deleteAccountSchema,
+  exportDataSchema,
 } from '../validators/authSchemas';
 
 const router = Router();
@@ -68,14 +69,19 @@ router.post('/logout', logout);
 router.get('/deletion-policy', getDeletionPolicy);
 router.get('/me', protect, me);
 router.patch('/me', protect, validate({ body: updateProfileSchema }), updateProfile);
-router.get('/me/export', protect, exportData);
+// Data export requires password re-confirmation (see exportData):
+// POST with { password } in the body, or the legacy GET with an
+// X-Password-Confirmation header. authLimiter bounds password guessing
+// with a stolen cookie.
+router.get('/me/export', protect, authLimiter, exportData);
+router.post('/me/export', protect, authLimiter, validate({ body: exportDataSchema }), exportData);
 // Self-service delete: schedules the deletion for the end of the grace
 // period (see deleteAccount). Recovering a scheduled deletion is the
 // matching protected endpoint — only the caller's own request.
 // `protect` runs first so the admin skip on the limiter can see the
 // session (audit item #6); a signed-out caller gets 401 here instead
 // of burning limiter quota on a request that could never succeed.
-router.delete('/me', protect, validate({ body: deleteAccountSchema }), deleteAccount);
+router.delete('/me', protect, authLimiter, validate({ body: deleteAccountSchema }), deleteAccount);
 router.post('/cancel-deletion', protect, authLimiter, cancelDeletion);
 
 export default router;

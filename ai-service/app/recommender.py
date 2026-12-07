@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +37,7 @@ from .collab import CollabFilter
 from .embeddings import LsaEmbedder
 from .knowledge_graph import get_knowledge_graph
 from .metrics import record_recommender_call
+from .rwlock import ReadWriteLock
 from .schemas import RecommendedRecipe, SignalContribution, Strategy
 
 
@@ -67,7 +69,7 @@ HYBRID_WEIGHTS: dict[str, float] = {
 # because the "soy" term itself matches. Keep this list and rule
 # identical in planner.py, recommender.py, recipe_gen.py, rag.py,
 # server/src/utils/allergens.ts and client/src/lib/allergens.ts.
-# Do not change the 11-group allergen hierarchy.
+# Do not change the 12-group allergen hierarchy.
 PLANT_MILK_QUALIFIERS: tuple[str, ...] = (
     "almond", "cashew", "coconut", "flax", "hazelnut", "hemp",
     "macadamia", "oat", "pea", "pecan", "pistachio", "rice",
@@ -126,31 +128,39 @@ class RecommenderService:
         self._collab = CollabFilter()
         self._tfidf_cache: dict[str, np.ndarray] = {}
         self._lsa_cache: dict[str, np.ndarray] = {}
+        # Index mutations (fit/upsert/sync) vs concurrent reads
+        # (recommend/similar) run in FastAPI's threadpool and must not
+        # tear index state. Cache dicts get their own lock because
+        # readers mutate them.
+        self._lock = ReadWriteLock()
+        self._cache_lock = threading.Lock()
 
     # ----- lifecycle -----
 
     def load(self) -> None:
-        recipes = self._read_dataset(self._data_path)
-        self.fit(recipes)
+        with self._lock.write():
+            recipes = self._read_dataset(self._data_path)
+            self.fit(recipes)
 
     def fit(self, recipes: list[Recipe]) -> None:
-        if not recipes:
-            raise ValueError("Cannot train recommender on empty recipe set")
-        self._recipes = recipes
-        self._tfidf_cache.clear()
-        self._lsa_cache.clear()
-        docs = [doc_text(r) for r in recipes]
-        self._vectorizer = TfidfVectorizer(
-            ngram_range=(1, 2),
-            min_df=1,
-            sublinear_tf=True,
-            stop_words="english",
-        )
-        self._matrix = self._vectorizer.fit_transform(docs)
-        # Side-by-side dense embeddings (LSA) and collab tag-profile model.
-        self._lsa.fit(docs)
-        self._collab.fit(recipes)
-        self._loaded = True
+        with self._lock.write():
+            if not recipes:
+                raise ValueError("Cannot train recommender on empty recipe set")
+            self._recipes = recipes
+            self._tfidf_cache.clear()
+            self._lsa_cache.clear()
+            docs = [doc_text(r) for r in recipes]
+            self._vectorizer = TfidfVectorizer(
+                ngram_range=(1, 2),
+                min_df=1,
+                sublinear_tf=True,
+                stop_words="english",
+            )
+            self._matrix = self._vectorizer.fit_transform(docs)
+            # Side-by-side dense embeddings (LSA) and collab tag-profile model.
+            self._lsa.fit(docs)
+            self._collab.fit(recipes)
+            self._loaded = True
 
     def sync_db_recipes(self, db_recipes: list[Recipe]) -> int:
         """Replace the corpus with the actual database recipes from MongoDB and re-fit indexes.
@@ -158,58 +168,64 @@ class RecommenderService:
         An empty set clears the corpus: deleting the last recipe must
         stop it being recommended, not leave the old corpus in place.
         """
-        if not db_recipes:
-            self._recipes = []
-            self._vectorizer = None
-            self._matrix = None
-            self._lsa = LsaEmbedder()
-            self._collab = CollabFilter()
-            self._tfidf_cache.clear()
-            self._lsa_cache.clear()
-            self._loaded = False
-            return 0
-        self.fit(db_recipes)
-        return len(db_recipes)
+        with self._lock.write():
+            if not db_recipes:
+                self._recipes = []
+                self._vectorizer = None
+                self._matrix = None
+                self._lsa = LsaEmbedder()
+                self._collab = CollabFilter()
+                self._tfidf_cache.clear()
+                self._lsa_cache.clear()
+                self._loaded = False
+                return 0
+            self.fit(db_recipes)
+            return len(db_recipes)
 
     def upsert_recipes(self, new_recipes: list[Recipe]) -> int:
         """Merge additional recipes into the corpus and re-fit indexes."""
-        if not new_recipes:
-            return 0
-        recipe_map = {r.recipe_id: r for r in self._recipes}
-        added = 0
-        for r in new_recipes:
-            if r.recipe_id not in recipe_map:
-                added += 1
-            recipe_map[r.recipe_id] = r
-        # Re-fit on updates too, not only additions: an edited recipe's
-        # old ingredients/tags must not stay in the index.
-        if new_recipes:
-            self.fit(list(recipe_map.values()))
-        return added
+        with self._lock.write():
+            if not new_recipes:
+                return 0
+            recipe_map = {r.recipe_id: r for r in self._recipes}
+            added = 0
+            for r in new_recipes:
+                if r.recipe_id not in recipe_map:
+                    added += 1
+                recipe_map[r.recipe_id] = r
+            # Re-fit on updates too, not only additions: an edited recipe's
+            # old ingredients/tags must not stay in the index.
+            if new_recipes:
+                self.fit(list(recipe_map.values()))
+            return added
 
     @property
     def is_loaded(self) -> bool:
-        return self._loaded
+        with self._lock.read():
+            return self._loaded
 
     @property
     def recipe_count(self) -> int:
-        return len(self._recipes)
+        with self._lock.read():
+            return len(self._recipes)
 
     @property
     def recipes(self) -> list[Recipe]:
         """Read-only view of the loaded recipe corpus (used by the planner)."""
-        return list(self._recipes)
+        with self._lock.read():
+            return list(self._recipes)
 
     @property
     def collab(self) -> CollabFilter:
         return self._collab
 
     def get_recipe(self, recipe_id: str) -> Recipe | None:
-        norm = _normalize(recipe_id)
-        for r in self._recipes:
-            if _normalize(r.recipe_id) == norm:
-                return r
-        return None
+        with self._lock.read():
+            norm = _normalize(recipe_id)
+            for r in self._recipes:
+                if _normalize(r.recipe_id) == norm:
+                    return r
+            return None
 
     # ----- inference -----
 
@@ -217,24 +233,28 @@ class RecommenderService:
         assert self._vectorizer is not None and self._matrix is not None
         if not query.strip():
             return np.zeros(len(self._recipes))
-        if query in self._tfidf_cache:
-            return self._tfidf_cache[query]
+        with self._cache_lock:
+            if query in self._tfidf_cache:
+                return self._tfidf_cache[query]
         query_vec = self._vectorizer.transform([query])
         sims = cosine_similarity(query_vec, self._matrix)[0]
-        if len(self._tfidf_cache) >= 500:
-            self._tfidf_cache.clear()
-        self._tfidf_cache[query] = sims
+        with self._cache_lock:
+            if len(self._tfidf_cache) >= 500:
+                self._tfidf_cache.clear()
+            self._tfidf_cache[query] = sims
         return sims
 
     def _signal_lsa(self, query: str) -> np.ndarray:
         if not query.strip() or not self._lsa.is_fitted:
             return np.zeros(len(self._recipes))
-        if query in self._lsa_cache:
-            return self._lsa_cache[query]
+        with self._cache_lock:
+            if query in self._lsa_cache:
+                return self._lsa_cache[query]
         sims = self._lsa.similarity(query)
-        if len(self._lsa_cache) >= 500:
-            self._lsa_cache.clear()
-        self._lsa_cache[query] = sims
+        with self._cache_lock:
+            if len(self._lsa_cache) >= 500:
+                self._lsa_cache.clear()
+            self._lsa_cache[query] = sims
         return sims
 
     def _signal_collab(self, liked: list[str]) -> np.ndarray:
@@ -253,122 +273,123 @@ class RecommenderService:
         allowed_recipe_ids: set[str] | None = None,
         excluded_recipe_ids: set[str] | None = None,
     ) -> list[RecommendedRecipe]:
-        if not self._loaded or self._vectorizer is None or self._matrix is None:
-            raise RuntimeError("Recommender is not loaded. Call load() first.")
+        with self._lock.read():
+            if not self._loaded or self._vectorizer is None or self._matrix is None:
+                raise RuntimeError("Recommender is not loaded. Call load() first.")
 
-        query = _query_text(ingredients, dietary_preferences)
-        record_recommender_call(strategy)
+            query = _query_text(ingredients, dietary_preferences)
+            record_recommender_call(strategy)
 
-        # Compute the three raw signals up-front; even when only one strategy
-        # is requested we report the others for explainability.
-        tfidf_raw = self._signal_tfidf(query)
-        lsa_raw = self._signal_lsa(query)
-        collab_raw = self._signal_collab(liked_recipe_ids or [])
+            # Compute the three raw signals up-front; even when only one strategy
+            # is requested we report the others for explainability.
+            tfidf_raw = self._signal_tfidf(query)
+            lsa_raw = self._signal_lsa(query)
+            collab_raw = self._signal_collab(liked_recipe_ids or [])
 
-        # Per-query normalisation so signals are comparable. This is critical
-        # for the hybrid weighted sum to be meaningful.
-        tfidf_n = _safe_min_max(tfidf_raw)
-        lsa_n = _safe_min_max(lsa_raw)
-        collab_n = _safe_min_max(collab_raw)
+            # Per-query normalisation so signals are comparable. This is critical
+            # for the hybrid weighted sum to be meaningful.
+            tfidf_n = _safe_min_max(tfidf_raw)
+            lsa_n = _safe_min_max(lsa_raw)
+            collab_n = _safe_min_max(collab_raw)
 
-        if strategy == "tfidf":
-            base = tfidf_n
-        elif strategy == "lsa":
-            base = lsa_n
-        elif strategy == "collab":
-            base = collab_n
-        else:  # hybrid
-            w = HYBRID_WEIGHTS
-            base = (
-                w["tfidf"] * tfidf_n
-                + w["lsa"] * lsa_n
-                + w["collab"] * collab_n
-            )
-
-        if not query.strip() and strategy != "collab":
-            return []
-        if strategy == "collab" and not (liked_recipe_ids or []):
-            return []
-
-        norm_pantry = set(_normalize_list(ingredients))
-        norm_prefs = set(_normalize_list(dietary_preferences))
-        # Expand group terms (e.g. "dairy") to their concrete members
-        # (milk, butter, cheese, ...) so a saved group allergy filters
-        # recipes containing a member ingredient; the original term is
-        # kept too, so a saved "milk" still catches milk.
-        norm_allergies = set(
-            _normalize_list(get_knowledge_graph().expand_allergens(allergies or []))
-        )
-
-        scored: list[tuple[float, Recipe, list[str], list[str], int]] = []
-        for idx, base_score in enumerate(base):
-            recipe = self._recipes[idx]
-            if allowed_recipe_ids is not None and recipe.recipe_id not in allowed_recipe_ids:
-                continue
-            if excluded_recipe_ids is not None and recipe.recipe_id in excluded_recipe_ids:
-                continue
-
-            ing_set = {_normalize(i) for i in recipe.ingredients}
-            tag_set = {_normalize(t) for t in recipe.tags}
-
-            # Hard filter: drop any recipe containing an allergen substring.
-            # A bare "milk" term never matches a plant milk (see
-            # _term_matches_ingredient); a saved "soy" allergy still
-            # catches "soy milk" via the "soy" term itself.
-            if norm_allergies and any(
-                _term_matches_ingredient(allerg, ing)
-                for allerg in norm_allergies
-                for ing in ing_set
-            ):
-                continue
-
-            matched_pantry = sorted(norm_pantry & ing_set)
-            matched_prefs = sorted(norm_prefs & tag_set)
-
-            boost = 0.05 * len(matched_prefs)
-            if norm_prefs and not matched_prefs:
-                boost -= 0.05
-
-            score = float(base_score) + boost
-            if score <= 0:
-                continue
-            scored.append((score, recipe, matched_pantry, matched_prefs, idx))
-
-        scored.sort(key=lambda t: (-t[0], t[1].recipe_id))
-        top = scored[:top_k]
-
-        results: list[RecommendedRecipe] = []
-        for score, recipe, matched_pantry, matched_prefs, idx in top:
-            signals = self._build_signals(strategy, idx, tfidf_n, lsa_n, collab_n)
-            reason_parts: list[str] = []
-            if matched_pantry:
-                shown = ", ".join(matched_pantry[:3])
-                more = "…" if len(matched_pantry) > 3 else ""
-                reason_parts.append(
-                    f"Uses {len(matched_pantry)} of your pantry items ({shown}{more})"
-                )
-            if matched_prefs:
-                reason_parts.append(f"matches {', '.join(matched_prefs)}")
-            if strategy == "hybrid" and signals:
-                top_signal = max(signals, key=lambda s: s.score * s.weight)
-                reason_parts.append(f"strongest signal: {top_signal.name}")
+            if strategy == "tfidf":
+                base = tfidf_n
             elif strategy == "lsa":
-                reason_parts.append("semantic match")
+                base = lsa_n
             elif strategy == "collab":
-                reason_parts.append("liked by users with similar taste")
-            reason = "; ".join(reason_parts) if reason_parts else "Similar to your preferences"
-
-            results.append(
-                RecommendedRecipe(
-                    recipe_id=recipe.recipe_id,
-                    title=recipe.title,
-                    score=round(score, 4),
-                    matched_ingredients=matched_pantry,
-                    reason=reason,
-                    signals=signals,
+                base = collab_n
+            else:  # hybrid
+                w = HYBRID_WEIGHTS
+                base = (
+                    w["tfidf"] * tfidf_n
+                    + w["lsa"] * lsa_n
+                    + w["collab"] * collab_n
                 )
+
+            if not query.strip() and strategy != "collab":
+                return []
+            if strategy == "collab" and not (liked_recipe_ids or []):
+                return []
+
+            norm_pantry = set(_normalize_list(ingredients))
+            norm_prefs = set(_normalize_list(dietary_preferences))
+            # Expand group terms (e.g. "dairy") to their concrete members
+            # (milk, butter, cheese, ...) so a saved group allergy filters
+            # recipes containing a member ingredient; the original term is
+            # kept too, so a saved "milk" still catches milk.
+            norm_allergies = set(
+                _normalize_list(get_knowledge_graph().expand_allergens(allergies or []))
             )
-        return results
+
+            scored: list[tuple[float, Recipe, list[str], list[str], int]] = []
+            for idx, base_score in enumerate(base):
+                recipe = self._recipes[idx]
+                if allowed_recipe_ids is not None and recipe.recipe_id not in allowed_recipe_ids:
+                    continue
+                if excluded_recipe_ids is not None and recipe.recipe_id in excluded_recipe_ids:
+                    continue
+
+                ing_set = {_normalize(i) for i in recipe.ingredients}
+                tag_set = {_normalize(t) for t in recipe.tags}
+
+                # Hard filter: drop any recipe containing an allergen substring.
+                # A bare "milk" term never matches a plant milk (see
+                # _term_matches_ingredient); a saved "soy" allergy still
+                # catches "soy milk" via the "soy" term itself.
+                if norm_allergies and any(
+                    _term_matches_ingredient(allerg, ing)
+                    for allerg in norm_allergies
+                    for ing in ing_set
+                ):
+                    continue
+
+                matched_pantry = sorted(norm_pantry & ing_set)
+                matched_prefs = sorted(norm_prefs & tag_set)
+
+                boost = 0.05 * len(matched_prefs)
+                if norm_prefs and not matched_prefs:
+                    boost -= 0.05
+
+                score = float(base_score) + boost
+                if score <= 0:
+                    continue
+                scored.append((score, recipe, matched_pantry, matched_prefs, idx))
+
+            scored.sort(key=lambda t: (-t[0], t[1].recipe_id))
+            top = scored[:top_k]
+
+            results: list[RecommendedRecipe] = []
+            for score, recipe, matched_pantry, matched_prefs, idx in top:
+                signals = self._build_signals(strategy, idx, tfidf_n, lsa_n, collab_n)
+                reason_parts: list[str] = []
+                if matched_pantry:
+                    shown = ", ".join(matched_pantry[:3])
+                    more = "…" if len(matched_pantry) > 3 else ""
+                    reason_parts.append(
+                        f"Uses {len(matched_pantry)} of your pantry items ({shown}{more})"
+                    )
+                if matched_prefs:
+                    reason_parts.append(f"matches {', '.join(matched_prefs)}")
+                if strategy == "hybrid" and signals:
+                    top_signal = max(signals, key=lambda s: s.score * s.weight)
+                    reason_parts.append(f"strongest signal: {top_signal.name}")
+                elif strategy == "lsa":
+                    reason_parts.append("semantic match")
+                elif strategy == "collab":
+                    reason_parts.append("liked by users with similar taste")
+                reason = "; ".join(reason_parts) if reason_parts else "Similar to your preferences"
+
+                results.append(
+                    RecommendedRecipe(
+                        recipe_id=recipe.recipe_id,
+                        title=recipe.title,
+                        score=round(score, 4),
+                        matched_ingredients=matched_pantry,
+                        reason=reason,
+                        signals=signals,
+                    )
+                )
+            return results
 
     def _build_signals(
         self,
@@ -398,72 +419,73 @@ class RecommenderService:
         top_k: int = 5,
         strategy: Strategy = "tfidf",
     ) -> list[RecommendedRecipe]:
-        """Return the top-k most similar recipes to the given recipe id.
+        with self._lock.read():
+            """Return the top-k most similar recipes to the given recipe id.
 
-        Uses cosine similarity in the requested vector space; the recipe's own
-        vector is the query. Result excludes the input recipe itself.
-        """
-        if not self._loaded or self._vectorizer is None or self._matrix is None:
-            raise RuntimeError("Recommender is not loaded. Call load() first.")
+            Uses cosine similarity in the requested vector space; the recipe's own
+            vector is the query. Result excludes the input recipe itself.
+            """
+            if not self._loaded or self._vectorizer is None or self._matrix is None:
+                raise RuntimeError("Recommender is not loaded. Call load() first.")
 
-        norm_target = _normalize(recipe_id)
-        target_idx: int | None = None
-        for i, r in enumerate(self._recipes):
-            if _normalize(r.recipe_id) == norm_target:
-                target_idx = i
-                break
-        if target_idx is None:
-            return []
+            norm_target = _normalize(recipe_id)
+            target_idx: int | None = None
+            for i, r in enumerate(self._recipes):
+                if _normalize(r.recipe_id) == norm_target:
+                    target_idx = i
+                    break
+            if target_idx is None:
+                return []
 
-        if strategy == "lsa" and self._lsa.is_fitted:
-            target_vec = self._lsa.matrix[target_idx]
-            sims = self._lsa.matrix @ target_vec
-        elif strategy == "collab" and self._collab.is_fitted:
-            sims = self._collab.similarity_to(self._recipes[target_idx].recipe_id)
-        elif strategy == "hybrid":
-            # Average of TF-IDF and LSA (collab needs liked-set, not directly usable here)
-            tfidf_sims = cosine_similarity(self._matrix[target_idx], self._matrix)[0]
-            lsa_sims = (
-                self._lsa.matrix @ self._lsa.matrix[target_idx]
-                if self._lsa.is_fitted
-                else np.zeros_like(tfidf_sims)
-            )
-            sims = 0.5 * tfidf_sims + 0.5 * lsa_sims
-        else:
-            sims = cosine_similarity(self._matrix[target_idx], self._matrix)[0]
-
-        scored = [
-            (float(sims[i]), self._recipes[i])
-            for i in range(len(self._recipes))
-            if i != target_idx and float(sims[i]) > 0
-        ]
-        scored.sort(key=lambda t: (-t[0], t[1].recipe_id))
-        top = scored[:top_k]
-
-        target = self._recipes[target_idx]
-        target_tag_set = {_normalize(t) for t in target.tags}
-        target_ing_set = {_normalize(i) for i in target.ingredients}
-
-        out: list[RecommendedRecipe] = []
-        for score, r in top:
-            shared_tags = sorted({_normalize(t) for t in r.tags} & target_tag_set)
-            shared_ings = sorted({_normalize(i) for i in r.ingredients} & target_ing_set)
-            reason_parts: list[str] = []
-            if shared_tags:
-                reason_parts.append(f"shares tags: {', '.join(shared_tags[:3])}")
-            if shared_ings:
-                reason_parts.append(f"{len(shared_ings)} common ingredients")
-            reason = "; ".join(reason_parts) if reason_parts else "Similar flavour profile"
-            out.append(
-                RecommendedRecipe(
-                    recipe_id=r.recipe_id,
-                    title=r.title,
-                    score=round(score, 4),
-                    matched_ingredients=shared_ings,
-                    reason=reason,
+            if strategy == "lsa" and self._lsa.is_fitted:
+                target_vec = self._lsa.matrix[target_idx]
+                sims = self._lsa.matrix @ target_vec
+            elif strategy == "collab" and self._collab.is_fitted:
+                sims = self._collab.similarity_to(self._recipes[target_idx].recipe_id)
+            elif strategy == "hybrid":
+                # Average of TF-IDF and LSA (collab needs liked-set, not directly usable here)
+                tfidf_sims = cosine_similarity(self._matrix[target_idx], self._matrix)[0]
+                lsa_sims = (
+                    self._lsa.matrix @ self._lsa.matrix[target_idx]
+                    if self._lsa.is_fitted
+                    else np.zeros_like(tfidf_sims)
                 )
-            )
-        return out
+                sims = 0.5 * tfidf_sims + 0.5 * lsa_sims
+            else:
+                sims = cosine_similarity(self._matrix[target_idx], self._matrix)[0]
+
+            scored = [
+                (float(sims[i]), self._recipes[i])
+                for i in range(len(self._recipes))
+                if i != target_idx and float(sims[i]) > 0
+            ]
+            scored.sort(key=lambda t: (-t[0], t[1].recipe_id))
+            top = scored[:top_k]
+
+            target = self._recipes[target_idx]
+            target_tag_set = {_normalize(t) for t in target.tags}
+            target_ing_set = {_normalize(i) for i in target.ingredients}
+
+            out: list[RecommendedRecipe] = []
+            for score, r in top:
+                shared_tags = sorted({_normalize(t) for t in r.tags} & target_tag_set)
+                shared_ings = sorted({_normalize(i) for i in r.ingredients} & target_ing_set)
+                reason_parts: list[str] = []
+                if shared_tags:
+                    reason_parts.append(f"shares tags: {', '.join(shared_tags[:3])}")
+                if shared_ings:
+                    reason_parts.append(f"{len(shared_ings)} common ingredients")
+                reason = "; ".join(reason_parts) if reason_parts else "Similar flavour profile"
+                out.append(
+                    RecommendedRecipe(
+                        recipe_id=r.recipe_id,
+                        title=r.title,
+                        score=round(score, 4),
+                        matched_ingredients=shared_ings,
+                        reason=reason,
+                    )
+                )
+            return out
 
     # ----- dataset -----
 
@@ -490,15 +512,19 @@ class RecommenderService:
 # ----- module-level singleton -----
 
 _service = RecommenderService()
+_service_lock = threading.Lock()
 
 
 def get_recommender() -> RecommenderService:
     if not _service.is_loaded:
-        _service.load()
+        with _service_lock:
+            if not _service.is_loaded:
+                _service.load()
     return _service
 
 
 def reset_recommender_for_tests() -> None:
     """Test helper to force a fresh load of the recommender."""
     global _service
-    _service = RecommenderService()
+    with _service_lock:
+        _service = RecommenderService()

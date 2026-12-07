@@ -17,6 +17,7 @@ import {
   pickPrimaryAmount,
   planPantryTransfer,
 } from '../utils/groceryAggregator';
+import { parsePagination } from '../utils/pagination';
 import type { IGroceryItem } from '../models/GroceryList';
 import type {
   AddGroceryItemInput,
@@ -46,9 +47,7 @@ async function retryOnVersionConflict<T>(fn: () => Promise<T>): Promise<T> {
 export const listGroceryLists = asyncHandler(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
   const query = req.query as Record<string, string | undefined>;
-  const page = Math.max(1, parseInt(String(query.page || '1'), 10) || 1);
-  const limit = Math.min(50, Math.max(1, parseInt(String(query.limit || '20'), 10) || 20));
-  const skip = (page - 1) * limit;
+  const { limit, offset: skip, page } = parsePagination(query, 20, 50);
 
   const [lists, total] = await Promise.all([
     GroceryList.find({ user: req.user.sub }).sort({ createdAt: -1 }).skip(skip).limit(limit),
@@ -60,6 +59,7 @@ export const listGroceryLists = asyncHandler(async (req, res) => {
     items: lists,
     page,
     limit,
+    offset: skip,
     total,
     totalPages: Math.ceil(total / limit),
   });

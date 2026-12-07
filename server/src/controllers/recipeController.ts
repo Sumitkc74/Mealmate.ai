@@ -29,6 +29,7 @@ import {
   releaseReverifyRun,
 } from '../services/reverifyStatus';
 import { deriveImageSource } from '../utils/imageSource';
+import { mergeAllergies } from '../utils/allergens';
 import { findCachedImagePath, isAllowedImageUrl } from '../services/imageCache';
 import type { VerifyRecipeResponse } from '../services/aiClient';
 import type {
@@ -41,8 +42,32 @@ import type {
   EstimateNutritionSchemaInput,
 } from '../validators/recipeSchemas';
 
+/**
+ * Public view of a recipe. `createdBy` (the author's account id) and
+ * `verification` (the gatekeeper's score/issues) are internal: the
+ * public list/detail endpoints must not leak them to guests or other
+ * users. Admins keep the full document (review queue work). The
+ * creator's own create response is not a public view and is unchanged.
+ */
+function publicRecipe<T extends Record<string, unknown>>(recipe: T, isAdmin: boolean): T {
+  if (isAdmin) return recipe;
+  const rest: Record<string, unknown> = { ...recipe };
+  delete rest.createdBy;
+  delete rest.verification;
+  return rest as T;
+}
+
+function recipeToPlain(recipe: unknown): Record<string, unknown> {
+  // toJSON, not toObject: the schema's toJSON transform (id/version,
+  // no _id/__v) is the wire shape res.json applied before stripping.
+  const doc = recipe as { toJSON?: () => Record<string, unknown> };
+  return typeof doc.toJSON === 'function'
+    ? doc.toJSON()
+    : (recipe as Record<string, unknown>);
+}
+
 export const listRecipes = asyncHandler(async (req, res) => {
-  const { q, cuisine, tag, maxPrepTime, difficulty, page, limit, sort, favoritesOnly } =
+  const { q, cuisine, tag, maxPrepTime, difficulty, page, limit, offset, sort, favoritesOnly } =
     req.query as unknown as ListRecipesQuery;
 
   const filter: FilterQuery<IRecipe> = {};
@@ -75,7 +100,7 @@ export const listRecipes = asyncHandler(async (req, res) => {
 
   if (sort === 'fastest') sortSpec = { prepTime: 1, cookTime: 1 };
 
-  const skip = (page - 1) * limit;
+  const skip = offset ?? (page - 1) * limit;
   const [items, total] = await Promise.all([
     Recipe.find(filter, projection)
       .sort(sortSpec as never)
@@ -89,19 +114,31 @@ export const listRecipes = asyncHandler(async (req, res) => {
     success: true,
     page,
     limit,
+    offset: skip,
     total,
     pages: Math.ceil(total / limit) || 1,
-    items,
+    items: items.map((item) =>
+      publicRecipe(item as unknown as Record<string, unknown>, req.user?.role === 'admin')
+    ),
   });
 });
 
 export const getRecipe = asyncHandler<{ id: string }>(async (req, res) => {
-  if (!Types.ObjectId.isValid(req.params.id)) {
-    throw AppError.notFound('Recipe not found');
-  }
-  const recipe = await Recipe.findById(req.params.id);
+  // Id or slug: a 24-hex id looks up by _id, anything else is treated
+  // as a slug. An unknown/invalid slug is a 404, never a 400/500 —
+  // old-style slug URLs (/recipes/pho-mqa0sdys) are "not found" (or
+  // the recipe, when the slug still exists), not a bad request.
+  const param = (req.params.id ?? '').trim();
+  const recipe = /^[a-fA-F0-9]{24}$/.test(param)
+    ? await Recipe.findById(param)
+    : param
+      ? await Recipe.findOne({ slug: param.toLowerCase() })
+      : null;
   if (!recipe) throw AppError.notFound('Recipe not found');
-  res.json({ success: true, recipe });
+  res.json({
+    success: true,
+    recipe: publicRecipe(recipeToPlain(recipe), req.user?.role === 'admin'),
+  });
 });
 
 /**
@@ -318,28 +355,30 @@ export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipe
  *   2. Persist the recipe via the same `saveGeneratedRecipe` helper used
  *      by the chat-driven add-to-plan flow, so the result is a real
  *      MongoDB document with `source: 'ai-generated'`.
- *   3. Honour the user's stored dietary preferences + allergies unless
- *      the caller overrides them.
+ *   3. Honour the user's stored dietary preferences unless the caller
+ *      overrides them / opts out of profile preferences. Profile
+ *      allergies always apply (union with any payload allergies, like
+ *      the aiRoutes endpoints): an empty payload list or
+ *      useProfilePreferences=false can never remove them.
  */
 export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput>(
   async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
     const { query, dietaryPreferences, allergies, useProfilePreferences } = req.body;
 
-    // Pull stored prefs/allergies if the client didn't supply them —
-    // unless the caller explicitly opted out of profile preferences
-    // (unchecking "Include my profile preferences"), in which case
-    // missing fields mean none, not "load the profile".
-    let dietary = dietaryPreferences;
-    let allergyList = allergies;
-    if (useProfilePreferences === false) {
-      dietary = dietary ?? [];
-      allergyList = allergyList ?? [];
-    } else if (!dietary || !allergyList) {
-      const user = await User.findById(req.user.sub).select('dietaryPreferences allergies').lean();
-      if (!dietary) dietary = user?.dietaryPreferences ?? [];
-      if (!allergyList) allergyList = user?.allergies ?? [];
-    }
+    // Dietary prefs: pull stored prefs if the client didn't supply
+    // them — unless the caller explicitly opted out of profile
+    // preferences (unchecking "Include my profile preferences"), in
+    // which case a missing field means none, not "load the profile".
+    // Allergies are different: profile allergies always merge in
+    // (union, payload can only add), even with an empty payload list
+    // or useProfilePreferences=false — like aiRoutes.
+    const user = await User.findById(req.user.sub).select('dietaryPreferences allergies').lean();
+    const dietary =
+      useProfilePreferences === false
+        ? (dietaryPreferences ?? [])
+        : (dietaryPreferences ?? user?.dietaryPreferences ?? []);
+    const allergyList = mergeAllergies(user?.allergies, allergies);
 
     const { result, usedQuery } = await generateRecipeWithRetry(query, {
       dietary_preferences: dietary,
@@ -485,7 +524,7 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
         suggestion: true,
         suggestionId: String(suggestion._id),
         message: 'Your edit was sent to the admin for review.',
-        recipe,
+        recipe: publicRecipe(recipeToPlain(recipe), false),
       });
       return;
     }

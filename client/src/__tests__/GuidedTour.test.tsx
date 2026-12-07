@@ -281,4 +281,18 @@ describe('GuidedTour', () => {
     ).toBeInTheDocument();
   });
 
+
+  it('traps focus in the card and Escape closes it', async () => {
+    const user = userEvent.setup();
+    renderTour();
+    const dialog = screen.getByRole('dialog', { name: /how mealmate works/i });
+    // Focus lands inside the dialog (primary action).
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    // Tab from the last button wraps to the first inside the dialog.
+    await user.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(localStorage.getItem('mealmate.tourSeen')).toBe('1');
+  });
 });

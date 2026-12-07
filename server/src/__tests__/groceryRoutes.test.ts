@@ -323,3 +323,27 @@ describe('grocery item writers bump __v', () => {
     }
   });
 });
+
+describe('GET /api/grocery pagination', () => {
+  it('supports limit/offset with total, default page unchanged', async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await GroceryList.create({
+        user: new mongoose.Types.ObjectId(userId),
+        items: [{ ingredient: `extra-${i}`, checked: false }],
+      });
+    }
+    const page = await request(app)
+      .get('/api/grocery?limit=2&offset=2')
+      .set('Authorization', `Bearer ${token}`);
+    expect(page.status).toBe(200);
+    expect(page.body.total).toBe(3);
+    expect(page.body.limit).toBe(2);
+    expect(page.body.offset).toBe(2);
+    expect(page.body.items).toHaveLength(1);
+    const all = await request(app)
+      .get('/api/grocery')
+      .set('Authorization', `Bearer ${token}`);
+    expect(all.body.items).toHaveLength(3);
+    expect(all.body.limit).toBe(20);
+  });
+});

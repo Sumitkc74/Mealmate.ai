@@ -4,7 +4,6 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { ProtectedRoute, PublicOnlyRoute } from '@/components/routing/ProtectedRoute';
 import { useMe } from '@/hooks/useAuth';
 import { useGuestMigrationOnSignIn } from '@/hooks/useGuestMigration';
-import { useNetworkStatus } from '@/lib/offlineSync';
 import { useCrossTabSync } from '@/hooks/useCrossTabSync';
 
 // Route-level code splitting for performance and bundle size optimization
@@ -84,11 +83,8 @@ export default function App() {
   useCrossTabSync();
   // If a guest built local data and then signed in, move it to the account.
   useGuestMigrationOnSignIn();
-  // Flush any grocery edits queued while offline: useNetworkStatus syncs
-  // the queue on mount (if online) and again on every reconnect. App stays
-  // mounted for the whole session, so this is the one place the listener
-  // can live without unmounting before it runs.
-  useNetworkStatus();
+  // Offline grocery sync (flush + visible status) lives in
+  // OfflineSyncNotice inside AppLayout, mounted for every route.
   return (
     <Suspense fallback={<RouteFallback />}>
       <Routes>

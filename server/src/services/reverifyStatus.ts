@@ -1,6 +1,7 @@
 import { Recipe } from '../models/Recipe';
 import { ReverifyRunReport, REVERIFY_RUN_REPORT_KEY } from '../models/ReverifyRunReport';
 import { logger } from '../config/logger';
+import { normalizePagination, type Pagination } from '../utils/pagination';
 
 /** One recipe still waiting for its AI check. */
 export interface ReverifyPendingItem {
@@ -22,8 +23,12 @@ export interface ReverifyLastRun {
 }
 
 export interface ReverifyStatus {
-  /** Total recipes waiting for their AI check (the list is capped). */
+  /** Total recipes waiting for their AI check. */
   pendingCount: number;
+  /** Same total, under the shared pagination name. */
+  total: number;
+  limit: number;
+  offset: number;
   pending: ReverifyPendingItem[];
   /** Null before any run has been recorded. */
   lastRun: ReverifyLastRun | null;
@@ -65,17 +70,28 @@ export async function recordReverifyRun(summary: ReverifyRunSummary): Promise<vo
 
 /**
  * Admin visibility into the re-verify job: recipes whose AI check is
- * still outstanding (aiReviewPending), newest first, capped at 100,
- * plus the last recorded run (or null before any run).
+ * still outstanding (aiReviewPending), newest first (default page
+ * the historical 100; limit/offset reach beyond it), plus the last
+ * recorded run (or null before any run).
  */
-export async function getReverifyStatus(): Promise<ReverifyStatus> {
+export async function getReverifyStatus(
+  pagination?: Partial<Pagination>
+): Promise<ReverifyStatus> {
+  const { limit, offset } = normalizePagination(pagination, 100);
   const [pending, pendingCount, report] = await Promise.all([
-    Recipe.find({ aiReviewPending: true }).sort({ createdAt: -1 }).limit(100).lean(),
+    Recipe.find({ aiReviewPending: true })
+      .sort({ createdAt: -1 })
+      .skip(offset)
+      .limit(limit)
+      .lean(),
     Recipe.countDocuments({ aiReviewPending: true }),
     ReverifyRunReport.findOne({ key: REVERIFY_RUN_REPORT_KEY }).lean(),
   ]);
   return {
     pendingCount,
+    total: pendingCount,
+    limit,
+    offset,
     pending: pending.map((r) => ({
       id: String(r._id),
       title: r.title,

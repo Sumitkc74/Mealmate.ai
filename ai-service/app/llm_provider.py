@@ -49,6 +49,7 @@ class LLMProvider(abc.ABC):
         system: str = "You are a helpful assistant.",
         temperature: float = 0.4,
         json_mode: bool = False,
+        max_output_tokens: int | None = None,
     ) -> str | None:
         """Single-shot completion."""
         ...
@@ -62,6 +63,7 @@ class LLMProvider(abc.ABC):
         user_message: str,
         temperature: float = 0.6,
         json_mode: bool = False,
+        max_output_tokens: int | None = None,
     ) -> str | None:
         """Multi-turn chat completion."""
         ...
@@ -92,9 +94,14 @@ class GeminiProvider(LLMProvider):
         system: str = "You are a helpful assistant.",
         temperature: float = 0.4,
         json_mode: bool = False,
+        max_output_tokens: int | None = None,
     ) -> str | None:
         return gemini.generate_text(
-            user=user, system=system, temperature=temperature, json_mode=json_mode
+            user=user,
+            system=system,
+            temperature=temperature,
+            json_mode=json_mode,
+            max_output_tokens=max_output_tokens,
         )
 
     def generate_chat(
@@ -105,6 +112,7 @@ class GeminiProvider(LLMProvider):
         user_message: str,
         temperature: float = 0.6,
         json_mode: bool = False,
+        max_output_tokens: int | None = None,
     ) -> str | None:
         return gemini.generate_chat(
             system=system,
@@ -112,6 +120,7 @@ class GeminiProvider(LLMProvider):
             user_message=user_message,
             temperature=temperature,
             json_mode=json_mode,
+            max_output_tokens=max_output_tokens,
         )
 
     def embed_text(self, text: str) -> list[float] | None:
@@ -175,12 +184,18 @@ class AzureOpenAIProvider(LLMProvider):
         system: str = "You are a helpful assistant.",
         temperature: float = 0.4,
         json_mode: bool = False,
+        max_output_tokens: int | None = None,
     ) -> str | None:
         messages = [
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ]
-        return self._post_chat(messages, temperature=temperature, json_mode=json_mode)
+        return self._post_chat(
+            messages,
+            temperature=temperature,
+            json_mode=json_mode,
+            max_output_tokens=max_output_tokens,
+        )
 
     def generate_chat(
         self,
@@ -190,24 +205,31 @@ class AzureOpenAIProvider(LLMProvider):
         user_message: str,
         temperature: float = 0.6,
         json_mode: bool = False,
+        max_output_tokens: int | None = None,
     ) -> str | None:
         messages = [{"role": "system", "content": system}]
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
-        return self._post_chat(messages, temperature=temperature, json_mode=json_mode)
+        return self._post_chat(
+            messages,
+            temperature=temperature,
+            json_mode=json_mode,
+            max_output_tokens=max_output_tokens,
+        )
 
     def _post_chat(
         self,
         messages: list[dict[str, str]],
         temperature: float = 0.6,
         json_mode: bool = False,
+        max_output_tokens: int | None = None,
     ) -> str | None:
         if not self.is_available():
             record_llm_call("azure_chat", "no_sdk_or_key")
             return None
 
         cache = get_cache("chat")
-        key = make_key("azure_chat", self.deployment, messages, temperature, json_mode)
+        key = make_key("azure_chat", self.deployment, messages, temperature, json_mode, max_output_tokens)
         cached_val = cache.get(key)
         if cached_val is not None:
             return cached_val  # type: ignore[no-any-return]
@@ -218,6 +240,8 @@ class AzureOpenAIProvider(LLMProvider):
         }
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
+        if max_output_tokens is not None:
+            payload["max_tokens"] = max_output_tokens
 
         try:
             with httpx.Client(timeout=25.0) as client:
@@ -296,12 +320,18 @@ class OpenAIProvider(LLMProvider):
         system: str = "You are a helpful assistant.",
         temperature: float = 0.4,
         json_mode: bool = False,
+        max_output_tokens: int | None = None,
     ) -> str | None:
         messages = [
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ]
-        return self._post_chat(messages, temperature=temperature, json_mode=json_mode)
+        return self._post_chat(
+            messages,
+            temperature=temperature,
+            json_mode=json_mode,
+            max_output_tokens=max_output_tokens,
+        )
 
     def generate_chat(
         self,
@@ -311,24 +341,31 @@ class OpenAIProvider(LLMProvider):
         user_message: str,
         temperature: float = 0.6,
         json_mode: bool = False,
+        max_output_tokens: int | None = None,
     ) -> str | None:
         messages = [{"role": "system", "content": system}]
         messages.extend(history)
         messages.append({"role": "user", "content": user_message})
-        return self._post_chat(messages, temperature=temperature, json_mode=json_mode)
+        return self._post_chat(
+            messages,
+            temperature=temperature,
+            json_mode=json_mode,
+            max_output_tokens=max_output_tokens,
+        )
 
     def _post_chat(
         self,
         messages: list[dict[str, str]],
         temperature: float = 0.6,
         json_mode: bool = False,
+        max_output_tokens: int | None = None,
     ) -> str | None:
         if not self.is_available():
             record_llm_call("openai_chat", "no_sdk_or_key")
             return None
 
         cache = get_cache("chat")
-        key = make_key("openai_chat", self.model, messages, temperature, json_mode)
+        key = make_key("openai_chat", self.model, messages, temperature, json_mode, max_output_tokens)
         cached = cache.get(key)
         if cached is not None:
             return cached  # type: ignore[no-any-return]
@@ -340,6 +377,8 @@ class OpenAIProvider(LLMProvider):
         }
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
+        if max_output_tokens is not None:
+            payload["max_tokens"] = max_output_tokens
 
         try:
             with httpx.Client(timeout=25.0) as client:

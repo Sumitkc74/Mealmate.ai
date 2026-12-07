@@ -60,10 +60,12 @@ export function Alert({
   variant,
   className,
   children,
+  onDismiss,
 }: {
   variant: AlertVariant;
   className?: string;
   children: ReactNode;
+  onDismiss?: () => void;
 }) {
   return (
     <div
@@ -76,6 +78,16 @@ export function Alert({
     >
       <AlertIcon variant={variant} />
       <span className="min-w-0 flex-1">{children}</span>
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss notice"
+          className="shrink-0 rounded-full px-2 py-0.5 font-semibold hover:bg-black/5"
+        >
+          ×
+        </button>
+      )}
     </div>
   );
 }

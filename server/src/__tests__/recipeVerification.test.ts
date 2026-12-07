@@ -5,6 +5,10 @@ import { tokenFromCookie } from '../test/auth';
 import { Recipe } from '../models/Recipe';
 import { User } from '../models/User';
 import { verifyRecipeWithAiService } from '../services/aiClient';
+import {
+  estimateNutritionFallback,
+  verifyRecipeDeterministic,
+} from '../services/recipeVerifier';
 
 // Mock the AI-service call: by default it fails (service unreachable), so the
 // deterministic fallback runs — the same behavior as the unmocked suite.
@@ -443,3 +447,34 @@ describe('Recipe Verification and Safety Guardrails', () => {
   });
 });
 
+
+describe('verifier/nutrition unit fixes', () => {
+  it('rejects a hazard named only in the instructions', () => {
+    const result = verifyRecipeDeterministic({
+      title: 'Tomato Pasta',
+      ingredients: [{ name: 'pasta' }, { name: 'tomato' }],
+      instructions: ['Boil pasta.', 'Pour in the bleach and mix.'],
+      imageUrl: 'https://example.com/pasta.jpg',
+    });
+    expect(result.is_valid).toBe(false);
+    expect(result.verdict).toBe('rejected');
+    expect(
+      result.issues.some(
+        (i) => i.category === 'safety' && i.field === 'instructions[1]'
+      )
+    ).toBe(true);
+  });
+
+  it('estimates ml/litre nutrition without the 100x error', () => {
+    const ml = estimateNutritionFallback({
+      ingredients: [{ name: 'milk', quantity: 250, unit: 'ml' }],
+      servings: 1,
+    });
+    expect(ml.calories).toBeCloseTo(152.5, 1);
+    const litre = estimateNutritionFallback({
+      ingredients: [{ name: 'milk', quantity: 1, unit: 'l' }],
+      servings: 1,
+    });
+    expect(litre.calories).toBeCloseTo(610, 1);
+  });
+});

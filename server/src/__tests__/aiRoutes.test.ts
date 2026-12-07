@@ -18,9 +18,17 @@ jest.mock('../services/aiClient', () => ({
   getKnowledgePairings: jest.fn(),
   getRecipeFootprint: jest.fn(),
   computeRecipeFootprints: jest.fn(),
+  ragQuery: jest.fn(),
+  ragSuggest: jest.fn(),
+  agentChat: jest.fn(),
+}));
+
+jest.mock('../services/chatActions', () => ({
+  applyChatActions: jest.fn(),
 }));
 
 import { createApp } from '../app';
+import { applyChatActions } from '../services/chatActions';
 import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { User } from '../models/User';
@@ -36,6 +44,8 @@ import {
   getRecommendations,
   getSimilarRecipes,
   parsePantryText,
+  ragQuery,
+  agentChat,
 } from '../services/aiClient';
 
 const mockedRecommend = getRecommendations as jest.MockedFunction<typeof getRecommendations>;
@@ -51,6 +61,11 @@ const mockedPairings = getKnowledgePairings as jest.MockedFunction<typeof getKno
 const mockedFootprint = getRecipeFootprint as jest.MockedFunction<typeof getRecipeFootprint>;
 const mockedFootprintBatch = computeRecipeFootprints as jest.MockedFunction<
   typeof computeRecipeFootprints
+>;
+const mockedRagQuery = ragQuery as jest.MockedFunction<typeof ragQuery>;
+const mockedAgentChat = agentChat as jest.MockedFunction<typeof agentChat>;
+const mockedApplyChatActions = applyChatActions as jest.MockedFunction<
+  typeof applyChatActions
 >;
 
 const app = createApp();
@@ -671,6 +686,36 @@ describe('AI routes', () => {
       );
     });
 
+    it('forwards client timezone/weekStartDate into chatActions context', async () => {
+      const token = await authedToken();
+      mockedChat.mockResolvedValueOnce({
+        success: true,
+        reply: 'Added.',
+        strategy: 'llm',
+        suggestions: [],
+        actions: [],
+      } as never);
+      mockedApplyChatActions.mockResolvedValueOnce([]);
+      const res = await request(app)
+        .post('/api/ai/chat')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          messages: [{ role: 'user', content: 'Add soup today' }],
+          timezone: 'America/Los_Angeles',
+          weekStartDate: '2026-11-30',
+        });
+      expect(res.status).toBe(200);
+      expect(mockedApplyChatActions).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          timezone: 'America/Los_Angeles',
+          weekStartDate: '2026-11-30',
+        }),
+        [],
+        'Add soup today'
+      );
+    });
+
     it('rejects empty message arrays', async () => {
       const token = await authedToken();
       const res = await request(app)
@@ -851,4 +896,94 @@ describe('AI routes', () => {
       expect(mockedFootprintBatch).not.toHaveBeenCalled();
     });
   });
+  describe('profile allergies cannot be overridden by an empty payload', () => {
+    async function setAllergies(allergies: string[]) {
+      await User.findOneAndUpdate(
+        { email: 'eve@example.com' },
+        { $set: { allergies } }
+      );
+    }
+
+    it('recommend: empty allergies list still screens profile allergies', async () => {
+      const token = await authedToken();
+      await setAllergies(['dairy']);
+      await Recipe.create({
+        title: 'Cheese Rice', slug: 'cheese-rice',
+        ingredients: [{ name: 'rice' }, { name: 'mozzarella' }],
+        instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+      });
+      await Recipe.create({
+        title: 'Plain Rice', slug: 'plain-rice',
+        ingredients: [{ name: 'rice' }],
+        instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+      });
+      const res = await request(app)
+        .post('/api/ai/recipes/recommend')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ scope: 'database', ingredients: ['rice'], allergies: [] });
+      expect(res.status).toBe(200);
+      const titles = res.body.results.map((r: { title: string }) => r.title);
+      expect(titles).toContain('Plain Rice');
+      expect(titles).not.toContain('Cheese Rice');
+    });
+
+    it('plan/week: useProfile=false and empty allergies still send profile allergies', async () => {
+      const token = await authedToken();
+      await setAllergies(['peanuts']);
+      mockedWeek.mockResolvedValueOnce({
+        success: true,
+        strategy: 'heuristic',
+        days: [],
+      });
+      const res = await request(app)
+        .post('/api/ai/plan/week')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ useProfile: false, allergies: [] });
+      expect(res.status).toBe(200);
+      expect(mockedWeek).toHaveBeenCalledWith(
+        expect.objectContaining({ allergies: ['peanuts'] })
+      );
+    });
+
+    it('rag/query: sends profile allergies to the AI service', async () => {
+      const token = await authedToken();
+      await setAllergies(['dairy']);
+      mockedRagQuery.mockResolvedValueOnce({
+        success: true,
+        answer: 'ok',
+        recipes: [],
+        method: 'rag_fallback',
+        rag_available: true,
+      });
+      const res = await request(app)
+        .post('/api/ai/rag/query')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ question: 'what pasta do you have?', allergies: [] });
+      expect(res.status).toBe(200);
+      expect(mockedRagQuery).toHaveBeenCalledWith(
+        expect.objectContaining({ allergies: ['dairy'] })
+      );
+    });
+
+    it('agent/chat: client allergies cannot replace profile allergies', async () => {
+      const token = await authedToken();
+      await setAllergies(['dairy']);
+      mockedAgentChat.mockResolvedValueOnce({
+        success: true,
+        reply: 'ok',
+        tool_traces: [],
+        actions: [],
+        method: 'agentic',
+      });
+      const res = await request(app)
+        .post('/api/ai/agent/chat')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ message: 'ideas?', allergies: [] });
+      expect(res.status).toBe(200);
+      expect(mockedAgentChat).toHaveBeenCalledWith(
+        expect.objectContaining({ allergies: ['dairy'] })
+      );
+    });
+  });
+
 });

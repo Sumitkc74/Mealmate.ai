@@ -7,6 +7,8 @@ import {
   sendDeletionScheduledToAdmin,
   sendDeletionRecoveredToAccountOwner,
   sendDeletionRecoveredToAdmin,
+  sendLinkCheckAlert,
+  escapeHtml,
 } from '../services/mailer';
 
 /**
@@ -202,5 +204,19 @@ describe('mailer (Resend transport)', () => {
     await expect(
       sendPasswordResetEmail('reset@example.com', 'https://app.example.com/reset-password?token=abc')
     ).rejects.toThrow('fetch failed');
+  });
+
+  it('escapes user-controlled recipe titles in the link-check alert HTML', async () => {
+    const evilTitle = '<a href="https://evil.example.com">Verify your account</a>';
+    await sendLinkCheckAlert('owner@example.com', [
+      { label: evilTitle, url: 'https://example.com/x.jpg?a=1&b=2', status: 404 },
+    ]);
+    const body = postedBody();
+    expect(body.html).not.toContain(evilTitle);
+    expect(body.html).toContain('&lt;a href=&quot;https://evil.example.com&quot;&gt;');
+    expect(body.html).toContain('a=1&amp;b=2');
+    // The plain-text body keeps the raw title.
+    expect(body.text).toContain(evilTitle);
+    expect(escapeHtml(`<b>"'&</b>`)).toBe('&lt;b&gt;&quot;&#39;&amp;&lt;/b&gt;');
   });
 });

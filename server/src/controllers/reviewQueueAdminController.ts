@@ -1,10 +1,14 @@
 import { asyncHandler } from '../utils/asyncHandler';
 import { listReviewQueue, approveReviewQueueItem } from '../services/reviewQueue';
+import { parsePagination } from '../utils/pagination';
 
 /** Admin review queue: recipes with a needs-review verdict or a pending AI check, newest first. */
-export const getReviewQueueHandler = asyncHandler(async (_req, res) => {
-  const items = await listReviewQueue();
-  res.json({ success: true, items });
+export const getReviewQueueHandler = asyncHandler(async (req, res) => {
+  const query = req.query as Record<string, string | undefined>;
+  const { items, total, limit, offset } = await listReviewQueue(
+    parsePagination(query, 100)
+  );
+  res.json({ success: true, items, total, limit, offset });
 });
 
 /**

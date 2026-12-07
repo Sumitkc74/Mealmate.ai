@@ -10,6 +10,8 @@ import { GroceryList } from '../models/GroceryList';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import { broadcastMealPlan } from '../services/realtime';
+import { parsePagination } from '../utils/pagination';
+import { normalizeWeekStartDate } from '../utils/week';
 import type {
   CreateMealPlanInput,
   UpdateMealPlanInput,
@@ -19,9 +21,7 @@ import type {
 export const listMealPlans = asyncHandler(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
   const query = req.query as Record<string, string | undefined>;
-  const page = Math.max(1, parseInt(String(query.page || '1'), 10) || 1);
-  const limit = Math.min(50, Math.max(1, parseInt(String(query.limit || '20'), 10) || 20));
-  const skip = (page - 1) * limit;
+  const { limit, offset: skip, page } = parsePagination(query, 20, 50);
 
   const [plans, total] = await Promise.all([
     MealPlan.find({ user: req.user.sub })
@@ -40,6 +40,7 @@ export const listMealPlans = asyncHandler(async (req, res) => {
     items: plans,
     page,
     limit,
+    offset: skip,
     total,
     totalPages: Math.ceil(total / limit),
   });
@@ -75,7 +76,9 @@ export const createMealPlan = asyncHandler<unknown, unknown, CreateMealPlanInput
         user: req.user.sub,
         name,
         notes,
-        weekStartDate,
+        // Week identity is the Monday (00:00 UTC); a Wednesday or a
+        // timestamped Monday is the same week, not a second plan.
+        weekStartDate: normalizeWeekStartDate(weekStartDate),
         days: seededDays,
       });
       broadcastMealPlan({
@@ -108,7 +111,8 @@ export const updateMealPlan = asyncHandler<{ id: string }, unknown, UpdateMealPl
     const set: Record<string, unknown> = {};
     if (req.body.name !== undefined) set.name = req.body.name;
     if (req.body.notes !== undefined) set.notes = req.body.notes;
-    if (req.body.weekStartDate !== undefined) set.weekStartDate = req.body.weekStartDate;
+    if (req.body.weekStartDate !== undefined)
+      set.weekStartDate = normalizeWeekStartDate(req.body.weekStartDate);
     if (req.body.days !== undefined) {
       set.days = normalizeMealPlanDays(
         req.body.days.map((d) => ({

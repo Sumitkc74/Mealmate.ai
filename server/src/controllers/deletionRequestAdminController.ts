@@ -2,6 +2,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { AppError } from '../utils/AppError';
 import { DeletionRequest, type DeletionRequestStatus } from '../models/DeletionRequest';
 import { listDeletionRequests } from '../services/deletionRequestAdmin';
+import { parsePagination } from '../utils/pagination';
 import type { AdminRequestIdInput } from '../validators/adminSchemas';
 
 /**
@@ -11,10 +12,11 @@ import type { AdminRequestIdInput } from '../validators/adminSchemas';
  */
 export const getDeletionRequests = asyncHandler(async (req, res) => {
   const query = req.query as Record<string, string | undefined>;
-  const requests = await listDeletionRequests(
-    query.status as DeletionRequestStatus | undefined
+  const { items: requests, total, limit, offset } = await listDeletionRequests(
+    query.status as DeletionRequestStatus | undefined,
+    parsePagination(query, 100)
   );
-  res.json({ success: true, requests });
+  res.json({ success: true, requests, total, limit, offset });
 });
 
 /**

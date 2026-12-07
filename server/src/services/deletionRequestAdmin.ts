@@ -1,5 +1,6 @@
 import { DeletionRequest, type DeletionRequestStatus } from '../models/DeletionRequest';
 import { User } from '../models/User';
+import { normalizePagination, type Pagination, type PagedResult } from '../utils/pagination';
 
 /** One scheduled self-deletion, as the admin list shows it. */
 export interface DeletionRequestSummary {
@@ -21,23 +22,26 @@ export interface DeletionRequestSummary {
 }
 
 /**
- * All scheduled self-deletions, newest first, capped at 100. There are
- * only a handful in practice, so a plain list (no cursor) is enough; the
- * cap is a guard against an unbounded response.
+ * Scheduled self-deletions, newest first. Default page is the
+ * historical 100; limit/offset reach beyond it and `total` says how
+ * many there are, so the list never silently truncates.
  */
 export async function listDeletionRequests(
-  status?: DeletionRequestStatus
-): Promise<DeletionRequestSummary[]> {
-  const requests = await DeletionRequest.find(status ? { status } : {})
-    .sort({ createdAt: -1 })
-    .limit(100)
-    .lean();
+  status?: DeletionRequestStatus,
+  pagination?: Partial<Pagination>
+): Promise<PagedResult<DeletionRequestSummary>> {
+  const { limit, offset } = normalizePagination(pagination, 100);
+  const filter = status ? { status } : {};
+  const [requests, total] = await Promise.all([
+    DeletionRequest.find(filter).sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
+    DeletionRequest.countDocuments(filter),
+  ]);
   const userIds = [...new Set(requests.map((r) => String(r.user)))];
   const users = await User.find({ _id: { $in: userIds } })
     .select('email')
     .lean();
   const emailById = new Map(users.map((u) => [String(u._id), u.email]));
-  return requests.map((r) => ({
+  const items = requests.map((r) => ({
     id: String(r._id),
     accountEmail: emailById.get(String(r.user)) ?? null,
     accountDeleted: !emailById.has(String(r.user)),
@@ -49,4 +53,5 @@ export async function listDeletionRequests(
     heldForReview: r.heldForReview ?? false,
     claimed: r.claimedAt != null,
   }));
+  return { items, total, limit, offset };
 }

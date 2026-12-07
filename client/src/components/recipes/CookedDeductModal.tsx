@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
-import { canonicalIngredientName, deductFromPantry, normalizeUnit } from '@/lib/ingredientMatch';
+import { canonicalIngredientName, deductFromPantry } from '@/lib/ingredientMatch';
 import { useUpdateProfile } from '@/hooks/useProfile';
 import type { CookingHistoryEntry } from '@/types';
 
@@ -46,23 +46,22 @@ export function CookedDeductModal({
   const { matchedItems, missingIngredients } = useMemo(() => {
     const recipeByCanonical = new Map<
       string,
-      { name: string; quantity?: number; unit?: string }
+      { name: string; amounts: Array<{ quantity: number; unit?: string }> }
     >();
     for (const r of recipeIngredients) {
       const key = canonicalIngredientName(r.name);
       if (!key) continue;
-      const prev = recipeByCanonical.get(key);
-      if (prev) {
-        // Duplicate recipe lines for one food: sum comparable amounts.
-        if (
-          prev.quantity !== undefined &&
-          r.quantity !== undefined &&
-          normalizeUnit(prev.unit) === normalizeUnit(r.unit)
-        ) {
-          prev.quantity += r.quantity;
-        }
-      } else {
-        recipeByCanonical.set(key, { ...r });
+      // Keep every duplicate recipe line's amount: deductFromPantry
+      // sums the ones comparable with the pantry entry's unit and
+      // ignores incomparable ones, so a first line in cloves cannot
+      // shadow a second line in grams (or vice versa).
+      let entry = recipeByCanonical.get(key);
+      if (!entry) {
+        entry = { name: r.name, amounts: [] };
+        recipeByCanonical.set(key, entry);
+      }
+      if (r.quantity !== undefined) {
+        entry.amounts.push({ quantity: r.quantity, unit: r.unit });
       }
     }
     const matched: Array<{
@@ -71,8 +70,7 @@ export function CookedDeductModal({
       recipeName: string;
       quantity?: string;
       unit?: string;
-      recipeQuantity?: number;
-      recipeUnit?: string;
+      recipeAmounts: Array<{ quantity: number; unit?: string }>;
     }> = [];
     const matchedCanonical = new Set<string>();
     pantry.forEach((pItem, pIdx) => {
@@ -86,8 +84,7 @@ export function CookedDeductModal({
         recipeName: r.name,
         quantity: pItem.quantity,
         unit: pItem.unit,
-        recipeQuantity: r.quantity,
-        recipeUnit: r.unit,
+        recipeAmounts: r.amounts,
       });
     });
     const missing = [...recipeByCanonical.entries()]
@@ -293,8 +290,10 @@ export function CookedDeductModal({
                           </div>
                           {m.quantity && (
                             <span className="text-[11px] font-mono text-text-muted">
-                              {m.recipeQuantity !== undefined
-                                ? `uses ${m.recipeQuantity} ${m.recipeUnit || ''} of `
+                              {m.recipeAmounts.length > 0
+                                ? `uses ${m.recipeAmounts
+                                    .map((a) => `${a.quantity} ${a.unit || ''}`.trim())
+                                    .join(' + ')} of `
                                 : ''}
                               {m.quantity} {m.unit || ''}
                             </span>

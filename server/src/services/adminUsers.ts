@@ -14,6 +14,7 @@ import {
 } from './accountDeletion';
 import { syncRecipesToRag } from './ragSync';
 import { AppError } from '../utils/AppError';
+import { normalizePagination, type Pagination, type PagedResult } from '../utils/pagination';
 import {
   getLoginSecuritySettings,
   unexpiredFailedLoginAttempts,
@@ -86,14 +87,16 @@ function escapeRegExp(value: string): string {
 }
 
 /**
- * All users, newest first, capped at 100. There are only a handful in
- * practice, so a plain list (no cursor) is enough; the cap is a guard
- * against an unbounded response. With `search`, matches email or name
- * (case-insensitive substring).
+ * Users, newest first. Default page is the historical 100;
+ * limit/offset reach beyond it and `total` says how many match, so
+ * the list never silently truncates. With `search`, matches email or
+ * name (case-insensitive substring).
  */
 export async function listAdminUsers(
-  search?: string
-): Promise<AdminUserSummary[]> {
+  search?: string,
+  pagination?: Partial<Pagination>
+): Promise<PagedResult<AdminUserSummary>> {
+  const { limit, offset } = normalizePagination(pagination, 100);
   const q = search?.trim();
   const filter = q
     ? {
@@ -103,14 +106,21 @@ export async function listAdminUsers(
         ],
       }
     : {};
-  const [{ lockDurationMinutes }, users] = await Promise.all([
+  const [{ lockDurationMinutes }, users, total] = await Promise.all([
     getLoginSecuritySettings(),
     User.find(filter)
       .select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil')
       .sort({ createdAt: -1 })
-      .limit(100),
+      .skip(offset)
+      .limit(limit),
+    User.countDocuments(filter),
   ]);
-  return users.map((user) => toSummary(user, lockDurationMinutes));
+  return {
+    items: users.map((user) => toSummary(user, lockDurationMinutes)),
+    total,
+    limit,
+    offset,
+  };
 }
 
 /** One user with ownership counts and any scheduled deletion. Null when unknown. */

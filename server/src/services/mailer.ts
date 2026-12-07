@@ -66,6 +66,23 @@ export function ownerInbox(): string {
   return env.OWNER_EMAIL ?? env.SMTP_USER ?? '';
 }
 
+/**
+ * Escape a value interpolated into an HTML email body. Recipe titles
+ * (link-check alert labels) and account emails are user-controlled: a
+ * title like `<a href="https://evil.example">verify</a>` must render
+ * as text in the owner's inbox, not as live HTML. Applied to every
+ * interpolation into `html:` below, URLs included (attribute context).
+ * Plain-text bodies and subjects are not escaped.
+ */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function formatDate(d: Date): string {
   return d.toLocaleDateString('en-US', {
     year: 'numeric',
@@ -101,7 +118,7 @@ export async function sendDeletionScheduledToAccountOwner(
     html:
       `<p>You asked to delete your MealMate account.</p>` +
       `<p>It will be permanently deleted on ${formatDate(deleteAt)}. ${recipesLine}</p>` +
-      `<p>If you change your mind, <a href="${signInUrl}">sign in before then</a> and choose Recover my account to cancel it — signing in alone does not cancel the deletion.</p>` +
+      `<p>If you change your mind, <a href="${escapeHtml(signInUrl)}">sign in before then</a> and choose Recover my account to cancel it — signing in alone does not cancel the deletion.</p>` +
       `<p>If this wasn't you, sign in now and choose Recover my account.</p>`,
   });
   logger.info({ to }, 'account deletion scheduled email sent to account owner');
@@ -131,7 +148,7 @@ export async function sendDeletionScheduledToAdmin(
       `It will be permanently deleted on ${formatDate(deleteAt)}. ${recipesLine}\n\n` +
       `The owner can cancel it by signing in before then and choosing Recover my account (signing in alone does not cancel it); you can also cancel it from the deletion-requests list in the app.`,
     html:
-      `<p>${accountEmail} scheduled their MealMate account for deletion.</p>` +
+      `<p>${escapeHtml(accountEmail)} scheduled their MealMate account for deletion.</p>` +
       `<p>It will be permanently deleted on ${formatDate(deleteAt)}. ${recipesLine}</p>` +
       `<p>The owner can cancel it by signing in before then and choosing Recover my account (signing in alone does not cancel it); you can also cancel it from the deletion-requests list in the app.</p>`,
   });
@@ -173,7 +190,7 @@ export async function sendDeletionRecoveredToAdmin(
       `${accountEmail} recovered their MealMate account — the scheduled deletion was cancelled.\n\n` +
       `Nothing will be deleted.`,
     html:
-      `<p>${accountEmail} recovered their MealMate account — the scheduled deletion was cancelled.</p>` +
+      `<p>${escapeHtml(accountEmail)} recovered their MealMate account — the scheduled deletion was cancelled.</p>` +
       `<p>Nothing will be deleted.</p>`,
   });
   logger.info({ to, accountEmail }, 'account deletion recovered email sent to admin');
@@ -214,10 +231,10 @@ export async function sendLinkCheckAlert(
       `<ul>${broken
         .map(
           (item) =>
-            `<li>${item.label}: <a href="${item.url}">${item.url}</a> (${item.status === 'error' ? 'failed to load' : `HTTP ${item.status}`})</li>`
+            `<li>${escapeHtml(item.label)}: <a href="${escapeHtml(item.url)}">${escapeHtml(item.url)}</a> (${item.status === 'error' ? 'failed to load' : `HTTP ${item.status}`})</li>`
         )
         .join('')}</ul>` +
-      `<p><a href="${reviewUrl}">See the full report on the link-health page</a>.</p>` +
+      `<p><a href="${escapeHtml(reviewUrl)}">See the full report on the link-health page</a>.</p>` +
       `<p>Items that stay broken are not emailed again — only newly broken ones are.</p>`,
   });
   logger.info({ to, count: broken.length }, 'link check alert email sent');
@@ -234,7 +251,7 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
       `If you did not ask for this, you can ignore this email — your password will not change.`,
     html:
       `<p>You asked to reset your MealMate password.</p>` +
-      `<p><a href="${resetUrl}">Reset your password</a> (the link works for 1 hour).</p>` +
+      `<p><a href="${escapeHtml(resetUrl)}">Reset your password</a> (the link works for 1 hour).</p>` +
       `<p>If you did not ask for this, you can ignore this email — your password will not change.</p>`,
   });
   logger.info({ to }, 'password reset email sent');

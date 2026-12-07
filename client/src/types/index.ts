@@ -122,6 +122,9 @@ export interface MealPlanDay {
   breakfast?: Recipe | string | null;
   lunch?: Recipe | string | null;
   dinner?: Recipe | string | null;
+  /** Extra recipes for the day (e.g. a guest slot merged into a week
+   * whose slot was already occupied). */
+  snacks?: Array<Recipe | string>;
 }
 
 export interface MealPlan {
@@ -131,6 +134,7 @@ export interface MealPlan {
   weekStartDate: string;
   days: MealPlanDay[];
   notes?: string;
+  version?: number;
   createdAt?: string;
   updatedAt?: string;
 }
