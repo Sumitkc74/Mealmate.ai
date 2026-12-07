@@ -180,6 +180,9 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
       await screen.findByText('Pantry is empty. Would you like to look into AI ideas?')
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /look into ai ideas/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /add pantry items/i })).toHaveAttribute('href', '/pantry');
+    expect(screen.getAllByRole('link', { name: /browse recipes/i }).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/sample/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('Herb Garlic Bread')).not.toBeInTheDocument();
     expect(screen.queryByText(/starter picks/i)).not.toBeInTheDocument();
   });

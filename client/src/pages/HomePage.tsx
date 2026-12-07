@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
+import { useGuestStore } from '@/stores/guestStore';
+import { useUpdateProfile } from '@/hooks/useProfile';
+import { categorizeIngredient } from '@/lib/guestPlan';
+import { extractErrorMessage } from '@/lib/api';
 import { SuggestedRecipes } from '@/components/recipes/SuggestedRecipes';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 
@@ -56,13 +60,54 @@ export function HomePage() {
       'Add what you have, choose recipes, build your week, and shop only for what is missing with MealMate.',
   });
 
-  const isAuthed = useAuthStore((s) => Boolean(s.user));
+  const user = useAuthStore((s) => s.user);
+  const isAuthed = Boolean(user);
+  const navigate = useNavigate();
+  const updateProfile = useUpdateProfile();
+  const guestPantry = useGuestStore((s) => s.pantry);
+  const guestAddItem = useGuestStore((s) => s.addPantryItem);
+  const [handoffError, setHandoffError] = useState<string | null>(null);
   const [selectedIngredients, setSelectedIngredients] = useState<string[]>([
     'Eggs',
     'Garlic',
     'Olive Oil',
     'Canned Tomatoes',
   ]);
+
+  // Carry the preview selections into the real pantry (guest local
+  // store, or the signed-in account), skipping anything already there.
+  async function carryToPantry() {
+    const existing = new Set(
+      (isAuthed ? (user?.pantry ?? []) : guestPantry).map((i) =>
+        i.ingredient.trim().toLowerCase()
+      )
+    );
+    const additions = selectedIngredients
+      .filter((name) => !existing.has(name.toLowerCase()))
+      .map((name) => ({
+        ingredient: name,
+        category: categorizeIngredient(name),
+        addedAt: new Date().toISOString(),
+      }));
+    setHandoffError(null);
+    if (!isAuthed) {
+      additions.forEach((item) => guestAddItem(item));
+      navigate('/pantry');
+      return;
+    }
+    try {
+      if (additions.length > 0) {
+        await updateProfile.mutateAsync({
+          pantry: [...(user?.pantry ?? []), ...additions],
+        });
+      }
+      navigate('/pantry');
+    } catch (err) {
+      setHandoffError(
+        extractErrorMessage(err, 'Could not add these to your pantry')
+      );
+    }
+  }
 
   function toggleStaple(item: string) {
     setSelectedIngredients((prev) =>
@@ -112,15 +157,15 @@ export function HomePage() {
         <div className="flex flex-col gap-2 border-b border-line pb-4 md:flex-row md:items-end md:justify-between">
           <div>
             <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
-              Try it
+              Sample — try it
             </span>
             <h2 className="mt-1 font-serif text-2xl font-semibold text-ink">
               See what you can cook already
             </h2>
           </div>
           <p className="max-w-sm text-sm text-ink-soft">
-            Tap the ingredients you have. MealMate updates each recipe and
-            shows what you still need.
+            Sample recipes: tap the ingredients you have. MealMate updates
+            each recipe and shows what you still need.
           </p>
         </div>
 
@@ -208,6 +253,26 @@ export function HomePage() {
             );
           })}
         </div>
+        <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+          <button
+            type="button"
+            disabled={selectedIngredients.length === 0 || updateProfile.isPending}
+            onClick={() => void carryToPantry()}
+            className="inline-flex min-h-[48px] items-center rounded-full bg-ink px-6 py-3 text-sm font-semibold text-canvas shadow-soft transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+          >
+            Use these ingredients in my pantry
+          </button>
+          <p className="text-sm text-ink-mute">
+            {selectedIngredients.length === 0
+              ? 'Select at least one ingredient first.'
+              : `${selectedIngredients.length} selected — carried into your pantry, nothing already there is duplicated.`}
+          </p>
+          {handoffError && (
+            <p role="alert" className="text-sm font-medium text-brand-800">
+              {handoffError}
+            </p>
+          )}
+        </div>
       </section>
 
       <section className="border-t border-line pt-10">
@@ -249,8 +314,10 @@ export function HomePage() {
               Buy only the gaps
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              Ingredients are combined across meals and pantry items are
-              removed before you shop.
+              Ingredients are combined across meals. Anything already in
+              your pantry stays on the list labelled “In pantry” and
+              doesn’t count toward what’s left to buy — use the “Still
+              to buy” view when you shop.
             </p>
           </div>
         </div>

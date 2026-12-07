@@ -1,0 +1,88 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { HomePage } from '@/pages/HomePage';
+import { useAuthStore } from '@/stores/authStore';
+import { useGuestStore } from '@/stores/guestStore';
+import { api } from '@/lib/api';
+
+vi.mock('@/lib/api', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
+  return { ...actual, api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } };
+});
+vi.mock('@/components/recipes/SuggestedRecipes', () => ({
+  SuggestedRecipes: () => <div>Suggested stub</div>,
+}));
+
+const mockedPatch = api.patch as unknown as ReturnType<typeof vi.fn>;
+
+function renderHome() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/pantry" element={<div>Pantry page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe('HomePage pantry preview', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockedPatch.mockReset();
+    useAuthStore.setState({ user: null });
+    useGuestStore.setState({ pantry: [{ ingredient: 'Garlic' }] });
+  });
+
+  it('labels the sample, states In pantry copy, and carries selections to guest pantry without duplicates', async () => {
+    const user = userEvent.setup();
+    renderHome();
+    expect(screen.getByText(/sample — try it/i)).toBeInTheDocument();
+    expect(screen.getByText(/labelled “in pantry”/i)).toBeInTheDocument();
+    expect(screen.queryByText(/removed before you shop/i)).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /use these ingredients in my pantry/i })
+    );
+    expect(await screen.findByText('Pantry page')).toBeInTheDocument();
+    const names = useGuestStore.getState().pantry.map((i) => i.ingredient);
+    expect(names).toEqual(['Garlic', 'Eggs', 'Olive Oil', 'Canned Tomatoes']);
+  });
+
+  it('carries selections to the signed-in account pantry', async () => {
+    useAuthStore.setState({
+      user: {
+        id: 'u1', name: 'Test', email: 't@x.com', role: 'user',
+        pantry: [{ ingredient: 'Eggs' }], dietaryPreferences: [], allergies: [],
+      },
+    });
+    mockedPatch.mockResolvedValue({
+      data: { user: { id: 'u1', pantry: [] } },
+    });
+    const user = userEvent.setup();
+    renderHome();
+    await user.click(
+      screen.getByRole('button', { name: /use these ingredients in my pantry/i })
+    );
+    expect(await screen.findByText('Pantry page')).toBeInTheDocument();
+    expect(mockedPatch).toHaveBeenCalledWith(
+      '/auth/me',
+      expect.objectContaining({
+        pantry: expect.arrayContaining([
+          expect.objectContaining({ ingredient: 'Garlic' }),
+          expect.objectContaining({ ingredient: 'Olive Oil' }),
+        ]),
+      })
+    );
+    const sent = mockedPatch.mock.calls[0]![1].pantry.map(
+      (i: { ingredient: string }) => i.ingredient
+    );
+    expect(sent.filter((n: string) => n === 'Eggs')).toHaveLength(1);
+  });
+});

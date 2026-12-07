@@ -216,13 +216,27 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
           <p className="text-sm text-text">
             Pantry is empty. Would you like to look into AI ideas?
           </p>
-          <button
-            type="button"
-            onClick={handleLookIntoAiIdeas}
-            className="shrink-0 inline-flex items-center gap-1.5 rounded bg-ink px-3.5 py-1.5 text-xs font-semibold text-canvas transition hover:bg-terracotta"
-          >
-            <span>Look into AI ideas</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/pantry"
+              className="inline-flex min-h-[44px] items-center rounded bg-ink px-4 py-2 text-xs font-semibold text-canvas transition hover:bg-terracotta"
+            >
+              Add pantry items
+            </Link>
+            <Link
+              to="/recipes"
+              className="inline-flex min-h-[44px] items-center rounded border border-line bg-card px-4 py-2 text-xs font-semibold text-text transition hover:bg-canvas"
+            >
+              Browse recipes
+            </Link>
+            <button
+              type="button"
+              onClick={handleLookIntoAiIdeas}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded border border-line bg-card px-4 py-2 text-xs font-semibold text-text transition hover:bg-canvas"
+            >
+              <span>Look into AI ideas</span>
+            </button>
+          </div>
         </div>
       )}
 

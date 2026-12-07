@@ -410,6 +410,35 @@ describe('GroceryDetailPage', () => {
     expect(screen.getByText('Pantry: not enough')).toBeInTheDocument();
   });
 
+  it('Still to buy view hides In pantry and checked items', async () => {
+    useAuthStore.setState({
+      user: {
+        id: 'u1', name: 'Test', email: 't@x.com', role: 'user',
+        pantry: [{ ingredient: 'milk', quantity: '2', unit: 'l' }],
+        dietaryPreferences: [], allergies: [],
+      },
+    });
+    const list = {
+      ...sampleList,
+      items: [
+        { _id: 'i1', ingredient: 'tomato', category: 'produce', checked: false, quantity: 4 },
+        { _id: 'i2', ingredient: 'milk', category: 'dairy', checked: false, quantity: 1, unit: 'l' },
+        { _id: 'i3', ingredient: 'rice', category: 'pantry', checked: true, quantity: 1 },
+      ],
+    };
+    get.mockResolvedValue({ data: { list } });
+    const user = userEvent.setup();
+    renderAt('g1');
+    expect(await screen.findByText('tomato')).toBeInTheDocument();
+    expect(screen.getByText('milk')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /still to buy/i }));
+    expect(screen.getByText('tomato')).toBeInTheDocument();
+    expect(screen.queryByText('milk')).not.toBeInTheDocument();
+    expect(screen.queryByText('rice')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /all items/i }));
+    expect(screen.getByText('milk')).toBeInTheDocument();
+  });
+
   it('deleting a list purges its queued offline edits', async () => {
     localStorage.setItem(
       'mealmate_offline_grocery_queue',

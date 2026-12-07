@@ -290,6 +290,7 @@ export function GroceryDetailPage() {
   });
 
   const [hideChecked, setHideChecked] = useState(false);
+  const [stillToBuyOnly, setStillToBuyOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [transferMsg, setTransferMsg] = useState<string | null>(null);
   const [addName, setAddName] = useState('');
@@ -353,6 +354,11 @@ export function GroceryDetailPage() {
 
   const filteredItems = useMemo(() => {
     let items = assessedItems;
+    if (stillToBuyOnly) {
+      // Shopping view: only what still needs buying — In pantry lines
+      // and already-checked items are hidden.
+      items = items.filter((i) => !i.inPantry && !i.checked);
+    }
     if (hideChecked) {
       items = items.filter((i) => !i.checked);
     }
@@ -365,7 +371,7 @@ export function GroceryDetailPage() {
       );
     }
     return items;
-  }, [assessedItems, hideChecked, searchQuery]);
+  }, [assessedItems, hideChecked, searchQuery, stillToBuyOnly]);
 
   const duplicateNames = useMemo(
     () => duplicateIngredientNames(filteredItems),
@@ -699,6 +705,32 @@ export function GroceryDetailPage() {
             />
             Hide checked
           </label>
+          <div className="flex overflow-hidden rounded-full border border-line-strong" role="group" aria-label="Grocery view">
+            <button
+              type="button"
+              aria-pressed={!stillToBuyOnly}
+              onClick={() => setStillToBuyOnly(false)}
+              className={
+                !stillToBuyOnly
+                  ? 'min-h-[44px] bg-brand-600 px-3 text-sm font-semibold text-white'
+                  : 'min-h-[44px] bg-card px-3 text-sm font-medium text-ink hover:bg-canvas-soft'
+              }
+            >
+              All items
+            </button>
+            <button
+              type="button"
+              aria-pressed={stillToBuyOnly}
+              onClick={() => setStillToBuyOnly(true)}
+              className={
+                stillToBuyOnly
+                  ? 'min-h-[44px] bg-brand-600 px-3 text-sm font-semibold text-white'
+                  : 'min-h-[44px] bg-card px-3 text-sm font-medium text-ink hover:bg-canvas-soft'
+              }
+            >
+              Still to buy
+            </button>
+          </div>
           {total > 0 && (
             <>
               <Button

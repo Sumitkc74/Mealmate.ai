@@ -137,10 +137,12 @@ function findTarget(path: string): DOMRect | null {
 }
 
 /**
- * First-visit guided tour: highlights each navbar section in order with
- * one short line, instead of description paragraphs on every page.
- * Shown once (localStorage, plus the account's dismissedHints when
- * signed in); replayable from the footer's "How it works".
+ * Guided tour: highlights each navbar section in order with one short
+ * line, instead of description paragraphs on every page. It never
+ * auto-opens on the homepage (visitors try the pantry preview first);
+ * for a new visitor it opens on first entering the planner, and any
+ * time from the footer's "How it works". Shown once (localStorage,
+ * plus the account's dismissedHints when signed in).
  *
  * After it, a new user also gets one short card on the first visit to
  * each main page (see PAGE_TOURS), each remembered separately
@@ -175,27 +177,35 @@ export function GuidedTour() {
   const dismissedHints = user?.dismissedHints ?? [];
   const dismissedOnAccount = dismissedHints.includes(TOUR_HINT_KEY);
 
-  // Auto-open once for new visitors, and decide page-card eligibility.
+  // Decide page-card eligibility on mount. The main tour does NOT
+  // auto-open here: on the homepage the pantry preview comes first.
+  // It opens when a new visitor first enters the planner (effect
+  // below) or via "How it works". Page cards wait until the main
+  // tour has been finished/skipped, so nothing pops up before then.
   useEffect(() => {
     const pageState = storageGet(PAGE_TOURS_KEY);
     if (pageState === '1') {
-      setPageEligible(true);
+      if (tourSeenLocally()) setPageEligible(true);
     } else if (pageState !== 'legacy') {
       if (!tourSeenLocally()) {
         // Brand-new visitor: page cards may follow the main tour.
         storageSet(PAGE_TOURS_KEY, '1');
-        setPageEligible(true);
       } else {
         storageSet(PAGE_TOURS_KEY, 'legacy');
       }
     }
-    if (!tourSeenLocally() && !dismissedOnAccount) {
-      setStep(0);
-      setOpen(true);
-    }
-    // Only the initial mount decides; a later sign-in must not reopen it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Only the initial mount decides eligibility.
   }, []);
+
+  // First planner entry offers the tour to a new visitor.
+  useEffect(() => {
+    if (pathname !== '/planner' || open) return;
+    if (tourSeenLocally() || dismissedOnAccount) return;
+    if (storageGet(PAGE_TOURS_KEY) === 'legacy') return;
+    setStep(0);
+    setOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, user?.id]);
 
   // If the account loads after mount and already dismissed the tour,
   // don't keep showing it. Unless page cards are already under way on
@@ -240,9 +250,13 @@ export function GuidedTour() {
       storageSet(PAGE_TOURS_KEY, underway ? '1' : 'legacy');
     } else {
       storageSet(PAGE_TOURS_KEY, '1');
-      setPageEligible(true);
-      setStep(0);
-      setOpen(true);
+      // Page cards wait for the main tour; it opens on planner entry
+      // (or "How it works"), never over the homepage.
+      setPageEligible(false);
+      if (pathname === '/planner') {
+        setStep(0);
+        setOpen(true);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
@@ -291,6 +305,7 @@ export function GuidedTour() {
   function finish() {
     mainFinishedThisSession.current = true;
     setOpen(false);
+    if (storageGet(PAGE_TOURS_KEY) !== 'legacy') setPageEligible(true);
     markTourSeenLocally();
     if (user && !dismissedOnAccount) {
       updateProfile.mutate({

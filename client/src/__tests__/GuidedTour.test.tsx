@@ -69,9 +69,12 @@ describe('GuidedTour', () => {
     useAuthStore.setState({ user: null });
   });
 
-  it('shows on first visit, walks the sections in order, then stays hidden', async () => {
+  it('does not auto-open on the homepage; opens on planner entry, walks sections, then stays hidden', async () => {
     const user = userEvent.setup();
     const { unmount } = renderTour();
+    // Homepage first: pantry preview before any tour popup.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'go:/planner' }));
 
     expect(screen.getByRole('dialog', { name: /how mealmate works/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Recipes' })).toBeInTheDocument();
@@ -88,20 +91,23 @@ describe('GuidedTour', () => {
     }
     expect(screen.getByRole('heading', { name: 'Nutrition' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^done$/i }));
+    // Planner page card follows the main tour.
+    await user.click(screen.getByRole('button', { name: /got it/i }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(localStorage.getItem('mealmate.tourSeen')).toBe('1');
 
     unmount();
-    renderTour();
+    renderTour('/planner');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('skip hides it and marks it seen', async () => {
     const user = userEvent.setup();
-    renderTour();
+    renderTour('/planner');
     await user.click(screen.getByRole('button', { name: /^skip$/i }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(localStorage.getItem('mealmate.tourSeen')).toBe('1');
+    await user.click(screen.getByRole('button', { name: /got it/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('replays from How it works even after being seen', async () => {
@@ -145,7 +151,7 @@ describe('GuidedTour', () => {
         dismissedHints: [],
       },
     });
-    renderTour();
+    renderTour('/planner');
     await user.click(screen.getByRole('button', { name: /^skip$/i }));
     expect(mockedPatch).toHaveBeenCalledWith('/auth/me', {
       dismissedHints: ['guided-tour'],
@@ -188,10 +194,10 @@ describe('GuidedTour', () => {
 
   it('skip all turns off every page card', async () => {
     const user = userEvent.setup();
-    renderTour('/recipes');
+    renderTour('/planner');
     await user.click(screen.getByRole('button', { name: /^skip$/i }));
     expect(
-      screen.getByRole('dialog', { name: /about the recipes page/i })
+      screen.getByRole('dialog', { name: /about the planner page/i })
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /skip all/i }));
@@ -266,7 +272,7 @@ describe('GuidedTour', () => {
     useAuthStore.setState({
       user: { ...base, id: 'u1', dismissedHints: ['guided-tour'] },
     });
-    renderTour();
+    renderTour('/planner');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     act(() => {
       useAuthStore.setState({ user: null });
@@ -284,13 +290,15 @@ describe('GuidedTour', () => {
 
   it('traps focus in the card and Escape closes it', async () => {
     const user = userEvent.setup();
-    renderTour();
+    renderTour('/planner');
     const dialog = screen.getByRole('dialog', { name: /how mealmate works/i });
     // Focus lands inside the dialog (primary action).
     expect(dialog.contains(document.activeElement)).toBe(true);
     // Tab from the last button wraps to the first inside the dialog.
     await user.tab();
     expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(localStorage.getItem('mealmate.tourSeen')).toBe('1');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(localStorage.getItem('mealmate.tourSeen')).toBe('1');
