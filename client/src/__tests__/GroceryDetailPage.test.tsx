@@ -439,7 +439,7 @@ describe('GroceryDetailPage', () => {
     expect(screen.getByText('milk')).toBeInTheDocument();
   });
 
-  it('Still to buy shows completion state when everything is checked', async () => {
+  it('Still to buy shows completion state when everything is checked, even with a search active', async () => {
     const list = {
       ...sampleList,
       items: [
@@ -451,6 +451,7 @@ describe('GroceryDetailPage', () => {
     const user = userEvent.setup();
     renderAt('g1');
     expect(await screen.findByText('tomato')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/search grocery items/i), 'tomato');
     await user.click(screen.getByRole('button', { name: /still to buy/i }));
     expect(screen.getByText('Everything is checked off')).toBeInTheDocument();
     expect(screen.queryByText(/no items match/i)).not.toBeInTheDocument();

@@ -446,6 +446,12 @@ export function GroceryDetailPage() {
   const buyableItems = assessedItems.filter((it) => !it.inPantry);
   const done = buyableItems.filter((it) => it.checked).length;
   const leftToBuy = buyableItems.length - done;
+  const shoppingComplete = buyableItems.length > 0 && leftToBuy === 0;
+  // In Still to buy, completion is the important empty state even when a
+  // search is still entered; outside that view, an active search keeps its
+  // no-results message.
+  const showShoppingComplete =
+    shoppingComplete && (stillToBuyOnly || !searchQuery.trim());
   const anyChecked = assessedItems.some((it) => it.checked);
   const pct =
     buyableItems.length > 0 ? Math.round((done / buyableItems.length) * 100) : 100;
@@ -901,15 +907,15 @@ export function GroceryDetailPage() {
         />
       ) : filteredItems.length === 0 ? (
         <div className="rounded-xl border border-line bg-card p-8 text-center text-sm text-ink-mute">
-          {searchQuery.trim() ? (
-            <>
-              <p className="font-semibold text-ink">No items match your active filters.</p>
-              <p className="mt-1 text-ink-mute">Try adjusting your search query.</p>
-            </>
-          ) : buyableItems.length > 0 && leftToBuy === 0 ? (
+          {showShoppingComplete ? (
             <>
               <p className="font-semibold text-ink">Everything is checked off</p>
               <p className="mt-1 text-ink-mute">Shopping complete — nothing left to buy.</p>
+            </>
+          ) : searchQuery.trim() ? (
+            <>
+              <p className="font-semibold text-ink">No items match your active filters.</p>
+              <p className="mt-1 text-ink-mute">Try adjusting your search query.</p>
             </>
           ) : (
             <>
@@ -917,7 +923,7 @@ export function GroceryDetailPage() {
               <p className="mt-1 text-ink-mute">Everything on this list is already in your pantry.</p>
             </>
           )}
-          {searchQuery && (
+          {searchQuery && !showShoppingComplete && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
@@ -69,6 +69,8 @@ export function HomePage() {
   const guestAddItem = useGuestStore((s) => s.addPantryItem);
   const [handoffError, setHandoffError] = useState<string | null>(null);
   const [confirmingHandoff, setConfirmingHandoff] = useState(false);
+  const handoffButtonRef = useRef<HTMLButtonElement>(null);
+  const handoffHeadingRef = useRef<HTMLHeadingElement>(null);
   const [selectedIngredients, setSelectedIngredients] = useState<string[]>([
     'Eggs',
     'Garlic',
@@ -87,6 +89,24 @@ export function HomePage() {
   const handoffAlreadyThere = selectedIngredients.filter((name) =>
     existingNames.has(name.toLowerCase())
   );
+
+  useEffect(() => {
+    if (confirmingHandoff) {
+      handoffHeadingRef.current?.focus();
+    }
+  }, [confirmingHandoff]);
+
+  function openHandoffConfirmation() {
+    setConfirmingHandoff(true);
+    // If the confirmation is already open, the effect above will not run
+    // again, so move focus back to its heading explicitly.
+    handoffHeadingRef.current?.focus();
+  }
+
+  function cancelHandoffConfirmation() {
+    setConfirmingHandoff(false);
+    handoffButtonRef.current?.focus();
+  }
 
   // Carry the preview selections into the real pantry (guest local
   // store, or the signed-in account), skipping anything already there.
@@ -270,9 +290,10 @@ export function HomePage() {
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-4">
           <button
+            ref={handoffButtonRef}
             type="button"
             disabled={selectedIngredients.length === 0 || updateProfile.isPending}
-            onClick={() => setConfirmingHandoff(true)}
+            onClick={openHandoffConfirmation}
             className="inline-flex min-h-[48px] items-center rounded-full bg-ink px-6 py-3 text-sm font-semibold text-canvas shadow-soft transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
           >
             Use these ingredients in my pantry
@@ -291,14 +312,19 @@ export function HomePage() {
         {confirmingHandoff && (
           <div
             role="alertdialog"
-            aria-label="Confirm pantry additions"
+            aria-labelledby="pantry-handoff-heading"
             className="mt-4 rounded-xl border border-line bg-canvas p-4"
           >
-            <p className="font-semibold text-ink">
+            <h3
+              id="pantry-handoff-heading"
+              ref={handoffHeadingRef}
+              tabIndex={-1}
+              className="rounded font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            >
               {handoffAdditions.length > 0
                 ? 'Add these to your pantry?'
                 : 'Nothing new to add'}
-            </p>
+            </h3>
             {handoffAdditions.length > 0 ? (
               <>
                 <p className="mt-1 text-sm text-ink-soft">
@@ -335,7 +361,7 @@ export function HomePage() {
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmingHandoff(false)}
+                onClick={cancelHandoffConfirmation}
                 className="inline-flex min-h-[44px] items-center rounded-full border border-line-strong bg-card px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 Cancel

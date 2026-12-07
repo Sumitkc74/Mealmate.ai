@@ -53,8 +53,11 @@ describe('HomePage pantry preview', () => {
     await user.click(
       screen.getByRole('button', { name: /use these ingredients in my pantry/i })
     );
-    // Confirmation lists exactly what will be added (Garlic already there).
-    expect(await screen.findByText(/add these to your pantry/i)).toBeInTheDocument();
+    // Confirmation lists exactly what will be added (Garlic already there),
+    // and keyboard focus moves to its heading.
+    expect(
+      await screen.findByRole('heading', { name: /add these to your pantry/i })
+    ).toHaveFocus();
     expect(screen.getByText(/exactly these 3 ingredients will be added/i)).toBeInTheDocument();
     expect(screen.getByText(/already in your pantry \(not added again\): garlic/i)).toBeInTheDocument();
     expect(screen.queryByText('Pantry page')).not.toBeInTheDocument();
@@ -105,6 +108,9 @@ describe('HomePage pantry preview', () => {
     );
     await user.click(await screen.findByRole('button', { name: /^cancel$/i }));
     expect(screen.queryByText(/add these to your pantry/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /use these ingredients in my pantry/i })
+    ).toHaveFocus();
     expect(useGuestStore.getState().pantry.map((i) => i.ingredient)).toEqual(['Garlic']);
   });
 });
