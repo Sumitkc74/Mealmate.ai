@@ -901,8 +901,22 @@ export function GroceryDetailPage() {
         />
       ) : filteredItems.length === 0 ? (
         <div className="rounded-xl border border-line bg-card p-8 text-center text-sm text-ink-mute">
-          <p className="font-semibold text-ink">No items match your active filters.</p>
-          <p className="mt-1 text-ink-mute">Try adjusting your search query or unchecking &quot;Hide checked&quot;.</p>
+          {searchQuery.trim() ? (
+            <>
+              <p className="font-semibold text-ink">No items match your active filters.</p>
+              <p className="mt-1 text-ink-mute">Try adjusting your search query.</p>
+            </>
+          ) : buyableItems.length > 0 && leftToBuy === 0 ? (
+            <>
+              <p className="font-semibold text-ink">Everything is checked off</p>
+              <p className="mt-1 text-ink-mute">Shopping complete — nothing left to buy.</p>
+            </>
+          ) : (
+            <>
+              <p className="font-semibold text-ink">Nothing still to buy</p>
+              <p className="mt-1 text-ink-mute">Everything on this list is already in your pantry.</p>
+            </>
+          )}
           {searchQuery && (
             <button
               type="button"

@@ -47,9 +47,18 @@ describe('HomePage pantry preview', () => {
     expect(screen.getByText(/labelled “in pantry”/i)).toBeInTheDocument();
     expect(screen.queryByText(/removed before you shop/i)).not.toBeInTheDocument();
 
+    // Butter is required for Garlic Butter Spaghetti and selectable.
+    expect(screen.getByRole('button', { name: /^butter$/i })).toBeInTheDocument();
+    expect(screen.getByText('Spaghetti, Butter, Parmesan')).toBeInTheDocument();
     await user.click(
       screen.getByRole('button', { name: /use these ingredients in my pantry/i })
     );
+    // Confirmation lists exactly what will be added (Garlic already there).
+    expect(await screen.findByText(/add these to your pantry/i)).toBeInTheDocument();
+    expect(screen.getByText(/exactly these 3 ingredients will be added/i)).toBeInTheDocument();
+    expect(screen.getByText(/already in your pantry \(not added again\): garlic/i)).toBeInTheDocument();
+    expect(screen.queryByText('Pantry page')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /add 3 to my pantry/i }));
     expect(await screen.findByText('Pantry page')).toBeInTheDocument();
     const names = useGuestStore.getState().pantry.map((i) => i.ingredient);
     expect(names).toEqual(['Garlic', 'Eggs', 'Olive Oil', 'Canned Tomatoes']);
@@ -70,6 +79,8 @@ describe('HomePage pantry preview', () => {
     await user.click(
       screen.getByRole('button', { name: /use these ingredients in my pantry/i })
     );
+    expect(await screen.findByText(/exactly these 3 ingredients will be added/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /add 3 to my pantry/i }));
     expect(await screen.findByText('Pantry page')).toBeInTheDocument();
     expect(mockedPatch).toHaveBeenCalledWith(
       '/auth/me',
@@ -84,5 +95,16 @@ describe('HomePage pantry preview', () => {
       (i: { ingredient: string }) => i.ingredient
     );
     expect(sent.filter((n: string) => n === 'Eggs')).toHaveLength(1);
+  });
+
+  it('cancelling the handoff confirmation adds nothing', async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await user.click(
+      screen.getByRole('button', { name: /use these ingredients in my pantry/i })
+    );
+    await user.click(await screen.findByRole('button', { name: /^cancel$/i }));
+    expect(screen.queryByText(/add these to your pantry/i)).not.toBeInTheDocument();
+    expect(useGuestStore.getState().pantry.map((i) => i.ingredient)).toEqual(['Garlic']);
   });
 });

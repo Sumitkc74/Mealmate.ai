@@ -20,7 +20,7 @@ const DEMO_RECIPES: InteractiveRecipe[] = [
     id: 'pasta',
     title: 'Garlic Butter Spaghetti',
     prepTime: '15 min',
-    required: ['Spaghetti', 'Garlic', 'Olive Oil', 'Parmesan'],
+    required: ['Spaghetti', 'Garlic', 'Butter', 'Olive Oil', 'Parmesan'],
   },
   {
     id: 'shakshuka',
@@ -50,6 +50,7 @@ const AVAILABLE_STAPLES = [
   'Olive Oil',
   'Spinach',
   'Parmesan',
+  'Butter',
   'Black Beans',
 ];
 
@@ -67,12 +68,25 @@ export function HomePage() {
   const guestPantry = useGuestStore((s) => s.pantry);
   const guestAddItem = useGuestStore((s) => s.addPantryItem);
   const [handoffError, setHandoffError] = useState<string | null>(null);
+  const [confirmingHandoff, setConfirmingHandoff] = useState(false);
   const [selectedIngredients, setSelectedIngredients] = useState<string[]>([
     'Eggs',
     'Garlic',
     'Olive Oil',
     'Canned Tomatoes',
   ]);
+
+  const existingNames = new Set(
+    (isAuthed ? (user?.pantry ?? []) : guestPantry).map((i) =>
+      i.ingredient.trim().toLowerCase()
+    )
+  );
+  const handoffAdditions = selectedIngredients.filter(
+    (name) => !existingNames.has(name.toLowerCase())
+  );
+  const handoffAlreadyThere = selectedIngredients.filter((name) =>
+    existingNames.has(name.toLowerCase())
+  );
 
   // Carry the preview selections into the real pantry (guest local
   // store, or the signed-in account), skipping anything already there.
@@ -110,6 +124,7 @@ export function HomePage() {
   }
 
   function toggleStaple(item: string) {
+    setConfirmingHandoff(false);
     setSelectedIngredients((prev) =>
       prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]
     );
@@ -257,7 +272,7 @@ export function HomePage() {
           <button
             type="button"
             disabled={selectedIngredients.length === 0 || updateProfile.isPending}
-            onClick={() => void carryToPantry()}
+            onClick={() => setConfirmingHandoff(true)}
             className="inline-flex min-h-[48px] items-center rounded-full bg-ink px-6 py-3 text-sm font-semibold text-canvas shadow-soft transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
           >
             Use these ingredients in my pantry
@@ -273,6 +288,61 @@ export function HomePage() {
             </p>
           )}
         </div>
+        {confirmingHandoff && (
+          <div
+            role="alertdialog"
+            aria-label="Confirm pantry additions"
+            className="mt-4 rounded-xl border border-line bg-canvas p-4"
+          >
+            <p className="font-semibold text-ink">
+              {handoffAdditions.length > 0
+                ? 'Add these to your pantry?'
+                : 'Nothing new to add'}
+            </p>
+            {handoffAdditions.length > 0 ? (
+              <>
+                <p className="mt-1 text-sm text-ink-soft">
+                  Exactly these {handoffAdditions.length} ingredient
+                  {handoffAdditions.length === 1 ? '' : 's'} will be added:
+                </p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">
+                  {handoffAdditions.map((name) => (
+                    <li key={name}>{name}</li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="mt-1 text-sm text-ink-soft">
+                Everything selected is already in your pantry.
+              </p>
+            )}
+            {handoffAlreadyThere.length > 0 && handoffAdditions.length > 0 && (
+              <p className="mt-2 text-sm text-ink-mute">
+                Already in your pantry (not added again):{' '}
+                {handoffAlreadyThere.join(', ')}
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={updateProfile.isPending}
+                onClick={() => void carryToPantry()}
+                className="inline-flex min-h-[44px] items-center rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-canvas transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                {handoffAdditions.length > 0
+                  ? `Add ${handoffAdditions.length} to my pantry`
+                  : 'Go to my pantry'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingHandoff(false)}
+                className="inline-flex min-h-[44px] items-center rounded-full border border-line-strong bg-card px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="border-t border-line pt-10">

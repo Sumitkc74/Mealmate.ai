@@ -439,6 +439,33 @@ describe('GroceryDetailPage', () => {
     expect(screen.getByText('milk')).toBeInTheDocument();
   });
 
+  it('Still to buy shows completion state when everything is checked', async () => {
+    const list = {
+      ...sampleList,
+      items: [
+        { _id: 'i1', ingredient: 'tomato', category: 'produce', checked: true, quantity: 4 },
+        { _id: 'i2', ingredient: 'rice', category: 'pantry', checked: true, quantity: 1 },
+      ],
+    };
+    get.mockResolvedValue({ data: { list } });
+    const user = userEvent.setup();
+    renderAt('g1');
+    expect(await screen.findByText('tomato')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /still to buy/i }));
+    expect(screen.getByText('Everything is checked off')).toBeInTheDocument();
+    expect(screen.queryByText(/no items match/i)).not.toBeInTheDocument();
+  });
+
+  it('search with no results shows the filter message', async () => {
+    get.mockResolvedValue({ data: { list: sampleList } });
+    const user = userEvent.setup();
+    renderAt('g1');
+    expect(await screen.findByText('tomato')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/search grocery items/i), 'zzz-no-match');
+    expect(await screen.findByText(/no items match your active filters/i)).toBeInTheDocument();
+    expect(screen.queryByText('Everything is checked off')).not.toBeInTheDocument();
+  });
+
   it('deleting a list purges its queued offline edits', async () => {
     localStorage.setItem(
       'mealmate_offline_grocery_queue',
