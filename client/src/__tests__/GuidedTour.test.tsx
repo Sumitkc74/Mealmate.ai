@@ -69,12 +69,26 @@ describe('GuidedTour', () => {
     useAuthStore.setState({ user: null });
   });
 
-  it('does not auto-open on the homepage; opens on planner entry, walks sections, then stays hidden', async () => {
+  it('asks on the homepage, starts at Recipes on accept, walks sections, then stays hidden', async () => {
     const user = userEvent.setup();
     const { unmount } = renderTour();
-    // Homepage first: pantry preview before any tour popup.
+    // Homepage asks first (non-modal); no tour dialog yet, and going
+    // to the planner without accepting does not auto-open it.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: /guided tour offer/i })
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'go:/planner' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'go:/recipes' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // Back home the offer is still there; accepting starts at Recipes.
+    // (Navigate via a fresh render at '/' to return home.)
+    unmount();
+    const second = renderTour();
+    await user.click(
+      screen.getByRole('button', { name: /start guided tour/i })
+    );
 
     expect(screen.getByRole('dialog', { name: /how mealmate works/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Recipes' })).toBeInTheDocument();
@@ -91,19 +105,51 @@ describe('GuidedTour', () => {
     }
     expect(screen.getByRole('heading', { name: 'Nutrition' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^done$/i }));
-    // Planner page card follows the main tour.
+    // Recipes page card follows the main tour.
     await user.click(screen.getByRole('button', { name: /got it/i }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(localStorage.getItem('mealmate.tourSeen')).toBe('1');
 
+    second.unmount();
+    renderTour();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: /guided tour offer/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it('declining on the homepage is remembered and gives no page cards', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderTour();
+    await user.click(screen.getByRole('button', { name: /no thanks/i }));
+    expect(
+      screen.queryByRole('region', { name: /guided tour offer/i })
+    ).not.toBeInTheDocument();
+    expect(localStorage.getItem('mealmate.tourSeen')).toBe('1');
+
+    await user.click(screen.getByRole('button', { name: 'go:/recipes' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
     unmount();
-    renderTour('/planner');
+    renderTour();
+    expect(
+      screen.queryByRole('region', { name: /guided tour offer/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it('existing users get no homepage prompt', () => {
+    localStorage.setItem('mealmate.tourSeen', '1');
+    renderTour();
+    expect(
+      screen.queryByRole('region', { name: /guided tour offer/i })
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('skip hides it and marks it seen', async () => {
     const user = userEvent.setup();
-    renderTour('/planner');
+    renderTour();
+    await user.click(screen.getByRole('button', { name: /start guided tour/i }));
     await user.click(screen.getByRole('button', { name: /^skip$/i }));
     expect(localStorage.getItem('mealmate.tourSeen')).toBe('1');
     await user.click(screen.getByRole('button', { name: /got it/i }));
@@ -135,6 +181,9 @@ describe('GuidedTour', () => {
     });
     renderTour();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: /guided tour offer/i })
+    ).not.toBeInTheDocument();
   });
 
   it('records dismissal on the account when signed in', async () => {
@@ -151,7 +200,8 @@ describe('GuidedTour', () => {
         dismissedHints: [],
       },
     });
-    renderTour('/planner');
+    renderTour();
+    await user.click(screen.getByRole('button', { name: /start guided tour/i }));
     await user.click(screen.getByRole('button', { name: /^skip$/i }));
     expect(mockedPatch).toHaveBeenCalledWith('/auth/me', {
       dismissedHints: ['guided-tour'],
@@ -160,7 +210,9 @@ describe('GuidedTour', () => {
 
   it('shows a page card on first visit to a page after the main tour, once', async () => {
     const user = userEvent.setup();
-    const { unmount } = renderTour('/planner');
+    const { unmount } = renderTour();
+    await user.click(screen.getByRole('button', { name: /start guided tour/i }));
+    await user.click(screen.getByRole('button', { name: 'go:/planner' }));
 
     // Main tour first; the page card follows it.
     await user.click(screen.getByRole('button', { name: /^skip$/i }));
@@ -194,7 +246,9 @@ describe('GuidedTour', () => {
 
   it('skip all turns off every page card', async () => {
     const user = userEvent.setup();
-    renderTour('/planner');
+    renderTour();
+    await user.click(screen.getByRole('button', { name: /start guided tour/i }));
+    await user.click(screen.getByRole('button', { name: 'go:/planner' }));
     await user.click(screen.getByRole('button', { name: /^skip$/i }));
     expect(
       screen.getByRole('dialog', { name: /about the planner page/i })
@@ -264,7 +318,7 @@ describe('GuidedTour', () => {
       screen.getByRole('dialog', { name: /about the planner page/i })
     ).toBeInTheDocument();
   });
-  it('account switch: a new account gets the tour even if the previous dismissed it', () => {
+  it('account switch: a new account gets the homepage offer even if the previous dismissed it', () => {
     const base = {
       name: 'Test', email: 't@x.com', role: 'user' as const,
       pantry: [], dietaryPreferences: [], allergies: [],
@@ -272,8 +326,11 @@ describe('GuidedTour', () => {
     useAuthStore.setState({
       user: { ...base, id: 'u1', dismissedHints: ['guided-tour'] },
     });
-    renderTour('/planner');
+    renderTour();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: /guided tour offer/i })
+    ).not.toBeInTheDocument();
     act(() => {
       useAuthStore.setState({ user: null });
     });
@@ -282,15 +339,17 @@ describe('GuidedTour', () => {
         user: { ...base, id: 'u2', email: 'new@x.com', dismissedHints: [] },
       });
     });
+    // The new account is asked on the homepage like a new visitor.
     expect(
-      screen.getByRole('dialog', { name: /how mealmate works/i })
+      screen.getByRole('region', { name: /guided tour offer/i })
     ).toBeInTheDocument();
   });
 
 
   it('traps focus in the card and Escape closes it', async () => {
     const user = userEvent.setup();
-    renderTour('/planner');
+    renderTour();
+    await user.click(screen.getByRole('button', { name: /start guided tour/i }));
     const dialog = screen.getByRole('dialog', { name: /how mealmate works/i });
     // Focus lands inside the dialog (primary action).
     expect(dialog.contains(document.activeElement)).toBe(true);

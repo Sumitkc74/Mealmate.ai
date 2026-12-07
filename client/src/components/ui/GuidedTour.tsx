@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/stores/authStore';
 import { useUpdateProfile } from '@/hooks/useProfile';
@@ -137,12 +137,15 @@ function findTarget(path: string): DOMRect | null {
 }
 
 /**
- * Guided tour: highlights each navbar section in order with one short
- * line, instead of description paragraphs on every page. It never
- * auto-opens on the homepage (visitors try the pantry preview first);
- * for a new visitor it opens on first entering the planner, and any
- * time from the footer's "How it works". Shown once (localStorage,
- * plus the account's dismissedHints when signed in).
+ * Guided tour: highlights each navbar section in order, starting at
+ * Recipes, with one short line instead of description paragraphs on
+ * every page. Since the homepage exists, a new visitor is asked
+ * there (non-modal prompt, so the pantry preview stays usable)
+ * whether they want the tour; accepting goes to Recipes and starts
+ * it, declining is remembered. It can also be replayed any time
+ * from the footer's "How it works". Existing users (tour already
+ * seen/dismissed) get no prompt. Shown once (localStorage, plus the
+ * account's dismissedHints when signed in).
  *
  * After it, a new user also gets one short card on the first visit to
  * each main page (see PAGE_TOURS), each remembered separately
@@ -154,7 +157,13 @@ export function GuidedTour() {
   const user = useAuthStore((s) => s.user);
   const updateProfile = useUpdateProfile();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [promptAnswered, setPromptAnswered] = useState(false);
+  // A freshly switched-to account that never dismissed the tour is a
+  // new visitor for prompt purposes even if this browser saw it under
+  // the previous account.
+  const [promptForNewAccount, setPromptForNewAccount] = useState(false);
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [pageEligible, setPageEligible] = useState(false);
@@ -178,10 +187,10 @@ export function GuidedTour() {
   const dismissedOnAccount = dismissedHints.includes(TOUR_HINT_KEY);
 
   // Decide page-card eligibility on mount. The main tour does NOT
-  // auto-open here: on the homepage the pantry preview comes first.
-  // It opens when a new visitor first enters the planner (effect
-  // below) or via "How it works". Page cards wait until the main
-  // tour has been finished/skipped, so nothing pops up before then.
+  // auto-open: a new visitor is asked on the homepage (prompt below)
+  // and accepting starts it at Recipes; "How it works" replays it.
+  // Page cards wait until the main tour has been finished/skipped,
+  // so nothing pops up before then.
   useEffect(() => {
     const pageState = storageGet(PAGE_TOURS_KEY);
     if (pageState === '1') {
@@ -196,16 +205,6 @@ export function GuidedTour() {
     }
     // Only the initial mount decides eligibility.
   }, []);
-
-  // First planner entry offers the tour to a new visitor.
-  useEffect(() => {
-    if (pathname !== '/planner' || open) return;
-    if (tourSeenLocally() || dismissedOnAccount) return;
-    if (storageGet(PAGE_TOURS_KEY) === 'legacy') return;
-    setStep(0);
-    setOpen(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, user?.id]);
 
   // If the account loads after mount and already dismissed the tour,
   // don't keep showing it. Unless page cards are already under way on
@@ -245,18 +244,18 @@ export function GuidedTour() {
     );
     if (hints.includes(TOUR_HINT_KEY)) {
       setOpen(false);
+      setPromptForNewAccount(false);
       const underway = hints.some((h) => h.startsWith('page-tour:'));
       setPageEligible(underway);
       storageSet(PAGE_TOURS_KEY, underway ? '1' : 'legacy');
     } else {
       storageSet(PAGE_TOURS_KEY, '1');
-      // Page cards wait for the main tour; it opens on planner entry
-      // (or "How it works"), never over the homepage.
+      // Page cards wait for the main tour. The new account is asked
+      // on the homepage like any new visitor; accepting starts the
+      // tour at Recipes. "How it works" also replays it.
       setPageEligible(false);
-      if (pathname === '/planner') {
-        setStep(0);
-        setOpen(true);
-      }
+      setPromptAnswered(false);
+      setPromptForNewAccount(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
@@ -329,6 +328,39 @@ export function GuidedTour() {
     }
   }
 
+  const showPrompt =
+    pathname === '/' &&
+    !open &&
+    !activePage &&
+    !promptAnswered &&
+    !dismissedOnAccount &&
+    storageGet(PAGE_TOURS_KEY) !== 'legacy' &&
+    (promptForNewAccount || !tourSeenLocally());
+
+  function acceptPrompt() {
+    setPromptAnswered(true);
+    setPromptForNewAccount(false);
+    setStep(0);
+    navigate('/recipes');
+    setOpen(true);
+  }
+
+  function declinePrompt() {
+    setPromptAnswered(true);
+    setPromptForNewAccount(false);
+    // Remembered like a finished tour, and page cards stay off too:
+    // declining the tour means no explanation popups. "How it works"
+    // in the footer can still replay it later.
+    storageSet(PAGE_TOURS_KEY, 'legacy');
+    setPageEligible(false);
+    markTourSeenLocally();
+    if (user && !dismissedOnAccount) {
+      updateProfile.mutate({
+        dismissedHints: [...(user.dismissedHints ?? []), TOUR_HINT_KEY],
+      });
+    }
+  }
+
   const tourVisible = open || Boolean(activePage);
   const activePageId = activePage?.id;
 
@@ -386,7 +418,38 @@ export function GuidedTour() {
     if (restore && document.contains(restore)) restore.focus();
   }, [tourVisible]);
 
-  if (!open && !activePage) return null;
+  if (!open && !activePage) {
+    if (!showPrompt) return null;
+    // Non-modal ask on the homepage: the pantry preview underneath
+    // stays usable and focus is not stolen.
+    return (
+      <div
+        role="region"
+        aria-label="Guided tour offer"
+        className="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-md rounded-2xl border border-line bg-card p-4 shadow-soft md:bottom-6"
+      >
+        <h2 className="font-serif text-lg font-semibold text-ink">
+          Want a guided tour?
+        </h2>
+        <p className="mt-1 text-sm text-ink-soft">
+          A quick look at Recipes, Planner, Pantry, Grocery and Nutrition,
+          starting at Recipes.
+        </p>
+        <div className="mt-4 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={declinePrompt}
+            className="min-h-[44px] px-2 text-sm font-medium text-ink-mute hover:text-ink"
+          >
+            No thanks
+          </button>
+          <Button type="button" size="sm" onClick={acceptPrompt}>
+            Start guided tour
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
