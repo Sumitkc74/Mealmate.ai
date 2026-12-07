@@ -601,6 +601,10 @@ describe('live-scale restore round-trip', () => {
           // policy), so password/flag differ from the source too.
           expect(doc.passwordResetRequired).toBe(true);
           expect(String(doc.password).startsWith('$2')).toBe(false);
+          // No live copy: a backup admin restores as a plain user
+          // (role policy — admin is re-granted manually), so role
+          // differs from the source for that account too.
+          expect(doc.role).toBe('user');
           const copy = { ...doc };
           const match = byId(expectedDocs).find(
             (e) => String(e._id) === String(doc._id)
@@ -608,6 +612,7 @@ describe('live-scale restore round-trip', () => {
           copy.tokenVersion = match.tokenVersion;
           copy.profileVersion = match.profileVersion;
           copy.password = match.password;
+          copy.role = match.role;
           delete copy.passwordResetRequired;
           return copy;
         }

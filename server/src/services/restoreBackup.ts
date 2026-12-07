@@ -162,7 +162,8 @@ export interface RestoreReport {
  * deletion scheduling: none of them can interleave with the import
  * and leave zero admins. As a backstop the post-restore admin count
  * is recounted in the same transaction — a restore that would remove
- * the last admin (e.g. the backup holds the sole admin demoted)
+ * the last admin (e.g. a tombstone purge deleting the sole admin;
+ * the import itself can no longer demote anyone — see roles below)
  * aborts with a conflict and imports nothing. (A backup with no
  * admin restored into a database with no admin is allowed: disaster
  * recovery of an admin-less backup must not be blocked.)
@@ -211,6 +212,22 @@ export interface RestoreReport {
  * hashes: a restore never installs them as working credentials for
  * an account the target database does not already hold, and never
  * overwrites a live one.)
+ *
+ * Roles never roll back either. Restoring over an existing account
+ * preserves the LIVE role: an admin demoted after the backup was
+ * taken stays demoted, and a user promoted after it stays promoted
+ * — the backup's role is ignored for any account the target
+ * database already holds. An account with no live copy (clean
+ * recovery) is restored as a plain `user` whatever the backup
+ * says, with a warning in the report: a backup must never be a
+ * way to mint an admin, so admin is re-granted manually after
+ * recovery (by the admin who ran the restore — the endpoint needs
+ * an admin session, so a seeded/promoted admin already exists in
+ * the target database and is untouched by the import — or by
+ * editing `role` in Atlas directly). The zero-admin guard below
+ * still aborts a restore that would remove the last live admin
+ * (e.g. via a tombstone purge); a target with no admin at all is
+ * allowed, as before, since blocking it would block recovery.
  */
 let restoreQueue: Promise<unknown> = Promise.resolve();
 
@@ -521,6 +538,7 @@ async function restoreBackupSerialized(
             {
               projection: {
                 _id: 1,
+                role: 1,
                 password: 1,
                 passwordResetRequired: 1,
                 tokenVersion: 1,
@@ -579,12 +597,25 @@ async function restoreBackupSerialized(
             doc.password = liveDoc.password;
             doc.passwordResetRequired =
               liveDoc.passwordResetRequired ?? false;
+            // Roles never roll back (see header): the live role
+            // wins, so a demotion (or promotion) made after the
+            // backup was taken survives the restore.
+            doc.role = liveDoc.role === 'admin' ? 'admin' : 'user';
           } else {
             doc.password = RESTORE_RESET_REQUIRED_PASSWORD;
             doc.passwordResetRequired = true;
             report.skipped.push(
               `account '${String(doc.email ?? doc._id)}' restored without a live copy: password reset required before sign-in`
             );
+            // Clean recovery never mints an admin from a backup
+            // file (see header): restore as a plain user and warn,
+            // so admin is re-granted explicitly after recovery.
+            if (doc.role !== 'user') {
+              report.skipped.push(
+                `account '${String(doc.email ?? doc._id)}' restored without a live copy: backup role '${String(doc.role ?? 'missing')}' not restored, account is a plain user until an admin re-grants the role`
+              );
+            }
+            doc.role = 'user';
           }
         }
       }

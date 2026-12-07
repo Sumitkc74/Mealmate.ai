@@ -732,8 +732,11 @@ describe('POST /api/admin/restore', () => {
       Record<string, unknown>[]
     >;
     const userA = collections.users![0] as Record<string, unknown>;
-    // A live copy of the backed-up user, with a role and a hint the
-    // backup does not have: under the old $set upsert both survived.
+    // A live copy of the backed-up user, promoted to admin after the
+    // backup and holding a hint the backup does not have. The hint
+    // is replaced away; the role is the exception — live roles are
+    // preserved, never rolled back to the backup's (see the
+    // demotion test below for the reverse direction).
     await User.create({
       _id: new Types.ObjectId(userA._id as string),
       name: 'Stale',
@@ -751,7 +754,7 @@ describe('POST /api/admin/restore', () => {
       email: 'restored@example.com',
     }).lean();
     expect(restored!.name).toBe('Restored');
-    expect(restored!.role).toBe('user');
+    expect(restored!.role).toBe('admin');
     expect(restored!.dismissedHints).toEqual([]);
   });
 
@@ -831,12 +834,15 @@ describe('restore concurrency and invariants', () => {
     expect(isDeletionWorkerPaused()).toBe(false);
   });
 
-  it('refuses a restore that would leave no admin, importing nothing', async () => {
+  it('a backup holding the sole admin demoted does not demote them: live role preserved', async () => {
     const cookie = await adminCookie();
     const liveAdmin = await User.findOne({ email: admin.email });
     const fixture = buildFixtureBackup();
     const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
-    // The backup holds the sole live admin demoted to a plain user.
+    // The backup holds the sole live admin as a plain user (taken
+    // before their promotion, or doctored). Roles never roll back,
+    // so the restore lands and the admin stays admin — this is also
+    // why the zero-admin guard no longer triggers on role alone.
     collections.users = [
       {
         _id: String(liveAdmin!._id),
@@ -859,10 +865,129 @@ describe('restore concurrency and invariants', () => {
       .post('/api/admin/restore')
       .set('Cookie', cookie)
       .send(fixture);
+    expect(res.status).toBe(200);
+    expect((await User.findOne({ email: admin.email }))!.role).toBe('admin');
+  });
+
+  it('refuses a restore that would leave no admin, importing nothing', async () => {
+    const cookie = await adminCookie();
+    const liveAdmin = await User.findOne({ email: admin.email });
+    const fixture = buildFixtureBackup();
+    const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
+    // The import cannot demote anyone anymore, but a tombstone for
+    // the sole admin would purge them: the guard aborts the whole
+    // restore instead of locking every admin out.
+    collections.accounttombstones = [
+      {
+        _id: String(liveAdmin!._id),
+        user: String(liveAdmin!._id),
+        deleteRecipes: false,
+        deletedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+    (fixture.counts as Record<string, number>).accounttombstones = 1;
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/no admin/i);
     expect((await User.findOne({ email: admin.email }))!.role).toBe('admin');
     expect(await MealPlan.countDocuments()).toBe(0);
+  });
+
+  it('a demoted admin does not regain admin from an older backup', async () => {
+    const cookie = await adminCookie();
+    // Live: formerly an admin, demoted after the backup was taken.
+    const demoted = await User.create({
+      name: 'Demoted',
+      email: 'demoted@example.com',
+      password: 'demotedpass123',
+      role: 'user',
+    });
+    const fixture = buildFixtureBackup();
+    const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
+    collections.users = [
+      {
+        _id: String(demoted._id),
+        name: 'Demoted',
+        email: 'demoted@example.com',
+        password: '$2a$10$abcdefghijklmnopqrstuv',
+        role: 'admin',
+        tokenVersion: 0,
+        pantry: [],
+        dietaryPreferences: [],
+        allergies: [],
+        favoriteRecipes: [],
+        dismissedHints: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+    (fixture.counts as Record<string, number>).users = 1;
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(200);
+    expect((await User.findById(demoted._id))!.role).toBe('user');
+    // And signing in grants no admin access.
+    const demotedCookie = await loginCookie(
+      'demoted@example.com',
+      'demotedpass123'
+    );
+    expect(
+      (
+        await request(app)
+          .get('/api/admin/deletion-settings')
+          .set('Cookie', demotedCookie)
+      ).status
+    ).toBe(403);
+  });
+
+  it('clean recovery: a backup admin with no live copy restores as a plain user, with a warning', async () => {
+    const cookie = await adminCookie();
+    const fixture = buildFixtureBackup();
+    const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
+    const ghostAdminId = new Types.ObjectId();
+    collections.users = [
+      {
+        _id: String(ghostAdminId),
+        name: 'Ghost Admin',
+        email: 'ghost-admin@example.com',
+        password: '$2a$10$abcdefghijklmnopqrstuv',
+        role: 'admin',
+        tokenVersion: 0,
+        pantry: [],
+        dietaryPreferences: [],
+        allergies: [],
+        favoriteRecipes: [],
+        dismissedHints: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+    (fixture.counts as Record<string, number>).users = 1;
+    const res = await request(app)
+      .post('/api/admin/restore')
+      .set('Cookie', cookie)
+      .send(fixture);
+    expect(res.status).toBe(200);
+    const restored = await User.findById(ghostAdminId);
+    expect(restored!.role).toBe('user');
+    expect(restored!.passwordResetRequired).toBe(true);
+    expect(res.body.skipped).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          "backup role 'admin' not restored"
+        ),
+      ])
+    );
+    // The admin who ran the restore is untouched, so the restored
+    // account can be re-granted admin manually from here.
+    expect((await User.findOne({ email: admin.email }))!.role).toBe('admin');
   });
 
   it('preserves live lockout and reset-token state across a restore', async () => {
