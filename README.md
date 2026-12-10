@@ -315,6 +315,12 @@ On the bundled seed corpus the lexical signal saturates Recall, so TF-IDF and th
 
 ---
 
+## AI-assisted development
+
+I used AI-assisted development tools to help draft and expand parts of MealMate.ai, including many tests and documentation. I reviewed the changes against the intended behavior, verified the test results, and remain responsible for what is included in this repository.
+
+---
+
 ## 📂 Project layout
 
 ```
