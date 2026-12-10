@@ -12,23 +12,24 @@ import { logger } from './config/logger';
 import { initRealtime } from './services/realtime';
 import { repairLegacyRecipeImages, normalizePollinationsImageUrls } from './services/imageRepair';
 import { runLinkCheck, LINK_CHECK_INTERVAL_MS } from './services/linkCheck';
-import { ensureGroceryListIndexes } from './services/groceryGeneration';
-import { ensureRecipeIndexes } from './services/recipeDuplicates';
+import {
+  consolidateDuplicateGroceryLists,
+  createGroceryListIndexes,
+} from './services/groceryGeneration';
+import { createRecipeIndexes, prepareRecipeIndexes } from './services/recipeDuplicates';
 
 async function bootstrap() {
   await connectDB();
 
-  // Consolidate any pre-index duplicate generated grocery lists, then
-  // build the partial unique (user, mealPlan) index. Before listen so
-  // no generate can race index creation; a failure here is fatal —
-  // serving without the uniqueness guarantee would re-open the
-  // duplicate-list race.
-  await ensureGroceryListIndexes();
-
-  // Same pattern for recipes: fold pre-existing duplicate titles into
-  // the oldest recipe, backfill normalizedTitle, then build its
-  // partial unique index before serving.
-  await ensureRecipeIndexes();
+  // Consolidate pre-index duplicates before listen so no request can
+  // race index creation; a failure here is fatal — serving without the
+  // uniqueness guarantees would re-open the duplicate races. Grocery
+  // consolidation and recipe preparation stay sequential because recipe
+  // folding repoints grocery-list sources. Once both data sets are
+  // safe, their independent index builds can run in parallel.
+  await consolidateDuplicateGroceryLists();
+  await prepareRecipeIndexes();
+  await Promise.all([createGroceryListIndexes(), createRecipeIndexes()]);
 
   // Repair recipes whose image points at a file on the server disk that a
   // deploy wiped: the disk is only a cache, so a missing file means the
@@ -54,12 +55,12 @@ async function bootstrap() {
     .catch((err) => logger.error({ err }, 'Pollinations image URL normalization failed'));
 
   // Internal broken links/images check: every recipe image, site page,
-  // and attributions link, once shortly after startup and then daily.
-  // Runs after listen so it never blocks startup; the run itself never
-  // throws (failures are broken items / a logged error), and it only
-  // fires while the server is awake — the free tier sleeps overnight,
-  // which is accepted. Unref'd so it never keeps the process alive.
-  void runLinkCheck()
+  // and attributions link, after startup and then daily, but only when
+  // the previous report is at least a day old. Runs after listen so it
+  // never blocks startup; the run itself never throws (failures are
+  // broken items / a logged error), and it only fires while the server
+  // is awake — the free tier sleeps overnight, which is accepted.
+  void runLinkCheck({ force: false })
     .then((result) => logger.info(result, 'Link check done'))
     .catch((err) => logger.error({ err }, 'Link check failed'));
 
@@ -107,10 +108,10 @@ async function bootstrap() {
       RAG_SYNC_RETRY_INTERVAL_MS
     ).unref();
     // Daily link check (see above). Same pattern: unref'd, skipped in
-    // tests, and the run itself never throws.
+    // tests, due-gated, and the run itself never throws.
     setInterval(
       () =>
-        void runLinkCheck().catch((err) =>
+        void runLinkCheck({ force: false }).catch((err) =>
           logger.error({ err }, 'Scheduled link check failed')
         ),
       LINK_CHECK_INTERVAL_MS

@@ -50,6 +50,14 @@ async function makeRecipe(title: string, imageUrl: string) {
   });
 }
 
+async function seedReport(lastCheckedAt: Date) {
+  return LinkCheckReport.create({
+    lastCheckedAt,
+    items: [],
+    previousBrokenUrls: [],
+  });
+}
+
 type FetchBehavior = { ok: boolean; status: number } | 'throw';
 
 /**
@@ -117,6 +125,63 @@ describe('runLinkCheck', () => {
     expect(report.lastCheckedAt).toBeInstanceOf(Date);
     expect(report.items).toHaveLength(38);
     expect(report.items.every((item) => item.ok)).toBe(true);
+  });
+
+  it('skips a non-forced run when the previous report is recent', async () => {
+    const lastCheckedAt = new Date();
+    await seedReport(lastCheckedAt);
+    const { spy, calls } = mockFetch(ALL_OK);
+
+    const result = await runLinkCheck({ retryDelayMs: 0, force: false });
+    spy.mockRestore();
+
+    expect(result).toEqual({
+      checked: 0,
+      broken: 0,
+      fixed: 0,
+      newlyBroken: 0,
+      emailed: false,
+      skipped: true,
+    });
+    expect(calls).toHaveLength(0);
+    expect((await getLinkCheckReport()).lastCheckedAt?.getTime()).toBe(
+      lastCheckedAt.getTime()
+    );
+  });
+
+  it('runs a non-forced check when there is no previous report', async () => {
+    const { spy, calls } = mockFetch(ALL_OK);
+
+    const result = await runLinkCheck({ retryDelayMs: 0, force: false });
+    spy.mockRestore();
+
+    expect(result.skipped).toBe(false);
+    expect(result.checked).toBe(37);
+    expect(calls).toHaveLength(37);
+  });
+
+  it('runs a non-forced check when the previous report is due', async () => {
+    await seedReport(new Date(Date.now() - 24 * 60 * 60 * 1000 - 1000));
+    const { spy, calls } = mockFetch(ALL_OK);
+
+    const result = await runLinkCheck({ retryDelayMs: 0, force: false });
+    spy.mockRestore();
+
+    expect(result.skipped).toBe(false);
+    expect(result.checked).toBe(37);
+    expect(calls).toHaveLength(37);
+  });
+
+  it('forced run ignores a recent previous report', async () => {
+    await seedReport(new Date());
+    const { spy, calls } = mockFetch(ALL_OK);
+
+    const result = await runLinkCheck({ retryDelayMs: 0, force: true });
+    spy.mockRestore();
+
+    expect(result.skipped).toBe(false);
+    expect(result.checked).toBe(37);
+    expect(calls).toHaveLength(37);
   });
 
   it('retries a failed URL once, then reports it as broken', async () => {

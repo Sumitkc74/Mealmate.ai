@@ -110,6 +110,11 @@ export async function consolidateDuplicateGroceryLists(): Promise<number> {
   return groups.length;
 }
 
+/** Build grocery indexes after duplicate consolidation has made data safe. */
+export async function createGroceryListIndexes(): Promise<void> {
+  await GroceryList.createIndexes();
+}
+
 /**
  * Startup: consolidate pre-index duplicates, then build indexes
  * (including the partial unique generated-list index). GroceryList
@@ -118,7 +123,7 @@ export async function consolidateDuplicateGroceryLists(): Promise<number> {
  */
 export async function ensureGroceryListIndexes(): Promise<void> {
   await consolidateDuplicateGroceryLists();
-  await GroceryList.createIndexes();
+  await createGroceryListIndexes();
 }
 
 export interface UpsertGeneratedGroceryListInput {

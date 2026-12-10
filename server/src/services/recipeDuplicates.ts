@@ -152,14 +152,15 @@ async function foldDuplicateIntoKeeper(
 }
 
 /**
- * Bootstrap for the normalizedTitle unique index, mirroring the grocery
+ * Prepare for the normalizedTitle unique index, mirroring the grocery
  * pattern: fold pre-existing same-title duplicates into the oldest
- * recipe (repointing refs), backfill normalizedTitle, then build
- * indexes. Recipe autoIndex is off so Mongoose cannot race this.
- * Must run before listen (server.ts, like ensureGroceryListIndexes).
+ * recipe (repointing refs) and backfill normalizedTitle from the same
+ * initial scan. Recipe autoIndex is off so Mongoose cannot race this.
+ * Must complete before listen (server.ts); index creation is separate
+ * so it can run alongside the independent grocery index build.
  * Idempotent.
  */
-export async function ensureRecipeIndexes(): Promise<{
+export async function prepareRecipeIndexes(): Promise<{
   backfilled: number;
   consolidated: number;
 }> {
@@ -176,6 +177,7 @@ export async function ensureRecipeIndexes(): Promise<{
     groups.set(bare, group);
   }
   let consolidated = 0;
+  const consolidatedIds = new Set<string>();
   for (const group of groups.values()) {
     if (group.length < 2) continue;
     const [keeper, ...duplicates] = group as [
@@ -183,6 +185,7 @@ export async function ensureRecipeIndexes(): Promise<{
       ...(typeof recipes)[number][],
     ];
     for (const duplicate of duplicates) {
+      consolidatedIds.add(String(duplicate._id));
       await Recipe.updateOne({ _id: duplicate._id }, { $unset: { normalizedTitle: '' } });
       await foldDuplicateIntoKeeper(keeper._id as Types.ObjectId, duplicate._id as Types.ObjectId);
       consolidated += 1;
@@ -193,8 +196,8 @@ export async function ensureRecipeIndexes(): Promise<{
     }
   }
   let backfilled = 0;
-  const remaining = await Recipe.find({}).select('_id title normalizedTitle').lean();
-  for (const recipe of remaining) {
+  for (const recipe of recipes) {
+    if (consolidatedIds.has(String(recipe._id))) continue;
     const bare = slugifyRecipeTitle(recipe.title);
     if (!bare || recipe.normalizedTitle === bare) continue;
     const result = await Recipe.updateOne(
@@ -203,6 +206,20 @@ export async function ensureRecipeIndexes(): Promise<{
     );
     if (result.modifiedCount > 0) backfilled += 1;
   }
-  await Recipe.createIndexes();
   return { backfilled, consolidated };
+}
+
+/** Build recipe indexes after prepareRecipeIndexes has made data safe. */
+export async function createRecipeIndexes(): Promise<void> {
+  await Recipe.createIndexes();
+}
+
+/** Prepare recipe data, then build its indexes. */
+export async function ensureRecipeIndexes(): Promise<{
+  backfilled: number;
+  consolidated: number;
+}> {
+  const result = await prepareRecipeIndexes();
+  await createRecipeIndexes();
+  return result;
 }

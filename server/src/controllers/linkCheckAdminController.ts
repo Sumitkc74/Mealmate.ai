@@ -20,6 +20,6 @@ export const getLinkCheckReportHandler = asyncHandler(async (_req, res) => {
  */
 export const runLinkCheckHandler = asyncHandler(async (_req, res) => {
   const report = await getLinkCheckReport();
-  void runLinkCheck();
+  void runLinkCheck({ force: true });
   res.json({ success: true, started: true, report });
 });

@@ -13,8 +13,9 @@ import { fetchStatusSafely } from '../utils/ssrfGuard';
 
 /**
  * The internal broken links/images check. It lives in the server
- * process — no agent, no external cron — and runs once shortly after
- * startup and then daily (see server.ts). It reads recipe images
+ * process — no agent, no external cron — and runs after startup and
+ * on the daily interval only when the previous check is due; an admin
+ * can force a run at any time (see server.ts). It reads recipe images
  * straight from MongoDB, checks each URL with GET, retries a failure
  * once, and stores the run in the LinkCheckReport singleton for the
  * admin link-health page. Newly broken items are emailed once to the
@@ -100,13 +101,19 @@ export interface LinkCheckResult {
   fixed: number;
   newlyBroken: number;
   emailed: boolean;
-  /** True when another run was already in progress and this one bailed. */
+  /** True when this trigger bailed because a run was in progress or not due. */
   skipped: boolean;
 }
 
 export interface LinkCheckOptions {
   /** Delay before the single retry of failed URLs (60s in production). */
   retryDelayMs?: number;
+  /**
+   * Run even when the previous report is less than a day old. Defaults
+   * to true so direct/manual calls preserve their existing behavior;
+   * startup and scheduled triggers pass false.
+   */
+  force?: boolean;
 }
 
 interface CheckTarget {
@@ -169,9 +176,19 @@ export async function runLinkCheck(options: LinkCheckOptions = {}): Promise<Link
   }
   running = true;
   const retryDelayMs = options.retryDelayMs ?? RETRY_DELAY_MS;
+  const force = options.force ?? true;
   try {
-    logger.info('Link check started');
     const previous = await LinkCheckReport.findOne({ key: LINK_CHECK_REPORT_KEY }).lean();
+    const lastCheckedAt = previous?.lastCheckedAt;
+    if (
+      !force &&
+      lastCheckedAt &&
+      Date.now() - lastCheckedAt.getTime() < LINK_CHECK_INTERVAL_MS
+    ) {
+      logger.info({ lastCheckedAt }, 'Link check not due yet, skipping');
+      return { ...EMPTY_RESULT, skipped: true };
+    }
+    logger.info('Link check started');
     const previousBroken = new Set(previous?.previousBrokenUrls ?? []);
 
     const recipes = await Recipe.find({}).select('_id title imageUrl').lean();

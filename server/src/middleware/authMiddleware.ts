@@ -43,15 +43,17 @@ export function extractToken(req: Request): string | null {
  */
 async function validateToken(token: string): Promise<JwtPayload | null> {
   const payload = verifyAccessToken(token);
-  const user = await User.findById(payload.sub).select('tokenVersion role').lean();
+  const [user, due] = await Promise.all([
+    User.findById(payload.sub).select('tokenVersion role').lean(),
+    DeletionRequest.exists({
+      user: payload.sub,
+      status: { $in: ['scheduled', 'deleting'] },
+      deleteAt: { $lte: new Date() },
+      heldForReview: { $ne: true },
+    }),
+  ]);
   if (!user) return null;
   if ((user.tokenVersion ?? 0) !== payload.tokenVersion) return null;
-  const due = await DeletionRequest.exists({
-    user: payload.sub,
-    status: { $in: ['scheduled', 'deleting'] },
-    deleteAt: { $lte: new Date() },
-    heldForReview: { $ne: true },
-  });
   if (due) return null;
   return { ...payload, role: user.role ?? 'user' };
 }
