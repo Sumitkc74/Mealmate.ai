@@ -111,6 +111,20 @@ const ALLERGEN_MAP: Record<string, string[]> = {
   sesame: ['sesame', 'tahini', 'sesame oil'],
 };
 
+function isSuspiciousWord(word: string): boolean {
+  // Thresholds deliberately allow normal consonant-heavy cooking words
+  // such as "lengthwise" (ngthw cluster) and "cornstarch" (2 vowels in
+  // 10 letters), which the previous 5-consonant / 0.22-vowel-ratio
+  // rules falsely rejected.
+  const vowels = (word.match(/[aeiouy]/g) || []).length;
+  if (word.length >= 6 && vowels === 0) return true;
+  // 6+ consecutive consonants (e.g. "asdfghjk", "zxcvbnm"); ordinary
+  // English clusters such as ngthw in "lengthwise" stay under this.
+  if (/[bcdfghjklmnpqrstvwxz]{6,}/.test(word)) return true;
+  if (word.length >= 9 && vowels / word.length < 0.18) return true;
+  return false;
+}
+
 function checkGibberish(text: string): boolean {
   const clean = text.trim().toLowerCase();
   if (!clean || clean.length < 3) return false;
@@ -121,18 +135,11 @@ function checkGibberish(text: string): boolean {
   const words = clean.match(/[a-z]+/g) || [];
   if (words.length === 0) return true;
 
-  for (const word of words) {
-    // 5+ consecutive consonants (e.g. "asdfghjk", "zxcvbnm")
-    if (/[bcdfghjklmnpqrstvwxz]{5,}/.test(word)) return true;
-
-    if (word.length >= 6) {
-      const vowels = (word.match(/[aeiouy]/g) || []).length;
-      if (vowels === 0) return true;
-      if (word.length >= 8 && vowels / word.length < 0.22) return true;
-    }
-  }
-
-  return false;
+  const suspicious = words.filter(isSuspiciousWord).length;
+  if (words.length <= 3) return suspicious >= 1;
+  // In a full instruction sentence, one unusual/foreign word must not
+  // reject the whole step; require a meaningful share of smash words.
+  return suspicious >= 2 && suspicious / words.length >= 0.25;
 }
 
 function detectAllergens(ingredients: Array<{ name: string }>): string[] {

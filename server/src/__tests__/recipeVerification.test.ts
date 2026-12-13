@@ -154,6 +154,41 @@ describe('Recipe Verification and Safety Guardrails', () => {
       ).toBe(true);
     });
 
+    it('does not call consonant-heavy culinary words gibberish', async () => {
+      // Regression: "lengthwise" (ngthw cluster) and "cornstarch"
+      // (2 vowels in 10 letters) falsely rejected real recipes.
+      const res = await request(app)
+        .post('/api/recipes/verify')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          ...validRecipe,
+          title: 'Miso Glazed Eggplant',
+          description: 'Roasted eggplant with a glossy miso glaze.',
+          ingredients: [
+            { name: 'eggplant', quantity: 2, unit: 'pieces' },
+            { name: 'white miso paste', quantity: 3, unit: 'tbsp' },
+            { name: 'cornstarch', quantity: 1, unit: 'tsp' },
+            { name: 'soy sauce', quantity: 1, unit: 'tbsp' },
+            { name: 'sesame oil', quantity: 1, unit: 'tbsp' },
+          ],
+          instructions: [
+            'Cut each eggplant in half lengthwise and score the flesh.',
+            'Whisk miso, cornstarch, soy sauce, and sesame oil into a glaze.',
+            'Brush the glaze over the eggplant and roast until tender.',
+          ],
+          cuisine: 'japanese',
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.is_valid).toBe(true);
+      expect(res.body.verdict).not.toBe('rejected');
+      expect(
+        res.body.issues.some((i: { message: string }) =>
+          /gibberish/i.test(i.message)
+        )
+      ).toBe(false);
+    });
+
     it('rejects recipe without an image', async () => {
       const { imageUrl, ...noImageRecipe } = validRecipe;
       expect(imageUrl).toBeTruthy();

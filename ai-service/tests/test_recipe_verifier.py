@@ -73,6 +73,39 @@ def test_verify_gibberish_rejected():
     assert any(i.category == "coherence" for i in result.issues)
 
 
+def test_verify_consonant_heavy_culinary_words_not_gibberish():
+    """Normal cooking words must not trip the gibberish heuristic.
+
+    Regression: "lengthwise" (5-consonant ngthw cluster) and
+    "cornstarch" (2 vowels in 10 letters) falsely rejected real
+    recipes in production.
+    """
+    req = VerifyRecipeRequest(
+        title="Miso Glazed Eggplant",
+        description="Roasted eggplant with a glossy miso glaze.",
+        cuisine="Japanese",
+        ingredients=[
+            {"name": "eggplant", "quantity": 2, "unit": "pieces"},
+            {"name": "white miso paste", "quantity": 3, "unit": "tbsp"},
+            {"name": "cornstarch", "quantity": 1, "unit": "tsp"},
+            {"name": "soy sauce", "quantity": 1, "unit": "tbsp"},
+            {"name": "sesame oil", "quantity": 1, "unit": "tbsp"},
+        ],
+        instructions=[
+            "Cut each eggplant in half lengthwise and score the flesh.",
+            "Whisk miso, cornstarch, soy sauce, and sesame oil into a glaze.",
+            "Brush the glaze over the eggplant and roast until tender.",
+        ],
+        prep_time=10,
+        cook_time=20,
+        servings=4,
+    )
+    result = deterministic_verify(req)
+    assert result.is_valid is True
+    assert result.verdict != "rejected"
+    assert not any("gibberish" in i.message.lower() for i in result.issues)
+
+
 def test_verify_missing_cooking_action_warning():
     req = VerifyRecipeRequest(
         title="Apple Plate",

@@ -198,6 +198,26 @@ ALLERGEN_MAP: dict[str, list[str]] = {
 }
 
 
+def _is_suspicious_word(word: str) -> bool:
+    """One word that looks like keyboard smash, not ordinary culinary text.
+
+    Thresholds deliberately allow normal consonant-heavy cooking words
+    such as "lengthwise" (ngthw cluster) and "cornstarch" (2 vowels in
+    10 letters), which the previous 5-consonant / 0.22-vowel-ratio
+    rules falsely rejected.
+    """
+    vowels = sum(1 for c in word if c in "aeiouy")
+    if len(word) >= 6 and vowels == 0:
+        return True
+    # 6+ consecutive consonants (e.g. "asdfghjk", "zxcvbnm"); ordinary
+    # English clusters such as ngthw in "lengthwise" stay under this.
+    if re.search(r"[bcdfghjklmnpqrstvwxz]{6,}", word):
+        return True
+    if len(word) >= 9 and (vowels / len(word)) < 0.18:
+        return True
+    return False
+
+
 def _check_gibberish(text: str) -> bool:
     """Detect repetitive keyboard smash or unpronounceable text."""
     clean = text.strip().lower()
@@ -212,20 +232,12 @@ def _check_gibberish(text: str) -> bool:
     if not words:
         return True
 
-    for word in words:
-        # 5+ consecutive consonants (e.g. "asdfghjk", "zxcvbnm")
-        if re.search(r"[bcdfghjklmnpqrstvwxz]{5,}", word):
-            return True
-
-        if len(word) >= 6:
-            vowels = sum(1 for c in word if c in "aeiouy")
-            # Word with zero or almost no vowels is gibberish like 'zxcvbnm' or 'qwrtpsdfg'
-            if vowels == 0:
-                return True
-            if len(word) >= 8 and (vowels / len(word)) < 0.22:
-                return True
-
-    return False
+    suspicious = sum(1 for word in words if _is_suspicious_word(word))
+    if len(words) <= 3:
+        return suspicious >= 1
+    # In a full instruction sentence, one unusual/foreign word must not
+    # reject the whole step; require a meaningful share of smash words.
+    return suspicious >= 2 and (suspicious / len(words)) >= 0.25
 
 
 def _detect_allergens(ingredients: list[dict[str, Any]]) -> list[str]:
