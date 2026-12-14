@@ -208,8 +208,12 @@ export function useDeleteRecipe() {
       await api.delete(`/recipes/${id}`);
       return id;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['recipes'] });
+    onSuccess: async (id) => {
+      // Drop the deleted detail from cache so reopening it cannot show
+      // the stale recipe, and wait for list invalidation before the
+      // caller navigates back to Recipes.
+      qc.removeQueries({ queryKey: ['recipe', id] });
+      await qc.invalidateQueries({ queryKey: ['recipes'] });
     },
   });
 }

@@ -80,12 +80,23 @@ export default defineConfig({
             },
           },
           {
+            // Recipes change through create/import/update/delete.
+            // NetworkFirst keeps online lists/details current (a stale
+            // list after delete was the bug); cache is offline fallback.
             // Favorites are account-specific: never serve one account's
             // favoritesOnly response to another from the shared SW cache.
             urlPattern: ({ url }) =>
-              (url.pathname.startsWith('/api/recipes') &&
-                url.searchParams.get('favoritesOnly') !== 'true') ||
-              url.pathname.startsWith('/api/ai/capabilities'),
+              url.pathname.startsWith('/api/recipes') &&
+              url.searchParams.get('favoritesOnly') !== 'true',
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'mealmate-api',
+              networkTimeoutSeconds: 10,
+              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 },
+            },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/ai/capabilities'),
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'mealmate-api',
