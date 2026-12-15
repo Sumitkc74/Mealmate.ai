@@ -76,3 +76,77 @@ def test_generate_quota_failure_returns_unavailable(monkeypatch):
     assert result.success is False
     assert result.strategy == "unavailable"
     assert result.recipe is None
+
+
+def _commons_page(index, title, *, mime="image/jpeg", width=1600, height=1200):
+    return {
+        "index": index,
+        "title": title,
+        "imageinfo": [{
+            "mime": mime,
+            "width": width,
+            "height": height,
+            "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/x/y/Kwati_2.jpg/1280px-Kwati_2.jpg?download=1",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/x/y/Kwati_2.jpg",
+        }],
+    }
+
+
+def test_commons_picker_skips_raw_ingredients_and_returns_stable_upload_url():
+    from app.recipe_gen import _commons_image_from_pages
+
+    pages = {
+        "1": _commons_page(1, "File:Kwati beans raw.jpg"),
+        "2": _commons_page(2, "File:Kwati 2.jpg"),
+    }
+    assert _commons_image_from_pages("Kwati Mixed Bean Soup", pages) == (
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/x/y/Kwati_2.jpg/1280px-Kwati_2.jpg"
+    )
+
+
+def test_commons_picker_rejects_unrelated_small_and_non_photo_results():
+    from app.recipe_gen import _commons_image_from_pages
+
+    pages = {
+        "1": _commons_page(1, "File:Map of Kwati region.jpg"),
+        "2": _commons_page(2, "File:Kwati tiny.jpg", width=320, height=240),
+        "3": _commons_page(3, "File:Kwati diagram.svg", mime="image/svg+xml"),
+        "4": _commons_page(4, "File:Unrelated soup.jpg"),
+    }
+    assert _commons_image_from_pages("Kwati Mixed Bean Soup", pages) is None
+
+
+def test_fetch_commons_image_searches_file_namespace_and_caches(monkeypatch):
+    from app import recipe_gen
+    from app.cache import get_cache
+
+    cache = get_cache("wiki_images")
+    cache.clear()
+    seen = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {"query": {"pages": {"1": _commons_page(1, "File:Kwati 2.jpg")}}}
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url):
+            seen["url"] = url
+            return FakeResponse()
+
+    monkeypatch.setattr(recipe_gen.httpx, "Client", FakeClient)
+    url = recipe_gen._fetch_commons_image("Kwati Mixed Bean Soup")
+    assert url and url.startswith("https://upload.wikimedia.org/")
+    assert "commons.wikimedia.org" in seen["url"]
+    assert "gsrnamespace=6" in seen["url"]
+    assert "gsrsearch=intitle%3Akwati" in seen["url"]

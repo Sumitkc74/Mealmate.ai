@@ -6,8 +6,8 @@ the MongoDB recipe library, the Node server calls
 The result is then saved to the DB and added to the user's plan in a
 single round-trip.
 
-Best-effort image lookup pulls the lead thumbnail from Wikipedia
-(no API key required) so the generated recipe card has a real photo.
+Best-effort image lookup tries Wikipedia, then Wikimedia Commons
+(no API key required), so the generated recipe card has a real photo.
 """
 
 from __future__ import annotations
@@ -15,18 +15,18 @@ from __future__ import annotations
 import logging
 import re
 import urllib.parse
-import httpx
 from typing import Any
 
+import httpx
 from pydantic import ValidationError
 
 from . import gemini
 from .cache import get_cache
 from .knowledge_graph import get_knowledge_graph
 from .schemas import (
+    GeneratedRecipe,
     GenerateRecipeRequest,
     GenerateRecipeResponse,
-    GeneratedRecipe,
 )
 
 logger = logging.getLogger(__name__)
@@ -276,6 +276,161 @@ def _fetch_wikipedia_image(query: str) -> str | None:
     return None
 
 
+_COMMONS_REJECT_WORDS: frozenset[str] = frozenset(
+    {
+        "map", "logo", "diagram", "illustration", "drawing", "poster",
+        "menu", "restaurant", "market", "shop", "store", "raw",
+        "uncooked", "ingredients", "ingredient", "beans", "seeds",
+        "qr", "code", "portrait", "singer", "actress", "actor", "band",
+        "concert", "cockpit", "car", "twice", "user", "rei", "interior",
+    }
+)
+
+
+_COMMONS_BROAD_TOKENS: frozenset[str] = frozenset(
+    {
+        "soup", "stew", "curry", "salad", "sandwich", "cake", "pie",
+        "bread", "noodle", "noodles", "rice", "mixed", "bean", "beans",
+    }
+)
+_COMMONS_PROTEINS: frozenset[str] = frozenset(
+    {
+        "chicken", "beef", "buff", "buffalo", "pork", "lamb", "mutton",
+        "turkey", "duck", "fish", "salmon", "tuna", "shrimp", "prawn",
+        "crab", "lobster", "wildboar", "boar",
+    }
+)
+
+
+def _commons_specific_tokens(query: str) -> set[str]:
+    return _specific_tokens(_clean_image_query(query)) - _COMMONS_BROAD_TOKENS
+
+
+def _commons_search_query(query: str) -> str:
+    tokens = sorted(_commons_specific_tokens(query))
+    if not tokens:
+        return _clean_image_query(query)
+    return " ".join(f"intitle:{token}" for token in tokens)
+
+
+def _commons_image_from_pages(query: str, pages: dict[str, Any]) -> str | None:
+    """Pick a plausible cooked-dish photo from Commons search results.
+
+    Commons filenames are noisy, so require overlap with a specific dish
+    token and reject obvious non-dish subjects. This deliberately errs
+    toward returning None; Pollinations remains the final fallback.
+    """
+    specific_query_tokens = _commons_specific_tokens(query)
+    if not specific_query_tokens:
+        return None
+    food_context = {
+        "bowl", "dish", "curry", "soup", "bhat", "tarkari", "achaar",
+        "roasted", "traditional", "nepali", "nepalese", "plate", "food",
+    }
+
+    def rank(page: Any) -> tuple[int, int]:
+        if not isinstance(page, dict):
+            return (1, 999)
+        tokens = {
+            t for t in re.split(r"[^a-zA-Z]+", str(page.get("title") or "").lower())
+            if t
+        }
+        return (
+            0 if tokens & food_context else 1,
+            int(page.get("index", 999)),
+        )
+
+    ordered = sorted(pages.values(), key=rank)
+    for page in ordered:
+        if not isinstance(page, dict):
+            continue
+        title = str(page.get("title") or "")
+        filename = title.removeprefix("File:")
+        filename_tokens = {
+            t for t in re.split(r"[^a-zA-Z]+", filename.lower()) if t
+        }
+        if filename_tokens & _COMMONS_REJECT_WORDS:
+            continue
+        if not specific_query_tokens.issubset(filename_tokens):
+            continue
+        query_proteins = {
+            t for t in re.split(r"[^a-zA-Z]+", query.lower())
+            if t in _COMMONS_PROTEINS
+        }
+        filename_proteins = filename_tokens & _COMMONS_PROTEINS
+        if filename_proteins and not filename_proteins.issubset(query_proteins):
+            continue
+        imageinfo = page.get("imageinfo") or []
+        if not imageinfo or not isinstance(imageinfo[0], dict):
+            continue
+        info = imageinfo[0]
+        if info.get("mime") not in {"image/jpeg", "image/png", "image/webp"}:
+            continue
+        try:
+            width = int(info.get("width") or 0)
+            height = int(info.get("height") or 0)
+        except (TypeError, ValueError):
+            continue
+        if width < 400 or height < 300:
+            continue
+        url = str(info.get("thumburl") or info.get("url") or "")
+        if not url.startswith("https://"):
+            continue
+        # Commons sometimes returns thumb.wikimedia.org; upload.wikimedia.org
+        # is the stable host already used by stored recipe images.
+        return url.replace(
+            "https://thumb.wikimedia.org/", "https://upload.wikimedia.org/", 1
+        ).split("?", 1)[0]
+    return None
+
+
+def _fetch_commons_image(query: str) -> str | None:
+    """Search Wikimedia Commons directly for a dish photo.
+
+    This runs after Wikipedia article lookup and before Pollinations, so
+    niche dishes with Commons photos but no useful Wikipedia lead image
+    still get a stable Wikimedia URL.
+    """
+    cleaned = _clean_image_query(query)
+    if not cleaned:
+        return None
+    cache = get_cache("wiki_images")
+    cache_key = f"commons:{cleaned}"
+    cached_val = cache.get(cache_key)
+    if cached_val is not None:
+        return cached_val or None
+
+    params = {
+        "action": "query",
+        "format": "json",
+        "generator": "search",
+        "gsrsearch": _commons_search_query(query),
+        "gsrnamespace": "6",
+        "gsrlimit": "10",
+        "prop": "imageinfo",
+        "iiprop": "url|size|mime",
+        "iiurlwidth": "1200",
+    }
+    url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
+    try:
+        with httpx.Client(
+            timeout=4.0,
+            headers={"User-Agent": "MealMate/0.1 (educational; contact: dev@local)"},
+            follow_redirects=True,
+        ) as client:
+            resp = client.get(url)
+            data: dict[str, Any] = resp.json() if resp.status_code == 200 else {}
+    except Exception as exc:  # pragma: no cover - network path
+        logger.debug("commons image lookup failed for %r: %s", query, exc)
+        cache.set(cache_key, "")
+        return None
+
+    pages = (data.get("query") or {}).get("pages") or {}
+    found_url = _commons_image_from_pages(query, pages)
+    cache.set(cache_key, found_url or "")
+    return found_url
+
+
 async def _fetch_wikipedia_image_async(query: str) -> str | None:
     """Async variant of Wikipedia thumbnail lookup using httpx.AsyncClient."""
     cleaned = _clean_image_query(query)
@@ -512,8 +667,8 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
         )
 
     # Image lookup is best-effort and never blocks saving the recipe.
-    # Try Wikipedia first (real photos of real-world dishes); if no hit,
-    # fall back to a Pollinations.AI generated image so AI-coined or
+    # Try Wikipedia, then Wikimedia Commons (real photos of real-world
+    # dishes); if neither hits, fall back to a Pollinations.AI image so AI-coined or
     # niche dishes still have a relevant visual. We pass the recipe's
     # cuisine + first distinctive ingredient to the Pollinations prompt
     # builder so two recipes with similar generic titles (e.g. "Healthy
@@ -523,6 +678,8 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
     img = (
         _fetch_wikipedia_image(recipe.title)
         or _fetch_wikipedia_image(req.query)
+        or _fetch_commons_image(recipe.title)
+        or _fetch_commons_image(req.query)
         or _pollinations_image_url(
             recipe.title,
             cuisine=recipe.cuisine,

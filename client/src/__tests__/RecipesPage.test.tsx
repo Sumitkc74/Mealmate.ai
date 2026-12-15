@@ -275,5 +275,7 @@ describe('RecipesPage guest browsing', () => {
     await user.click(screen.getByRole('button', { name: /^favorites$/i }));
     expect(screen.getByText('Pancakes')).toBeInTheDocument();
     expect(screen.queryByText('Waffles')).not.toBeInTheDocument();
+    expect(screen.getByText('1 recipe')).toBeInTheDocument();
+    expect(screen.queryByText(/page 1 of/i)).not.toBeInTheDocument();
   });
 });

@@ -126,6 +126,16 @@ export function RecipesPage() {
     });
   }, [guestRecipes, debouncedSearch, cuisine, tag, difficulty, favoritesOnly, favoriteIds]);
 
+  const visibleLibraryRecipes = (data?.items ?? []).filter(
+    (r) => !favoritesOnly || isAuthed || favoriteIds.includes(r.id)
+  );
+  const guestFavoritesOnly = favoritesOnly && !isAuthed;
+  const displayedRecipeCount = data
+    ? guestFavoritesOnly
+      ? visibleLibraryRecipes.length + visibleGuestRecipes.length
+      : data.total
+    : null;
+
   function requireAuth(message: string) {
     if (isAuthed) return true;
     navigate('/login', { state: { from: '/recipes', message } });
@@ -150,8 +160,8 @@ export function RecipesPage() {
           </h1>
           <p className="mt-1 text-sm text-ink-soft">
             <span>
-              {data
-                ? `${data.total} recipe${data.total === 1 ? '' : 's'}`
+              {displayedRecipeCount !== null
+                ? `${displayedRecipeCount} recipe${displayedRecipeCount === 1 ? '' : 's'}`
                 : 'Loading recipes…'}
             </span>{' '}
             · Open one to cook it, or add it from the planner.
@@ -322,7 +332,7 @@ export function RecipesPage() {
             <RecipeCardSkeleton key={i} />
           ))}
         </div>
-      ) : data && data.items.filter((r) => !favoritesOnly || isAuthed || favoriteIds.includes(r.id)).length > 0 ? (
+      ) : data && visibleLibraryRecipes.length > 0 ? (
         <>
           <div
             className={cn(
@@ -330,14 +340,12 @@ export function RecipesPage() {
               isFetching && 'opacity-70'
             )}
           >
-            {data.items
-              .filter((r) => !favoritesOnly || isAuthed || favoriteIds.includes(r.id))
-              .map((recipe) => (
+            {visibleLibraryRecipes.map((recipe) => (
               <RecipeCard key={recipe.id} recipe={recipe} />
             ))}
           </div>
 
-          {data.pages > 1 && (
+          {!guestFavoritesOnly && data.pages > 1 && (
             <div className="flex items-center justify-center gap-2">
               <Button
                 variant="secondary"

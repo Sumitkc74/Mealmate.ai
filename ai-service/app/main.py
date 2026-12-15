@@ -430,6 +430,7 @@ def create_app() -> FastAPI:
             return {"image_url": None}
         url = (
             recipe_gen._fetch_wikipedia_image(title)
+            or recipe_gen._fetch_commons_image(title)
             or recipe_gen._pollinations_image_url(
                 title,
                 cuisine=cuisine if isinstance(cuisine, str) else None,
