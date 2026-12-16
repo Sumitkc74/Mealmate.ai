@@ -105,9 +105,9 @@ export function AttributionsPage() {
         </p>
         <ul className="list-disc pl-5 space-y-1.5 text-sm text-ink-soft">
           <li>
-            <strong>Wikimedia Commons</strong> — real dish photographs, licensed under{' '}
-            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" className="text-brand-700 underline font-medium">Creative Commons Attribution-ShareAlike (CC BY-SA)</a>.
-            These photos require attribution, which is shown with the photo and links back to{' '}
+            <strong>Wikimedia Commons</strong> — real dish photographs. Each file has its own
+            creator and licence (for example CC BY, CC BY-SA, CC0, or public domain); the
+            specific credit is shown with the photo and links to its file page on{' '}
             <a href="https://commons.wikimedia.org" target="_blank" rel="noreferrer" className="text-brand-700 underline font-medium">Wikimedia Commons</a>.
           </li>
           <li>

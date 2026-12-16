@@ -6,7 +6,7 @@ import { useGenerateRecipe, useCreateRecipe, type RecipeInput } from '@/hooks/us
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
 import { extractErrorMessage } from '@/lib/api';
-import type { Difficulty } from '@/types';
+import type { Difficulty, ImageCredit } from '@/types';
 
 const RecipeImportModal = lazy(() =>
   import('./RecipeImportModal').then((m) => ({ default: m.RecipeImportModal }))
@@ -32,6 +32,7 @@ interface VerifiedDraftState {
   cookTime: string;
   servings: string;
   imageUrl?: string;
+  imageCredit?: ImageCredit;
   calories: string;
   protein: string;
   carbs: string;
@@ -144,6 +145,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
         cookTime: String(r.cookTime || 20),
         servings: String(r.servings || 4),
         imageUrl: r.imageUrl,
+        imageCredit: r.imageCredit,
         calories: r.nutrition?.calories ? String(r.nutrition.calories) : '',
         protein: r.nutrition?.protein ? String(r.nutrition.protein) : '',
         carbs: r.nutrition?.carbs ? String(r.nutrition.carbs) : '',
@@ -207,6 +209,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
       cookTime: Number(draft.cookTime) || 20,
       servings: Number(draft.servings) || 2,
       imageUrl: draft.imageUrl || undefined,
+      imageCredit: draft.imageCredit,
       ingredients: validIngredients,
       instructions: validInstructions,
       nutrition: {

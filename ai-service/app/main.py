@@ -421,23 +421,27 @@ def create_app() -> FastAPI:
     def refresh_image(payload: dict) -> dict:  # type: ignore[type-arg]
         """Lightweight helper the server's backfill script calls to fix bad
         images on previously-generated recipes. Body: {title, cuisine?, ingredients?}.
-        Returns {image_url: str | None}.
+        Returns {image_url: str | None, image_credit: object | None}.
         """
         title = str(payload.get("title") or "").strip()
         cuisine = payload.get("cuisine")
         ingredients = payload.get("ingredients") or []
         if not title:
-            return {"image_url": None}
-        url = (
-            recipe_gen._fetch_wikipedia_image(title)
-            or recipe_gen._fetch_commons_image(title)
-            or recipe_gen._pollinations_image_url(
+            return {"image_url": None, "image_credit": None}
+        credited = (
+            recipe_gen._fetch_wikipedia_image_with_credit(title)
+            or recipe_gen._fetch_commons_image_with_credit(title)
+        )
+        url = (credited[0] if credited else None) or recipe_gen._pollinations_image_url(
                 title,
                 cuisine=cuisine if isinstance(cuisine, str) else None,
-                ingredients=[str(i) for i in ingredients if i],
-            )
+            ingredients=[str(i) for i in ingredients if i],
         )
-        return {"image_url": url}
+        credit = credited[1] if credited and credited[0] == url else None
+        return {
+            "image_url": url,
+            "image_credit": credit.model_dump() if credit else None,
+        }
 
     @app.post("/pantry/parse", response_model=PantryParseResponse, tags=["assistant"])
     def parse_pantry(payload: PantryParseRequest) -> PantryParseResponse:

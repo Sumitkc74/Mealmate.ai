@@ -31,6 +31,14 @@ export interface IRecipeVerification {
   checkedAt: Date;
 }
 
+export interface IImageCredit {
+  title?: string;
+  creator?: string;
+  license?: string;
+  licenseUrl?: string;
+  sourceUrl?: string;
+}
+
 export interface INutrition {
   calories?: number;
   protein?: number;
@@ -63,6 +71,7 @@ export interface IRecipe {
    * image cache rewrites the URL to a local path.
    */
   imageSource?: 'wikimedia' | 'pollinations' | 'user';
+  imageCredit?: IImageCredit;
   source?: string;
   difficulty: 'easy' | 'medium' | 'hard';
   createdBy?: Types.ObjectId;
@@ -91,6 +100,17 @@ export const IngredientSchema = new Schema<IRecipeIngredient>(
     name: { type: String, required: true, trim: true, lowercase: true, maxlength: 100 },
     quantity: { type: Number, min: 0 },
     unit: { type: String, trim: true, lowercase: true, maxlength: 20 },
+  },
+  { _id: false }
+);
+
+export const ImageCreditSchema = new Schema<IImageCredit>(
+  {
+    title: { type: String, trim: true, maxlength: 300 },
+    creator: { type: String, trim: true, maxlength: 300 },
+    license: { type: String, trim: true, maxlength: 100 },
+    licenseUrl: { type: String, trim: true, maxlength: 1000 },
+    sourceUrl: { type: String, trim: true, maxlength: 1000 },
   },
   { _id: false }
 );
@@ -163,6 +183,7 @@ const RecipeSchema = new Schema<
     nutrition: { type: NutritionSchema, default: () => ({}) },
     imageUrl: { type: String, trim: true },
     imageSource: { type: String, enum: ['wikimedia', 'pollinations', 'user'] },
+    imageCredit: { type: ImageCreditSchema, default: undefined },
     source: { type: String, trim: true },
     difficulty: { type: String, enum: ['easy', 'medium', 'hard'], default: 'medium' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },

@@ -28,7 +28,7 @@ import {
   claimReverifyRun,
   releaseReverifyRun,
 } from '../services/reverifyStatus';
-import { deriveImageSource } from '../utils/imageSource';
+import { deriveImageSource, normalizeImageCredit } from '../utils/imageSource';
 import { mergeAllergies } from '../utils/allergens';
 import { findCachedImagePath, isAllowedImageUrl } from '../services/imageCache';
 import type { VerifyRecipeResponse } from '../services/aiClient';
@@ -193,6 +193,7 @@ async function holdAsDuplicateSuggestion(
     nutrition: body.nutrition,
     imageUrl: body.imageUrl,
     imageSource: deriveImageSource(body.imageUrl),
+    imageCredit: normalizeImageCredit(body.imageCredit),
     difficulty: body.difficulty ?? 'medium',
     targetRecipeId: duplicate._id,
     baseRecipeUpdatedAt: target?.updatedAt,
@@ -227,6 +228,7 @@ export const createRecipe = asyncHandler<unknown, unknown, CreateRecipeInput>(as
     const recipe = await Recipe.create({
       ...req.body,
       imageSource: deriveImageSource(req.body.imageUrl),
+      imageCredit: normalizeImageCredit(req.body.imageCredit),
       tags: applyVerificationTag(req.body.tags, verification.verdict),
       source: 'user',
       aiReviewPending: verification.aiUnavailable === true,
@@ -310,6 +312,7 @@ export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipe
         const doc = await Recipe.create({
           ...r,
           imageSource: deriveImageSource(r.imageUrl),
+          imageCredit: normalizeImageCredit(r.imageCredit),
           tags: applyVerificationTag(r.tags, verification?.verdict),
           source: 'user',
           aiReviewPending: verification?.aiUnavailable === true,
@@ -420,6 +423,7 @@ export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput
           fat: result.recipe.nutrition?.fat ?? undefined,
         },
         imageUrl: result.recipe.image_url ?? undefined,
+        imageCredit: normalizeImageCredit(result.recipe.image_credit),
         source: 'ai-generated',
       };
 
@@ -512,6 +516,10 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
         nutrition: req.body.nutrition ?? recipe.nutrition,
         imageUrl: candidate.imageUrl,
         imageSource: deriveImageSource(candidate.imageUrl),
+        imageCredit:
+          req.body.imageUrl !== undefined && req.body.imageUrl !== recipe.imageUrl
+            ? normalizeImageCredit(req.body.imageCredit)
+            : normalizeImageCredit(req.body.imageCredit) ?? recipe.imageCredit,
         difficulty: req.body.difficulty ?? recipe.difficulty ?? 'medium',
         targetRecipeId: recipe._id,
         baseRecipeUpdatedAt: recipe.updatedAt,
@@ -535,6 +543,10 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
     // written — the validator only accepts https URLs.)
     if (req.body.imageUrl !== undefined) {
       recipe.imageSource = deriveImageSource(req.body.imageUrl) ?? recipe.imageSource;
+      // Credit belongs to the old file; never carry it onto a new image.
+      recipe.imageCredit = normalizeImageCredit(req.body.imageCredit);
+    } else if (req.body.imageCredit !== undefined) {
+      recipe.imageCredit = normalizeImageCredit(req.body.imageCredit);
     }
     // The AI has now reviewed this edit (or was unavailable again): the flag
     // reflects the latest check, so a successful AI review clears it.

@@ -29,7 +29,7 @@ import { aggregateGroceryItems, collectRecipesFromPlan } from '../utils/groceryA
 import { findAllergyConflict } from '../utils/allergens';
 import { broadcastMealPlan } from './realtime';
 import { cacheRemoteImage } from './imageCache';
-import { deriveImageSource } from '../utils/imageSource';
+import { deriveImageSource, normalizeImageCredit } from '../utils/imageSource';
 import { generateRecipe, type GeneratedRecipe } from './aiClient';
 import { assertRecipeSafe, applyVerificationTag, toStoredVerification } from './recipeVerifier';
 import { logger } from '../config/logger';
@@ -614,6 +614,7 @@ export async function saveGeneratedRecipe(
           },
           imageUrl: imageUrl ?? undefined,
           imageSource,
+          imageCredit: normalizeImageCredit(gen.image_credit),
           source: gen.source ?? 'ai-generated',
           difficulty: gen.difficulty ?? 'medium',
           createdBy: new Types.ObjectId(userId),

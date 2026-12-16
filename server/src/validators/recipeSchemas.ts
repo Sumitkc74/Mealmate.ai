@@ -39,6 +39,21 @@ const imageUrlSchema = z.string().refine(
   { message: 'imageUrl must be an https URL' }
 );
 
+const httpsUrlSchema = z.string().refine(
+  (v) => {
+    try { return new URL(v).protocol === 'https:'; } catch { return false; }
+  },
+  { message: 'URL must be an https URL' }
+);
+
+export const imageCreditSchema = z.object({
+  title: z.string().trim().max(300).optional(),
+  creator: z.string().trim().max(300).optional(),
+  license: z.string().trim().max(100).optional(),
+  licenseUrl: httpsUrlSchema.optional(),
+  sourceUrl: httpsUrlSchema.optional(),
+}).optional();
+
 export const createRecipeSchema = z.object({
   title: z.string().trim().min(2).max(200),
   description: z.string().trim().max(2000).optional(),
@@ -51,6 +66,7 @@ export const createRecipeSchema = z.object({
   servings: z.number().int().positive().max(100),
   nutrition: nutritionSchema,
   imageUrl: imageUrlSchema,
+  imageCredit: imageCreditSchema,
   source: z.string().trim().max(200).optional(),
   difficulty: z.enum(['easy', 'medium', 'hard']).default('medium'),
 });

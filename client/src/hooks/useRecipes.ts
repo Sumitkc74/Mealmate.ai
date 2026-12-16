@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { evictRecipeFromOfflineCache } from '@/lib/recipeCacheEviction';
 import { useAuthStore } from '@/stores/authStore';
-import type { Recipe, Difficulty } from '@/types';
+import type { Recipe, Difficulty, ImageCredit } from '@/types';
 
 export interface ListRecipesParams {
   q?: string;
@@ -63,8 +64,15 @@ export function useRecipe(id: string | undefined) {
     queryKey: ['recipe', id],
     enabled: Boolean(id),
     queryFn: async (): Promise<Recipe> => {
-      const { data } = await api.get<{ recipe: Recipe }>(`/recipes/${id}`);
-      return normalize(data.recipe);
+      try {
+        const { data } = await api.get<{ recipe: Recipe }>(`/recipes/${id}`);
+        return normalize(data.recipe);
+      } catch (err) {
+        // Definitive 404: the cached detail must not resurrect offline.
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 404 && id) await evictRecipeFromOfflineCache(id);
+        throw err;
+      }
     },
   });
 }
@@ -82,6 +90,7 @@ export interface RecipeInput {
   difficulty?: Difficulty;
   nutrition?: Recipe['nutrition'];
   imageUrl?: string;
+  imageCredit?: ImageCredit;
 }
 
 export function useCreateRecipe() {
@@ -213,6 +222,7 @@ export function useDeleteRecipe() {
       // the stale recipe, and wait for list invalidation before the
       // caller navigates back to Recipes.
       qc.removeQueries({ queryKey: ['recipe', id] });
+      await evictRecipeFromOfflineCache(id);
       await qc.invalidateQueries({ queryKey: ['recipes'] });
     },
   });

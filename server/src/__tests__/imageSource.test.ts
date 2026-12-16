@@ -1,4 +1,5 @@
-import { deriveImageSource } from '../utils/imageSource';
+import { deriveImageSource, normalizeImageCredit } from '../utils/imageSource';
+import { commonsFilenameFromUrl } from '../scripts/backfillImageCredits';
 
 describe('deriveImageSource', () => {
   it('identifies Wikimedia photo URLs', () => {
@@ -26,5 +27,31 @@ describe('deriveImageSource', () => {
     expect(deriveImageSource(null)).toBeUndefined();
     expect(deriveImageSource('')).toBeUndefined();
     expect(deriveImageSource('not a url')).toBeUndefined();
+  });
+});
+
+
+describe('normalizeImageCredit', () => {
+  it('maps snake_case AI credit, strips HTML, rejects non-https links', () => {
+    expect(normalizeImageCredit({
+      creator: '<a href="https://example.com">Jane</a>',
+      license: 'CC0',
+      license_url: 'javascript:alert(1)',
+      source_url: 'https://commons.wikimedia.org/wiki/File:Dish.jpg',
+    })).toEqual({
+      title: undefined,
+      creator: 'Jane',
+      license: 'CC0',
+      licenseUrl: undefined,
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Dish.jpg',
+    });
+  });
+});
+
+describe('commonsFilenameFromUrl', () => {
+  it('derives filenames from original and thumbnail upload URLs', () => {
+    expect(commonsFilenameFromUrl('https://upload.wikimedia.org/wikipedia/commons/1/2/Kwati_2.jpg')).toBe('Kwati_2.jpg');
+    expect(commonsFilenameFromUrl('https://upload.wikimedia.org/wikipedia/commons/thumb/1/2/Kwati_2.jpg/1280px-Kwati_2.jpg')).toBe('Kwati_2.jpg');
+    expect(commonsFilenameFromUrl('https://example.com/Kwati_2.jpg')).toBeNull();
   });
 });

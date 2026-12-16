@@ -110,6 +110,7 @@ function toGuestRecipe(input: RecipeInput): Recipe {
     difficulty: input.difficulty ?? 'medium',
     nutrition: input.nutrition,
     imageUrl: input.imageUrl,
+    imageCredit: input.imageCredit,
     source: 'user',
     createdBy: 'guest',
     createdAt: now,

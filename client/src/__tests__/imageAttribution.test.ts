@@ -2,10 +2,30 @@ import { describe, it, expect } from 'vitest';
 import { getImageAttribution } from '../lib/imageAttribution';
 
 describe('getImageAttribution', () => {
-  it('attributes a recorded Wikimedia source', () => {
-    const a = getImageAttribution('/static/recipe-images/abc.jpg', 'wikimedia');
-    expect(a?.label).toContain('Wikimedia Commons');
-    expect(a?.href).toBe('https://commons.wikimedia.org');
+  it('shows specific creator and licence from stored credit metadata', () => {
+    const a = getImageAttribution(
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/1/2/Kwati_2.jpg/1280px-Kwati_2.jpg',
+      'wikimedia',
+      {
+        creator: 'Jane & Co',
+        license: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Kwati_2.jpg',
+      }
+    );
+    expect(a?.label).toContain('Jane & Co');
+    expect(a?.label).toContain('CC BY 4.0');
+    expect(a?.href).toBe('https://commons.wikimedia.org/wiki/File:Kwati_2.jpg');
+  });
+
+  it('legacy Wikimedia image links the file page without claiming a licence', () => {
+    const a = getImageAttribution(
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/1/2/Kwati_2.jpg/1280px-Kwati_2.jpg',
+      'wikimedia'
+    );
+    expect(a?.label).toContain('see file page for creator and licence');
+    expect(a?.label).not.toContain('CC BY-SA');
+    expect(a?.href).toBe('https://commons.wikimedia.org/wiki/File:Kwati_2.jpg');
   });
 
   it('attributes a recorded Pollinations source', () => {

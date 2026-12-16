@@ -296,6 +296,14 @@ class GeneratedNutrition(BaseModel):
     sodium: float | None = Field(default=None, ge=0)
 
 
+class ImageCredit(BaseModel):
+    title: str | None = Field(default=None, max_length=300)
+    creator: str | None = Field(default=None, max_length=300)
+    license: str | None = Field(default=None, max_length=100)
+    license_url: str | None = Field(default=None, max_length=1000)
+    source_url: str | None = Field(default=None, max_length=1000)
+
+
 class GeneratedRecipe(BaseModel):
     title: str = Field(..., min_length=2, max_length=200)
     description: str = Field(default="", max_length=2000)
@@ -309,6 +317,7 @@ class GeneratedRecipe(BaseModel):
     nutrition: GeneratedNutrition = Field(default_factory=GeneratedNutrition)
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     image_url: str | None = Field(default=None)
+    image_credit: ImageCredit | None = Field(default=None)
     source: str = Field(default="ai-generated", max_length=100)
 
 

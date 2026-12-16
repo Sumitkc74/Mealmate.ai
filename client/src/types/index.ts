@@ -79,6 +79,14 @@ export interface Nutrition {
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
+export interface ImageCredit {
+  title?: string;
+  creator?: string;
+  license?: string;
+  licenseUrl?: string;
+  sourceUrl?: string;
+}
+
 export interface Recipe {
   id: string;
   slug: string;
@@ -99,6 +107,7 @@ export interface Recipe {
    *  (AI-generated), or 'user' (pasted by the author). Recorded by the
    *  server at write time, before the image cache rewrites the URL. */
   imageSource?: 'wikimedia' | 'pollinations' | 'user';
+  imageCredit?: ImageCredit;
   /** Provenance: 'seed' for bundled recipes, 'user' for ones you authored,
    *  'ai-generated' for recipes drafted by the AI chat / planner picker. */
   source?: string;

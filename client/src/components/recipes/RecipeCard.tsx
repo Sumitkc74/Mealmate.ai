@@ -108,7 +108,7 @@ export function RecipeCard({ recipe, className }: RecipeCardProps) {
 
         {showImage &&
           (() => {
-            const attribution = getImageAttribution(recipe.imageUrl, recipe.imageSource);
+            const attribution = getImageAttribution(recipe.imageUrl, recipe.imageSource, recipe.imageCredit);
             if (!attribution) return null;
             return (
               <p className="pt-1 text-[10px] text-text-muted">{attribution.label}</p>

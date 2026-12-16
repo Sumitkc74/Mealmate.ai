@@ -6,7 +6,7 @@ import { Recipe, slugifyRecipeTitle } from '../models/Recipe';
 import { RecipeSuggestion, type RecipeSuggestionStatus } from '../models/RecipeSuggestion';
 import { listRecipeSuggestions } from '../services/recipeSuggestionAdmin';
 import { parsePagination } from '../utils/pagination';
-import { deriveImageSource } from '../utils/imageSource';
+import { deriveImageSource, normalizeImageCredit } from '../utils/imageSource';
 import { findDuplicateRecipe, isDuplicateKeyError } from '../services/recipeDuplicates';
 import { syncRecipesToRag } from '../services/ragSync';
 import {
@@ -116,6 +116,10 @@ export const applyRecipeSuggestionHandler = asyncHandler<{ id: string }>(async (
       imageSource: claimed.imageUrl
         ? (deriveImageSource(claimed.imageUrl) ?? target.imageSource)
         : target.imageSource,
+      imageCredit:
+        claimed.imageUrl && claimed.imageUrl !== target.imageUrl
+          ? normalizeImageCredit(claimed.imageCredit)
+          : normalizeImageCredit(claimed.imageCredit) ?? target.imageCredit,
       cuisine: claimed.cuisine ?? target.cuisine,
       difficulty: claimed.difficulty ?? target.difficulty,
       prepTime: claimed.prepTime ?? target.prepTime,

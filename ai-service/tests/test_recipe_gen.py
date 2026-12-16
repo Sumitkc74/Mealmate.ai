@@ -150,3 +150,54 @@ def test_fetch_commons_image_searches_file_namespace_and_caches(monkeypatch):
     assert "commons.wikimedia.org" in seen["url"]
     assert "gsrnamespace=6" in seen["url"]
     assert "gsrsearch=intitle%3Akwati" in seen["url"]
+
+
+def test_commons_credit_parses_and_sanitizes_extmetadata():
+    from app.recipe_gen import _commons_image_with_credit_from_pages
+
+    page = _commons_page(1, "File:Kwati 2.jpg")
+    page["imageinfo"][0]["descriptionurl"] = "https://commons.wikimedia.org/wiki/File:Kwati_2.jpg"
+    page["imageinfo"][0]["extmetadata"] = {
+        "Artist": {"value": '<a href="https://example.com">Jane &amp; Co</a>'},
+        "LicenseShortName": {"value": "CC BY 4.0"},
+        "LicenseUrl": {"value": "https://creativecommons.org/licenses/by/4.0/"},
+    }
+    found = _commons_image_with_credit_from_pages("Kwati Mixed Bean Soup", {"1": page})
+    assert found is not None
+    url, credit = found
+    assert url.startswith("https://upload.wikimedia.org/")
+    assert credit.creator == "Jane & Co"
+    assert credit.license == "CC BY 4.0"
+    assert credit.license_url == "https://creativecommons.org/licenses/by/4.0/"
+    assert credit.source_url == "https://commons.wikimedia.org/wiki/File:Kwati_2.jpg"
+
+
+def test_fetch_commons_image_requests_extmetadata(monkeypatch):
+    from app import recipe_gen
+    from app.cache import get_cache
+
+    get_cache("wiki_images").clear()
+    seen = {}
+    page = _commons_page(1, "File:Kwati 2.jpg")
+    page["imageinfo"][0]["extmetadata"] = {
+        "Artist": {"value": "Jane"},
+        "LicenseShortName": {"value": "CC0"},
+    }
+
+    class FakeResponse:
+        status_code = 200
+        def json(self):
+            return {"query": {"pages": {"1": page}}}
+
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def get(self, url):
+            seen["url"] = url
+            return FakeResponse()
+
+    monkeypatch.setattr(recipe_gen.httpx, "Client", FakeClient)
+    found = recipe_gen._fetch_commons_image_with_credit("Kwati Mixed Bean Soup")
+    assert found and found[1].creator == "Jane" and found[1].license == "CC0"
+    assert "extmetadata" in seen["url"]

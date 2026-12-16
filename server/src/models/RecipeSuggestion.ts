@@ -2,6 +2,8 @@ import mongoose, { Schema, Model, HydratedDocument, Types } from 'mongoose';
 import {
   IngredientSchema,
   NutritionSchema,
+  ImageCreditSchema,
+  type IImageCredit,
   type IRecipeIngredient,
   type INutrition,
 } from './Recipe';
@@ -57,6 +59,7 @@ export interface IRecipeSuggestion {
   nutrition?: INutrition;
   imageUrl?: string;
   imageSource?: 'wikimedia' | 'pollinations' | 'user';
+  imageCredit?: IImageCredit;
   difficulty: 'easy' | 'medium' | 'hard';
   createdAt: Date;
   updatedAt: Date;
@@ -104,6 +107,7 @@ const RecipeSuggestionSchema = new Schema<IRecipeSuggestion>(
     nutrition: { type: NutritionSchema, default: () => ({}) },
     imageUrl: { type: String, trim: true },
     imageSource: { type: String, enum: ['wikimedia', 'pollinations', 'user'] },
+    imageCredit: { type: ImageCreditSchema, default: undefined },
     difficulty: { type: String, enum: ['easy', 'medium', 'hard'], default: 'medium' },
   },
   {

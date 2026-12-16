@@ -264,6 +264,11 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       cookTime: toNum(form.cookTime) ?? 0,
       servings: toNum(form.servings) ?? 1,
       imageUrl: form.imageUrl.trim() || undefined,
+      // Credit belongs to the existing file only; changing the URL drops it.
+      imageCredit:
+        existing && form.imageUrl.trim() === (existing.imageUrl ?? '')
+          ? existing.imageCredit
+          : undefined,
       ingredients,
       instructions,
       nutrition: hasNutrition ? nutrition : undefined,

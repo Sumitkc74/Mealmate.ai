@@ -145,6 +145,28 @@ describe('Recipe routes', () => {
     expect(wikimedia.status).toBe(201);
     expect(wikimedia.body.recipe.imageSource).toBe('wikimedia');
 
+    const credited = await request(app)
+      .post('/api/recipes')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...baseRecipe,
+        title: 'Credited Wiki Dish',
+        imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/1/2/Kwati_2.jpg',
+        imageCredit: {
+          title: 'Kwati_2.jpg',
+          creator: '<b>Jane &amp; Co</b>',
+          license: 'CC BY 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+          sourceUrl: 'https://commons.wikimedia.org/wiki/File:Kwati_2.jpg',
+        },
+      });
+    expect(credited.status).toBe(201);
+    expect(credited.body.recipe.imageCredit).toMatchObject({
+      creator: 'Jane & Co',
+      license: 'CC BY 4.0',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Kwati_2.jpg',
+    });
+
     const pollinations = await request(app)
       .post('/api/recipes')
       .set('Authorization', `Bearer ${token}`)

@@ -12,6 +12,8 @@ Best-effort image lookup tries Wikipedia, then Wikimedia Commons
 
 from __future__ import annotations
 
+import html
+import json
 import logging
 import re
 import urllib.parse
@@ -25,6 +27,7 @@ from .cache import get_cache
 from .knowledge_graph import get_knowledge_graph
 from .schemas import (
     GeneratedRecipe,
+    ImageCredit,
     GenerateRecipeRequest,
     GenerateRecipeResponse,
 )
@@ -192,7 +195,94 @@ def _specific_tokens(text: str) -> set[str]:
     }
 
 
-def _fetch_wikipedia_image(query: str) -> str | None:
+def _plain_text(value: Any, limit: int = 300) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = html.unescape(re.sub(r"<[^>]+>", " ", value))
+    text = " ".join(text.split()).strip(" ,;")
+    return text[:limit] or None
+
+
+def _https_url(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    value = html.unescape(value).strip()
+    if value.startswith("//"):
+        value = "https:" + value
+    return value[:1000] if value.startswith("https://") else None
+
+
+def _commons_file_page(filename: str) -> str:
+    return "https://commons.wikimedia.org/wiki/File:" + urllib.parse.quote(
+        filename.replace(" ", "_"), safe="()_.-"
+    )
+
+
+def _credit_from_imageinfo(title: str, info: dict[str, Any]) -> ImageCredit:
+    filename = title.removeprefix("File:")
+    ext = info.get("extmetadata") or {}
+    def meta(key: str) -> Any:
+        item = ext.get(key) or {}
+        return item.get("value") if isinstance(item, dict) else None
+    creator = _plain_text(meta("Artist")) or _plain_text(meta("Credit"))
+    return ImageCredit(
+        title=filename[:300] or None,
+        creator=creator,
+        license=_plain_text(meta("LicenseShortName"), 100),
+        license_url=_https_url(meta("LicenseUrl")),
+        source_url=_https_url(info.get("descriptionurl")) or _commons_file_page(filename),
+    )
+
+
+def _fetch_commons_credit(filename: str) -> ImageCredit | None:
+    """Fetch creator/licence metadata for one Commons file, best-effort."""
+    filename = filename.removeprefix("File:").strip()
+    if not filename:
+        return None
+    params = {
+        "action": "query", "format": "json", "titles": f"File:{filename}",
+        "prop": "imageinfo", "iiprop": "url|extmetadata",
+    }
+    url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
+    try:
+        with httpx.Client(timeout=4.0, headers={"User-Agent": "MealMate/0.1 (educational; contact: dev@local)"}, follow_redirects=True) as client:
+            resp = client.get(url)
+            data: dict[str, Any] = resp.json() if resp.status_code == 200 else {}
+    except Exception as exc:  # pragma: no cover - network path
+        logger.debug("commons credit lookup failed for %r: %s", filename, exc)
+        return None
+    pages = (data.get("query") or {}).get("pages") or {}
+    for page in pages.values():
+        if not isinstance(page, dict) or "missing" in page:
+            continue
+        infos = page.get("imageinfo") or []
+        if infos and isinstance(infos[0], dict):
+            return _credit_from_imageinfo(str(page.get("title") or f"File:{filename}"), infos[0])
+    return None
+
+
+def _credit_for_wikimedia_url(url: str, filename: str | None = None) -> ImageCredit | None:
+    if filename:
+        credit = _fetch_commons_credit(filename)
+        if credit:
+            return credit
+    # Derive the specific file page from an upload.wikimedia.org URL so
+    # legacy/Wikipedia images still link to creator+licence details even
+    # when metadata lookup is unavailable. Licence stays unknown here.
+    try:
+        parts = [urllib.parse.unquote(x) for x in urllib.parse.urlparse(url).path.split("/") if x]
+    except Exception:
+        return None
+    name = filename
+    if not name and parts:
+        # thumb/.../Filename/1280px-Filename or .../Filename
+        name = parts[-2] if "thumb" in parts and len(parts) >= 2 else parts[-1]
+    if not name:
+        return None
+    return ImageCredit(title=name[:300], source_url=_commons_file_page(name))
+
+
+def _fetch_wikipedia_image_with_credit(query: str) -> tuple[str, ImageCredit | None] | None:
     """Best-effort lead-thumbnail lookup. Returns a direct image URL or None.
 
     Uses the public MediaWiki API (no key, no rate-limit headache for low
@@ -206,9 +296,15 @@ def _fetch_wikipedia_image(query: str) -> str | None:
         return None
 
     wiki_cache = get_cache("wiki_images")
-    cached_val = wiki_cache.get(cleaned)
+    cached_val = wiki_cache.get(f"wiki-credit:{cleaned}")
     if cached_val is not None:
-        return cached_val or None
+        if not cached_val:
+            return None
+        try:
+            parsed = json.loads(cached_val)
+            return parsed["url"], ImageCredit(**parsed["credit"]) if parsed.get("credit") else None
+        except Exception:
+            return cached_val, _credit_for_wikimedia_url(cached_val)
 
     params = {
         "action": "query",
@@ -217,7 +313,7 @@ def _fetch_wikipedia_image(query: str) -> str | None:
         "gsrsearch": f"{cleaned} dish",
         "gsrlimit": "3",
         "prop": "pageimages",
-        "piprop": "thumbnail|original",
+        "piprop": "thumbnail|original|name",
         "pithumbsize": "600",
     }
     url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode(params)
@@ -234,7 +330,7 @@ def _fetch_wikipedia_image(query: str) -> str | None:
                 data = {}
     except Exception as exc:  # pragma: no cover - network path
         logger.debug("wikipedia image lookup failed for %r: %s", query, exc)
-        wiki_cache.set(cleaned, "")
+        wiki_cache.set(f"wiki-credit:{cleaned}", "")
         return None
 
     specific_query_tokens = _specific_tokens(cleaned)
@@ -262,18 +358,23 @@ def _fetch_wikipedia_image(query: str) -> str | None:
             )
             continue
         thumb = page.get("thumbnail") or {}
-        if thumb.get("source"):
-            found_url = str(thumb["source"])
-            wiki_cache.set(cleaned, found_url)
-            return found_url
         orig = page.get("original") or {}
-        if orig.get("source"):
-            found_url = str(orig["source"])
-            wiki_cache.set(cleaned, found_url)
-            return found_url
+        found_url = str(thumb.get("source") or orig.get("source") or "")
+        if found_url:
+            credit = _credit_for_wikimedia_url(found_url, str(page.get("pageimage") or "") or None)
+            wiki_cache.set(
+                f"wiki-credit:{cleaned}",
+                json.dumps({"url": found_url, "credit": credit.model_dump() if credit else None}),
+            )
+            return found_url, credit
 
-    wiki_cache.set(cleaned, "")
+    wiki_cache.set(f"wiki-credit:{cleaned}", "")
     return None
+
+
+def _fetch_wikipedia_image(query: str) -> str | None:
+    found = _fetch_wikipedia_image_with_credit(query)
+    return found[0] if found else None
 
 
 _COMMONS_REJECT_WORDS: frozenset[str] = frozenset(
@@ -313,7 +414,7 @@ def _commons_search_query(query: str) -> str:
     return " ".join(f"intitle:{token}" for token in tokens)
 
 
-def _commons_image_from_pages(query: str, pages: dict[str, Any]) -> str | None:
+def _commons_image_with_credit_from_pages(query: str, pages: dict[str, Any]) -> tuple[str, ImageCredit] | None:
     """Pick a plausible cooked-dish photo from Commons search results.
 
     Commons filenames are noisy, so require overlap with a specific dish
@@ -378,13 +479,19 @@ def _commons_image_from_pages(query: str, pages: dict[str, Any]) -> str | None:
             continue
         # Commons sometimes returns thumb.wikimedia.org; upload.wikimedia.org
         # is the stable host already used by stored recipe images.
-        return url.replace(
+        stable_url = url.replace(
             "https://thumb.wikimedia.org/", "https://upload.wikimedia.org/", 1
         ).split("?", 1)[0]
+        return stable_url, _credit_from_imageinfo(title, info)
     return None
 
 
-def _fetch_commons_image(query: str) -> str | None:
+def _commons_image_from_pages(query: str, pages: dict[str, Any]) -> str | None:
+    found = _commons_image_with_credit_from_pages(query, pages)
+    return found[0] if found else None
+
+
+def _fetch_commons_image_with_credit(query: str) -> tuple[str, ImageCredit] | None:
     """Search Wikimedia Commons directly for a dish photo.
 
     This runs after Wikipedia article lookup and before Pollinations, so
@@ -395,10 +502,16 @@ def _fetch_commons_image(query: str) -> str | None:
     if not cleaned:
         return None
     cache = get_cache("wiki_images")
-    cache_key = f"commons:{cleaned}"
+    cache_key = f"commons-credit:{cleaned}"
     cached_val = cache.get(cache_key)
     if cached_val is not None:
-        return cached_val or None
+        if not cached_val:
+            return None
+        try:
+            parsed = json.loads(cached_val)
+            return parsed["url"], ImageCredit(**parsed["credit"])
+        except Exception:
+            return None
 
     params = {
         "action": "query",
@@ -408,7 +521,7 @@ def _fetch_commons_image(query: str) -> str | None:
         "gsrnamespace": "6",
         "gsrlimit": "10",
         "prop": "imageinfo",
-        "iiprop": "url|size|mime",
+        "iiprop": "url|size|mime|extmetadata",
         "iiurlwidth": "1200",
     }
     url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
@@ -426,9 +539,17 @@ def _fetch_commons_image(query: str) -> str | None:
         return None
 
     pages = (data.get("query") or {}).get("pages") or {}
-    found_url = _commons_image_from_pages(query, pages)
-    cache.set(cache_key, found_url or "")
-    return found_url
+    found = _commons_image_with_credit_from_pages(query, pages)
+    cache.set(
+        cache_key,
+        json.dumps({"url": found[0], "credit": found[1].model_dump()}) if found else "",
+    )
+    return found
+
+
+def _fetch_commons_image(query: str) -> str | None:
+    found = _fetch_commons_image_with_credit(query)
+    return found[0] if found else None
 
 
 async def _fetch_wikipedia_image_async(query: str) -> str | None:
@@ -675,23 +796,23 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
     # Chicken Chili" vs "Healthier Chicken Stir-fry") get DIFFERENT seeds
     # and therefore different images.
     ingredient_names = [i.name for i in recipe.ingredients]
-    img = (
-        _fetch_wikipedia_image(recipe.title)
-        or _fetch_wikipedia_image(req.query)
-        or _fetch_commons_image(recipe.title)
-        or _fetch_commons_image(req.query)
-        or _pollinations_image_url(
-            recipe.title,
-            cuisine=recipe.cuisine,
-            ingredients=ingredient_names,
-        )
-        or _pollinations_image_url(
-            req.query,
-            cuisine=recipe.cuisine,
-            ingredients=ingredient_names,
-        )
+    credited = (
+        _fetch_wikipedia_image_with_credit(recipe.title)
+        or _fetch_wikipedia_image_with_credit(req.query)
+        or _fetch_commons_image_with_credit(recipe.title)
+        or _fetch_commons_image_with_credit(req.query)
+    )
+    img = (credited[0] if credited else None) or _pollinations_image_url(
+        recipe.title,
+        cuisine=recipe.cuisine,
+        ingredients=ingredient_names,
+    ) or _pollinations_image_url(
+        req.query,
+        cuisine=recipe.cuisine,
+        ingredients=ingredient_names,
     )
     if img:
         recipe.image_url = img
+        recipe.image_credit = credited[1] if credited and credited[0] == img else None
 
     return GenerateRecipeResponse(success=True, strategy="llm", recipe=recipe)

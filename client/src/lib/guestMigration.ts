@@ -80,6 +80,7 @@ function recipeToInput(recipe: Recipe): RecipeInput {
     cookTime: recipe.cookTime,
     servings: recipe.servings,
     imageUrl: recipe.imageUrl,
+    imageCredit: recipe.imageCredit,
     ingredients: recipe.ingredients,
     instructions: recipe.instructions,
     nutrition: recipe.nutrition,

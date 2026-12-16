@@ -267,6 +267,14 @@ export interface GeneratedRecipeNutrition {
   sodium?: number | null;
 }
 
+export interface GeneratedImageCredit {
+  title?: string | null;
+  creator?: string | null;
+  license?: string | null;
+  license_url?: string | null;
+  source_url?: string | null;
+}
+
 export interface GeneratedRecipe {
   title: string;
   description: string;
@@ -280,6 +288,7 @@ export interface GeneratedRecipe {
   nutrition: GeneratedRecipeNutrition;
   difficulty: 'easy' | 'medium' | 'hard';
   image_url?: string | null;
+  image_credit?: GeneratedImageCredit | null;
   source: string;
 }
 

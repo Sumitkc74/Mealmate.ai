@@ -276,7 +276,10 @@ def test_wikipedia_image_cached_with_httpx(monkeypatch):
     from app.cache import get_cache
 
     cache = get_cache("wiki_images")
-    cache.set("biryani", "https://upload.wikimedia.org/test_biryani.jpg")
+    cache.set(
+        "wiki-credit:biryani",
+        '{"url": "https://upload.wikimedia.org/test_biryani.jpg", "credit": null}',
+    )
 
     url = recipe_gen._fetch_wikipedia_image("biryani")
     assert url == "https://upload.wikimedia.org/test_biryani.jpg"

@@ -415,7 +415,7 @@ export function RecipeDetailPage() {
       </div>
       {showImage &&
         (() => {
-          const attribution = getImageAttribution(recipe.imageUrl, recipe.imageSource);
+          const attribution = getImageAttribution(recipe.imageUrl, recipe.imageSource, recipe.imageCredit);
           if (!attribution) return null;
           return (
             <p className="text-[11px] text-text-muted">
