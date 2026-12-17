@@ -447,9 +447,8 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       <div className="space-y-3 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <h1 className="text-2xl font-bold text-gray-900">Sign in to suggest an edit</h1>
         <p className="text-sm text-gray-600">
-          This recipe lives in the shared library. Signed-in users can
-          suggest an edit and the admin reviews it. Guests can add and
-          edit their own recipes, saved in this browser.
+          The admin reviews suggested edits. Guests can add and edit
+          their own recipes in this browser.
         </p>
         <Link to="/login" className="inline-block rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
           Sign in
