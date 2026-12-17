@@ -140,9 +140,7 @@ export function AdminOperationsPage() {
           Background jobs: what ran last, and run one now if needed.
         </p>
         <DismissibleHint hintKey="admin-operations-intro" className="mt-3">
-          Jobs that run on a schedule record their last run here. Link
-          check and re-verify have their own pages — this page only
-          shows when they last ran.
+          When each scheduled job last ran.
         </DismissibleHint>
 
         {opsQuery.isPending ? (

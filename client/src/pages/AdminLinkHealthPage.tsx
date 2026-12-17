@@ -134,9 +134,7 @@ export function AdminLinkHealthPage() {
           link daily.
         </p>
         <DismissibleHint hintKey="link-health-intro" className="mt-3">
-          It also checks once shortly after startup, and emails the owner
-          inbox when something newly breaks. A broken Pollinations image is
-          fixed on the spot when its plain form loads.
+          It also runs after startup. Broken links are emailed to the owner.
         </DismissibleHint>
 
         <div className="mt-6">

@@ -170,9 +170,7 @@ export function AdminRecipeReviewPage() {
           first.
         </p>
         <DismissibleHint hintKey="admin-review-queue-intro" className="mt-3">
-          Approving a recipe here is your judgment — no AI check runs
-          again. The recipe stays published either way; this queue only
-          decides what still needs your eyes on it.
+          You decide. No AI check runs again, and recipes stay published either way.
         </DismissibleHint>
 
         {queueQuery.isPending ? (

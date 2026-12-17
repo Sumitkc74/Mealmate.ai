@@ -172,10 +172,7 @@ export function AdminDeletionRequestsPage() {
           Every account-deletion request, newest first.
         </p>
         <DismissibleHint hintKey="deletion-requests-intro" className="mt-3">
-          These are self-service deletions scheduled from the Privacy page.
-          Cancel one here, or the owner can cancel it by signing in and choosing Recover my account.
-          Requests restored from a backup are held until released here —
-          the sweep will not touch them before then.
+          You can cancel a deletion here. The owner can also cancel by choosing Recover my account.
         </DismissibleHint>
 
         <div className="mt-6 flex flex-col gap-4 sm:flex-row">

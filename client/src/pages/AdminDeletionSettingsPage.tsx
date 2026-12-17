@@ -245,8 +245,7 @@ export function AdminDeletionSettingsPage() {
           Deletion grace period, sign-in lockout, and backup download.
         </p>
         <DismissibleHint hintKey="deletion-settings-intro" className="mt-3">
-          Changes apply to new deletions right away; accounts already
-          scheduled for deletion keep the date they were given.
+          New settings apply to new deletions only.
         </DismissibleHint>
 
         {settingsQuery.isPending || !values ? (
@@ -365,8 +364,7 @@ export function AdminDeletionSettingsPage() {
             Download a full copy of the database as JSON.
           </p>
           <DismissibleHint hintKey="deletion-settings-backup" className="mt-3">
-            Keep it somewhere safe — it contains password hashes. The weekly
-            encrypted backup still runs on its own schedule.
+            Keep this file safe. It has password hashes in it.
           </DismissibleHint>
 
           {downloadError && (

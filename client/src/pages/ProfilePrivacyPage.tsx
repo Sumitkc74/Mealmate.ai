@@ -225,9 +225,7 @@ export function ProfilePrivacyPage() {
             Download everything MealMate stores about you as a JSON file.
           </p>
           <DismissibleHint hintKey="profile-data-export" className="mt-2">
-            Under GDPR Article 20 and CCPA, you have the right to receive
-            all personal data you provided to us in a structured, commonly
-            used, and machine-readable JSON format.
+            Download a copy of your data.
           </DismissibleHint>
         </div>
         <div className="flex flex-wrap items-end gap-3">
@@ -268,8 +266,7 @@ export function ProfilePrivacyPage() {
             account — signing in alone does not cancel the deletion.
           </p>
           <DismissibleHint hintKey="profile-delete-account" className="mt-2">
-            Your recipes stay in the shared library as community recipes
-            unless you choose to delete them too.
+            Your recipes stay unless you delete them too.
           </DismissibleHint>
         </div>
         {scheduledDeletion ? (

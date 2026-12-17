@@ -180,9 +180,7 @@ export function AdminUsersPage() {
           Every account, newest first.
         </p>
         <DismissibleHint hintKey="admin-users-intro" className="mt-3">
-          Delete a user here when they ask by email — their recipes stay as
-          community recipes. Changing a role or signing someone out ends
-          their sessions immediately.
+          Recipes stay after a user is deleted. Role changes sign the user out at once.
         </DismissibleHint>
 
         <div className="mt-6">
