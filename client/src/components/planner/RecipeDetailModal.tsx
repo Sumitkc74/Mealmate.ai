@@ -54,7 +54,11 @@ export function RecipeDetailModal({ recipe, onClose }: RecipeDetailModalProps) {
             src={resolveImageUrl(recipe.imageUrl)}
             alt={recipe.title}
             referrerPolicy="no-referrer"
-            className="mt-3 max-h-56 w-full rounded-md object-cover"
+            width={640}
+            height={224}
+            loading="lazy"
+            decoding="async"
+            className="mt-3 aspect-[20/7] max-h-56 w-full rounded-md object-cover"
           />
         )}
 

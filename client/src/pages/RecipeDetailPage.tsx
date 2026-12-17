@@ -408,7 +408,7 @@ export function RecipeDetailPage() {
             onError={() => setImageOk(false)}
           />
         ) : (
-          <div className="flex h-[240px] items-center justify-center font-serif text-sm text-text-muted">
+          <div className="flex h-[360px] items-center justify-center font-serif text-sm text-text-muted">
             Recipe preview image
           </div>
         )}

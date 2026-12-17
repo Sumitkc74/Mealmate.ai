@@ -244,7 +244,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
       {isExisting && !pantryEmpty && (
         <div className="space-y-3">
           {isLoading && (
-            <div aria-busy="true" className="flex items-center gap-2 p-6 text-sm text-brand-700">
+            <div aria-busy="true" className="flex min-h-[180px] items-center gap-2 p-6 text-sm text-brand-700">
               <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
               <span>Finding recipes that match your pantry…</span>
             </div>
@@ -403,7 +403,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
 
             {/* AI Recommender Results (Using Previously Implemented Recommendation) */}
             {isLoading && (
-              <div aria-busy="true" className="flex items-center gap-2 p-6 text-sm text-brand-700">
+              <div aria-busy="true" className="flex min-h-[180px] items-center gap-2 p-6 text-sm text-brand-700">
                 <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
                 <span>Finding ideas for you…</span>
               </div>

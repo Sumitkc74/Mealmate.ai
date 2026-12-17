@@ -1,6 +1,5 @@
 import { lazy, Suspense } from 'react';
 import { Outlet, useLocation, Link } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import { Navbar } from './Navbar';
 const AiAssistant = lazy(() =>
   import('@/components/ai/AiAssistant').then((m) => ({ default: m.AiAssistant }))
@@ -21,14 +20,7 @@ export function AppLayout() {
         <ScheduledDeletionBanner />
         <UserNotices />
         <OfflineSyncNotice />
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-          >
+        <div key={location.pathname} className="mm-page-enter">
             {/* Inner boundary: a lazy route chunk loading must not
                 unmount the navbar/footer shell (the root boundary in
                 App would blank the whole page until the chunk lands). */}
@@ -45,8 +37,7 @@ export function AppLayout() {
             >
               <Outlet />
             </Suspense>
-          </motion.div>
-        </AnimatePresence>
+        </div>
       </main>
 
       <footer className="border-t border-line bg-canvas-soft px-4 pb-28 pt-8 text-center space-y-4 sm:px-6 md:pb-8">

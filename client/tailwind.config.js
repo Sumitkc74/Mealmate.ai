@@ -18,7 +18,7 @@ export default {
         // Ink (text): deep warm charcoal/umber
         ink: '#24211D',
         'ink-soft': '#544E45',
-        'ink-mute': '#7D7569',
+        'ink-mute': '#6F675C', // darkened from #7D7569 for WCAG AA (was 4.25:1 on canvas)
 
         // Hairlines / crisp dividers
         line: '#E5DFD3',
@@ -31,8 +31,8 @@ export default {
           200: '#EBC2AB',
           300: '#DDA382',
           400: '#CC8662',
-          500: '#BD6D49',
-          600: '#A85638',
+          500: '#A85638', // darkened from #BD6D49 for WCAG AA text (was 3.61:1 on canvas)
+          600: '#9C4E32',
           700: '#8C4528',
           800: '#6E3520',
           900: '#4F261A',
@@ -42,8 +42,8 @@ export default {
         sage: {
           50: '#EFF3EC',
           100: '#D8E2D2',
-          500: '#7E956C',
-          600: '#5F7752',
+          500: '#556B49', // darkened from #7E956C for WCAG AA text (was 3.07:1 on canvas)
+          600: '#475A3D',
           700: '#475A3D',
         },
       },
