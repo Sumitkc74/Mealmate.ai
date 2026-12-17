@@ -213,6 +213,7 @@ export function AddIngredientsToPantryModal({
                 >
                   <span className="flex items-center gap-2">
                     <input
+          name="add-to-pantry"
                       type="checkbox"
                       checked={!alreadyInPantry && isChecked}
                       disabled={alreadyInPantry}

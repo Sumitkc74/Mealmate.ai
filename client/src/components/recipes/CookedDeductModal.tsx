@@ -230,6 +230,7 @@ export function CookedDeductModal({
                     Personal Chef Notes (optional)
                   </label>
                   <textarea
+          name="cooked-notes"
                     rows={2}
                     placeholder="e.g. Added extra garlic, cooked 2 mins less. Family loved it!"
                     value={notes}
@@ -279,6 +280,7 @@ export function CookedDeductModal({
                         >
                           <div className="flex items-center gap-2">
                             <input
+          name="deduct-ingredient"
                               type="checkbox"
                               checked={isChecked}
                               onChange={() => toggleIndex(m.pantryIndex)}

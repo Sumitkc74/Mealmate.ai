@@ -321,6 +321,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                 <div className="mt-4 space-y-3">
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
+          name="ai-recipe-prompt"
                       type="text"
                       placeholder="e.g. Creamy Tuscan Garlic Salmon, Thai Basil Chicken, Veggie Pad Thai..."
                       value={prompt}
@@ -378,6 +379,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   {user && (user.dietaryPreferences?.length > 0 || user.allergies?.length > 0) && (
                     <label className="flex items-center gap-2 pt-1 text-xs text-ink-soft cursor-pointer">
                       <input
+          name="respect-preferences"
                         type="checkbox"
                         checked={respectPreferences}
                         onChange={(e) => setRespectPreferences(e.target.checked)}
@@ -471,6 +473,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                     Description
                   </label>
                   <textarea
+          name="draft-description"
                     rows={2}
                     value={draft.description}
                     onChange={(e) => setDraft({ ...draft, description: e.target.value })}
@@ -489,6 +492,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   <div>
                     <label className="block text-xs font-medium text-gray-700 mb-1">Difficulty</label>
                     <select
+          name="draft-difficulty"
                       value={draft.difficulty}
                       onChange={(e) => setDraft({ ...draft, difficulty: e.target.value as Difficulty })}
                       className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-base sm:text-sm text-gray-700 shadow-xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
@@ -537,6 +541,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   {draft.ingredients.map((ing, idx) => (
                     <div key={idx} className="flex items-center gap-2">
                       <input
+          name="ingredient-quantity"
                         type="text"
                         placeholder="Qty"
                         value={ing.quantity}
@@ -552,6 +557,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                         className="h-11 w-20 rounded-md border border-gray-300 px-3 text-base sm:text-sm text-gray-900 shadow-xs"
                       />
                       <input
+          name="ingredient-unit"
                         type="text"
                         placeholder="Unit (tbsp, g)"
                         value={ing.unit}
@@ -567,6 +573,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                         className="h-11 w-28 rounded-md border border-gray-300 px-3 text-base sm:text-sm text-gray-900 shadow-xs"
                       />
                       <input
+          name="ingredient-name"
                         type="text"
                         placeholder="Ingredient name"
                         value={ing.name}
@@ -624,6 +631,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                         {idx + 1}
                       </span>
                       <textarea
+          name="instruction-step"
                         rows={2}
                         value={stepText}
                         onChange={(e) => {
@@ -660,6 +668,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   <div>
                     <span className="text-[10px] text-gray-500 block">Calories</span>
                     <input
+          name="draft-calories"
                       type="number"
                       value={draft.calories}
                       onChange={(e) => setDraft({ ...draft, calories: e.target.value })}
@@ -670,6 +679,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   <div>
                     <span className="text-[10px] text-gray-500 block">Protein</span>
                     <input
+          name="draft-protein"
                       type="number"
                       value={draft.protein}
                       onChange={(e) => setDraft({ ...draft, protein: e.target.value })}
@@ -680,6 +690,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   <div>
                     <span className="text-[10px] text-gray-500 block">Carbs</span>
                     <input
+          name="draft-carbs"
                       type="number"
                       value={draft.carbs}
                       onChange={(e) => setDraft({ ...draft, carbs: e.target.value })}
@@ -690,6 +701,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   <div>
                     <span className="text-[10px] text-gray-500 block">Fat</span>
                     <input
+          name="draft-fat"
                       type="number"
                       value={draft.fat}
                       onChange={(e) => setDraft({ ...draft, fat: e.target.value })}

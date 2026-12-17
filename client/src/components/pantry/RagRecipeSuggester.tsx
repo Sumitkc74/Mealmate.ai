@@ -133,6 +133,8 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
           </p>
         </div>
         <input
+          name="recipe-search"
+          aria-label="Search your saved recipes"
           type="search"
           className="mt-3 h-11 w-full rounded-md border border-gray-200 bg-white px-3.5 text-base sm:text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
           placeholder="e.g. pasta, chicken, Italian..."

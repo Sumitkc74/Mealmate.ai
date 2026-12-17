@@ -405,6 +405,7 @@ export function AiAssistant() {
                   className="flex items-center gap-2 border-t border-gray-100 bg-white p-2"
                 >
                   <input
+          name="assistant-message"
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     maxLength={500}
@@ -500,6 +501,7 @@ export function AiAssistant() {
                   className="flex items-center gap-2 border-t border-gray-100 bg-white p-2"
                 >
                   <input
+          name="assistant-question"
                     value={qaQuestion}
                     onChange={(e) => setQaDraft(e.target.value)}
                     maxLength={500}
@@ -589,6 +591,7 @@ export function AiAssistant() {
                   className="flex items-center gap-2 border-t border-gray-100 bg-white p-2"
                 >
                   <input
+          name="substitute-query"
                     value={subQuery}
                     onChange={(e) => setSubQuery(e.target.value)}
                     placeholder="Search ingredient (e.g. buttermilk)…"

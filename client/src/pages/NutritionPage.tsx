@@ -165,6 +165,7 @@ export function NutritionPage() {
           <p className="mt-1 text-sm text-ink-soft">A simple weekly view of the meals you planned.</p>
         </div>
         <select
+          name="nutrition-plan"
           value={planId}
           onChange={(e) => setPlanId(e.target.value)}
           className="h-11 rounded-full border border-line-strong bg-card px-3 text-base font-medium sm:text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"

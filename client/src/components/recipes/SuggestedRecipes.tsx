@@ -493,6 +493,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             {/* Custom AI Prompt Form */}
             <form onSubmit={handleFormGenerate} className="mt-4 pt-3 border-t border-line flex flex-col sm:flex-row gap-2">
               <input
+          name="custom-craving"
                 type="text"
                 placeholder="Or enter any custom craving (e.g. 15-min Lemon Herb Salmon, Thai Coconut Curry)..."
                 value={customPrompt}

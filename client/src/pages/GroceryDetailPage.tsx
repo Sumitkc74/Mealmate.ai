@@ -132,6 +132,7 @@ function GroceryItemRow({
     >
       <label className="flex flex-1 items-start gap-3 cursor-pointer">
         <input
+          name="grocery-item-checked"
           type="checkbox"
           checked={item.checked}
           onChange={() => onToggle(item)}
@@ -684,6 +685,7 @@ export function GroceryDetailPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <input
+          name="grocery-search"
               type="text"
               placeholder="Search this list…"
               value={searchQuery}
@@ -704,6 +706,7 @@ export function GroceryDetailPage() {
           </div>
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-canvas px-3 text-sm font-medium text-ink">
             <input
+          name="hide-checked"
               type="checkbox"
               checked={hideChecked}
               onChange={(e) => setHideChecked(e.target.checked)}
@@ -853,6 +856,7 @@ export function GroceryDetailPage() {
 
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <input
+          name="add-item-name"
             type="text"
             placeholder="Add an item…"
             value={addName}
@@ -864,6 +868,7 @@ export function GroceryDetailPage() {
             className="h-11 min-w-40 flex-1 rounded-xl border border-line-strong bg-card px-3.5 text-base text-ink sm:text-sm placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
           />
           <input
+          name="add-item-quantity"
             type="number"
             min="0.01"
             step="any"
@@ -874,6 +879,7 @@ export function GroceryDetailPage() {
             className="h-11 w-24 rounded-xl border border-line-strong bg-card px-3.5 text-base text-ink sm:text-sm placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
           />
           <input
+          name="add-item-unit"
             type="text"
             placeholder="Unit"
             value={addUnit}

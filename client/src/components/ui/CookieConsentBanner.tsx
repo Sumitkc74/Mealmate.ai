@@ -130,6 +130,7 @@ export function CookieConsentBanner() {
                   </p>
                 </div>
                 <input
+          name="strictly-necessary-cookies"
                   type="checkbox"
                   checked
                   disabled

@@ -271,6 +271,8 @@ export function PantryInventorySection({
         {/* Search */}
         <div className="relative flex-1 max-w-sm">
           <input
+            name="pantry-search"
+            aria-label="Search your pantry ingredients"
             type="text"
             placeholder="Search your pantry ingredients..."
             value={searchQuery}
@@ -349,6 +351,7 @@ export function PantryInventorySection({
             className="bg-card sm:w-28"
           />
           <select
+            name="pantry-item-category"
             aria-label="Category"
             value={draft.category}
             onChange={(e) => {

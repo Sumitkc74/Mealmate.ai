@@ -79,6 +79,8 @@ export function SmartPantryPaste({ existing, onAdd }: Props) {
       </div>
 
       <textarea
+        name="smart-pantry-paste"
+        aria-label="Paste ingredients or a receipt"
         rows={3}
         className="mt-3 min-h-24 w-full rounded-md border border-gray-200 bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
         placeholder="e.g. 2 tomatoes, half a red onion, 200g chicken breast, leftover rice and a clove of garlic"

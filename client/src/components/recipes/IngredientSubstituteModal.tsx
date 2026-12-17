@@ -113,6 +113,7 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
           className="mt-4 flex gap-2"
         >
           <input
+          name="substitute-search"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

@@ -143,6 +143,7 @@ export function RegisterPage() {
             <div className="space-y-1">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
+          name="terms-accepted"
                   type="checkbox"
                   checked={termsAccepted}
                   onChange={(e) => setTermsAccepted(e.target.checked)}
@@ -166,6 +167,7 @@ export function RegisterPage() {
             <div className="space-y-1">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
+          name="dietary-consent"
                   type="checkbox"
                   checked={dietaryConsent}
                   onChange={(e) => setDietaryConsent(e.target.checked)}
@@ -181,6 +183,7 @@ export function RegisterPage() {
             <div>
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
+          name="marketing-opt-in"
                   type="checkbox"
                   checked={marketingOptIn}
                   onChange={(e) => setMarketingOptIn(e.target.checked)}

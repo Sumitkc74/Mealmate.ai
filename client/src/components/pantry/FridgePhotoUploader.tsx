@@ -141,6 +141,8 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
 
       <input
         ref={inputRef}
+        name="fridge-photo"
+        aria-label="Fridge photo"
         type="file"
         accept="image/jpeg,image/png,image/webp,image/heic"
         className="hidden"
@@ -151,6 +153,8 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
       />
 
       <input
+        name="fridge-photo-hint"
+        aria-label="Fridge photo hint"
         type="text"
         className="mt-3 h-11 w-full rounded-md border border-gray-200 px-3.5 text-base sm:text-sm focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-200"
         placeholder="Optional hint (e.g. 'leftovers from Sunday roast')"
@@ -256,6 +260,8 @@ function ManualEntryFallback({
         One item per line: <span className="font-mono">eggs, 6</span> or <span className="font-mono">chicken breast, 200 g</span>
       </p>
       <textarea
+        name="manual-pantry-items"
+        aria-label="Add pantry items manually"
         rows={4}
         className="min-h-28 w-full rounded border border-gray-200 bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
         placeholder={`eggs, 6\nmilk, 1 litre\nbutter, 250 g`}

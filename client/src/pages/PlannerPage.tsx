@@ -509,6 +509,7 @@ export function PlannerPage() {
                       title="On: AI picks the meals. Off: MealMate picks them for you."
                     >
                       <input
+          name="use-ai-planner"
                         type="checkbox"
                         checked={useLlm}
                         onChange={(e) => setUseLlm(e.target.checked)}

@@ -688,6 +688,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
                 {idx + 1}
               </span>
               <textarea
+          name="instruction-step"
                 rows={2}
                 value={step}
                 onChange={(e) => setInstruction(idx, e.target.value)}

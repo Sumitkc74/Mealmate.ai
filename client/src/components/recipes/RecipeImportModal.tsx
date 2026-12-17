@@ -182,6 +182,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
               }`}
             >
               <input
+          name="recipe-import-file"
                 ref={fileInputRef}
                 type="file"
                 accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
