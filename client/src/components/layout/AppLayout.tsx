@@ -27,7 +27,7 @@ export function AppLayout() {
             <Suspense
               fallback={
                 <div
-                  className="flex h-64 w-full items-center justify-center gap-3 text-sm text-ink-soft"
+                  className="flex min-h-[60vh] w-full items-center justify-center gap-3 text-sm text-ink-soft"
                   aria-label="Loading page"
                 >
                   <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600" />

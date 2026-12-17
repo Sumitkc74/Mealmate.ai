@@ -148,7 +148,7 @@ export function RecipeDetailPage() {
     return (
       <div className="space-y-4">
         <Skeleton className="h-8 w-2/3" />
-        <Skeleton className="aspect-[16/9] w-full" />
+        <Skeleton className="h-[360px] w-full" />
         <Skeleton className="h-24 w-full" />
       </div>
     );
@@ -402,6 +402,7 @@ export function RecipeDetailPage() {
             width={800}
             height={360}
             loading="eager"
+            fetchPriority="high"
             decoding="async"
             referrerPolicy="no-referrer"
             className="h-[360px] w-full object-cover"

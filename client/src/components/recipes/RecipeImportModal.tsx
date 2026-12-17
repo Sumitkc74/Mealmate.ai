@@ -334,7 +334,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
               Import {parseResult.validCount} Recipe{parseResult.validCount > 1 ? 's' : ''}
             </Button>
           ) : (
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-gray-500">
               Select a valid spreadsheet to import
             </span>
           )}

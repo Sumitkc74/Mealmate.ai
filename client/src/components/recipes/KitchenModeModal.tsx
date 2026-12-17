@@ -422,7 +422,7 @@ export function KitchenModeModal({ isOpen, onClose, recipe }: KitchenModeModalPr
                 setCurrentStep(next);
                 speakCurrentStep(recipe.instructions[next]);
               }}
-              className="text-sm px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 font-bold"
+              className="text-sm px-6 py-2.5 bg-emerald-700 hover:bg-emerald-600 font-bold"
             >
               Next Step
             </Button>

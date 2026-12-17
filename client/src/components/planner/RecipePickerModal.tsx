@@ -205,7 +205,7 @@ export function RecipePickerModal({ open, title, onClose, onPick }: RecipePicker
                 )}
               </>
             ) : (
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-gray-500">
                 Type at least 3 characters to generate with AI.
               </p>
             )}

@@ -594,7 +594,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                           const next = draft.ingredients.filter((_, i) => i !== idx);
                           setDraft({ ...draft, ingredients: next.length ? next : [{ name: '', quantity: '', unit: '' }] });
                         }}
-                        className="text-gray-400 hover:text-red-600 px-1 text-xs"
+                        className="text-gray-500 hover:text-red-600 px-1 text-xs"
                         aria-label="Remove ingredient"
                       >
                         Remove
@@ -649,7 +649,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                           const next = draft.instructions.filter((_, i) => i !== idx);
                           setDraft({ ...draft, instructions: next.length ? next : [''] });
                         }}
-                        className="text-gray-400 hover:text-red-600 px-1 mt-1 text-xs"
+                        className="text-gray-500 hover:text-red-600 px-1 mt-1 text-xs"
                         aria-label="Remove step"
                       >
                         Remove
@@ -752,7 +752,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
               <Button type="button" variant="secondary" size="sm" onClick={onClose}>
                 Cancel
               </Button>
-              <div className="text-xs text-gray-400">
+              <div className="text-xs text-gray-500">
                 You can always edit recipes later
               </div>
             </>

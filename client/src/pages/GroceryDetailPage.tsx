@@ -196,7 +196,7 @@ function GroceryItemRow({
                 const content = (
                   <>
                     <span className="truncate max-w-[16ch]">{s.title}</span>
-                    {qty && <span className="text-brand-500/80">· {qty}</span>}
+                    {qty && <span className="text-brand-600">· {qty}</span>}
                   </>
                 );
                 return s.recipe && !item.checked ? (

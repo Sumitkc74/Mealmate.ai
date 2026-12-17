@@ -467,7 +467,7 @@ export function AiAssistant() {
                         </div>
                         {item.recipes.length > 0 && (
                           <div className="mt-2 border-t border-gray-100 pt-2">
-                            <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400 mb-1">
+                            <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 mb-1">
                               Related recipes
                             </p>
                             <div className="flex flex-wrap gap-1">
