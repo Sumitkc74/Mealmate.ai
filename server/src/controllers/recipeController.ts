@@ -537,6 +537,8 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
       return;
     }
 
+    const previousImageUrl = recipe.imageUrl;
+    const previousImageCredit = recipe.imageCredit;
     Object.assign(recipe, req.body);
     // Re-derive the image source when the image changed; a new remote URL
     // carries its origin. (Legacy `/static/...` values can no longer be
@@ -544,7 +546,11 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
     if (req.body.imageUrl !== undefined) {
       recipe.imageSource = deriveImageSource(req.body.imageUrl) ?? recipe.imageSource;
       // Credit belongs to the old file; never carry it onto a new image.
-      recipe.imageCredit = normalizeImageCredit(req.body.imageCredit);
+      // Resubmitting the same URL without a credit keeps the stored one.
+      recipe.imageCredit =
+        req.body.imageUrl !== previousImageUrl
+          ? normalizeImageCredit(req.body.imageCredit)
+          : normalizeImageCredit(req.body.imageCredit) ?? previousImageCredit;
     } else if (req.body.imageCredit !== undefined) {
       recipe.imageCredit = normalizeImageCredit(req.body.imageCredit);
     }

@@ -4,6 +4,7 @@ import type { Recipe } from '@/types';
 import { cn } from '@/lib/cn';
 import { resolveImageUrl } from '@/lib/api';
 import { getImageAttribution } from '@/lib/imageAttribution';
+import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 import { FavoriteButton } from '@/components/recipes/FavoriteButton';
 
 interface RecipeCardProps {
@@ -37,7 +38,9 @@ export function RecipeCard({ recipe, className }: RecipeCardProps) {
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-canvas">
         {showImage ? (
           <img
-            src={resolveImageUrl(recipe.imageUrl)}
+            src={wikimediaThumbUrl(recipe.imageUrl, 500) ?? resolveImageUrl(recipe.imageUrl)}
+            srcSet={wikimediaSrcSet(recipe.imageUrl, [330, 500, 960])}
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px"
             alt={recipe.title}
             width={400}
             height={250}

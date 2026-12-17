@@ -129,7 +129,7 @@ export function AdminRecipeReviewPage() {
   async function confirmDelete(item: ReviewQueueItem) {
     clearFeedback();
     try {
-      await deleteRecipe.mutateAsync(item.id);
+      await deleteRecipe.mutateAsync({ id: item.id, slug: item.slug });
       await queryClient.invalidateQueries({
         queryKey: REVIEW_QUEUE_QUERY_KEY,
       });

@@ -139,6 +139,8 @@ describe('AddRecipeModal workflow', () => {
 
     expect(await screen.findByText('AI Recipe Draft Ready', {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByDisplayValue('Spicy Truffle Risotto')).toBeInTheDocument();
+    expect(screen.getByLabelText('Description')).toHaveValue('Earthy and rich with subtle heat.');
+    expect(screen.getByLabelText('Difficulty')).toHaveValue('medium');
     expect(screen.getByDisplayValue('arborio rice')).toBeInTheDocument();
     expect(screen.getByDisplayValue('truffle oil')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /verify & save recipe/i })).toBeInTheDocument();

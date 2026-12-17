@@ -7,6 +7,7 @@ import { useDeleteRecipe, useRecipe } from '@/hooks/useRecipes';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, isGuestId } from '@/stores/guestStore';
 import { extractErrorMessage, resolveImageUrl } from '@/lib/api';
+import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 import { getImageAttribution } from '@/lib/imageAttribution';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SimilarRecipes } from '@/components/recipes/SimilarRecipes';
@@ -205,7 +206,7 @@ export function RecipeDetailPage() {
       return;
     }
     try {
-      await del.mutateAsync(recipe.id);
+      await del.mutateAsync({ id: recipe.id, slug: recipe.slug });
       navigate('/recipes', { replace: true });
     } catch (err) {
       setDeleteError(extractErrorMessage(err, 'Could not delete recipe'));
@@ -397,7 +398,9 @@ export function RecipeDetailPage() {
       <div className="overflow-hidden rounded-lg bg-canvas border border-line">
         {showImage ? (
           <img
-            src={resolveImageUrl(recipe.imageUrl)}
+            src={wikimediaThumbUrl(recipe.imageUrl, 960) ?? resolveImageUrl(recipe.imageUrl)}
+            srcSet={wikimediaSrcSet(recipe.imageUrl, [500, 960, 1280])}
+            sizes="(max-width: 768px) 100vw, 800px"
             alt={recipe.title}
             width={800}
             height={360}

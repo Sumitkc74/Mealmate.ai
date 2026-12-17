@@ -213,16 +213,21 @@ export function useUpdateRecipe(id: string) {
 export function useDeleteRecipe() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async (target: string | { id: string; slug?: string }) => {
+      const id = typeof target === 'string' ? target : target.id;
       await api.delete(`/recipes/${id}`);
-      return id;
+      return target;
     },
-    onSuccess: async (id) => {
+    onSuccess: async (target) => {
       // Drop the deleted detail from cache so reopening it cannot show
       // the stale recipe, and wait for list invalidation before the
-      // caller navigates back to Recipes.
+      // caller navigates back to Recipes. The API serves the recipe
+      // by id and by slug, so evict both aliases offline.
+      const id = typeof target === 'string' ? target : target.id;
+      const slug = typeof target === 'string' ? undefined : target.slug;
       qc.removeQueries({ queryKey: ['recipe', id] });
-      await evictRecipeFromOfflineCache(id);
+      if (slug) qc.removeQueries({ queryKey: ['recipe', slug] });
+      await evictRecipeFromOfflineCache(slug ? [id, slug] : id);
       await qc.invalidateQueries({ queryKey: ['recipes'] });
     },
   });

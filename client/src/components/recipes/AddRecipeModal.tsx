@@ -469,10 +469,11 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                 />
 
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">
+                  <label htmlFor="draft-description" className="block text-xs font-medium text-gray-700 mb-1">
                     Description
                   </label>
                   <textarea
+          id="draft-description"
           name="draft-description"
                     rows={2}
                     value={draft.description}
@@ -490,8 +491,9 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                     placeholder="e.g. Italian, Thai"
                   />
                   <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">Difficulty</label>
+                    <label htmlFor="draft-difficulty" className="block text-xs font-medium text-gray-700 mb-1">Difficulty</label>
                     <select
+          id="draft-difficulty"
           name="draft-difficulty"
                       value={draft.difficulty}
                       onChange={(e) => setDraft({ ...draft, difficulty: e.target.value as Difficulty })}

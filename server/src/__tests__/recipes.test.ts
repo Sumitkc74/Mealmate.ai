@@ -352,6 +352,54 @@ describe('Recipe routes', () => {
     expect(await Recipe.findById(id)).not.toBeNull();
   });
 
+  it('admin update preserves credit on unchanged imageUrl, clears it on a new URL', async () => {
+    const credit = {
+      title: 'Kwati_2.jpg',
+      creator: 'Jane Co',
+      license: 'CC BY 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Kwati_2.jpg',
+    };
+    const create = await request(app)
+      .post('/api/recipes')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ...baseRecipe,
+        title: 'Credit Keep Dish',
+        imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/1/2/Kwati_2.jpg',
+        imageCredit: credit,
+      });
+    expect(create.status).toBe(201);
+    const id = create.body.recipe.id ?? create.body.recipe._id;
+
+    await User.create({
+      name: 'Admin',
+      email: 'admin-credit@example.com',
+      password: 'adminpass123',
+      role: 'admin',
+    });
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin-credit@example.com', password: 'adminpass123' });
+    const adminToken = tokenFromCookie(login);
+
+    // Same URL resubmitted, no credit in the body: credit survives.
+    const same = await request(app)
+      .patch(`/api/recipes/${id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/1/2/Kwati_2.jpg' });
+    expect(same.status).toBe(200);
+    expect(same.body.recipe.imageCredit).toMatchObject({ creator: 'Jane Co', license: 'CC BY 4.0' });
+
+    // New URL, no credit: old credit must not carry over.
+    const changed = await request(app)
+      .patch(`/api/recipes/${id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/3/4/Other.jpg' });
+    expect(changed.status).toBe(200);
+    expect(changed.body.recipe.imageCredit ?? null).toBeNull();
+  });
+
   it('lets the admin edit and delete a recipe directly', async () => {
     const create = await request(app)
       .post('/api/recipes')

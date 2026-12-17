@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
-import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
@@ -40,32 +39,43 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-registerSW({
-  immediate: true,
-  // In autoUpdate mode the plugin calls this instead of reloading itself
-  // when an updated SW activates; route it through the same guard so the
-  // activated and controllerchange paths can't double-reload.
-  onNeedReload: reloadOnce,
-  onRegisteredSW(_swUrl, registration) {
-    if (!registration) return;
-    // Long-lived tabs otherwise only discover a new deploy on navigation.
-    // Check hourly, and when the tab becomes visible / regains focus
-    // (throttled so focus toggling doesn't spam update checks).
-    let lastCheck = Date.now();
-    const checkForUpdate = () => {
-      if (Date.now() - lastCheck < 5 * 60_000) return;
-      lastCheck = Date.now();
-      registration.update().catch(() => {
-        // Offline or transient failure; the next check will retry.
-      });
-    };
-    setInterval(checkForUpdate, 60 * 60_000);
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') checkForUpdate();
-    });
-    window.addEventListener('focus', checkForUpdate);
-  },
-});
+// Register after first paint so workbox-window stays out of the critical
+// chain; update handling below is unchanged once registration happens.
+const registerServiceWorker = () => {
+  void import('virtual:pwa-register').then(({ registerSW }) =>
+    registerSW({
+      immediate: true,
+      // In autoUpdate mode the plugin calls this instead of reloading itself
+      // when an updated SW activates; route it through the same guard so the
+      // activated and controllerchange paths can't double-reload.
+      onNeedReload: reloadOnce,
+      onRegisteredSW(_swUrl, registration) {
+        if (!registration) return;
+        // Long-lived tabs otherwise only discover a new deploy on navigation.
+        // Check hourly, and when the tab becomes visible / regains focus
+        // (throttled so focus toggling doesn't spam update checks).
+        let lastCheck = Date.now();
+        const checkForUpdate = () => {
+          if (Date.now() - lastCheck < 5 * 60_000) return;
+          lastCheck = Date.now();
+          registration.update().catch(() => {
+            // Offline or transient failure; the next check will retry.
+          });
+        };
+        setInterval(checkForUpdate, 60 * 60_000);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') checkForUpdate();
+        });
+        window.addEventListener('focus', checkForUpdate);
+      },
+    })
+  );
+};
+if (document.readyState === 'complete') {
+  registerServiceWorker();
+} else {
+  window.addEventListener('load', registerServiceWorker, { once: true });
+}
 
 const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('Root element #root not found');
