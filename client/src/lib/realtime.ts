@@ -24,7 +24,10 @@ export function getRealtimeSocket(userId: string): Socket {
     socketUserId = userId;
     socket = io({
       path: '/api/realtime',
-      transports: ['websocket', 'polling'],
+      // Vercel rewrites cannot proxy WebSocket upgrades, so production
+      // uses Socket.IO long-polling through the same-origin /api proxy
+      // (auth cookie stays first-party). Dev keeps websocket first.
+      transports: import.meta.env.PROD ? ['polling'] : ['websocket', 'polling'],
       withCredentials: true,
       reconnection: true,
     });
