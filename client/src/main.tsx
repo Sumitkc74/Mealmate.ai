@@ -7,6 +7,14 @@ import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 import { reloadForSwUpdate, trackDirtyEdits } from './lib/swUpdateReload';
+import { wakeAiServiceOnLogin, wakeServer } from './lib/wakeBackends';
+
+// Start waking the Render server immediately, in parallel with first
+// paint, so its cold start overlaps the visitor reading the homepage.
+// The ai-service wakes on login instead — AI features are login-gated,
+// so anonymous visits should not burn hours waking it.
+wakeServer();
+wakeAiServiceOnLogin();
 
 // Service worker updates: without this, an open tab keeps running the old
 // build after a deploy; once the new SW activates and cleans the old

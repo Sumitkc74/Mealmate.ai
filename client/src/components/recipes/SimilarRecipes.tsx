@@ -8,6 +8,7 @@ import type { Recipe } from '@/types';
 import { findAllergyConflict } from '@/lib/allergens';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 interface Props {
   slug: string;
@@ -118,7 +119,18 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
     return (
       <section aria-busy="true" className="rounded-lg border border-line bg-card p-6">
         <h2 className="text-lg font-semibold text-ink">You might also like</h2>
-        <p className="mt-2 text-sm text-ink-soft">Finding similar dishes…</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="rounded border border-line bg-canvas-soft p-3">
+              <div className="flex items-start justify-between gap-2">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-5 w-10 shrink-0" />
+              </div>
+              <Skeleton className="mt-2 h-3 w-full" />
+              <Skeleton className="mt-1.5 h-3 w-5/6" />
+            </div>
+          ))}
+        </div>
       </section>
     );
   }

@@ -3,6 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Alert } from '@/components/ui/Alert';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, isGuestId } from '@/stores/guestStore';
 import {
@@ -458,7 +459,21 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
   }
 
   if (isEdit && loadingExisting) {
-    return <p className="text-gray-600">Loading recipe…</p>;
+    return (
+      <div aria-busy="true" aria-label="Loading recipe" className="space-y-6">
+        <div>
+          <Skeleton className="h-4 w-16" />
+          <Skeleton className="mt-2 h-9 w-64 max-w-full" />
+        </div>
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} aria-hidden="true">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="mt-2 h-11 w-full" />
+          </div>
+        ))}
+        <Skeleton className="h-11 w-36" />
+      </div>
+    );
   }
 
   const submitting = create.isPending || update.isPending;

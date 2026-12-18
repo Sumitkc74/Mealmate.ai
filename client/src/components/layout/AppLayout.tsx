@@ -10,6 +10,7 @@ import { openCookiePreferencesModal } from '@/components/ui/cookiePreferences';
 import { GuidedTour, TOUR_REPLAY_EVENT } from '@/components/ui/GuidedTour';
 import { UserNotices } from '@/components/ui/UserNotices';
 import { OfflineSyncNotice } from '@/components/ui/OfflineSyncNotice';
+import { PageSkeleton } from '@/components/ui/Skeleton';
 
 export function AppLayout() {
   const location = useLocation();
@@ -23,18 +24,9 @@ export function AppLayout() {
         <div key={location.pathname} className="mm-page-enter">
             {/* Inner boundary: a lazy route chunk loading must not
                 unmount the navbar/footer shell (the root boundary in
-                App would blank the whole page until the chunk lands). */}
-            <Suspense
-              fallback={
-                <div
-                  className="flex min-h-[60vh] w-full items-center justify-center gap-3 text-sm text-ink-soft"
-                  aria-label="Loading page"
-                >
-                  <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600" />
-                  Loading…
-                </div>
-              }
-            >
+                App would blank the whole page until the chunk lands).
+                Tabs stay usable; only the content area shows skeletons. */}
+            <Suspense fallback={<PageSkeleton />}>
               <Outlet />
             </Suspense>
         </div>

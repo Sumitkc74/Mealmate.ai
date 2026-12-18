@@ -26,3 +26,23 @@ export function RecipeCardSkeleton() {
     </div>
   );
 }
+
+/**
+ * Content-area placeholder while a lazy route chunk loads. The navbar
+ * and tabs stay mounted around it, so navigation never blanks; the
+ * skeleton mirrors a typical page (heading, subline, card grid) so
+ * the layout does not jump when the page lands.
+ */
+export function PageSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading page">
+      <Skeleton className="h-8 w-56 max-w-full" />
+      <Skeleton className="mt-3 h-4 w-80 max-w-full" />
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <RecipeCardSkeleton key={i} />
+        ))}
+      </div>
+    </div>
+  );
+}

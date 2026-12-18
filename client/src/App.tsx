@@ -5,6 +5,7 @@ import { ProtectedRoute, PublicOnlyRoute } from '@/components/routing/ProtectedR
 import { useMe } from '@/hooks/useAuth';
 import { useGuestMigrationOnSignIn } from '@/hooks/useGuestMigration';
 import { useCrossTabSync } from '@/hooks/useCrossTabSync';
+import { PageSkeleton } from '@/components/ui/Skeleton';
 
 // Route-level code splitting for performance and bundle size optimization
 const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })));
@@ -66,9 +67,12 @@ const AttributionsPage = lazy(() => import('@/pages/AttributionsPage').then((m) 
 const ProfilePrivacyPage = lazy(() => import('@/pages/ProfilePrivacyPage').then((m) => ({ default: m.ProfilePrivacyPage })));
 
 function RouteFallback() {
+  // Outer boundary only; the inner boundary in AppLayout normally catches
+  // lazy route chunks with the navbar/tabs still mounted. Same skeleton,
+  // same content width, so either path looks identical.
   return (
-    <div className="flex min-h-[60vh] w-full items-center justify-center" aria-label="Loading page">
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600" />
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+      <PageSkeleton />
     </div>
   );
 }

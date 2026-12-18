@@ -6,6 +6,7 @@ import { useGuestStore } from '@/stores/guestStore';
 import { useDebounce } from '@/hooks/useDebounce';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 interface RecipePickerModalProps {
   open: boolean;
@@ -121,7 +122,13 @@ export function RecipePickerModal({ open, title, onClose, onPick }: RecipePicker
         </div>
 
         <ul className="mt-3 flex-1 space-y-1 overflow-y-auto">
-          {isLoading && <li className="p-3 text-sm text-ink-soft">Loading…</li>}
+          {isLoading &&
+            Array.from({ length: 5 }).map((_, i) => (
+              <li key={i} aria-hidden="true" className="flex items-center justify-between p-2">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="ml-2 h-3 w-12 shrink-0" />
+              </li>
+            ))}
           {matchingGuests.length > 0 && (
             <li className="px-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-ink-soft">
               Saved in this browser

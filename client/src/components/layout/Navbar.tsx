@@ -74,6 +74,31 @@ export function Navbar() {
     setAdminMenuOpen(false);
   }, [location.pathname]);
 
+  // Pre-load the tab page chunks during idle time, so tapping a tab
+  // navigates immediately instead of waiting on a chunk download.
+  // Data still loads on arrival (skeletons cover that wait); this only
+  // removes the code-download part of it. Same import paths as the
+  // lazy routes in App, so Vite serves the already-fetched chunks.
+  useEffect(() => {
+    const prefetchTabs = () => {
+      void import('@/pages/RecipesPage').catch(() => {});
+      void import('@/pages/PlannerPage').catch(() => {});
+      void import('@/pages/PantryPage').catch(() => {});
+      void import('@/pages/GroceryPage').catch(() => {});
+      void import('@/pages/NutritionPage').catch(() => {});
+    };
+    const idleWindow = window as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (idleWindow.requestIdleCallback) {
+      const id = idleWindow.requestIdleCallback(prefetchTabs, { timeout: 3000 });
+      return () => idleWindow.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(prefetchTabs, 1500);
+    return () => window.clearTimeout(id);
+  }, []);
+
   // Close the admin dropdown on Escape key press
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
