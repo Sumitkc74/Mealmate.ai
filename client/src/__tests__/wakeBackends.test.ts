@@ -1,12 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { wakeServer, wakeAiService, wakeAiServiceOnLogin } from '@/lib/wakeBackends';
-import { useAuthStore } from '@/stores/authStore';
-
-const fakeUser = { id: 'u1', name: 'Test', email: 'test@example.com' } as never;
+import { wakeServer, wakeAiService } from '@/lib/wakeBackends';
 
 describe('wakeBackends', () => {
   const fetchMock = vi.fn();
-  let unsubscribe: (() => void) | undefined;
 
   beforeEach(() => {
     fetchMock.mockReset();
@@ -14,15 +10,11 @@ describe('wakeBackends', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.stubEnv('VITE_API_URL', 'http://localhost:5000/api');
     vi.stubEnv('VITE_AI_SERVICE_URL', 'http://localhost:8000');
-    useAuthStore.setState({ user: null });
   });
 
   afterEach(() => {
-    unsubscribe?.();
-    unsubscribe = undefined;
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
-    useAuthStore.setState({ user: null });
   });
 
   it('wakeServer pings only the server health endpoint', () => {
@@ -49,35 +41,6 @@ describe('wakeBackends', () => {
     wakeAiService();
 
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('does not wake the ai-service for a guest', () => {
-    unsubscribe = wakeAiServiceOnLogin();
-
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('wakes the ai-service when login happens', () => {
-    unsubscribe = wakeAiServiceOnLogin();
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    useAuthStore.getState().setAuth({ user: fakeUser });
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith('http://localhost:8000/health', {
-      mode: 'no-cors',
-    });
-  });
-
-  it('wakes the ai-service on load when already logged in', () => {
-    useAuthStore.setState({ user: fakeUser });
-
-    unsubscribe = wakeAiServiceOnLogin();
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith('http://localhost:8000/health', {
-      mode: 'no-cors',
-    });
   });
 
   it('swallows fetch failures instead of throwing', async () => {

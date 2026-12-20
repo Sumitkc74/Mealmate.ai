@@ -328,8 +328,13 @@ export function GuidedTour() {
     }
   }
 
+  // First-time users may land on any page (shared link, search result):
+  // offer the tour there, then start it from the homepage. Auth and
+  // admin pages are excluded so the offer never interrupts sign-in.
   const showPrompt =
-    pathname === '/' &&
+    !/^\/(login|register|forgot-password|reset-password|admin)(\/|$)/.test(
+      pathname
+    ) &&
     !open &&
     !activePage &&
     !promptAnswered &&
@@ -341,7 +346,7 @@ export function GuidedTour() {
     setPromptAnswered(true);
     setPromptForNewAccount(false);
     setStep(0);
-    navigate('/recipes');
+    navigate('/');
     setOpen(true);
   }
 
@@ -420,7 +425,7 @@ export function GuidedTour() {
 
   if (!open && !activePage) {
     if (!showPrompt) return null;
-    // Non-modal ask on the homepage: the pantry preview underneath
+    // Non-modal ask on the landing page: the page underneath
     // stays usable and focus is not stolen.
     return (
       <div
@@ -432,8 +437,8 @@ export function GuidedTour() {
           Want a guided tour?
         </h2>
         <p className="mt-1 text-sm text-ink-soft">
-          A quick look at Recipes, Planner, Pantry, Grocery and Nutrition,
-          starting at Recipes.
+          A quick look at Recipes, Planner, Pantry, Grocery and Nutrition.
+          We'll start from the homepage.
         </p>
         <div className="mt-4 flex items-center justify-end gap-2">
           <button

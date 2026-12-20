@@ -69,7 +69,7 @@ describe('GuidedTour', () => {
     useAuthStore.setState({ user: null });
   });
 
-  it('asks on the homepage, starts at Recipes on accept, walks sections, then stays hidden', async () => {
+  it('asks on the homepage, starts from the homepage on accept, walks sections, then stays hidden', async () => {
     const user = userEvent.setup();
     const { unmount } = renderTour();
     // Homepage asks first (non-modal); no tour dialog yet, and going
@@ -80,10 +80,10 @@ describe('GuidedTour', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'go:/planner' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'go:/recipes' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    // Back home the offer is still there; accepting starts at Recipes.
-    // (Navigate via a fresh render at '/' to return home.)
+    // The offer follows a first-time user to any landing page.
+    expect(
+      screen.getByRole('region', { name: /guided tour offer/i })
+    ).toBeInTheDocument();
     unmount();
     const second = renderTour();
     await user.click(
@@ -105,7 +105,9 @@ describe('GuidedTour', () => {
     }
     expect(screen.getByRole('heading', { name: 'Nutrition' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^done$/i }));
-    // Recipes page card follows the main tour.
+    // Tour ran from the homepage; the Recipes page card shows on
+    // first visit to Recipes.
+    await user.click(screen.getByRole('button', { name: 'go:/recipes' }));
     await user.click(screen.getByRole('button', { name: /got it/i }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(localStorage.getItem('mealmate.tourSeen')).toBe('1');
@@ -116,6 +118,19 @@ describe('GuidedTour', () => {
     expect(
       screen.queryByRole('region', { name: /guided tour offer/i })
     ).not.toBeInTheDocument();
+  });
+
+  it('asks on any landing page and guides to the homepage', async () => {
+    const user = userEvent.setup();
+    renderTour('/planner');
+    expect(
+      screen.getByRole('region', { name: /guided tour offer/i })
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: /start guided tour/i })
+    );
+    expect(screen.getByRole('dialog', { name: /how mealmate works/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Recipes' })).toBeInTheDocument();
   });
 
   it('declining on the homepage is remembered and gives no page cards', async () => {
@@ -152,6 +167,7 @@ describe('GuidedTour', () => {
     await user.click(screen.getByRole('button', { name: /start guided tour/i }));
     await user.click(screen.getByRole('button', { name: /^skip$/i }));
     expect(localStorage.getItem('mealmate.tourSeen')).toBe('1');
+    await user.click(screen.getByRole('button', { name: 'go:/recipes' }));
     await user.click(screen.getByRole('button', { name: /got it/i }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
