@@ -212,7 +212,9 @@ class ChatSuggestion(BaseModel):
 DayOfWeek = Literal[
     "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
 ]
-MealSlot = Literal["breakfast", "lunch", "dinner"]
+# Each slot is a box of up to 6 recipes on the server; an action adds
+# one recipe to the named box.
+MealSlot = Literal["breakfast", "lunch", "dinner", "drinks", "snacks"]
 
 
 class AddToPlanAction(BaseModel):

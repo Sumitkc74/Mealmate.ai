@@ -109,7 +109,7 @@ describe('migrateGuestData', () => {
     const monday = (planCall?.[1] as { days: Array<{ day: string; lunch: unknown }> }).days.find(
       (d) => d.day === 'Monday'
     );
-    expect(monday?.lunch).toBe('server-recipe-1');
+    expect(monday?.lunch).toEqual(['server-recipe-1']);
     // Pantry merged without duplicating 'tomato': same-name quantities
     // are summed (account 2 pcs + guest 3 pcs = 5), never discarded.
     expect(mockedPatch).toHaveBeenCalledWith(
@@ -182,7 +182,7 @@ describe('migrateGuestData', () => {
       days: Array<{ day: string; lunch: unknown; dinner: unknown }>;
     };
     expect(posted.weekStartDate).toBe('2026-11-30');
-    expect(posted.days.find((d) => d.day === 'Monday')?.dinner).toBe('server-recipe-2');
+    expect(posted.days.find((d) => d.day === 'Monday')?.dinner).toEqual(['server-recipe-2']);
     expect(result).toEqual(
       expect.objectContaining({
         recipesMigrated: 1,
@@ -269,8 +269,8 @@ describe('migrateGuestData', () => {
       days: Array<{ day: string; lunch: unknown; dinner: unknown }>;
     };
     expect(posted.weekStartDate).toBe('2026-11-23');
-    expect(posted.days.find((d) => d.day === 'Monday')?.lunch).toBe('server-recipe-1');
-    expect(posted.days.find((d) => d.day === 'Monday')?.dinner).toBe('server-recipe-2');
+    expect(posted.days.find((d) => d.day === 'Monday')?.lunch).toEqual(['server-recipe-1']);
+    expect(posted.days.find((d) => d.day === 'Monday')?.dinner).toEqual(['server-recipe-2']);
     // Both recipes are gone now, and their mappings go with them.
     expect(useGuestStore.getState().recipes).toEqual([]);
     expect(useGuestStore.getState().mealPlans).toEqual([]);
@@ -533,7 +533,7 @@ describe('migrateGuestData', () => {
     const monday = (planCall?.[1] as { days: Array<{ day: string; lunch: unknown }> }).days.find(
       (d) => d.day === 'Monday'
     );
-    expect(monday?.lunch).toBe('existing-1');
+    expect(monday?.lunch).toEqual(['existing-1']);
     expect(useGuestStore.getState().recipes).toEqual([]);
     // Retry posts nothing: no second suggestion is created.
     mockedPost.mockClear();
@@ -613,9 +613,9 @@ describe('migrateGuestData', () => {
     const result = await migrateGuestData();
     expect(result.plansMigrated).toBe(1);
     expect(result.plansFailed).toBe(0);
-    // Empty Tuesday dinner merged into the slot; occupied Monday lunch
-    // keeps the account recipe and the guest recipe is merged as an
-    // extra (snacks), not discarded. One PATCH writes the merged week.
+    // Each box is the union of the account's and guest's recipes:
+    // Monday lunch keeps both, Tuesday dinner takes the guest recipe.
+    // One PATCH writes the merged week.
     const patchCall = mockedPatch.mock.calls.find(
       (c) => c[0] === '/mealplans/existing-plan'
     );
@@ -623,10 +623,10 @@ describe('migrateGuestData', () => {
     const mergedDays = (patchCall?.[1] as { days: Array<Record<string, unknown>> }).days;
     const monday = mergedDays.find((d) => d.day === 'Monday');
     const tuesday = mergedDays.find((d) => d.day === 'Tuesday');
-    expect(monday?.lunch).toBe('other-recipe');
-    expect(monday?.snacks).toEqual(['server-recipe-1']);
-    expect(tuesday?.dinner).toBe('server-recipe-1');
-    expect(result.warnings.join(' ')).toMatch(/kept as an extra/);
+    expect(monday?.lunch).toEqual(['other-recipe', 'server-recipe-1']);
+    expect(monday?.snacks).toEqual([]);
+    expect(tuesday?.dinner).toEqual(['server-recipe-1']);
+    expect(result.warnings).toEqual([]);
     expect(useGuestStore.getState().mealPlans).toEqual([]);
   });
 

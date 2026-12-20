@@ -207,7 +207,7 @@ def tool_convert_units(amount: float, from_unit: str, to_unit: str) -> dict[str,
         "properties": {
             "recipe_query": {"type": "string", "description": "Specific dish name to add"},
             "day": {"type": "string", "description": "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday"},
-            "slot": {"type": "string", "description": "breakfast|lunch|dinner"},
+            "slot": {"type": "string", "description": "breakfast|lunch|dinner|drinks|snacks"},
         },
         "required": ["recipe_query", "day", "slot"],
     },
@@ -219,7 +219,9 @@ def tool_add_to_plan(recipe_query: str, day: str, slot: str) -> dict[str, Any]:
             "type": "add_to_plan",
             "recipe_query": recipe_query,
             "day": day.capitalize(),
-            "slot": slot.lower(),
+            "slot": {"snack": "snacks", "drink": "drinks"}.get(
+                slot.lower(), slot.lower()
+            ),
         },
     }
 

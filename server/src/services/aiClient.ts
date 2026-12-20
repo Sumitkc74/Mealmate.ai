@@ -109,6 +109,16 @@ export interface MealPlanDay {
   meals: MealPlanSlot[];
   co2_kg?: number;
   cost_usd?: number;
+  /**
+   * Slot boxes added by the server when wrapping the AI response:
+   * the AI returns at most one meal per slot (plus optional drinks /
+   * snacks), grouped here into the array shape the planner stores.
+   */
+  breakfast?: MealPlanSlot[];
+  lunch?: MealPlanSlot[];
+  dinner?: MealPlanSlot[];
+  drinks?: MealPlanSlot[];
+  snacks?: MealPlanSlot[];
 }
 
 export interface SustainabilitySummary {
@@ -383,11 +393,10 @@ export async function parsePantryImage(payload: {
   hint?: string;
 }): Promise<PantryVisionResponse> {
   try {
-    const { data } = await getClient().post<PantryVisionResponse>(
-      '/pantry/vision',
-      payload,
-      { timeout: 30_000, maxContentLength: 25 * 1024 * 1024 }
-    );
+    const { data } = await getClient().post<PantryVisionResponse>('/pantry/vision', payload, {
+      timeout: 30_000,
+      maxContentLength: 25 * 1024 * 1024,
+    });
     return data;
   } catch (err) {
     logger.error({ err }, 'AI service pantry/vision call failed');
@@ -537,11 +546,9 @@ export async function ragQuery(payload: {
   allergies?: string[];
 }): Promise<RAGQueryResponse> {
   try {
-    const { data } = await getClient().post<RAGQueryResponse>(
-      '/rag/query',
-      payload,
-      { timeout: 30_000 }
-    );
+    const { data } = await getClient().post<RAGQueryResponse>('/rag/query', payload, {
+      timeout: 30_000,
+    });
     return data;
   } catch (err) {
     logger.error({ err }, 'AI service rag/query call failed');
@@ -558,14 +565,17 @@ export interface RAGIndexResponse {
   indexed: number;
 }
 
-export async function ragIndex(recipes: {
-  id: string;
-  title: string;
-  cuisine?: string;
-  ingredients: string[];
-  tags: string[];
-  instructions?: string[];
-}[], incremental = true): Promise<RAGIndexResponse> {
+export async function ragIndex(
+  recipes: {
+    id: string;
+    title: string;
+    cuisine?: string;
+    ingredients: string[];
+    tags: string[];
+    instructions?: string[];
+  }[],
+  incremental = true
+): Promise<RAGIndexResponse> {
   try {
     const { data } = await getClient().post<RAGIndexResponse>(
       '/rag/index',
@@ -791,5 +801,3 @@ export async function estimateRecipeNutritionWithAiService(
     throw err;
   }
 }
-
-

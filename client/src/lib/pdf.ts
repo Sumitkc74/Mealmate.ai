@@ -16,6 +16,7 @@ import {
   groceryDisplayName,
   type GroceryPortionView,
 } from '@/lib/groceryGrouping';
+import { MEAL_SLOTS, slotItems } from '@/lib/mealPlanSlots';
 
 const PAGE_MARGIN = 14;
 const LINE_HEIGHT = 6;
@@ -170,7 +171,7 @@ export function generateSavedPlanPdf(plan: MealPlan, weekLabel?: string): void {
     `${weekLabel ?? 'Weekly Plan'} · Prepared with MealMate.ai`
   );
 
-  const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner'];
+  const SLOTS: Slot[] = MEAL_SLOTS;
 
   plan.days.forEach((day) => {
     if (y > 255) {
@@ -189,8 +190,7 @@ export function generateSavedPlanPdf(plan: MealPlan, weekLabel?: string): void {
 
     let hasMeals = false;
     SLOTS.forEach((slot) => {
-      const meal = day[slot];
-      if (!meal) return;
+      slotItems(day[slot]).forEach((meal) => {
       hasMeals = true;
 
       const slotName = slot.toUpperCase();
@@ -218,6 +218,7 @@ export function generateSavedPlanPdf(plan: MealPlan, weekLabel?: string): void {
       doc.setFontSize(10);
       doc.text(`${title}${meta}`, PAGE_MARGIN + 28, y);
       y += LINE_HEIGHT;
+      });
     });
 
     if (!hasMeals) {

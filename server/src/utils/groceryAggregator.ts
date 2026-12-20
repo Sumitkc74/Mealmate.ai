@@ -136,16 +136,112 @@ const CATEGORY_KEYWORDS: Array<{ category: GroceryCategory; words: string[] }> =
   { category: 'spices', words: ['black pepper'] },
   { category: 'pantry', words: ['peanut butter', 'almond butter'] },
   { category: 'produce', words: ['bell pepper'] },
-  { category: 'produce', words: ['tomato', 'onion', 'garlic', 'lettuce', 'spinach', 'carrot', 'pepper', 'cucumber', 'apple', 'banana', 'lemon', 'lime', 'broccoli', 'potato', 'celery', 'mushroom', 'avocado', 'kale', 'cilantro', 'parsley', 'basil'] },
-  { category: 'dairy', words: ['milk', 'cheese', 'butter', 'yogurt', 'cream', 'mozzarella', 'parmesan', 'feta', 'cheddar', 'sour cream'] },
-  { category: 'meat', words: ['chicken', 'beef', 'pork', 'lamb', 'bacon', 'sausage', 'turkey', 'ham', 'steak', 'ground beef'] },
-  { category: 'seafood', words: ['salmon', 'tuna', 'shrimp', 'fish', 'cod', 'tilapia', 'crab', 'lobster'] },
+  {
+    category: 'produce',
+    words: [
+      'tomato',
+      'onion',
+      'garlic',
+      'lettuce',
+      'spinach',
+      'carrot',
+      'pepper',
+      'cucumber',
+      'apple',
+      'banana',
+      'lemon',
+      'lime',
+      'broccoli',
+      'potato',
+      'celery',
+      'mushroom',
+      'avocado',
+      'kale',
+      'cilantro',
+      'parsley',
+      'basil',
+    ],
+  },
+  {
+    category: 'dairy',
+    words: [
+      'milk',
+      'cheese',
+      'butter',
+      'yogurt',
+      'cream',
+      'mozzarella',
+      'parmesan',
+      'feta',
+      'cheddar',
+      'sour cream',
+    ],
+  },
+  {
+    category: 'meat',
+    words: [
+      'chicken',
+      'beef',
+      'pork',
+      'lamb',
+      'bacon',
+      'sausage',
+      'turkey',
+      'ham',
+      'steak',
+      'ground beef',
+    ],
+  },
+  {
+    category: 'seafood',
+    words: ['salmon', 'tuna', 'shrimp', 'fish', 'cod', 'tilapia', 'crab', 'lobster'],
+  },
   { category: 'bakery', words: ['bread', 'tortilla', 'bagel', 'bun', 'baguette', 'pita', 'naan'] },
-  { category: 'pantry', words: ['flour', 'sugar', 'salt', 'rice', 'pasta', 'oil', 'vinegar', 'soy sauce', 'broth', 'bean', 'lentil', 'oats', 'cereal', 'honey', 'syrup', 'spaghetti', 'noodle'] },
+  {
+    category: 'pantry',
+    words: [
+      'flour',
+      'sugar',
+      'salt',
+      'rice',
+      'pasta',
+      'oil',
+      'vinegar',
+      'soy sauce',
+      'broth',
+      'bean',
+      'lentil',
+      'oats',
+      'cereal',
+      'honey',
+      'syrup',
+      'spaghetti',
+      'noodle',
+    ],
+  },
   { category: 'frozen', words: ['frozen', 'ice cream', 'pizza'] },
   { category: 'beverages', words: ['water', 'juice', 'coffee', 'tea', 'wine', 'beer', 'soda'] },
-  { category: 'snacks', words: ['chips', 'cracker', 'cookie', 'nut', 'almond', 'cashew', 'peanut'] },
-  { category: 'spices', words: ['pepper', 'cumin', 'paprika', 'oregano', 'thyme', 'cinnamon', 'turmeric', 'coriander', 'chili', 'cayenne', 'nutmeg', 'rosemary'] },
+  {
+    category: 'snacks',
+    words: ['chips', 'cracker', 'cookie', 'nut', 'almond', 'cashew', 'peanut'],
+  },
+  {
+    category: 'spices',
+    words: [
+      'pepper',
+      'cumin',
+      'paprika',
+      'oregano',
+      'thyme',
+      'cinnamon',
+      'turmeric',
+      'coriander',
+      'chili',
+      'cayenne',
+      'nutmeg',
+      'rosemary',
+    ],
+  },
 ];
 
 /**
@@ -155,15 +251,38 @@ const CATEGORY_KEYWORDS: Array<{ category: GroceryCategory; words: string[] }> =
  * ground, colors (red onion ≠ onion) — those are different purchases.
  */
 const DESCRIPTOR_WORDS = new Set([
-  'fresh', 'chopped', 'diced', 'minced', 'sliced', 'grated', 'peeled',
-  'boneless', 'skinless', 'large', 'medium', 'small', 'ripe', 'organic',
-  'raw', 'finely', 'roughly', 'thinly', 'coarsely', 'extra', 'virgin',
+  'fresh',
+  'chopped',
+  'diced',
+  'minced',
+  'sliced',
+  'grated',
+  'peeled',
+  'boneless',
+  'skinless',
+  'large',
+  'medium',
+  'small',
+  'ripe',
+  'organic',
+  'raw',
+  'finely',
+  'roughly',
+  'thinly',
+  'coarsely',
+  'extra',
+  'virgin',
   'granulated',
 ]);
 
 /** Words whose trailing "s" is not a plural. */
 const SINGULAR_EXCEPTIONS = new Set([
-  'hummus', 'asparagus', 'couscous', 'oats', 'molasses', 'swiss',
+  'hummus',
+  'asparagus',
+  'couscous',
+  'oats',
+  'molasses',
+  'swiss',
 ]);
 
 function singularize(word: string): string {
@@ -288,8 +407,15 @@ export interface PantryAssessment {
 }
 
 const UNICODE_FRACTIONS: Record<string, number> = {
-  '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3,
-  '⅛': 1 / 8, '⅜': 3 / 8, '⅝': 5 / 8, '⅞': 7 / 8,
+  '½': 1 / 2,
+  '¼': 1 / 4,
+  '¾': 3 / 4,
+  '⅓': 1 / 3,
+  '⅔': 2 / 3,
+  '⅛': 1 / 8,
+  '⅜': 3 / 8,
+  '⅝': 5 / 8,
+  '⅞': 7 / 8,
 };
 
 /**
@@ -298,9 +424,7 @@ const UNICODE_FRACTIONS: Record<string, number> = {
  * when not numeric. A bare fraction must not read as its numerator:
  * "1/2" is 0.5, not 1.
  */
-export function parsePantryQuantity(
-  raw: string | number | undefined
-): number | null {
+export function parsePantryQuantity(raw: string | number | undefined): number | null {
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
   if (!raw) return null;
   const text = String(raw).trim();
@@ -399,9 +523,7 @@ export function createPantryAssessor(
     if (needByUnit.size === 0) {
       // No amount needed on the line: any positive stock covers it.
       const anyPositive = [...s.byUnit.values()].some((v) => v > 0);
-      return anyPositive
-        ? { inPantry: true }
-        : { inPantry: false, pantryStatus: 'insufficient' };
+      return anyPositive ? { inPantry: true } : { inPantry: false, pantryStatus: 'insufficient' };
     }
     // No needed unit present at all: incomparable stock (2 pcs chicken
     // vs 500 g needed) cannot prove insufficiency. But a needed unit
@@ -639,8 +761,7 @@ export function mergeRegeneratedItems(
 
   const merged = fresh.map((item) => {
     const { idKey, titleKey } = generatedItemKeys(item);
-    const prev =
-      (idKey ? prevByIdKey.get(idKey) : undefined) ?? prevByTitleKey.get(titleKey);
+    const prev = (idKey ? prevByIdKey.get(idKey) : undefined) ?? prevByTitleKey.get(titleKey);
     const planned = item.plannedPortions ?? item.portions ?? 1;
     const manualExtra = Math.max(0, prev?.manualExtraPortions ?? 0);
     const portions = planned + manualExtra;
@@ -721,8 +842,7 @@ export function planPantryTransfer(
       addedAt: p.addedAt ? new Date(p.addedAt) : now,
       // Preserve a real expiry exactly; no expiry stays no expiry, and
       // an unparsable stored date is dropped rather than replaced.
-      expiresAt:
-        expiresAt && !Number.isNaN(expiresAt.getTime()) ? expiresAt : undefined,
+      expiresAt: expiresAt && !Number.isNaN(expiresAt.getTime()) ? expiresAt : undefined,
     };
   });
 
@@ -736,9 +856,7 @@ export function planPantryTransfer(
         : [{ quantity: undefined as number | undefined, unit: item.unit }];
     for (const amount of entries) {
       const normalized =
-        amount.quantity !== undefined
-          ? normalizeUnit(amount.quantity, amount.unit)
-          : null;
+        amount.quantity !== undefined ? normalizeUnit(amount.quantity, amount.unit) : null;
       const unit = normalized?.unit || undefined;
       const quantity = normalized?.quantity ?? amount.quantity;
       const existing =
@@ -789,21 +907,30 @@ export function planPantryTransfer(
   };
 }
 
-/** Convenience adapter that accepts populated MealPlan day docs. */
+/**
+ * Convenience adapter that accepts populated MealPlan day docs.
+ * Every item in every slot box is collected, drinks included; a
+ * legacy single populated value is wrapped rather than dropped.
+ */
 export function collectRecipesFromPlan(
-  days: Array<{
-    breakfast?: IRecipe | null;
-    lunch?: IRecipe | null;
-    dinner?: IRecipe | null;
-    snacks?: Array<IRecipe | null>;
-  }>
+  days: Array<
+    Partial<
+      Record<
+        'breakfast' | 'lunch' | 'dinner' | 'drinks' | 'snacks',
+        IRecipe | Array<IRecipe | null> | null | undefined
+      >
+    >
+  >
 ): RecipeWithServings[] {
   const out: RecipeWithServings[] = [];
   for (const d of days) {
-    if (d.breakfast) out.push(d.breakfast);
-    if (d.lunch) out.push(d.lunch);
-    if (d.dinner) out.push(d.dinner);
-    for (const s of d.snacks ?? []) if (s) out.push(s);
+    for (const slot of ['breakfast', 'lunch', 'dinner', 'drinks', 'snacks'] as const) {
+      const value = d[slot];
+      if (!value) continue;
+      for (const recipe of Array.isArray(value) ? value : [value]) {
+        if (recipe) out.push(recipe);
+      }
+    }
   }
   return out;
 }

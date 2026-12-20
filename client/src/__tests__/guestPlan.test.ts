@@ -52,10 +52,10 @@ const pasta = makeRecipe({
 function makePlan(): MealPlan {
   const plan = emptyGuestPlan('2026-11-23');
   const monday = plan.days.find((d) => d.day === 'Monday')!;
-  monday.lunch = soup;
-  monday.dinner = pasta;
+  monday.lunch = [soup];
+  monday.dinner = [pasta];
   const tuesday = plan.days.find((d) => d.day === 'Tuesday')!;
-  tuesday.lunch = soup;
+  tuesday.lunch = [soup];
   return plan;
 }
 
@@ -113,8 +113,8 @@ describe('guestPlan helpers', () => {
     });
     const plan = emptyGuestPlan('2026-11-23');
     const monday = plan.days.find((d) => d.day === 'Monday')!;
-    monday.lunch = thukpa;
-    monday.dinner = momo;
+    monday.lunch = [thukpa];
+    monday.dinner = [momo];
     const items = aggregateGuestGrocery(plan, []);
     const chicken = items.filter((i) => i.ingredient === 'chicken');
     expect(chicken).toHaveLength(2);
@@ -170,8 +170,8 @@ describe('guestPlan helpers', () => {
       ],
     });
     const plan = emptyGuestPlan('2026-11-23');
-    plan.days.find((d) => d.day === 'Monday')!.lunch = recipe;
-    plan.days.find((d) => d.day === 'Tuesday')!.lunch = recipe;
+    plan.days.find((d) => d.day === 'Monday')!.lunch = [recipe];
+    plan.days.find((d) => d.day === 'Tuesday')!.lunch = [recipe];
     const items = aggregateGuestGrocery(plan, [
       { ingredient: 'chicken', quantity: '100', unit: 'g' },
       {

@@ -275,9 +275,9 @@ describe('chatActions', () => {
       expect(result.status).toBe('applied');
       const plan = await MealPlan.findOne({ user: new Types.ObjectId(userId) });
       expect(plan).not.toBeNull();
-      expect(plan?.days.find((d) => d.day === 'Monday')?.lunch?.toString()).toBe(
-        String(recipe._id)
-      );
+      expect((plan?.days.find((d) => d.day === 'Monday')?.lunch ?? []).map(String)).toEqual([
+        String(recipe._id),
+      ]);
     });
 
     it('does not treat eggplant as an egg allergy conflict (whole-word matching)', () => {
@@ -390,8 +390,8 @@ describe('chat concurrency and stale allergy snapshot', () => {
     expect(plans).toHaveLength(1);
     const monday = plans[0]?.days.filter((d) => d.day === 'Monday') ?? [];
     expect(monday).toHaveLength(1);
-    expect(monday[0]?.lunch).toBeDefined();
-    expect(monday[0]?.dinner).toBeDefined();
+    expect(monday[0]?.lunch).toHaveLength(1);
+    expect(monday[0]?.dinner).toHaveLength(1);
   });
 
   it('uses the client weekStart (normalized to Monday) for week identity', async () => {

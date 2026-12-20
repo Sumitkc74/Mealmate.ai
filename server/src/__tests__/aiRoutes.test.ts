@@ -64,9 +64,7 @@ const mockedFootprintBatch = computeRecipeFootprints as jest.MockedFunction<
 >;
 const mockedRagQuery = ragQuery as jest.MockedFunction<typeof ragQuery>;
 const mockedAgentChat = agentChat as jest.MockedFunction<typeof agentChat>;
-const mockedApplyChatActions = applyChatActions as jest.MockedFunction<
-  typeof applyChatActions
->;
+const mockedApplyChatActions = applyChatActions as jest.MockedFunction<typeof applyChatActions>;
 
 const app = createApp();
 
@@ -84,7 +82,13 @@ afterAll(async () => {
 async function authedToken(): Promise<string> {
   const res = await request(app)
     .post('/api/auth/register')
-    .send({ name: 'Eve', email: 'eve@example.com', password: 'longpass123' , termsAccepted: true, dietaryConsent: true });
+    .send({
+      name: 'Eve',
+      email: 'eve@example.com',
+      password: 'longpass123',
+      termsAccepted: true,
+      dietaryConsent: true,
+    });
   return tokenFromCookie(res);
 }
 
@@ -107,9 +111,14 @@ describe('AI routes', () => {
     it('screens database suggestions by expanded guest allergies', async () => {
       const seed = (title: string, slug: string, names: string[]) =>
         Recipe.create({
-          title, slug,
+          title,
+          slug,
           ingredients: names.map((name) => ({ name })),
-          instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+          instructions: ['cook'],
+          prepTime: 5,
+          cookTime: 5,
+          servings: 1,
+          difficulty: 'easy',
         });
       await seed('Cheese Rice', 'cheese-rice', ['rice', 'cheddar cheese']);
       await seed('Coconut Rice', 'coconut-rice', ['rice', 'coconut milk']);
@@ -141,19 +150,26 @@ describe('AI routes', () => {
 
     it('loads profile allergies even when pantry and prefs are supplied', async () => {
       const token = await authedToken();
-      await User.findOneAndUpdate(
-        { email: 'eve@example.com' },
-        { $set: { allergies: ['dairy'] } }
-      );
+      await User.findOneAndUpdate({ email: 'eve@example.com' }, { $set: { allergies: ['dairy'] } });
       await Recipe.create({
-        title: 'Cheese Rice', slug: 'cheese-rice',
+        title: 'Cheese Rice',
+        slug: 'cheese-rice',
         ingredients: [{ name: 'rice' }, { name: 'mozzarella' }],
-        instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 1,
+        difficulty: 'easy',
       });
       await Recipe.create({
-        title: 'Plain Rice', slug: 'plain-rice',
+        title: 'Plain Rice',
+        slug: 'plain-rice',
         ingredients: [{ name: 'rice' }],
-        instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 1,
+        difficulty: 'easy',
       });
       const res = await request(app)
         .post('/api/ai/recipes/recommend')
@@ -177,9 +193,7 @@ describe('AI routes', () => {
         difficulty: 'easy',
       });
 
-      const res = await request(app)
-        .post('/api/ai/recipes/recommend')
-        .send({ scope: 'database' });
+      const res = await request(app).post('/api/ai/recipes/recommend').send({ scope: 'database' });
 
       expect(res.status).toBe(200);
       expect(res.body.strategy).toBe('starter');
@@ -430,9 +444,7 @@ describe('AI routes', () => {
         results: [],
       });
 
-      const res = await request(app)
-        .post('/api/ai/recipes/pesto-pasta/similar')
-        .send({ top_k: 5 });
+      const res = await request(app).post('/api/ai/recipes/pesto-pasta/similar').send({ top_k: 5 });
 
       expect(res.status).toBe(200);
       expect(mockedSimilar).toHaveBeenCalledWith('pesto-pasta', 5, 'tfidf');
@@ -440,15 +452,35 @@ describe('AI routes', () => {
 
     it('filters similar results conflicting with guest allergies', async () => {
       await Recipe.create({
-        title: 'Peanut Noodles', slug: 'peanut-noodles',
+        title: 'Peanut Noodles',
+        slug: 'peanut-noodles',
         ingredients: [{ name: 'peanut butter' }],
-        instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 1,
+        difficulty: 'easy',
       });
       mockedSimilar.mockResolvedValueOnce({
-        success: true, recipe_id: 'noodles', count: 2, strategy: 'tfidf',
+        success: true,
+        recipe_id: 'noodles',
+        count: 2,
+        strategy: 'tfidf',
         results: [
-          { recipe_id: 'peanut-noodles', title: 'Peanut Noodles', score: 0.9, matched_ingredients: [], reason: 'similar' },
-          { recipe_id: 'sesame-noodles', title: 'Sesame Noodles', score: 0.8, matched_ingredients: [], reason: 'similar' },
+          {
+            recipe_id: 'peanut-noodles',
+            title: 'Peanut Noodles',
+            score: 0.9,
+            matched_ingredients: [],
+            reason: 'similar',
+          },
+          {
+            recipe_id: 'sesame-noodles',
+            title: 'Sesame Noodles',
+            score: 0.8,
+            matched_ingredients: [],
+            reason: 'similar',
+          },
         ],
       });
       const res = await request(app)
@@ -490,8 +522,15 @@ describe('AI routes', () => {
           {
             day: 'monday',
             meals: [
-              { slot: 'breakfast', recipe_id: 'tomato-pasta', title: 'Tomato Basil Pasta', tags: [] },
+              {
+                slot: 'breakfast',
+                recipe_id: 'tomato-pasta',
+                title: 'Tomato Basil Pasta',
+                tags: [],
+              },
               { slot: 'lunch', recipe_id: 'unseeded-recipe', title: 'Other', tags: [] },
+              { slot: 'drinks', recipe_id: 'tomato-pasta', title: 'Tomato Basil Pasta', tags: [] },
+              { slot: 'snack', recipe_id: 'tomato-pasta', title: 'Tomato Basil Pasta', tags: [] },
             ],
           },
         ],
@@ -510,6 +549,13 @@ describe('AI routes', () => {
       expect(res.body.days[0].meals[1]._id).toBe(String(seeded._id));
       expect(res.body.days[0].meals[1].title).toBe('Tomato Basil Pasta');
       expect(res.body.days[0].meals[1].recipe_id).toBe('tomato-pasta');
+      // Single-per-slot AI meals (plus optional drinks/snacks) are
+      // wrapped into slot-box arrays alongside the legacy meals list.
+      expect(res.body.days[0].breakfast).toHaveLength(1);
+      expect(res.body.days[0].lunch).toHaveLength(1);
+      expect(res.body.days[0].dinner).toEqual([]);
+      expect(res.body.days[0].drinks[0]._id).toBe(String(seeded._id));
+      expect(res.body.days[0].snacks).toHaveLength(1);
       expect(mockedWeek).toHaveBeenCalledWith({
         ingredients: ['rice'],
         dietary_preferences: ['vegetarian'],
@@ -551,9 +597,7 @@ describe('AI routes', () => {
           },
           {
             day: 'tuesday',
-            meals: [
-              { slot: 'breakfast', recipe_id: 'ai-only-4', title: 'AI Four', tags: [] },
-            ],
+            meals: [{ slot: 'breakfast', recipe_id: 'ai-only-4', title: 'AI Four', tags: [] }],
           },
         ],
       });
@@ -823,7 +867,9 @@ describe('AI routes', () => {
         .get('/api/ai/knowledge/substitutes')
         .query({ ingredient: 'milk', allergies: 'tree-nuts' });
       expect(res.status).toBe(200);
-      expect(res.body.substitutions.map((x: { substitute: string }) => x.substitute)).toEqual(['oat milk']);
+      expect(res.body.substitutions.map((x: { substitute: string }) => x.substitute)).toEqual([
+        'oat milk',
+      ]);
     });
   });
 
@@ -880,9 +926,7 @@ describe('AI routes', () => {
       const recipes = [
         { recipe_id: 'r1', title: 'Thukpa', ingredients: ['noodles', 'chicken breast'] },
       ];
-      const res = await request(app)
-        .post('/api/ai/recipes/footprint/batch')
-        .send({ recipes });
+      const res = await request(app).post('/api/ai/recipes/footprint/batch').send({ recipes });
       expect(res.status).toBe(200);
       expect(res.body.footprints[0].co2_kg).toBe(1.4);
       expect(mockedFootprintBatch).toHaveBeenCalledWith(recipes);
@@ -898,24 +942,31 @@ describe('AI routes', () => {
   });
   describe('profile allergies cannot be overridden by an empty payload', () => {
     async function setAllergies(allergies: string[]) {
-      await User.findOneAndUpdate(
-        { email: 'eve@example.com' },
-        { $set: { allergies } }
-      );
+      await User.findOneAndUpdate({ email: 'eve@example.com' }, { $set: { allergies } });
     }
 
     it('recommend: empty allergies list still screens profile allergies', async () => {
       const token = await authedToken();
       await setAllergies(['dairy']);
       await Recipe.create({
-        title: 'Cheese Rice', slug: 'cheese-rice',
+        title: 'Cheese Rice',
+        slug: 'cheese-rice',
         ingredients: [{ name: 'rice' }, { name: 'mozzarella' }],
-        instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 1,
+        difficulty: 'easy',
       });
       await Recipe.create({
-        title: 'Plain Rice', slug: 'plain-rice',
+        title: 'Plain Rice',
+        slug: 'plain-rice',
         ingredients: [{ name: 'rice' }],
-        instructions: ['cook'], prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 1,
+        difficulty: 'easy',
       });
       const res = await request(app)
         .post('/api/ai/recipes/recommend')
@@ -940,9 +991,7 @@ describe('AI routes', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({ useProfile: false, allergies: [] });
       expect(res.status).toBe(200);
-      expect(mockedWeek).toHaveBeenCalledWith(
-        expect.objectContaining({ allergies: ['peanuts'] })
-      );
+      expect(mockedWeek).toHaveBeenCalledWith(expect.objectContaining({ allergies: ['peanuts'] }));
     });
 
     it('rag/query: sends profile allergies to the AI service', async () => {
@@ -985,5 +1034,4 @@ describe('AI routes', () => {
       );
     });
   });
-
 });

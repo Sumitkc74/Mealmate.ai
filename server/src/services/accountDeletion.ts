@@ -1,6 +1,6 @@
 import mongoose, { type ClientSession } from 'mongoose';
 import { User } from '../models/User';
-import { MealPlan } from '../models/MealPlan';
+import { MealPlan, MEAL_PLAN_SLOTS, normalizeSlotIds } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
 import { DeletionRequest, type DeletionRequestDocument } from '../models/DeletionRequest';
@@ -44,9 +44,7 @@ export async function deleteUserAccount(
     // recipes go as well (they would point at a recipe that no
     // longer exists).
     ownRecipeIds = deleteRecipes
-      ? (await Recipe.find({ createdBy: userId }).select('_id').session(session)).map(
-          (r) => r._id
-        )
+      ? (await Recipe.find({ createdBy: userId }).select('_id').session(session)).map((r) => r._id)
       : [];
     await MealPlan.deleteMany({ user: userId }, { session });
     await GroceryList.deleteMany({ user: userId }, { session });
@@ -59,26 +57,31 @@ export async function deleteUserAccount(
     if (deleteRecipes) {
       if (ownRecipeIds.length > 0) {
         // No dangling refs in OTHER users' data: their meal-plan
-        // slots/snacks clear, grocery sources keep the title snapshot
+        // slot boxes clear, grocery sources keep the title snapshot
         // but lose the recipe id, and favorites drop the ids — the
         // same cleanup as deleting one recipe, bulked, in this
         // transaction. (Cooking history keeps its title snapshot: it
         // is a historical record, not a live reference.)
-        for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
-          await MealPlan.updateMany(
-            { [`days.${slot}`]: { $in: ownRecipeIds } },
-            {
-              $unset: { [`days.$[d].${slot}`]: '' },
-              $inc: { __v: 1 },
-            },
-            { arrayFilters: [{ [`d.${slot}`]: { $in: ownRecipeIds } }], session }
-          );
+        // Load-mutate-save per affected plan: slot boxes are arrays
+        // now, but a legacy plan may still store a single ObjectId,
+        // where $pull errors and $unset would drop the whole box.
+        // Hydration wraps singles, filtering preserves the other
+        // items, and the save persists the array shape.
+        const ownIds = new Set(ownRecipeIds.map(String));
+        const affectedPlans = await MealPlan.find({
+          $or: MEAL_PLAN_SLOTS.map((slot) => ({
+            [`days.${slot}`]: { $in: ownRecipeIds },
+          })),
+        }).session(session);
+        for (const plan of affectedPlans) {
+          for (const day of plan.days) {
+            for (const slot of MEAL_PLAN_SLOTS) {
+              day[slot] = normalizeSlotIds(day[slot]).filter((id) => !ownIds.has(String(id)));
+            }
+          }
+          plan.markModified('days');
+          await plan.save({ session });
         }
-        await MealPlan.updateMany(
-          { 'days.snacks': { $in: ownRecipeIds } },
-          { $pull: { 'days.$[].snacks': { $in: ownRecipeIds } }, $inc: { __v: 1 } },
-          { session }
-        );
         await GroceryList.updateMany(
           { 'items.sources.recipe': { $in: ownRecipeIds } },
           {
@@ -144,7 +147,6 @@ export async function deleteUserAccount(
   return ragSyncNeeded;
 }
 
-
 /**
  * Admins who will still be admins after every active deletion request
  * runs: role `admin`, not the excluded account, and with no live
@@ -170,9 +172,7 @@ export async function countSurvivingAdmins(
     .select('user')
     .session(session ?? null);
   const leaving = new Set(active.map((r) => String(r.user)));
-  return adminIds.filter(
-    (id) => id !== excludeUserId && !leaving.has(id)
-  ).length;
+  return adminIds.filter((id) => id !== excludeUserId && !leaving.has(id)).length;
 }
 
 /**
@@ -207,9 +207,7 @@ export async function supportsTransactions(): Promise<boolean> {
   }
 }
 
-export async function bumpAdminInvariantGuard(
-  session: ClientSession
-): Promise<void> {
+export async function bumpAdminInvariantGuard(session: ClientSession): Promise<void> {
   const db = mongoose.connection.db;
   if (!db) throw new Error('Database is not connected');
   await db.collection('adminguards').updateOne(
@@ -407,9 +405,7 @@ export async function processPendingDeletions(): Promise<{
   // after claiming): not failures, and their claims are released so
   // the next run (or an admin) can act without waiting out staleness.
   let deferred = 0;
-  const releaseClaim = async (
-    request: DeletionRequestDocument
-  ): Promise<void> => {
+  const releaseClaim = async (request: DeletionRequestDocument): Promise<void> => {
     // Only ever release OUR claim (claimedAt match). If a restore held
     // the request meanwhile, keep it 'deleting' + held but clear the
     // claim so the admin cancel path (held + unclaimed) can act;
@@ -491,9 +487,7 @@ export async function processPendingDeletions(): Promise<{
     try {
       let outcome: 'deleted' | 'held' | 'deferred' = 'deferred';
       let ragSyncNeeded = false;
-      const holdRequest = async (
-        session?: ClientSession
-      ): Promise<boolean> => {
+      const holdRequest = async (session?: ClientSession): Promise<boolean> => {
         const heldDoc = await DeletionRequest.findOneAndUpdate(
           {
             _id: request._id,
@@ -529,13 +523,10 @@ export async function processPendingDeletions(): Promise<{
             ) {
               return;
             }
-            const target = await User.findById(request.user)
-              .select('role')
-              .session(session);
+            const target = await User.findById(request.user).select('role').session(session);
             if (
               target?.role === 'admin' &&
-              (await countSurvivingAdmins(String(request.user), session)) ===
-                0
+              (await countSurvivingAdmins(String(request.user), session)) === 0
             ) {
               outcome = (await holdRequest(session)) ? 'held' : 'deferred';
               return;
@@ -563,16 +554,10 @@ export async function processPendingDeletions(): Promise<{
         if (ragSyncNeeded) void syncRecipesToRag();
       } else {
         const target = await User.findById(request.user).select('role');
-        if (
-          target?.role === 'admin' &&
-          (await countSurvivingAdmins(String(request.user))) === 0
-        ) {
+        if (target?.role === 'admin' && (await countSurvivingAdmins(String(request.user))) === 0) {
           outcome = (await holdRequest()) ? 'held' : 'deferred';
         } else {
-          await deleteUserAccount(
-            String(request.user),
-            request.deleteRecipes
-          );
+          await deleteUserAccount(String(request.user), request.deleteRecipes);
           await DeletionRequest.updateOne(
             {
               _id: request._id,
@@ -597,10 +582,7 @@ export async function processPendingDeletions(): Promise<{
         deferred += 1;
       }
     } catch (err) {
-      logger.error(
-        { err, requestId: String(request._id) },
-        'Scheduled account deletion failed'
-      );
+      logger.error({ err, requestId: String(request._id) }, 'Scheduled account deletion failed');
     } finally {
       endInFlightDeletion();
     }

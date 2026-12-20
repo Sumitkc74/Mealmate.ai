@@ -225,7 +225,7 @@ describe('guest recipe slot hygiene', () => {
     s.assignSlot(plan.id, 'Monday', 'lunch', recipe);
     s.deleteRecipe(recipe.id);
     const stored = useGuestStore.getState().mealPlans[0]!;
-    expect(stored.days.find((d) => d.day === 'Monday')?.lunch).toBeNull();
+    expect(stored.days.find((d) => d.day === 'Monday')?.lunch).toEqual([]);
   });
 
   it('updateRecipe refreshes slotted copies', () => {
@@ -237,7 +237,8 @@ describe('guest recipe slot hygiene', () => {
     const lunch = useGuestStore.getState().mealPlans[0]!.days.find(
       (d) => d.day === 'Monday'
     )?.lunch;
-    expect(lunch && typeof lunch !== 'string' ? lunch.title : undefined).toBe(
+    const first = lunch?.[0];
+    expect(first && typeof first !== 'string' ? first.title : undefined).toBe(
       'Renamed Soup'
     );
   });

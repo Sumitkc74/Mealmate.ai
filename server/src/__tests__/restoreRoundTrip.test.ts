@@ -4,11 +4,7 @@ import request from 'supertest';
 import { createGzip, gzipSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../app';
-import {
-  connectReplicaSetDB,
-  clearDB,
-  disconnectReplicaSetDB,
-} from '../test/db';
+import { connectReplicaSetDB, clearDB, disconnectReplicaSetDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { User } from '../models/User';
 import { DAYS_OF_WEEK } from '../models/MealPlan';
@@ -84,9 +80,10 @@ function buildLiveScaleBackup(): Record<string, unknown> {
   const daysFor = (dinnerRecipe: Types.ObjectId, lunchRecipe: Types.ObjectId) =>
     DAYS_OF_WEEK.map((day) => ({
       day,
-      breakfast: day === 'Monday' ? recipeIds[0] : undefined,
-      lunch: day === 'Tuesday' ? lunchRecipe : undefined,
-      dinner: day === 'Monday' ? dinnerRecipe : undefined,
+      breakfast: day === 'Monday' ? [recipeIds[0]] : [],
+      lunch: day === 'Tuesday' ? [lunchRecipe] : [],
+      dinner: day === 'Monday' ? [dinnerRecipe] : [],
+      drinks: day === 'Monday' ? [recipeIds[1]] : [],
       snacks: day === 'Wednesday' ? [recipeIds[2]] : [],
     }));
   const mealplans = [
@@ -236,27 +233,25 @@ function buildLiveScaleBackup(): Record<string, unknown> {
         updatedAt: twoDaysAgo,
       },
     ],
-    opsrunreports: (['rag-sync', 'image-repair', 'deletion-sweep'] as const).map(
-      (key) => ({
-        _id: new Types.ObjectId(),
-        key,
-        lastRanAt: new Date('2026-11-30T12:00:00.000Z'),
-        outcome: 'ok',
-        synced: 0,
-        skipped: 0,
-        failed: 0,
-        legacyChecked: 0,
-        repaired: 0,
-        normalizeChecked: 0,
-        normalized: 0,
-        stillBroken: 0,
-        due: 0,
-        claimed: 0,
-        deleted: 0,
-        createdAt: twoDaysAgo,
-        updatedAt: twoDaysAgo,
-      })
-    ),
+    opsrunreports: (['rag-sync', 'image-repair', 'deletion-sweep'] as const).map((key) => ({
+      _id: new Types.ObjectId(),
+      key,
+      lastRanAt: new Date('2026-11-30T12:00:00.000Z'),
+      outcome: 'ok',
+      synced: 0,
+      skipped: 0,
+      failed: 0,
+      legacyChecked: 0,
+      repaired: 0,
+      normalizeChecked: 0,
+      normalized: 0,
+      stillBroken: 0,
+      due: 0,
+      claimed: 0,
+      deleted: 0,
+      createdAt: twoDaysAgo,
+      updatedAt: twoDaysAgo,
+    })),
     reverifyrunreports: [
       {
         _id: new Types.ObjectId(),
@@ -366,12 +361,7 @@ function buildOversizedBackup(instructionRepeat = 100): {
   return { fixture, recipeCount: OVERSIZED_RECIPE_COUNT };
 }
 
-const LEGACY_STATUSES = [
-  'pending-confirmation',
-  'pending-approval',
-  'rejected',
-  'flagged',
-];
+const LEGACY_STATUSES = ['pending-confirmation', 'pending-approval', 'rejected', 'flagged'];
 
 /**
  * What a document should look like after the restore: the backup copy,
@@ -388,14 +378,9 @@ function expectedAfterRestore(fixture: Record<string, unknown>): {
   expected: Record<string, Record<string, unknown>[]>;
   statusChangedIds: Set<string>;
 } {
-  const collections = fixture.collections as Record<
-    string,
-    Record<string, unknown>[]
-  >;
+  const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
   const userIds = new Set(
-    (collections.users as Record<string, unknown>[]).map((u) =>
-      String(u._id)
-    )
+    (collections.users as Record<string, unknown>[]).map((u) => String(u._id))
   );
   const statusChangedIds = new Set<string>();
   const expected: Record<string, Record<string, unknown>[]> = {};
@@ -406,10 +391,7 @@ function expectedAfterRestore(fixture: Record<string, unknown>): {
       if (LEGACY_STATUSES.includes(String(copy.status))) {
         copy.status = 'cancelled';
         statusChangedIds.add(String(copy._id));
-      } else if (
-        copy.status === 'scheduled' &&
-        !userIds.has(String(copy.user))
-      ) {
+      } else if (copy.status === 'scheduled' && !userIds.has(String(copy.user))) {
         copy.status = 'completed';
         statusChangedIds.add(String(copy._id));
       } else if (copy.status === 'scheduled' || copy.status === 'deleting') {
@@ -485,20 +467,13 @@ async function postRestoreRaw(
   }
 }
 
-async function readCollection(
-  name: string
-): Promise<Record<string, unknown>[]> {
-  const docs = await mongoose.connection
-    .db!.collection(name)
-    .find()
-    .toArray();
+async function readCollection(name: string): Promise<Record<string, unknown>[]> {
+  const docs = await mongoose.connection.db!.collection(name).find().toArray();
   return JSON.parse(JSON.stringify(docs)) as Record<string, unknown>[];
 }
 
 function byId(docs: Record<string, unknown>[]): Record<string, unknown>[] {
-  return [...docs].sort((a, b) =>
-    String(a._id).localeCompare(String(b._id))
-  );
+  return [...docs].sort((a, b) => String(a._id).localeCompare(String(b._id)));
 }
 
 beforeAll(async () => {
@@ -525,10 +500,7 @@ describe('live-scale restore round-trip', () => {
     const fixture = buildLiveScaleBackup();
     const { expected, statusChangedIds } = expectedAfterRestore(fixture);
 
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.imported).toMatchObject({
@@ -564,27 +536,21 @@ describe('live-scale restore round-trip', () => {
     // status rewrites above). The live admin from the test setup is
     // not part of the backup, so it is excluded from the user check.
     const fixtureUserIds = new Set(
-      (
-        expected.users as Record<string, unknown>[]
-      ).map((u) => String(u._id))
+      (expected.users as Record<string, unknown>[]).map((u) => String(u._id))
     );
     for (const [name, expectedDocs] of Object.entries(expected)) {
       const landed = await readCollection(name);
       const scoped =
-        name === 'users'
-          ? landed.filter((d) => fixtureUserIds.has(String(d._id)))
-          : landed;
+        name === 'users' ? landed.filter((d) => fixtureUserIds.has(String(d._id))) : landed;
       expect(scoped).toHaveLength(expectedDocs.length);
       // The reconcile's updateOne bumps updatedAt on the rows it
       // rewrites; those rows match the source except for that stamp,
       // which must be newer than the backup's (the reconcile touched
       // them) rather than equal to it.
       const sourceById = new Map(
-        (
-          (fixture.collections as Record<string, Record<string, unknown>[]>)[
-            name
-          ] ?? []
-        ).map((d) => [String(d._id), d])
+        ((fixture.collections as Record<string, Record<string, unknown>[]>)[name] ?? []).map(
+          (d) => [String(d._id), d]
+        )
       );
       const normalized = byId(scoped).map((doc) => {
         if (name === 'users') {
@@ -593,9 +559,7 @@ describe('live-scale restore round-trip', () => {
           // so a restore can never revive a revoked session.
           const source = sourceById.get(String(doc._id))!;
           expect(doc.tokenVersion).toBe(Number(source.tokenVersion ?? 0) + 1);
-          expect(doc.profileVersion).toBe(
-            Number(source.profileVersion ?? 0) + 1
-          );
+          expect(doc.profileVersion).toBe(Number(source.profileVersion ?? 0) + 1);
           // No live copy: the backup hash is replaced with an
           // unusable value and a reset is required (credential
           // policy), so password/flag differ from the source too.
@@ -606,9 +570,7 @@ describe('live-scale restore round-trip', () => {
           // differs from the source for that account too.
           expect(doc.role).toBe('user');
           const copy = { ...doc };
-          const match = byId(expectedDocs).find(
-            (e) => String(e._id) === String(doc._id)
-          )!;
+          const match = byId(expectedDocs).find((e) => String(e._id) === String(doc._id))!;
           copy.tokenVersion = match.tokenVersion;
           copy.profileVersion = match.profileVersion;
           copy.password = match.password;
@@ -622,24 +584,17 @@ describe('live-scale restore round-trip', () => {
           // title, so it must land equal to the slug.
           expect(doc.normalizedTitle).toBe(doc.slug);
           const copy = { ...doc };
-          const match = byId(expectedDocs).find(
-            (e) => String(e._id) === String(doc._id)
-          )!;
+          const match = byId(expectedDocs).find((e) => String(e._id) === String(doc._id))!;
           copy.normalizedTitle = match.normalizedTitle;
           return copy;
         }
-        if (
-          name === 'deletionrequests' &&
-          statusChangedIds.has(String(doc._id))
-        ) {
+        if (name === 'deletionrequests' && statusChangedIds.has(String(doc._id))) {
           const source = sourceById.get(String(doc._id))!;
-          expect(
-            new Date(String(doc.updatedAt)).getTime()
-          ).toBeGreaterThan(new Date(String(source.updatedAt)).getTime());
+          expect(new Date(String(doc.updatedAt)).getTime()).toBeGreaterThan(
+            new Date(String(source.updatedAt)).getTime()
+          );
           const copy = { ...doc };
-          const match = byId(expectedDocs).find(
-            (e) => String(e._id) === String(doc._id)
-          )!;
+          const match = byId(expectedDocs).find((e) => String(e._id) === String(doc._id))!;
           copy.updatedAt = match.updatedAt;
           return copy;
         }
@@ -654,21 +609,17 @@ describe('live-scale restore round-trip', () => {
     // the reference fields really are ObjectIds — a grocery list whose
     // mealPlan landed as a string would pass the comparison above and
     // still miss every later lookup by ObjectId.
-    const raw = async (
-      name: string
-    ): Promise<Record<string, unknown>[]> =>
-      (await mongoose.connection
-        .db!.collection(name)
-        .find()
-        .toArray()) as unknown as Record<string, unknown>[];
+    const raw = async (name: string): Promise<Record<string, unknown>[]> =>
+      (await mongoose.connection.db!.collection(name).find().toArray()) as unknown as Record<
+        string,
+        unknown
+      >[];
     const rawLists = await raw('grocerylists');
     expect(rawLists).toHaveLength(2);
     for (const list of rawLists) {
       expect(list.mealPlan).toBeInstanceOf(Types.ObjectId);
       for (const item of list.items as Array<Record<string, unknown>>) {
-        for (const source of (item.sources as
-          | Array<Record<string, unknown>>
-          | undefined) ?? []) {
+        for (const source of (item.sources as Array<Record<string, unknown>> | undefined) ?? []) {
           if (source.recipe !== undefined) {
             expect(source.recipe).toBeInstanceOf(Types.ObjectId);
           }
@@ -680,13 +631,10 @@ describe('live-scale restore round-trip', () => {
     for (const plan of rawPlans) {
       expect(plan.user).toBeInstanceOf(Types.ObjectId);
       for (const day of plan.days as Array<Record<string, unknown>>) {
-        for (const key of ['breakfast', 'lunch', 'dinner']) {
-          if (day[key] !== undefined) {
-            expect(day[key]).toBeInstanceOf(Types.ObjectId);
+        for (const key of ['breakfast', 'lunch', 'dinner', 'drinks', 'snacks']) {
+          for (const id of (day[key] as unknown[]) ?? []) {
+            expect(id).toBeInstanceOf(Types.ObjectId);
           }
-        }
-        for (const snack of (day.snacks as unknown[]) ?? []) {
-          expect(snack).toBeInstanceOf(Types.ObjectId);
         }
       }
     }
@@ -727,10 +675,7 @@ describe('live-scale restore round-trip', () => {
     const wireSize = Buffer.byteLength(JSON.stringify(fixture));
     expect(wireSize).toBeGreaterThan(1024 * 1024);
 
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
     expect(res.body.imported?.recipes).toBe(recipeCount);
     expect(res.body.verified?.recipes).toMatchObject({
@@ -744,13 +689,9 @@ describe('live-scale restore round-trip', () => {
       .find()
       .toArray()) as unknown as Record<string, unknown>[];
     expect(landed).toHaveLength(recipeCount);
-    const sourceRecipes = (
-      fixture.collections as Record<string, Record<string, unknown>[]>
-    ).recipes!;
-    for (const title of [
-      'Oversized Recipe 1',
-      `Oversized Recipe ${recipeCount}`,
-    ]) {
+    const sourceRecipes = (fixture.collections as Record<string, Record<string, unknown>[]>)
+      .recipes!;
+    for (const title of ['Oversized Recipe 1', `Oversized Recipe ${recipeCount}`]) {
       const landedDoc = landed.find((r) => r.title === title)!;
       const sourceDoc = sourceRecipes.find((r) => r.title === title)!;
       expect(landedDoc.instructions).toEqual(sourceDoc.instructions);
@@ -802,9 +743,7 @@ describe('live-scale restore round-trip', () => {
       expected: recipeCount,
       landed: recipeCount,
     });
-    expect(
-      await mongoose.connection.db!.collection('recipes').countDocuments()
-    ).toBe(recipeCount);
+    expect(await mongoose.connection.db!.collection('recipes').countDocuments()).toBe(recipeCount);
   });
 
   it('answers a gzip bomb over the decompressed cap with 413', async () => {
@@ -824,14 +763,10 @@ describe('live-scale restore round-trip', () => {
 
   it('answers an invalid gzip body with 400', async () => {
     const cookie = await adminCookie();
-    const res = await postRestoreRaw(
-      cookie,
-      Buffer.from('this is not gzip data'),
-      {
-        'Content-Type': 'application/json',
-        'Content-Encoding': 'gzip',
-      }
-    );
+    const res = await postRestoreRaw(cookie, Buffer.from('this is not gzip data'), {
+      'Content-Type': 'application/json',
+      'Content-Encoding': 'gzip',
+    });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/invalid gzip/i);
   });
@@ -892,10 +827,7 @@ describe('live-scale restore round-trip', () => {
       })
     ) as Record<string, unknown>;
 
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
 
     const held = await mongoose.connection

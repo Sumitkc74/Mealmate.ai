@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { MealPlan, DayName, Slot, GroceryList } from '@/types';
+import type { MealPlan, MealPlanDay, GroceryList } from '@/types';
+import {
+  normalizeMealPlan,
+  normalizeMealPlans,
+  planDaysPayload,
+} from '@/lib/mealPlanSlots';
 import { useAuthStore } from '@/stores/authStore';
 import { mealPlanQueryKey, mealPlansQueryKey } from '@/lib/accountScope';
 
@@ -23,7 +28,7 @@ export function useMealPlans(enabled = true) {
         );
         items.push(...(next.data.items ?? []));
       }
-      return items;
+      return normalizeMealPlans(items);
     },
   });
 }
@@ -35,7 +40,7 @@ export function useMealPlan(id: string | undefined) {
     enabled: Boolean(id),
     queryFn: async (): Promise<MealPlan> => {
       const { data } = await api.get<{ plan: MealPlan }>(`/mealplans/${id}`);
-      return data.plan;
+      return normalizeMealPlan(data.plan);
     },
   });
 }
@@ -45,35 +50,44 @@ export function useCreateMealPlan() {
   return useMutation({
     mutationFn: async (input: { weekStartDate: string; name?: string }): Promise<MealPlan> => {
       const { data } = await api.post<{ plan: MealPlan }>('/mealplans', input);
-      return data.plan;
+      return normalizeMealPlan(data.plan);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['mealplans'] }),
   });
 }
 
-export interface AssignSlotInput {
+export interface UpdatePlanDaysInput {
   planId: string;
-  day: DayName;
-  slot: Slot;
-  recipeId: string | null;
+  /** The full updated week (all boxes, as recipe arrays). */
+  days: MealPlanDay[];
+  /** Plan version for the optimistic-concurrency check, when known. */
+  version?: number;
 }
 
-export function useAssignSlot() {
+/**
+ * Save the full updated week through the plan update endpoint. Add and
+ * remove both send the whole days array (recipe-id arrays per box), so
+ * the client never depends on single-slot assign semantics.
+ */
+export function useUpdatePlanDays() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ planId, day, slot, recipeId }: AssignSlotInput): Promise<MealPlan> => {
-      const { data } = await api.post<{ plan: MealPlan }>(`/mealplans/${planId}/assign`, {
-        day,
-        slot,
-        recipeId,
-      });
-      return data.plan;
+    mutationFn: async ({ planId, days, version }: UpdatePlanDaysInput): Promise<MealPlan> => {
+      const { data } = await api.patch<{ plan: MealPlan }>(
+        `/mealplans/${planId}`,
+        { days: planDaysPayload(days) },
+        typeof version === 'number'
+          ? { headers: { 'If-Match': String(version) } }
+          : undefined
+      );
+      return normalizeMealPlan(data.plan);
     },
     onSuccess: (plan) => {
       const userId = useAuthStore.getState().user?.id;
       qc.setQueryData(mealPlanQueryKey(userId, plan.id), plan);
       qc.invalidateQueries({ queryKey: ['mealplans'] });
       qc.invalidateQueries({ queryKey: mealPlanQueryKey(userId, plan.id) });
+      qc.invalidateQueries({ queryKey: ['nutrition', plan.id] });
     },
   });
 }

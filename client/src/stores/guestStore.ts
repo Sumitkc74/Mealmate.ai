@@ -13,6 +13,15 @@ import type {
 } from '@/types';
 import type { RecipeInput } from '@/hooks/useRecipes';
 import { DAYS_OF_WEEK } from '@/lib/week';
+import {
+  MEAL_SLOTS,
+  addItemToDays,
+  emptyMealPlanDay,
+  normalizeMealPlan,
+  removeItemFromDays,
+  slotItemId,
+  slotItems,
+} from '@/lib/mealPlanSlots';
 
 /**
  * Local-only guest data. Guests can try the planner, pantry, grocery lists
@@ -76,7 +85,7 @@ function slugify(title: string): string {
 }
 
 function emptyDays(): MealPlanDay[] {
-  return DAYS_OF_WEEK.map((day) => ({ day, breakfast: null, lunch: null, dinner: null }));
+  return DAYS_OF_WEEK.map((day) => emptyMealPlanDay(day));
 }
 
 export function emptyGuestPlan(weekStartDate: string): MealPlan {
@@ -180,7 +189,13 @@ interface GuestState {
 
   // Meal plans
   createMealPlan: (weekStartDate: string) => MealPlan;
+  /**
+   * Add a recipe to a box (appended; duplicates and a full box are
+   * ignored). Passing null clears the whole box — use removeSlotItem
+   * to take out just one recipe.
+   */
   assignSlot: (planId: string, day: DayName, slot: Slot, recipe: Recipe | null) => void;
+  removeSlotItem: (planId: string, day: DayName, slot: Slot, recipeId: string) => void;
   deleteMealPlan: (planId: string) => void;
   recordMigratedPlan: (guestPlanId: string, serverPlanId: string, accountId: string) => void;
   forgetMigratedPlan: (guestPlanId: string, accountId?: string) => void;
@@ -280,13 +295,23 @@ export const useGuestStore = create<GuestState>()(
       },
       assignSlot: (planId, day, slot, recipe) =>
         set((s) => ({
+          mealPlans: s.mealPlans.map((p) => {
+            if (p.id !== planId) return p;
+            const days = recipe
+              ? (addItemToDays(p.days, day, slot, recipe) ?? normalizeMealPlan(p).days)
+              : normalizeMealPlan(p).days.map((d) =>
+                  d.day === day ? { ...d, [slot]: [] } : d
+                );
+            return { ...p, days, updatedAt: new Date().toISOString() };
+          }),
+        })),
+      removeSlotItem: (planId, day, slot, recipeId) =>
+        set((s) => ({
           mealPlans: s.mealPlans.map((p) =>
             p.id === planId
               ? {
                   ...p,
-                  days: p.days.map((d) =>
-                    d.day === day ? { ...d, [slot]: recipe } : d
-                  ),
+                  days: removeItemFromDays(p.days, day, slot, recipeId),
                   updatedAt: new Date().toISOString(),
                 }
               : p
@@ -458,13 +483,12 @@ export const useGuestStore = create<GuestState>()(
           // (and migration) keeps showing/uploading the stale recipe.
           mealPlans: s.mealPlans.map((p) => ({
             ...p,
-            days: p.days.map((d) => {
+            days: normalizeMealPlan(p).days.map((d) => {
               const next = { ...d };
-              for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
-                const value = d[slot];
-                if (value && typeof value === 'object' && value.id === id) {
-                  next[slot] = updated;
-                }
+              for (const slot of MEAL_SLOTS) {
+                next[slot] = slotItems(d[slot]).map((item) =>
+                  slotItemId(item) === id && typeof item === 'object' ? updated : item
+                );
               }
               return next;
             }),
@@ -489,13 +513,12 @@ export const useGuestStore = create<GuestState>()(
             // never map) and show a recipe that no longer exists.
             mealPlans: s.mealPlans.map((p) => ({
               ...p,
-              days: p.days.map((d) => {
+              days: normalizeMealPlan(p).days.map((d) => {
                 const nextDay = { ...d };
-                for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
-                  const value = d[slot];
-                  if (value && typeof value === 'object' && value.id === id) {
-                    nextDay[slot] = null;
-                  }
+                for (const slot of MEAL_SLOTS) {
+                  nextDay[slot] = slotItems(d[slot]).filter(
+                    (item) => slotItemId(item) !== id
+                  );
                 }
                 return nextDay;
               }),
@@ -563,6 +586,16 @@ export const useGuestStore = create<GuestState>()(
     }),
     {
       name: 'mealmate.guest',
+      // Old persisted plans hold one recipe (or null) per slot and no
+      // drinks box; normalize to arrays as they are read back.
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<GuestState>;
+        return {
+          ...current,
+          ...saved,
+          mealPlans: (saved.mealPlans ?? []).map((plan) => normalizeMealPlan(plan)),
+        };
+      },
       partialize: (state) => ({
         pantry: state.pantry,
         dietaryPreferences: state.dietaryPreferences,

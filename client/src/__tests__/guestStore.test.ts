@@ -81,17 +81,17 @@ describe('guestStore', () => {
     const plan = s.createMealPlan('2026-11-23');
     expect(plan.id.startsWith('guest-')).toBe(true);
     expect(plan.days).toHaveLength(7);
-    expect(plan.days.every((d) => d.breakfast === null)).toBe(true);
+    expect(plan.days.every((d) => d.breakfast.length === 0 && d.drinks.length === 0)).toBe(true);
 
     const recipe = s.addRecipe(soupInput);
     s.assignSlot(plan.id, 'Monday', 'lunch', recipe);
     const stored = useGuestStore.getState().mealPlans[0]!;
     const lunch = stored.days.find((d) => d.day === 'Monday')?.lunch;
-    expect(lunch && typeof lunch !== 'string' ? lunch.id : undefined).toBe(recipe.id);
+    expect(lunch?.map((i) => (typeof i === 'string' ? i : i.id))).toEqual([recipe.id]);
     s.assignSlot(plan.id, 'Monday', 'lunch', null);
     expect(
       useGuestStore.getState().mealPlans[0]!.days.find((d) => d.day === 'Monday')?.lunch
-    ).toBeNull();
+    ).toEqual([]);
     s.deleteMealPlan(plan.id);
     expect(useGuestStore.getState().mealPlans).toEqual([]);
   });
@@ -253,5 +253,99 @@ describe('guestStore', () => {
       'Saturday',
       'Sunday',
     ]);
+  });
+});
+
+describe('guest multi-item boxes', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useGuestStore.getState().clearAll();
+  });
+
+  it('adding a second recipe keeps the first; remove takes out just one', () => {
+    const s = useGuestStore.getState();
+    const soup = s.addRecipe(soupInput);
+    const salad = s.addRecipe({ ...soupInput, title: 'Salad' });
+    const plan = s.createMealPlan('2026-11-23');
+    s.assignSlot(plan.id, 'Monday', 'dinner', soup);
+    s.assignSlot(plan.id, 'Monday', 'dinner', salad);
+    const monday = () =>
+      useGuestStore.getState().mealPlans[0]!.days.find((d) => d.day === 'Monday')!;
+    expect(monday().dinner.map((i) => (typeof i === 'string' ? i : i.title))).toEqual([
+      'Test Tomato Soup',
+      'Salad',
+    ]);
+    s.removeSlotItem(plan.id, 'Monday', 'dinner', soup.id);
+    expect(monday().dinner.map((i) => (typeof i === 'string' ? i : i.title))).toEqual([
+      'Salad',
+    ]);
+  });
+
+  it('prevents an exact duplicate and caps a box at 6', () => {
+    const s = useGuestStore.getState();
+    const plan = s.createMealPlan('2026-11-23');
+    const recipes = Array.from({ length: 8 }, (_, i) =>
+      s.addRecipe({ ...soupInput, title: `Recipe ${i}` })
+    );
+    s.assignSlot(plan.id, 'Monday', 'drinks', recipes[0]!);
+    s.assignSlot(plan.id, 'Monday', 'drinks', recipes[0]!);
+    for (const r of recipes.slice(1)) s.assignSlot(plan.id, 'Monday', 'drinks', r);
+    const monday = useGuestStore.getState().mealPlans[0]!.days.find(
+      (d) => d.day === 'Monday'
+    )!;
+    expect(monday.drinks).toHaveLength(6);
+  });
+
+  it('migrates an old persisted plan shape on rehydrate', async () => {
+    const oldRecipe = {
+      id: 'guest-old',
+      slug: 'old-soup',
+      title: 'Old Soup',
+      ingredients: [],
+      instructions: [],
+      prepTime: 5,
+      cookTime: 5,
+      servings: 2,
+      tags: [],
+      difficulty: 'easy',
+    };
+    localStorage.setItem(
+      GUEST_KEY,
+      JSON.stringify({
+        state: {
+          pantry: [],
+          dietaryPreferences: [],
+          cookingHistory: [],
+          allergies: [],
+          mealPlans: [
+            {
+              id: 'guest-plan',
+              user: 'guest',
+              weekStartDate: '2026-11-23',
+              days: [
+                { day: 'Monday', breakfast: oldRecipe, lunch: null, dinner: null },
+                { day: 'Tuesday', breakfast: null, lunch: null, dinner: oldRecipe },
+              ],
+            },
+          ],
+          groceryLists: [],
+          recipes: [],
+          migratedPlanIds: {},
+          migratedRecipeIds: {},
+          migrationIssues: [],
+        },
+        version: 0,
+      })
+    );
+    await useGuestStore.persist.rehydrate();
+    const plan = useGuestStore.getState().mealPlans[0]!;
+    const monday = plan.days.find((d) => d.day === 'Monday')!;
+    expect(monday.breakfast).toHaveLength(1);
+    expect(monday.lunch).toEqual([]);
+    expect(monday.drinks).toEqual([]);
+    expect(monday.snacks).toEqual([]);
+    const tuesday = plan.days.find((d) => d.day === 'Tuesday')!;
+    expect(tuesday.dinner).toHaveLength(1);
+    expect(plan.days).toHaveLength(7);
   });
 });

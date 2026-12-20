@@ -1,4 +1,10 @@
-import { MealPlan, DAYS_OF_WEEK, type DayOfWeek } from '../models/MealPlan';
+import {
+  MealPlan,
+  DAYS_OF_WEEK,
+  MEAL_PLAN_SLOTS,
+  MEAL_PLAN_POPULATE_PATHS,
+  type DayOfWeek,
+} from '../models/MealPlan';
 import type { IRecipe, INutrition } from '../models/Recipe';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -34,7 +40,7 @@ export const getWeeklyNutrition = asyncHandler<{ id: string }>(async (req, res) 
   if (!req.user) throw AppError.unauthorized();
 
   const plan = await MealPlan.findOne({ _id: req.params.id, user: req.user.sub }).populate(
-    'days.breakfast days.lunch days.dinner days.snacks',
+    MEAL_PLAN_POPULATE_PATHS,
     'title nutrition'
   );
   if (!plan) throw AppError.notFound('Meal plan not found');
@@ -50,12 +56,12 @@ export const getWeeklyNutrition = asyncHandler<{ id: string }>(async (req, res) 
 
   for (const dayPlan of plan.days) {
     const dayBucket = perDay[dayPlan.day];
-    const recipes = [
-      dayPlan.breakfast as unknown as IRecipe | undefined,
-      dayPlan.lunch as unknown as IRecipe | undefined,
-      dayPlan.dinner as unknown as IRecipe | undefined,
-      ...((dayPlan.snacks ?? []) as unknown as IRecipe[]),
-    ].filter(Boolean) as IRecipe[];
+    // Every item in every slot box counts, drinks included. The
+    // wrap also covers a legacy single populated value.
+    const recipes = MEAL_PLAN_SLOTS.flatMap((slot) => {
+      const value = dayPlan[slot] as unknown as IRecipe | IRecipe[] | undefined;
+      return value ? (Array.isArray(value) ? value : [value]) : [];
+    }).filter(Boolean) as IRecipe[];
 
     if (recipes.length > 0) plannedDays += 1;
     for (const r of recipes) {

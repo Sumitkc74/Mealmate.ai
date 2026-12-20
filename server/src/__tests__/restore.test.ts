@@ -2,11 +2,7 @@ import bcrypt from 'bcryptjs';
 import mongoose, { Types } from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../app';
-import {
-  connectReplicaSetDB,
-  clearDB,
-  disconnectReplicaSetDB,
-} from '../test/db';
+import { connectReplicaSetDB, clearDB, disconnectReplicaSetDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { User, issuePasswordResetToken } from '../models/User';
 import { createHash } from 'node:crypto';
@@ -101,10 +97,13 @@ function buildFixtureBackup(): Record<string, unknown> {
     createdAt: twoDaysAgo,
     updatedAt: twoDaysAgo,
   };
+  // Legacy backup shape: dinner is a single id (no drinks field on
+  // most days); Monday also carries new drinks/snacks arrays.
   const days = DAYS_OF_WEEK.map((day) => ({
     day,
     dinner: day === 'Monday' ? recipeId : undefined,
-    snacks: [],
+    ...(day === 'Monday' ? { drinks: [recipeId] } : {}),
+    snacks: day === 'Monday' ? [recipeId] : [],
   }));
   const plan = {
     _id: planId,
@@ -230,10 +229,7 @@ describe('POST /api/admin/restore', () => {
     const cookie = await adminCookie();
     const bad = buildFixtureBackup();
     bad.formatVersion = 2;
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(bad);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(bad);
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/Unsupported backup format version/i);
     expect(await User.countDocuments()).toBe(1);
@@ -245,10 +241,7 @@ describe('POST /api/admin/restore', () => {
     const cookie = await adminCookie();
     const bad = buildFixtureBackup();
     (bad.counts as Record<string, number>).users = 99;
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(bad);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(bad);
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/counts do not match/i);
     expect(await User.countDocuments()).toBe(1);
@@ -261,10 +254,7 @@ describe('POST /api/admin/restore', () => {
     const collections = bad.collections as Record<string, unknown>;
     delete collections.users;
     delete (bad.counts as Record<string, number>).users;
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(bad);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(bad);
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/no users collection/i);
     expect(await User.countDocuments()).toBe(1);
@@ -276,10 +266,7 @@ describe('POST /api/admin/restore', () => {
     const collections = bad.collections as Record<string, unknown>;
     collections.evilcollection = [{ _id: new Types.ObjectId().toHexString(), planted: true }];
     (bad.counts as Record<string, number>).evilcollection = 1;
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(bad);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(bad);
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/unknown collection 'evilcollection'/i);
     expect(await User.countDocuments()).toBe(1);
@@ -321,9 +308,7 @@ describe('POST /api/admin/restore', () => {
       suppressedTombstoned: 0,
     });
     expect(res.body.skipped).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining('legacy deletion request(s) cancelled'),
-      ])
+      expect.arrayContaining([expect.stringContaining('legacy deletion request(s) cancelled')])
     );
     expect(isDeletionWorkerPaused()).toBe(false);
 
@@ -360,14 +345,10 @@ describe('POST /api/admin/restore', () => {
       .post('/api/auth/reset-password')
       .send({ token: resetToken, password: 'brandnewpass123' });
     expect(reset.status).toBe(200);
-    const restoredCookie = await loginCookie(
-      'restored@example.com',
-      'brandnewpass123'
+    const restoredCookie = await loginCookie('restored@example.com', 'brandnewpass123');
+    expect((await User.findOne({ email: 'restored@example.com' }))!.passwordResetRequired).toBe(
+      false
     );
-    expect(
-      (await User.findOne({ email: 'restored@example.com' }))!
-        .passwordResetRequired
-    ).toBe(false);
 
     // (2) The meal plan still references its recipe.
     const plan = await MealPlan.findOne({ user: restoredUser!._id });
@@ -375,11 +356,14 @@ describe('POST /api/admin/restore', () => {
       .get(`/api/mealplans/${String(plan!._id)}`)
       .set('Cookie', restoredCookie);
     expect(planRes.status).toBe(200);
-    const monday = planRes.body.plan.days.find(
-      (d: { day: string }) => d.day === 'Monday'
-    );
-    expect(monday.dinner).not.toBeNull();
-    expect(monday.dinner.title).toBe('Restored Soup');
+    const monday = planRes.body.plan.days.find((d: { day: string }) => d.day === 'Monday');
+    // Legacy single dinner reads back as a one-item array; the
+    // drinks/snacks arrays revive and populate too.
+    expect(monday.dinner).toHaveLength(1);
+    expect(monday.dinner[0].title).toBe('Restored Soup');
+    expect(monday.drinks[0].title).toBe('Restored Soup');
+    expect(monday.snacks[0].title).toBe('Restored Soup');
+    expect(monday.breakfast).toEqual([]);
 
     // (3) Favorite recipes revive as native ObjectIds, not strings.
     const rawUser = await mongoose.connection
@@ -387,21 +371,15 @@ describe('POST /api/admin/restore', () => {
       .findOne({ email: 'restored@example.com' });
     expect(rawUser?.favoriteRecipes).toHaveLength(1);
     expect(rawUser?.favoriteRecipes[0]).toBeInstanceOf(Types.ObjectId);
-    expect(String(rawUser?.favoriteRecipes[0])).toBe(String(plan!.days[0]!.dinner));
+    expect(String(rawUser?.favoriteRecipes[0])).toBe(String(plan!.days[0]!.dinner[0]));
   });
 
   it('a restore never re-arms a deletion the owner already cancelled', async () => {
     const cookie = await adminCookie();
     const fixture = buildFixtureBackup();
-    const collections = fixture.collections as Record<
-      string,
-      Record<string, unknown>[]
-    >;
+    const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
     const userA = collections.users![0] as Record<string, unknown>;
-    const requests = collections.deletionrequests! as Record<
-      string,
-      unknown
-    >[];
+    const requests = collections.deletionrequests! as Record<string, unknown>[];
     const scheduledForUserA = requests.find(
       (r) => r.status === 'scheduled' && String(r.user) === String(userA._id)
     )!;
@@ -431,10 +409,7 @@ describe('POST /api/admin/restore', () => {
       claimedAt: new Date(),
     });
 
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
     // The in-flight request is held (it is still `deleting`); the
     // cancelled one is not — only live work is held.
@@ -448,18 +423,12 @@ describe('POST /api/admin/restore', () => {
       suppressedTombstoned: 0,
     });
     expect(res.body.skipped).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining('kept their live status'),
-      ])
+      expect.arrayContaining([expect.stringContaining('kept their live status')])
     );
 
-    const cancelled = await DeletionRequest.findById(
-      scheduledForUserA._id as string
-    );
+    const cancelled = await DeletionRequest.findById(scheduledForUserA._id as string);
     expect(cancelled!.status).toBe('cancelled');
-    const inFlight = await DeletionRequest.findById(
-      scheduledForMissing._id as string
-    );
+    const inFlight = await DeletionRequest.findById(scheduledForMissing._id as string);
     expect(inFlight!.status).toBe('deleting');
 
     // The sweep must not delete the owner who cancelled, and the
@@ -472,15 +441,9 @@ describe('POST /api/admin/restore', () => {
   it('a restore never drops a live in-flight claim: the whole live document is kept', async () => {
     const cookie = await adminCookie();
     const fixture = buildFixtureBackup();
-    const collections = fixture.collections as Record<
-      string,
-      Record<string, unknown>[]
-    >;
+    const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
     const userA = collections.users![0] as Record<string, unknown>;
-    const requests = collections.deletionrequests! as Record<
-      string,
-      unknown
-    >[];
+    const requests = collections.deletionrequests! as Record<string, unknown>[];
     const scheduledForUserA = requests.find(
       (r) => r.status === 'scheduled' && String(r.user) === String(userA._id)
     )!;
@@ -507,10 +470,7 @@ describe('POST /api/admin/restore', () => {
       claimedAt: liveClaimedAt,
     });
 
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
     expect(res.body.reconciled).toEqual({
       completed: 1,
@@ -524,9 +484,7 @@ describe('POST /api/admin/restore', () => {
 
     // The live document survived whole: status, claim, and deleteAt
     // are the live values, not the backup's — and the restore held it.
-    const kept = await DeletionRequest.findById(
-      scheduledForUserA._id as string
-    ).lean();
+    const kept = await DeletionRequest.findById(scheduledForUserA._id as string).lean();
     expect(kept!.status).toBe('deleting');
     expect(kept!.claimedAt!.getTime()).toBe(liveClaimedAt.getTime());
     expect(kept!.deleteAt!.getTime()).toBe(liveDeleteAt.getTime());
@@ -539,9 +497,7 @@ describe('POST /api/admin/restore', () => {
 
     // Released: the stale claim is reclaimed and the deletion finishes.
     const release = await request(app)
-      .post(
-        `/api/admin/deletion-requests/${String(scheduledForUserA._id)}/release`
-      )
+      .post(`/api/admin/deletion-requests/${String(scheduledForUserA._id)}/release`)
       .set('Cookie', cookie);
     expect(release.status).toBe(200);
     expect(release.body.request).toMatchObject({
@@ -552,19 +508,14 @@ describe('POST /api/admin/restore', () => {
     const sweep = await processPendingDeletions();
     expect(sweep.deleted).toBe(1);
     expect(await User.findById(userA._id as string)).toBeNull();
-    const done = await DeletionRequest.findById(
-      scheduledForUserA._id as string
-    ).lean();
+    const done = await DeletionRequest.findById(scheduledForUserA._id as string).lean();
     expect(done!.status).toBe('completed');
   });
 
   it('restores over live singleton rows: backup rows replace by key, keeping the live _id', async () => {
     const cookie = await adminCookie();
     const fixture = buildFixtureBackup();
-    const collections = fixture.collections as Record<
-      string,
-      Record<string, unknown>[]
-    >;
+    const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
     const counts = fixture.counts as Record<string, number>;
     const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
 
@@ -591,9 +542,7 @@ describe('POST /api/admin/restore', () => {
       graceDays: 7,
     });
 
-    const opsRows = (
-      ['rag-sync', 'image-repair', 'deletion-sweep'] as const
-    ).map((key) => ({
+    const opsRows = (['rag-sync', 'image-repair', 'deletion-sweep'] as const).map((key) => ({
       _id: new Types.ObjectId(),
       key,
       lastRanAt: twoDaysAgo,
@@ -615,10 +564,7 @@ describe('POST /api/admin/restore', () => {
     collections.opsrunreports = opsRows;
     counts.opsrunreports = opsRows.length;
 
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
     expect(res.body.imported).toMatchObject({ opsrunreports: 3 });
     expect(res.body.verified.opsrunreports).toMatchObject({
@@ -657,7 +603,9 @@ describe('POST /api/admin/restore', () => {
   it('re-running a restore is safe: the same import twice changes nothing', async () => {
     const cookie = await adminCookie();
     const fixture = buildFixtureBackup();
-    expect((await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture)).status).toBe(200);
+    expect(
+      (await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture)).status
+    ).toBe(200);
     const second = await request(app)
       .post('/api/admin/restore')
       .set('Cookie', cookie)
@@ -681,9 +629,7 @@ describe('POST /api/admin/restore', () => {
     const revokedCookie = await loginCookie(victim.email, 'victimpass123');
     // Password reset / forced sign-out revoked that JWT (version 0 -> 1).
     await User.updateOne({ _id: victim._id }, { $set: { tokenVersion: 1 } });
-    expect(
-      (await request(app).get('/api/auth/me').set('Cookie', revokedCookie)).status
-    ).toBe(401);
+    expect((await request(app).get('/api/auth/me').set('Cookie', revokedCookie)).status).toBe(401);
 
     // An older backup holding the victim at tokenVersion 0, plus a
     // user with no live copy at tokenVersion 5.
@@ -720,33 +666,23 @@ describe('POST /api/admin/restore', () => {
     ) as Record<string, unknown>;
 
     const cookie = await adminCookie();
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
 
     // max(live 1, backup 0) + 1, and backup + 1 with no live copy.
     expect((await User.findById(victim._id))!.tokenVersion).toBe(2);
     expect((await User.findById(absentId))!.tokenVersion).toBe(6);
     // The pre-revocation JWT stays rejected after the restore...
-    expect(
-      (await request(app).get('/api/auth/me').set('Cookie', revokedCookie)).status
-    ).toBe(401);
+    expect((await request(app).get('/api/auth/me').set('Cookie', revokedCookie)).status).toBe(401);
     // ...while a fresh sign-in works.
     const fresh = await loginCookie(victim.email, 'victimpass123');
-    expect(
-      (await request(app).get('/api/auth/me').set('Cookie', fresh)).status
-    ).toBe(200);
+    expect((await request(app).get('/api/auth/me').set('Cookie', fresh)).status).toBe(200);
   });
 
   it('replace-not-merge: a live document loses fields the backup does not have', async () => {
     const cookie = await adminCookie();
     const fixture = buildFixtureBackup();
-    const collections = fixture.collections as Record<
-      string,
-      Record<string, unknown>[]
-    >;
+    const collections = fixture.collections as Record<string, Record<string, unknown>[]>;
     const userA = collections.users![0] as Record<string, unknown>;
     // A live copy of the backed-up user, promoted to admin after the
     // backup and holding a hint the backup does not have. The hint
@@ -761,10 +697,7 @@ describe('POST /api/admin/restore', () => {
       role: 'admin',
       dismissedHints: ['stale-hint'],
     });
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
     const restored = await User.findOne({
       email: 'restored@example.com',
@@ -786,27 +719,22 @@ describe('POST /api/admin/restore', () => {
       password: 'live-conflict-123',
     });
     const usersBefore = await User.countDocuments();
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/collection 'users'/i);
     // Pre-restore state intact: the conflicting user is untouched, and
     // no collection from the backup landed.
     expect(await User.countDocuments()).toBe(usersBefore);
-    expect(
-      await User.findOne({ email: 'restored@example.com' })
-    ).toMatchObject({ name: 'Live Conflict' });
+    expect(await User.findOne({ email: 'restored@example.com' })).toMatchObject({
+      name: 'Live Conflict',
+    });
     expect(await DeletionRequest.countDocuments()).toBe(0);
     expect(await MealPlan.countDocuments()).toBe(0);
     expect(isDeletionWorkerPaused()).toBe(false);
   });
 
   it('runs against a replica set: the transaction needs one', async () => {
-    const hello = await mongoose.connection.db!
-      .admin()
-      .command({ hello: 1 });
+    const hello = await mongoose.connection.db!.admin().command({ hello: 1 });
     expect(hello.setName).toBeDefined();
   });
 });
@@ -827,12 +755,26 @@ describe('deletion worker pause', () => {
 
     pauseDeletionWorker();
     expect(isDeletionWorkerPaused()).toBe(true);
-    expect(await processPendingDeletions()).toEqual({ checked: 0, deleted: 0, due: 0, claimed: 0, failed: 0, held: 0 });
+    expect(await processPendingDeletions()).toEqual({
+      checked: 0,
+      deleted: 0,
+      due: 0,
+      claimed: 0,
+      failed: 0,
+      held: 0,
+    });
     expect(await User.findById(u._id)).not.toBeNull();
 
     resumeDeletionWorker();
     expect(isDeletionWorkerPaused()).toBe(false);
-    expect(await processPendingDeletions()).toEqual({ checked: 1, deleted: 1, due: 1, claimed: 1, failed: 0, held: 0 });
+    expect(await processPendingDeletions()).toEqual({
+      checked: 1,
+      deleted: 1,
+      due: 1,
+      claimed: 1,
+      failed: 0,
+      held: 0,
+    });
     expect(await User.findById(u._id)).toBeNull();
   });
 });
@@ -877,10 +819,7 @@ describe('restore concurrency and invariants', () => {
       },
     ];
     (fixture.counts as Record<string, number>).users = 1;
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
     expect((await User.findOne({ email: admin.email }))!.role).toBe('admin');
   });
@@ -904,10 +843,7 @@ describe('restore concurrency and invariants', () => {
       },
     ];
     (fixture.counts as Record<string, number>).accounttombstones = 1;
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/no admin/i);
     expect((await User.findOne({ email: admin.email }))!.role).toBe('admin');
@@ -943,23 +879,13 @@ describe('restore concurrency and invariants', () => {
       },
     ];
     (fixture.counts as Record<string, number>).users = 1;
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
     expect((await User.findById(demoted._id))!.role).toBe('user');
     // And signing in grants no admin access.
-    const demotedCookie = await loginCookie(
-      'demoted@example.com',
-      'demotedpass123'
-    );
+    const demotedCookie = await loginCookie('demoted@example.com', 'demotedpass123');
     expect(
-      (
-        await request(app)
-          .get('/api/admin/deletion-settings')
-          .set('Cookie', demotedCookie)
-      ).status
+      (await request(app).get('/api/admin/deletion-settings').set('Cookie', demotedCookie)).status
     ).toBe(403);
   });
 
@@ -986,20 +912,13 @@ describe('restore concurrency and invariants', () => {
       },
     ];
     (fixture.counts as Record<string, number>).users = 1;
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
     const restored = await User.findById(ghostAdminId);
     expect(restored!.role).toBe('user');
     expect(restored!.passwordResetRequired).toBe(true);
     expect(res.body.skipped).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining(
-          "backup role 'admin' not restored"
-        ),
-      ])
+      expect.arrayContaining([expect.stringContaining("backup role 'admin' not restored")])
     );
     // The admin who ran the restore is untouched, so the restored
     // account can be re-granted admin manually from here.
@@ -1026,10 +945,7 @@ describe('restore concurrency and invariants', () => {
         { tokenHash: 'live-reset-hash', expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
       ],
     });
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
     const restored = await User.findOne({ email: 'restored@example.com' })
       .select('+failedLoginAttempts +lockUntil +passwordResetToken +passwordResetTokens')
@@ -1073,9 +989,7 @@ describe('restore tombstones + credentials (staging scenario)', () => {
     });
 
     // Backup taken BEFORE the deletion and the password change.
-    const exported = await request(app)
-      .get('/api/admin/backup')
-      .set('Cookie', cookie);
+    const exported = await request(app).get('/api/admin/backup').set('Cookie', cookie);
     expect(exported.status).toBe(200);
     expect(exported.body.collections.accounttombstones).toEqual([]);
 
@@ -1122,9 +1036,7 @@ describe('restore tombstones + credentials (staging scenario)', () => {
       .get('/api/admin/backup')
       .set('Cookie', await adminCookie());
     expect(exported2.body.collections.accounttombstones).toHaveLength(1);
-    expect(exported2.body.collections.accounttombstones[0]._id).toBe(
-      String(victim._id)
-    );
+    expect(exported2.body.collections.accounttombstones[0]._id).toBe(String(victim._id));
 
     // ...and a backup-carried tombstone alone (no live tombstone,
     // clean-database style) still suppresses the account.
@@ -1133,8 +1045,7 @@ describe('restore tombstones + credentials (staging scenario)', () => {
       collections: Record<string, unknown[]>;
       counts: Record<string, number>;
     };
-    withTombstone.collections.accounttombstones =
-      exported2.body.collections.accounttombstones;
+    withTombstone.collections.accounttombstones = exported2.body.collections.accounttombstones;
     withTombstone.counts.accounttombstones = 1;
     const res2 = await request(app)
       .post('/api/admin/restore')
@@ -1161,26 +1072,16 @@ describe('restore recipe normalizedTitle', () => {
     delete (original as Record<string, unknown>).normalizedTitle;
     collections.recipes = [original, duplicate];
     (fixture.counts as Record<string, number>).recipes = 2;
-    const res = await request(app)
-      .post('/api/admin/restore')
-      .set('Cookie', cookie)
-      .send(fixture);
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(200);
     const db = mongoose.connection.db!;
-    const recipes = await db
-      .collection('recipes')
-      .find({})
-      .sort({ title: 1 })
-      .toArray();
+    const recipes = await db.collection('recipes').find({}).sort({ title: 1 }).toArray();
     expect(recipes).toHaveLength(2);
     expect(recipes.map((r) => r.normalizedTitle).sort()).toEqual([
       'restored-soup',
       'restored-soup-2',
     ]);
-    expect(recipes.map((r) => r.title).sort()).toEqual([
-      'Restored Soup',
-      'Restored Soup (2)',
-    ]);
+    expect(recipes.map((r) => r.title).sort()).toEqual(['Restored Soup', 'Restored Soup (2)']);
   });
 
   it('suffixes a restored recipe whose title collides with a live recipe', async () => {
@@ -1205,8 +1106,9 @@ describe('restore recipe normalizedTitle', () => {
     expect(res.status).toBe(200);
     const recipes = await db.collection('recipes').find({}).toArray();
     expect(recipes).toHaveLength(2);
-    expect(
-      recipes.map((r) => r.normalizedTitle).sort()
-    ).toEqual(['restored-soup', 'restored-soup-2']);
+    expect(recipes.map((r) => r.normalizedTitle).sort()).toEqual([
+      'restored-soup',
+      'restored-soup-2',
+    ]);
   });
 });

@@ -32,6 +32,7 @@ import { applyChatActions } from '../services/chatActions';
 import { findAllergyConflict, mergeAllergies } from '../utils/allergens';
 import { logger } from '../config/logger';
 import { aiCostLimiter } from '../middleware/aiCostLimiter';
+import { MEAL_PLAN_SLOTS, MAX_RECIPES_PER_SLOT, type MealPlanSlot } from '../models/MealPlan';
 
 const router = Router();
 
@@ -139,9 +140,7 @@ router.post(
         : allDbRecipes.filter(
             (r) =>
               !findAllergyConflict(
-                (r.ingredients ?? []).map((i) =>
-                  typeof i === 'string' ? i : i.name
-                ),
+                (r.ingredients ?? []).map((i) => (typeof i === 'string' ? i : i.name)),
                 allergies
               )
           );
@@ -336,7 +335,9 @@ function doesIngredientMatch(pantryItem: string, recipeItem: string): boolean {
   // Word token intersection
   const pWords = pNorm.split(' ').filter((w) => w.length >= 3);
   const rWords = rNorm.split(' ').filter((w) => w.length >= 3);
-  return pWords.some((pw) => rWords.some((rw) => pw === rw || rw.startsWith(pw) || pw.startsWith(rw)));
+  return pWords.some((pw) =>
+    rWords.some((rw) => pw === rw || rw.startsWith(pw) || pw.startsWith(rw))
+  );
 }
 
 /**
@@ -416,11 +417,7 @@ function compareRecipeWithPantry(recipe: PantryRankRecipe, pantryIngredients: st
   };
 }
 
-function rankDbRecipes(
-  recipes: PantryRankRecipe[],
-  pantryIngredients: string[],
-  topK: number
-) {
+function rankDbRecipes(recipes: PantryRankRecipe[], pantryIngredients: string[], topK: number) {
   const scored = recipes.map((r) => {
     const comparison = compareRecipeWithPantry(r, pantryIngredients);
     return {
@@ -480,17 +477,21 @@ async function resolveAllergies(
  * Selects rich fields (images, times, servings) so client cards are fully functional.
  */
 async function hydrateBySlug(recipeIds: string[]) {
-  if (recipeIds.length === 0) return new Map<string, {
-    _id: string;
-    slug: string;
-    imageUrl?: string;
-    prepTime?: number;
-    cookTime?: number;
-    servings?: number;
-    cuisine?: string;
-    difficulty?: string;
-    ingredientNames: string[];
-  }>();
+  if (recipeIds.length === 0)
+    return new Map<
+      string,
+      {
+        _id: string;
+        slug: string;
+        imageUrl?: string;
+        prepTime?: number;
+        cookTime?: number;
+        servings?: number;
+        cuisine?: string;
+        difficulty?: string;
+        ingredientNames: string[];
+      }
+    >();
 
   const validObjectIds = recipeIds.filter((id) => /^[a-fA-F0-9]{24}$/.test(id));
   const docs = await Recipe.find({
@@ -499,17 +500,20 @@ async function hydrateBySlug(recipeIds: string[]) {
     .select('_id slug imageUrl prepTime cookTime servings cuisine difficulty ingredients')
     .lean();
 
-  const map = new Map<string, {
-    _id: string;
-    slug: string;
-    imageUrl?: string;
-    prepTime?: number;
-    cookTime?: number;
-    servings?: number;
-    cuisine?: string;
-    difficulty?: string;
-    ingredientNames: string[];
-  }>();
+  const map = new Map<
+    string,
+    {
+      _id: string;
+      slug: string;
+      imageUrl?: string;
+      prepTime?: number;
+      cookTime?: number;
+      servings?: number;
+      cuisine?: string;
+      difficulty?: string;
+      ingredientNames: string[];
+    }
+  >();
 
   for (const d of docs) {
     const entry = {
@@ -521,9 +525,7 @@ async function hydrateBySlug(recipeIds: string[]) {
       servings: d.servings,
       cuisine: d.cuisine,
       difficulty: d.difficulty,
-      ingredientNames: (d.ingredients ?? []).map((i) =>
-        typeof i === 'string' ? i : i.name
-      ),
+      ingredientNames: (d.ingredients ?? []).map((i) => (typeof i === 'string' ? i : i.name)),
     };
     if (d.slug) map.set(d.slug, entry);
     map.set(String(d._id), entry);
@@ -540,8 +542,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const slug = req.params.slug;
     if (!slug) throw AppError.badRequest('Recipe slug is required');
-    const { top_k, strategy, allergies: bodyAllergies } =
-      req.body as z.infer<typeof similarSchema>;
+    const { top_k, strategy, allergies: bodyAllergies } = req.body as z.infer<typeof similarSchema>;
     const allergies = await resolveAllergies(req, bodyAllergies);
 
     try {
@@ -649,9 +650,7 @@ router.post(
         tags: string[];
       }> = [];
       if (needsSubstitution) {
-        const library = await Recipe.find({})
-          .select('_id slug title tags ingredients')
-          .lean();
+        const library = await Recipe.find({}).select('_id slug title tags ingredients').lean();
         const prefSet = new Set(prefs.map((p) => p.toLowerCase().trim()));
         pool = library
           .filter(
@@ -676,41 +675,54 @@ router.post(
 
       let rotation = 0;
       let lastRecipeId: string | undefined;
-      const enriched = {
-        ...plan,
-        days: plan.days.map((d) => ({
-          ...d,
-          meals: d.meals.map((m) => {
-            const existingId = hydrated.get(m.recipe_id)?._id;
-            if (existingId) {
-              lastRecipeId = existingId;
-              return { ...m, _id: existingId };
-            }
-            if (pool.length === 0) return { ...m, _id: undefined };
-            let pick = pool[rotation % pool.length]!;
-            if (pool.length > 1 && pick._id === lastRecipeId) {
-              rotation += 1;
-              pick = pool[rotation % pool.length]!;
-            }
+      const enrichedDays = plan.days.map((d) => {
+        const meals = d.meals.map((m) => {
+          const existingId = hydrated.get(m.recipe_id)?._id;
+          if (existingId) {
+            lastRecipeId = existingId;
+            return { ...m, _id: existingId };
+          }
+          if (pool.length === 0) return { ...m, _id: undefined };
+          let pick = pool[rotation % pool.length]!;
+          if (pool.length > 1 && pick._id === lastRecipeId) {
             rotation += 1;
-            lastRecipeId = pick._id;
-            // Drop the AI recipe's footprint numbers; they described a
-            // different dish than the substituted library recipe.
-            const { co2_kg, cost_usd, eco_score, ...rest } = m;
-            void co2_kg;
-            void cost_usd;
-            void eco_score;
-            return {
-              ...rest,
-              recipe_id: pick.slug || pick._id,
-              title: pick.title,
-              tags: pick.tags,
-              _id: pick._id,
-            };
-          }),
-        })),
-      };
-      res.json(enriched);
+            pick = pool[rotation % pool.length]!;
+          }
+          rotation += 1;
+          lastRecipeId = pick._id;
+          // Drop the AI recipe's footprint numbers; they described a
+          // different dish than the substituted library recipe.
+          const { co2_kg, cost_usd, eco_score, ...rest } = m;
+          void co2_kg;
+          void cost_usd;
+          void eco_score;
+          return {
+            ...rest,
+            recipe_id: pick.slug || pick._id,
+            title: pick.title,
+            tags: pick.tags,
+            _id: pick._id,
+          };
+        });
+        // The AI returns a single meal per slot (plus optional
+        // drinks/snacks); wrap them into the slot-box arrays the
+        // planner stores, keeping `meals` for existing clients.
+        // Unknown slots stay only in `meals`; each box is capped.
+        const boxes = Object.fromEntries(
+          MEAL_PLAN_SLOTS.map((slot) => [slot, [] as typeof meals])
+        ) as Record<MealPlanSlot, typeof meals>;
+        for (const meal of meals) {
+          const raw = String(meal.slot ?? '').toLowerCase();
+          const slot = (
+            raw === 'snack' ? 'snacks' : raw === 'drink' ? 'drinks' : raw
+          ) as MealPlanSlot;
+          if (slot in boxes && boxes[slot].length < MAX_RECIPES_PER_SLOT) {
+            boxes[slot].push(meal);
+          }
+        }
+        return { ...d, meals, ...boxes };
+      });
+      res.json({ ...plan, days: enrichedDays });
     } catch {
       throw new AppError('AI service unavailable', 503);
     }
@@ -876,9 +888,7 @@ router.post(
               // than hanging or forwarding a raw duplicate.
               logger.error({ err }, 'Streaming chat action application failed');
               if (!res.writableEnded) {
-                res.write(
-                  `data: ${JSON.stringify({ ...parsed, applied_actions: [] })}\n\n`
-                );
+                res.write(`data: ${JSON.stringify({ ...parsed, applied_actions: [] })}\n\n`);
               }
             }
             if (!res.writableEnded) res.end();
@@ -904,9 +914,7 @@ router.post(
       stream.on('error', (err) => {
         logger.error({ err }, 'Streaming chat error');
         if (!res.writableEnded) {
-          res.write(
-            `data: ${JSON.stringify({ type: 'error', message: 'Stream error' })}\n\n`
-          );
+          res.write(`data: ${JSON.stringify({ type: 'error', message: 'Stream error' })}\n\n`);
           res.end();
         }
       });
@@ -962,7 +970,10 @@ router.get(
 // ---------------------------------------------------------------------------
 
 const visionSchema = z.object({
-  image_base64: z.string().min(40).max(10 * 1024 * 1024), // up to ~7 MB decoded
+  image_base64: z
+    .string()
+    .min(40)
+    .max(10 * 1024 * 1024), // up to ~7 MB decoded
   hint: z.string().max(500).optional(),
 });
 
@@ -1123,8 +1134,11 @@ router.post(
   validate({ body: ragQuerySchema }),
   asyncHandler(async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
-    const { question, top_k, allergies: bodyAllergies } =
-      req.body as z.infer<typeof ragQuerySchema>;
+    const {
+      question,
+      top_k,
+      allergies: bodyAllergies,
+    } = req.body as z.infer<typeof ragQuerySchema>;
     // Send the profile allergies so RAG Q&A hard-filters allergen
     // recipes (it previously received none and could suggest them).
     const allergies = await resolveAllergies(req, bodyAllergies);
@@ -1154,13 +1168,19 @@ router.get(
   optionalProtect,
   validate({ query: substitutesSchema }),
   asyncHandler(async (req, res) => {
-    const { ingredient, context, allergies: allergiesParam } =
-      req.query as unknown as z.infer<typeof substitutesSchema>;
+    const {
+      ingredient,
+      context,
+      allergies: allergiesParam,
+    } = req.query as unknown as z.infer<typeof substitutesSchema>;
     const allergies = await resolveAllergies(
       req,
       allergiesParam === undefined
         ? undefined
-        : allergiesParam.split(',').map((a) => a.trim()).filter(Boolean)
+        : allergiesParam
+            .split(',')
+            .map((a) => a.trim())
+            .filter(Boolean)
     );
     try {
       const result = await getKnowledgeSubstitutes(ingredient, context);

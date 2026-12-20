@@ -174,3 +174,15 @@ def test_generate_plan_falls_back_on_gemini_quota(monkeypatch):
     plan = generate_plan(s, pantry=["rice"], prefs=[], allergies=[], use_llm=True)
     assert plan.strategy == "heuristic"
     assert len(plan.days) == 7
+
+
+def test_add_to_plan_action_accepts_drinks_and_snacks_slots():
+    from app.planner import ALL_SLOTS
+    from app.schemas import AddToPlanAction
+
+    assert ALL_SLOTS == ("breakfast", "lunch", "dinner", "drinks", "snacks")
+    for slot in ALL_SLOTS:
+        action = AddToPlanAction(
+            recipe_query="Berry Smoothie", day="Monday", slot=slot
+        )
+        assert action.slot == slot

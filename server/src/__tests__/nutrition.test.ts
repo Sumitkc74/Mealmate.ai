@@ -30,15 +30,13 @@ afterAll(async () => {
 });
 
 async function register() {
-  const reg = await request(app)
-    .post('/api/auth/register')
-    .send({
-      name: 'Nutri',
-      email: 'nutri@example.com',
-      password: 'longpass123',
-      termsAccepted: true,
-      dietaryConsent: true,
-    });
+  const reg = await request(app).post('/api/auth/register').send({
+    name: 'Nutri',
+    email: 'nutri@example.com',
+    password: 'longpass123',
+    termsAccepted: true,
+    dietaryConsent: true,
+  });
   const user = await User.findOne({ email: 'nutri@example.com' });
   return { token: tokenFromCookie(reg), userId: String(user!._id) };
 }
@@ -64,8 +62,8 @@ describe('GET /api/nutrition/mealplan/:id', () => {
       user: userId,
       weekStartDate: new Date('2026-01-05'),
       days: [
-        { day: 'Monday', lunch: withNutrition._id, snacks: [] },
-        { day: 'Tuesday', lunch: without._id, snacks: [] },
+        { day: 'Monday', lunch: [withNutrition._id] },
+        { day: 'Tuesday', lunch: [without._id] },
       ],
     });
     const res = await request(app)

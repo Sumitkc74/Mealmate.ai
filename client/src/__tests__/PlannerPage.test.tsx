@@ -12,11 +12,12 @@ import type { Recipe } from '@/types';
 
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
-  return { ...actual, api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } };
+  return { ...actual, api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } };
 });
 
 const get = api.get as unknown as ReturnType<typeof vi.fn>;
 const post = api.post as unknown as ReturnType<typeof vi.fn>;
+const patch = api.patch as unknown as ReturnType<typeof vi.fn>;
 
 function renderPlanner() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -40,6 +41,10 @@ describe('PlannerPage', () => {
   beforeEach(() => {
     get.mockReset();
     post.mockReset();
+    patch.mockReset();
+    patch.mockResolvedValue({ data: { plan: { id: 'p1', days: [] } } });
+    window.localStorage.removeItem('mealmate.planner.view');
+    window.localStorage.removeItem('mealmate.planner.day');
     useAuthStore.setState({
       user: {
         id: 'u1',
@@ -61,14 +66,14 @@ describe('PlannerPage', () => {
     });
 
     renderPlanner();
-    // Slots are always visible; no plan means all 21 are empty (no recipe titles)
+    // Boxes are always visible; no plan means all 35 are empty (7 days × 5 boxes)
     const slots = await screen.findAllByTestId(/^slot-/);
-    expect(slots).toHaveLength(21);
+    expect(slots).toHaveLength(35);
     // No "Create week plan" button should appear
     expect(screen.queryByRole('heading', { name: /no plan for this week yet/i })).not.toBeInTheDocument();
   });
 
-  it('renders 7 days × 3 slot grid when a plan exists', async () => {
+  it('renders 7 days × 5 box grid when a plan exists', async () => {
     const weekIso = toIsoDate(startOfWeekMondayUTC());
     const plan = {
       id: 'p1',
@@ -92,19 +97,27 @@ describe('PlannerPage', () => {
 
     renderPlanner();
     expect(await screen.findByText('Pancakes')).toBeInTheDocument();
-    // 21 slots (7 days × 3 slots)
+    // 35 boxes (7 days × breakfast/lunch/dinner/drinks/snacks)
     const slots = await screen.findAllByTestId(/^slot-/);
-    expect(slots).toHaveLength(21);
+    expect(slots).toHaveLength(35);
+    expect(screen.getByTestId('slot-Monday-drinks')).toBeInTheDocument();
+    expect(screen.getByTestId('slot-Monday-snacks')).toBeInTheDocument();
   });
 
-  it('clears a filled slot when × is clicked', async () => {
+  it('removes one recipe from a box when its × is clicked, keeping the other', async () => {
     const weekIso = toIsoDate(startOfWeekMondayUTC());
     const plan = {
       id: 'p1',
       user: 'u1',
       weekStartDate: weekIso,
       days: [
-        { day: 'Monday', dinner: { id: 'r1', title: 'Pasta', prepTime: 5, cookTime: 10, servings: 2 } },
+        {
+          day: 'Monday',
+          dinner: [
+            { id: 'r1', title: 'Pasta', prepTime: 5, cookTime: 10, servings: 2 },
+            { id: 'r2', title: 'Salad', prepTime: 5, cookTime: 0, servings: 2 },
+          ],
+        },
       ],
     };
     get.mockImplementation((url: string) => {
@@ -112,18 +125,27 @@ describe('PlannerPage', () => {
       if (url.startsWith('/mealplans/')) return Promise.resolve({ data: { plan } });
       return Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 25 } });
     });
-    post.mockResolvedValue({
-      data: { plan: { ...plan, days: [{ day: 'Monday' }] } },
+    patch.mockResolvedValue({
+      data: { plan: { ...plan, days: [{ day: 'Monday', dinner: ['r2'] }] } },
     });
 
     renderPlanner();
-    const clearBtn = await screen.findByRole('button', { name: /clear dinner on monday/i });
-    await userEvent.setup().click(clearBtn);
+    expect(await screen.findByText('Pasta')).toBeInTheDocument();
+    expect(screen.getByText('Salad')).toBeInTheDocument();
+    const removeBtn = await screen.findByRole('button', {
+      name: /remove pasta from dinner on monday/i,
+    });
+    await userEvent.setup().click(removeBtn);
 
     await waitFor(() => {
-      expect(post).toHaveBeenCalledWith(
-        '/mealplans/p1/assign',
-        expect.objectContaining({ day: 'Monday', slot: 'dinner', recipeId: null })
+      expect(patch).toHaveBeenCalledWith(
+        '/mealplans/p1',
+        {
+          days: expect.arrayContaining([
+            expect.objectContaining({ day: 'Monday', dinner: ['r2'] }),
+          ]),
+        },
+        undefined
       );
     });
   });
@@ -152,7 +174,7 @@ describe('PlannerPage', () => {
     renderPlanner();
     expect(await screen.findByText(/trying MealMate as a guest/i)).toBeInTheDocument();
     const slots = await screen.findAllByTestId(/^slot-/);
-    expect(slots).toHaveLength(21);
+    expect(slots).toHaveLength(35);
     expect(get).not.toHaveBeenCalledWith('/mealplans', expect.anything());
 
     const generateBtn = await screen.findByRole('button', { name: /generate my week/i });
@@ -346,7 +368,7 @@ describe('PlannerPage', () => {
       expect(await screen.findByText('4.0 kg')).toBeInTheDocument();
       expect(screen.getByText('$9.00')).toBeInTheDocument();
       expect(screen.getByText('73%')).toBeInTheDocument();
-      expect(screen.getByText(/3 meals/)).toBeInTheDocument();
+      expect(screen.getByText('3 meals')).toBeInTheDocument();
       // Daily breakdown: Monday 3.0 kg / $6.50, Tuesday 1.0 kg / $2.50.
       expect(screen.getByText(/3\.0 kg CO₂ · \$6\.50/)).toBeInTheDocument();
       expect(screen.getByText(/1\.0 kg CO₂ · \$2\.50/)).toBeInTheDocument();
@@ -375,13 +397,17 @@ describe('PlannerPage', () => {
             user: 'guest',
             weekStartDate: weekIso,
             days: [
-              { day: 'Monday', breakfast: pancakes as unknown as Recipe },
-              { day: 'Tuesday' },
-              { day: 'Wednesday' },
-              { day: 'Thursday' },
-              { day: 'Friday' },
-              { day: 'Saturday' },
-              { day: 'Sunday' },
+              {
+                day: 'Monday' as const,
+                breakfast: [pancakes as unknown as Recipe],
+                lunch: [],
+                dinner: [],
+                drinks: [],
+                snacks: [],
+              },
+              ...(['Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const).map(
+                (day) => ({ day, breakfast: [], lunch: [], dinner: [], drinks: [], snacks: [] })
+              ),
             ],
           },
         ],
@@ -450,11 +476,14 @@ describe('PlannerPage', () => {
             },
           });
         }
-        if (url === '/mealplans/p1/assign') {
+        if (url === '/ai/recipes/footprint/batch') return Promise.resolve(footprints);
+        return Promise.resolve({ data: {} });
+      });
+      patch.mockImplementation((url: string) => {
+        if (url === '/mealplans/p1') {
           currentPlan = filledPlan;
           return Promise.resolve({ data: { plan: filledPlan } });
         }
-        if (url === '/ai/recipes/footprint/batch') return Promise.resolve(footprints);
         return Promise.resolve({ data: {} });
       });
 
@@ -526,7 +555,7 @@ describe('PlannerPage', () => {
         }
         return Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 25 } });
       });
-      post.mockResolvedValue({ data: { plan: emptyPlan } });
+      patch.mockResolvedValue({ data: { plan: emptyPlan } });
     }
 
     function setAllergies(allergies: string[]) {
@@ -567,14 +596,14 @@ describe('PlannerPage', () => {
       expect(dialog).toHaveTextContent(/contains milk/i);
       expect(dialog).toHaveTextContent(/dairy allergy/i);
       // Nothing has been written to the plan yet.
-      expect(post).not.toHaveBeenCalled();
+      expect(patch).not.toHaveBeenCalled();
 
       await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
       await waitFor(() => {
         expect(screen.queryByRole('dialog', { name: /allergy warning/i })).not.toBeInTheDocument();
       });
-      // Cancelling leaves the slot untouched — no assign call at all.
-      expect(post).not.toHaveBeenCalled();
+      // Cancelling leaves the box untouched — no save call at all.
+      expect(patch).not.toHaveBeenCalled();
     });
 
     it('adds the recipe when the warning is confirmed', async () => {
@@ -586,9 +615,14 @@ describe('PlannerPage', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Add anyway' }));
 
       await waitFor(() => {
-        expect(post).toHaveBeenCalledWith(
-          '/mealplans/p1/assign',
-          expect.objectContaining({ day: 'Monday', slot: 'breakfast', recipeId: 'r1' })
+        expect(patch).toHaveBeenCalledWith(
+          '/mealplans/p1',
+          {
+            days: expect.arrayContaining([
+              expect.objectContaining({ day: 'Monday', breakfast: ['r1'] }),
+            ]),
+          },
+          undefined
         );
       });
     });
@@ -599,9 +633,14 @@ describe('PlannerPage', () => {
       await pickRecipeFromSlot(/veggie stir fry/i);
 
       await waitFor(() => {
-        expect(post).toHaveBeenCalledWith(
-          '/mealplans/p1/assign',
-          expect.objectContaining({ day: 'Monday', slot: 'breakfast', recipeId: 'r2' })
+        expect(patch).toHaveBeenCalledWith(
+          '/mealplans/p1',
+          {
+            days: expect.arrayContaining([
+              expect.objectContaining({ day: 'Monday', breakfast: ['r2'] }),
+            ]),
+          },
+          undefined
         );
       });
       expect(screen.queryByRole('dialog', { name: /allergy warning/i })).not.toBeInTheDocument();
@@ -793,8 +832,8 @@ describe('PlannerPage', () => {
     function guestMondayBreakfast() {
       const plans = useGuestStore.getState().mealPlans;
       const monday = plans[0]?.days.find((d) => d.day === 'Monday');
-      const slot = monday?.breakfast;
-      return slot && typeof slot === 'object' ? (slot as { title?: string }).title : undefined;
+      const first = monday?.breakfast[0];
+      return first && typeof first === 'object' ? first.title : undefined;
     }
 
     it('warns a guest with a dairy allergy and does NOT add the recipe when cancelled', async () => {
@@ -843,4 +882,152 @@ describe('PlannerPage', () => {
       ).toBe(true);
     });
   });
+
+  describe('multi-item boxes, drinks, and day view', () => {
+    const weekIso = toIsoDate(startOfWeekMondayUTC());
+    const pasta = {
+      id: 'r1',
+      title: 'Pasta',
+      slug: 'pasta',
+      ingredients: [{ name: 'pasta' }],
+      instructions: ['Cook.'],
+      prepTime: 5,
+      cookTime: 10,
+      servings: 2,
+      tags: [],
+      difficulty: 'easy',
+    };
+
+    function mockPlanGets(plan: unknown, picked: unknown = pasta) {
+      get.mockImplementation((url: string) => {
+        if (url === '/mealplans') return Promise.resolve({ data: { items: [plan] } });
+        if (url.startsWith('/mealplans/')) return Promise.resolve({ data: { plan } });
+        if (url === '/recipes') {
+          return Promise.resolve({
+            data: { items: [picked], total: 1, pages: 1, page: 1, limit: 25 },
+          });
+        }
+        return Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 25 } });
+      });
+    }
+
+    it('shows a plain message and does not save when the recipe is already in the box', async () => {
+      const plan = {
+        id: 'p1',
+        user: 'u1',
+        weekStartDate: weekIso,
+        days: [{ day: 'Monday', dinner: [pasta] }],
+      };
+      mockPlanGets(plan);
+      const user = userEvent.setup();
+      renderPlanner();
+      const slot = await screen.findByTestId('slot-Monday-dinner');
+      await user.click(within(slot).getByRole('button', { name: '+ Add' }));
+      const picker = screen.getByRole('dialog', { name: /pick a recipe/i });
+      await user.click(await within(picker).findByRole('button', { name: /pasta/i }));
+      expect(
+        await screen.findByText('That recipe is already in this box.')
+      ).toBeInTheDocument();
+      expect(patch).not.toHaveBeenCalled();
+    });
+
+    it('shows a plain message when the box already has 6 recipes', async () => {
+      const six = Array.from({ length: 6 }, (_, i) => ({
+        ...pasta,
+        id: `r${i}`,
+        title: `Dish ${i}`,
+      }));
+      const plan = {
+        id: 'p1',
+        user: 'u1',
+        weekStartDate: weekIso,
+        days: [{ day: 'Monday', dinner: six }],
+      };
+      mockPlanGets(plan);
+      const user = userEvent.setup();
+      renderPlanner();
+      const slot = await screen.findByTestId('slot-Monday-dinner');
+      expect(within(slot).getByText('Dish 0')).toBeInTheDocument();
+      expect(within(slot).getByText('Dish 5')).toBeInTheDocument();
+      await user.click(within(slot).getByRole('button', { name: '+ Add' }));
+      expect(
+        await screen.findByText(/this box is full\. you can add up to 6 recipes/i)
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: /pick a recipe/i })).not.toBeInTheDocument();
+    });
+
+    it('renders the drinks row and adds a drink for a guest', async () => {
+      useAuthStore.setState({ user: null });
+      const smoothie: Recipe = {
+        id: 'r9',
+        slug: 'smoothie',
+        title: 'Berry Smoothie',
+        ingredients: [{ name: 'berries' }],
+        instructions: ['Blend.'],
+        prepTime: 5,
+        cookTime: 0,
+        servings: 1,
+        tags: [],
+        difficulty: 'easy',
+      };
+      useGuestStore.setState({
+        allergies: [],
+        recipes: [smoothie],
+        mealPlans: [],
+        pantry: [],
+        groceryLists: [],
+      });
+      get.mockImplementation(() =>
+        Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 25 } })
+      );
+      const user = userEvent.setup();
+      renderPlanner();
+      const slot = await screen.findByTestId('slot-Monday-drinks');
+      expect(within(slot).getByText(/drinks/i)).toBeInTheDocument();
+      await user.click(within(slot).getByRole('button', { name: '+ Add' }));
+      const picker = screen.getByRole('dialog', { name: /pick a recipe/i });
+      await user.click(
+        await within(picker).findByRole('button', { name: /berry smoothie/i })
+      );
+      await waitFor(() => {
+        const monday = useGuestStore
+          .getState()
+          .mealPlans[0]?.days.find((d) => d.day === 'Monday');
+        expect(monday?.drinks).toHaveLength(1);
+        const first = monday?.drinks[0];
+        expect(first && typeof first !== 'string' ? first.title : undefined).toBe(
+          'Berry Smoothie'
+        );
+      });
+    });
+
+    it('day view shows only the chosen day, and week view shows all days again', async () => {
+      const plan = {
+        id: 'p1',
+        user: 'u1',
+        weekStartDate: weekIso,
+        days: [{ day: 'Monday', dinner: [pasta] }],
+      };
+      mockPlanGets(plan);
+      const user = userEvent.setup();
+      renderPlanner();
+      expect(await screen.findAllByTestId(/^slot-/)).toHaveLength(35);
+
+      await user.click(screen.getByRole('button', { name: /^day$/i }));
+      expect(screen.getAllByTestId(/^slot-/)).toHaveLength(5);
+      // The grocery list still covers the whole week.
+      expect(screen.getByText(/grocery list uses the whole week/i)).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /plan tuesday/i }));
+      expect(screen.getByTestId('slot-Tuesday-breakfast')).toBeInTheDocument();
+      expect(screen.getByTestId('slot-Tuesday-drinks')).toBeInTheDocument();
+      expect(screen.queryByTestId('slot-Monday-breakfast')).not.toBeInTheDocument();
+      expect(screen.getAllByTestId(/^slot-/)).toHaveLength(5);
+
+      await user.click(screen.getByRole('button', { name: /^week$/i }));
+      expect(screen.getAllByTestId(/^slot-/)).toHaveLength(35);
+      expect(screen.getByTestId('slot-Monday-dinner')).toBeInTheDocument();
+    });
+  });
+
 });

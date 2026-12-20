@@ -169,7 +169,7 @@ describe('guest migration pinning and cleanup', () => {
     const posted = mockedPost.mock.calls.find((c) => c[0] === '/mealplans')?.[1] as {
       days: Array<{ day: string; lunch: unknown }>;
     };
-    expect(posted.days.find((d) => d.day === 'Monday')?.lunch).toBeNull();
+    expect(posted.days.find((d) => d.day === 'Monday')?.lunch).toEqual([]);
   });
 
   it('cleanup does not wipe pantry items added during the run', async () => {

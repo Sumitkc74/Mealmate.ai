@@ -170,11 +170,12 @@ describe('account deletion dangling refs', () => {
       days: [
         {
           day: 'Monday',
-          breakfast: recipe._id,
-          lunch: kept._id,
+          breakfast: [recipe._id],
+          lunch: [kept._id],
+          drinks: [recipe._id, kept._id],
           snacks: [recipe._id, kept._id],
         },
-        { day: 'Tuesday', dinner: recipe._id, snacks: [] },
+        { day: 'Tuesday', dinner: [recipe._id] },
       ],
     });
     const list = await GroceryList.create({
@@ -198,10 +199,11 @@ describe('account deletion dangling refs', () => {
     const otherAfter = await User.findById(other._id).lean();
     expect((otherAfter?.favoriteRecipes ?? []).map(String)).toEqual([String(kept._id)]);
     const planAfter = await MealPlan.findById(plan._id).lean();
-    expect(planAfter?.days[0]?.breakfast).toBeUndefined();
-    expect(String(planAfter?.days[0]?.lunch)).toBe(String(kept._id));
+    expect(planAfter?.days[0]?.breakfast).toEqual([]);
+    expect((planAfter?.days[0]?.lunch ?? []).map(String)).toEqual([String(kept._id)]);
+    expect((planAfter?.days[0]?.drinks ?? []).map(String)).toEqual([String(kept._id)]);
     expect((planAfter?.days[0]?.snacks ?? []).map(String)).toEqual([String(kept._id)]);
-    expect(planAfter?.days[1]?.dinner).toBeUndefined();
+    expect(planAfter?.days[1]?.dinner).toEqual([]);
     const listAfter = await GroceryList.findById(list._id).lean();
     const sources = listAfter?.items[0]?.sources ?? [];
     // Title snapshot stays, recipe id goes; the kept recipe is untouched.

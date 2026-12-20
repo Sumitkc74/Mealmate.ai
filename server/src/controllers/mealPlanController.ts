@@ -1,9 +1,12 @@
-import { Types } from 'mongoose';
 import {
   MealPlan,
   DAYS_OF_WEEK,
+  MEAL_PLAN_SLOTS,
+  MEAL_PLAN_POPULATE_PATHS,
   assignMealPlanSlot,
+  emptyDayPlan,
   normalizeMealPlanDays,
+  normalizeSlotIds,
   type IDayPlan,
 } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
@@ -28,10 +31,7 @@ export const listMealPlans = asyncHandler(async (req, res) => {
       .sort({ weekStartDate: -1 })
       .skip(skip)
       .limit(limit)
-      .populate(
-        'days.breakfast days.lunch days.dinner days.snacks',
-        'title slug imageUrl prepTime cookTime nutrition'
-      ),
+      .populate(MEAL_PLAN_POPULATE_PATHS, 'title slug imageUrl prepTime cookTime nutrition'),
     MealPlan.countDocuments({ user: req.user.sub }),
   ]);
 
@@ -49,7 +49,7 @@ export const listMealPlans = asyncHandler(async (req, res) => {
 export const getMealPlan = asyncHandler<{ id: string }>(async (req, res) => {
   if (!req.user) throw AppError.unauthorized();
   const plan = await MealPlan.findOne({ _id: req.params.id, user: req.user.sub }).populate(
-    'days.breakfast days.lunch days.dinner days.snacks',
+    MEAL_PLAN_POPULATE_PATHS,
     'title slug imageUrl prepTime cookTime nutrition ingredients servings'
   );
   if (!plan) throw AppError.notFound('Meal plan not found');
@@ -61,14 +61,14 @@ export const createMealPlan = asyncHandler<unknown, unknown, CreateMealPlanInput
     if (!req.user) throw AppError.unauthorized();
     const { weekStartDate, name, notes, days } = req.body;
 
+    // Validators normalize every slot (array / legacy single / null)
+    // to an id array; normalizeMealPlanDays union-merges duplicate
+    // day entries and enforces the per-box cap on the union.
     const seededDays: IDayPlan[] = normalizeMealPlanDays(
       days?.map((d) => ({
         day: d.day,
-        breakfast: d.breakfast ? new Types.ObjectId(d.breakfast) : undefined,
-        lunch: d.lunch ? new Types.ObjectId(d.lunch) : undefined,
-        dinner: d.dinner ? new Types.ObjectId(d.dinner) : undefined,
-        snacks: (d.snacks ?? []).map((id) => new Types.ObjectId(id)),
-      })) ?? DAYS_OF_WEEK.map((d) => ({ day: d, snacks: [] }))
+        ...Object.fromEntries(MEAL_PLAN_SLOTS.map((slot) => [slot, normalizeSlotIds(d[slot])])),
+      })) ?? DAYS_OF_WEEK.map((d) => emptyDayPlan(d))
     );
 
     try {
@@ -117,10 +117,7 @@ export const updateMealPlan = asyncHandler<{ id: string }, unknown, UpdateMealPl
       set.days = normalizeMealPlanDays(
         req.body.days.map((d) => ({
           day: d.day,
-          breakfast: d.breakfast ? new Types.ObjectId(d.breakfast) : undefined,
-          lunch: d.lunch ? new Types.ObjectId(d.lunch) : undefined,
-          dinner: d.dinner ? new Types.ObjectId(d.dinner) : undefined,
-          snacks: (d.snacks ?? []).map((id) => new Types.ObjectId(id)),
+          ...Object.fromEntries(MEAL_PLAN_SLOTS.map((slot) => [slot, normalizeSlotIds(d[slot])])),
         }))
       );
     }
@@ -160,7 +157,7 @@ export const updateMealPlan = asyncHandler<{ id: string }, unknown, UpdateMealPl
 export const assignSlot = asyncHandler<{ id: string }, unknown, AssignSlotInput>(
   async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
-    const { day, slot, recipeId } = req.body;
+    const { day, slot, recipeId, recipeIds, action } = req.body;
     // Atomic positional/conditional-push assign (bumps __v): concurrent
     // assigns to a missing day cannot duplicate the day.
     const plan = await assignMealPlanSlot({
@@ -169,11 +166,13 @@ export const assignSlot = asyncHandler<{ id: string }, unknown, AssignSlotInput>
       day,
       slot,
       recipeId,
+      recipeIds,
+      action,
     });
     if (!plan) throw AppError.notFound('Meal plan not found');
 
     const populatedPlan = await MealPlan.findById(plan._id).populate(
-      'days.breakfast days.lunch days.dinner days.snacks',
+      MEAL_PLAN_POPULATE_PATHS,
       'title slug imageUrl prepTime cookTime nutrition ingredients servings'
     );
 

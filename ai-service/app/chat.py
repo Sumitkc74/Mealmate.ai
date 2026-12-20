@@ -44,7 +44,7 @@ in the JSON "actions" array. Each entry must look like:
     {"type": "add_to_plan",
      "recipe_query": "<dish name as the user said it>",
      "day": "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday",
-     "slot": "breakfast|lunch|dinner",
+     "slot": "breakfast|lunch|dinner|drinks|snacks",
      "week_offset": 0,
      "target_date": "YYYY-MM-DD"   // OPTIONAL — see below
     }

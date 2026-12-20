@@ -49,15 +49,13 @@ beforeAll(async () => {
   await MealPlan.syncIndexes();
 });
 beforeEach(async () => {
-  const reg = await request(app)
-    .post('/api/auth/register')
-    .send({
-      name: 'Test',
-      email: 'test@x.com',
-      password: 'longpass123',
-      termsAccepted: true,
-      dietaryConsent: true,
-    });
+  const reg = await request(app).post('/api/auth/register').send({
+    name: 'Test',
+    email: 'test@x.com',
+    password: 'longpass123',
+    termsAccepted: true,
+    dietaryConsent: true,
+  });
   token = tokenFromCookie(reg);
   const r1 = await request(app)
     .post('/api/recipes')
@@ -100,8 +98,10 @@ describe('Meal plan + grocery + nutrition flow', () => {
       .send({ day: 'Monday', slot: 'dinner', recipeId });
     expect(assign.status).toBe(200);
     const monday = assign.body.plan.days.find((d: { day: string }) => d.day === 'Monday');
-    expect(monday.dinner.id).toBe(recipeId);
-    expect(monday.dinner.title).toBe('Chicken Stir Fry');
+    expect(monday.dinner).toHaveLength(1);
+    expect(monday.dinner[0].id).toBe(recipeId);
+    expect(monday.dinner[0].title).toBe('Chicken Stir Fry');
+    expect(monday.drinks).toEqual([]);
   });
 
   it('generates a grocery list from a meal plan', async () => {
@@ -353,15 +353,13 @@ describe('Meal plan + grocery + nutrition flow', () => {
       .send({ weekStartDate: '2026-02-09' });
     const planId = create.body.plan.id ?? create.body.plan._id;
 
-    const reg2 = await request(app)
-      .post('/api/auth/register')
-      .send({
-        name: 'Eve',
-        email: 'eve@x.com',
-        password: 'longpass123',
-        termsAccepted: true,
-        dietaryConsent: true,
-      });
+    const reg2 = await request(app).post('/api/auth/register').send({
+      name: 'Eve',
+      email: 'eve@x.com',
+      password: 'longpass123',
+      termsAccepted: true,
+      dietaryConsent: true,
+    });
 
     const res = await request(app)
       .get(`/api/mealplans/${planId}`)
@@ -393,8 +391,8 @@ describe('meal plan concurrency', () => {
     const stored = await MealPlan.findById(plan._id).lean();
     const tuesdays = stored?.days.filter((d) => d.day === 'Tuesday') ?? [];
     expect(tuesdays).toHaveLength(1);
-    expect(String(tuesdays[0]?.breakfast)).toBe(recipeId);
-    expect(String(tuesdays[0]?.dinner)).toBe(recipeId2);
+    expect((tuesdays[0]?.breakfast ?? []).map(String)).toEqual([recipeId]);
+    expect((tuesdays[0]?.dinner ?? []).map(String)).toEqual([recipeId2]);
     expect(stored?.__v).toBe(2);
   });
 
@@ -500,9 +498,7 @@ describe('week identity normalization + list pagination', () => {
     expect(page.body.limit).toBe(2);
     expect(page.body.offset).toBe(2);
     expect(page.body.items).toHaveLength(1);
-    const all = await request(app)
-      .get('/api/mealplans')
-      .set('Authorization', `Bearer ${token}`);
+    const all = await request(app).get('/api/mealplans').set('Authorization', `Bearer ${token}`);
     expect(all.body.items).toHaveLength(3);
     expect(all.body.total).toBe(3);
   });

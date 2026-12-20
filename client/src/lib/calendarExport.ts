@@ -1,11 +1,14 @@
 import type { MealPlan, MealPlanDay, Recipe, DayName, Slot } from '@/types';
 import type { MealPlanResponse } from '@/hooks/useAiPlanner';
 import { DAYS_OF_WEEK } from '@/lib/week';
+import { MEAL_SLOTS, slotItems } from '@/lib/mealPlanSlots';
 
 const SLOT_TIMES: Record<Slot, { startHour: number; startMin: number; durationMin: number; emoji: string }> = {
   breakfast: { startHour: 8, startMin: 0, durationMin: 45, emoji: '🍳' },
   lunch: { startHour: 12, startMin: 30, durationMin: 45, emoji: '🥗' },
   dinner: { startHour: 18, startMin: 30, durationMin: 60, emoji: '🍽️' },
+  drinks: { startHour: 15, startMin: 0, durationMin: 30, emoji: '🥤' },
+  snacks: { startHour: 10, startMin: 30, durationMin: 30, emoji: '🍎' },
 };
 
 function formatIcsDate(date: Date): string {
@@ -93,9 +96,8 @@ export function extractMealsFromPlan(
       const offsetDays = dayIdx >= 0 ? dayIdx : 0;
       const dayDate = addLocalDays(start, offsetDays);
 
-      (['breakfast', 'lunch', 'dinner'] as Slot[]).forEach((slot) => {
-        const item = dayPlan[slot];
-        if (!item) return;
+      MEAL_SLOTS.forEach((slot) => {
+        slotItems(dayPlan[slot]).forEach((item) => {
 
         if (typeof item === 'object' && item !== null) {
           const recipe = item as Recipe;
@@ -117,6 +119,7 @@ export function extractMealsFromPlan(
             date: dayDate,
           });
         }
+        });
       });
     });
   }

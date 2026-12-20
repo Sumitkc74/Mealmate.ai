@@ -10,6 +10,7 @@ import type {
 import { newGuestId, useGuestStore } from '@/stores/guestStore';
 import { findAllergyConflict, type AllergyConflict } from '@/lib/allergens';
 import { DAYS_OF_WEEK } from '@/lib/week';
+import { MEAL_SLOTS, slotItems } from '@/lib/mealPlanSlots';
 
 /**
  * Client-side mirrors of the server's grocery aggregation and weekly
@@ -451,9 +452,11 @@ function recipeFromSlot(value: unknown): Recipe | null {
 export function collectPlanRecipes(plan: MealPlan): Recipe[] {
   const recipes: Recipe[] = [];
   for (const day of plan.days) {
-    for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
-      const r = recipeFromSlot(day[slot]);
-      if (r) recipes.push(r);
+    for (const slot of MEAL_SLOTS) {
+      for (const item of slotItems(day[slot])) {
+        const r = recipeFromSlot(item);
+        if (r) recipes.push(r);
+      }
     }
   }
   return recipes;
@@ -776,12 +779,7 @@ export function computeGuestWeeklyNutrition(plan: MealPlan): WeeklyNutrition {
     const dayDoc = plan.days.find((d) => d.day === day);
     const total: Required<Nutrition> = { ...EMPTY_NUTRITION };
     if (dayDoc) {
-      for (const value of [
-        dayDoc.breakfast,
-        dayDoc.lunch,
-        dayDoc.dinner,
-        ...(dayDoc.snacks ?? []),
-      ]) {
+      for (const value of MEAL_SLOTS.flatMap((slot) => slotItems(dayDoc[slot]))) {
         const r = recipeFromSlot(value);
         const n = r?.nutrition;
         if (!n) continue;

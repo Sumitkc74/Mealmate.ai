@@ -456,7 +456,7 @@ describe('concurrency: duplicate titles and suggestion decisions', () => {
     await MealPlan.create({
       user: chefUser!._id,
       weekStartDate: new Date('2026-01-05'),
-      days: [{ day: 'Monday', dinner: dupId, snacks: [dupId] }],
+      days: [{ day: 'Monday', dinner: [dupId], drinks: [dupId], snacks: [dupId] }],
     });
     await GroceryList.create({
       user: chefUser!._id,
@@ -475,7 +475,8 @@ describe('concurrency: duplicate titles and suggestion decisions', () => {
     expect(result.consolidated).toBe(1);
     expect(await Recipe.countDocuments()).toBe(1);
     const plan = await MealPlan.findOne({ user: chefUser!._id }).lean();
-    expect(String(plan?.days[0]?.dinner)).toBe(keeperId);
+    expect((plan?.days[0]?.dinner ?? []).map(String)).toEqual([keeperId]);
+    expect((plan?.days[0]?.drinks ?? []).map(String)).toEqual([keeperId]);
     const list = await GroceryList.findOne({ user: chefUser!._id }).lean();
     expect(String(list?.items[0]?.sources?.[0]?.recipe)).toBe(keeperId);
     const user = await User.findById(chefUser!._id).select('favoriteRecipes').lean();
@@ -489,7 +490,7 @@ describe('concurrency: duplicate titles and suggestion decisions', () => {
     await MealPlan.create({
       user: chefUser!._id,
       weekStartDate: new Date('2026-01-12'),
-      days: [{ day: 'Monday', dinner: recipeId, snacks: [recipeId] }],
+      days: [{ day: 'Monday', dinner: [recipeId], drinks: [recipeId], snacks: [recipeId] }],
     });
     await GroceryList.create({
       user: chefUser!._id,
@@ -508,7 +509,8 @@ describe('concurrency: duplicate titles and suggestion decisions', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
     const plan = await MealPlan.findOne({ user: chefUser!._id }).lean();
-    expect(plan?.days[0]?.dinner).toBeUndefined();
+    expect(plan?.days[0]?.dinner).toEqual([]);
+    expect(plan?.days[0]?.drinks).toEqual([]);
     expect(plan?.days[0]?.snacks).toEqual([]);
     const list = await GroceryList.findOne({ user: chefUser!._id }).lean();
     expect(list?.items[0]?.sources?.[0]?.recipe).toBeUndefined();

@@ -65,6 +65,11 @@ from .sustainability import (
 
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 SLOTS: tuple[str, ...] = ("breakfast", "lunch", "dinner")
+# Optional extra boxes the LLM strategy may fill (one item each is
+# enough; the server wraps singles into slot arrays and caps boxes).
+OPTIONAL_SLOTS: tuple[str, ...] = ("drinks", "snacks")
+ALL_SLOTS: tuple[str, ...] = SLOTS + OPTIONAL_SLOTS
+MAX_PER_SLOT = 6
 
 
 # ---------------------------------------------------------------------------
@@ -368,6 +373,8 @@ def generate_with_llm(
     system = (
         "You are MealMate's meal-planning assistant. Build a balanced 7-day "
         "meal plan (Monday–Sunday) with breakfast, lunch and dinner each day. "
+        "You may also add one drinks and/or one snacks meal per day when a "
+        "suitable recipe exists. "
         "Choose ONLY recipe_ids from the provided catalogue. Honour the user's "
         "dietary preferences and avoid any recipes that contain their allergens. "
         "Vary cuisines across the week and avoid repeating any recipe more than "
@@ -407,18 +414,27 @@ def generate_with_llm(
         slots: list[MealPlanSlot] = []
         day_co2 = 0.0
         day_cost = 0.0
+        per_slot: Counter[str] = Counter()
         for m in d.get("meals", []) or []:
             rid = str(m.get("recipe_id", ""))
             recipe = by_id.get(rid)
-            if not recipe or _violates_allergy(recipe, allergies):
+            raw_slot = str(m.get("slot", "")).lower()
+            slot = {"snack": "snacks", "drink": "drinks"}.get(raw_slot, raw_slot)
+            if (
+                not recipe
+                or slot not in ALL_SLOTS
+                or per_slot[slot] >= MAX_PER_SLOT
+                or _violates_allergy(recipe, allergies)
+            ):
                 continue
+            per_slot[slot] += 1
             fp = compute_recipe_footprint(recipe)
             chosen_footprints.append(fp)
             day_co2 += fp.co2_kg
             day_cost += fp.cost_usd
             slots.append(
                 MealPlanSlot(
-                    slot=str(m.get("slot", "")),
+                    slot=slot,
                     recipe_id=recipe.recipe_id,
                     title=recipe.title,
                     tags=list(recipe.tags),

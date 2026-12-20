@@ -124,16 +124,18 @@ export type DayName =
   | 'Friday'
   | 'Saturday'
   | 'Sunday';
-export type Slot = 'breakfast' | 'lunch' | 'dinner';
+export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'drinks' | 'snacks';
 
 export interface MealPlanDay {
   day: DayName;
-  breakfast?: Recipe | string | null;
-  lunch?: Recipe | string | null;
-  dinner?: Recipe | string | null;
-  /** Extra recipes for the day (e.g. a guest slot merged into a week
-   * whose slot was already occupied). */
-  snacks?: Array<Recipe | string>;
+  /** Every box holds several recipes (up to 6). Legacy single/null
+   * values from old storage or cached plans are normalized to arrays
+   * on read — see lib/mealPlanSlots. */
+  breakfast: Array<Recipe | string>;
+  lunch: Array<Recipe | string>;
+  dinner: Array<Recipe | string>;
+  drinks: Array<Recipe | string>;
+  snacks: Array<Recipe | string>;
 }
 
 export interface MealPlan {

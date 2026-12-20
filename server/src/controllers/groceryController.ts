@@ -1,6 +1,6 @@
 import { GroceryList } from '../models/GroceryList';
 import mongoose, { Types } from 'mongoose';
-import { MealPlan } from '../models/MealPlan';
+import { MealPlan, MEAL_PLAN_POPULATE_PATHS } from '../models/MealPlan';
 import { User } from '../models/User';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -83,7 +83,7 @@ export const generateFromPlan = asyncHandler<unknown, unknown, GenerateFromPlanI
     // mid-generate retries from the fresh plan (bounded), then 409s.
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const plan = await MealPlan.findOne({ _id: mealPlanId, user: req.user.sub }).populate(
-        'days.breakfast days.lunch days.dinner days.snacks',
+        MEAL_PLAN_POPULATE_PATHS,
         'ingredients servings title'
       );
       if (!plan) throw AppError.notFound('Meal plan not found');

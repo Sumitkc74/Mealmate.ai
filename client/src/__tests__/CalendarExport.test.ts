@@ -5,7 +5,8 @@ import type { MealPlanResponse } from '@/hooks/useAiPlanner';
 
 describe('Calendar Export (.ics / iCalendar)', () => {
   it('generates valid RFC 5545 iCalendar string from a saved database MealPlan', () => {
-    const mockPlan: MealPlan = {
+    // Legacy single/null slot values must still export (normalized on read).
+    const mockPlan = {
       id: 'p1',
       user: 'u1',
       weekStartDate: '2026-10-12T00:00:00.000Z',
@@ -37,7 +38,7 @@ describe('Calendar Export (.ics / iCalendar)', () => {
           } as never,
         },
       ],
-    };
+    } as unknown as MealPlan;
 
     const events = extractMealsFromPlan(mockPlan);
     expect(events).toHaveLength(2);

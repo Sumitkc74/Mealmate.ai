@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { User, issuePasswordResetToken, type UserDocument } from '../models/User';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
-import { MealPlan } from '../models/MealPlan';
+import { MealPlan, MEAL_PLAN_SLOTS } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { Recipe } from '../models/Recipe';
 import { DeletionRequest } from '../models/DeletionRequest';
@@ -57,10 +57,7 @@ const DUMMY_PASSWORD_HASH = bcrypt.hashSync('mealmate-timing-equalizer', 10);
  * account password. Missing password is a 400 naming the requirement
  * (the client prompts and retries); a wrong one is a generic 401.
  */
-async function requirePasswordConfirmation(
-  userId: string,
-  presented: unknown
-): Promise<void> {
+async function requirePasswordConfirmation(userId: string, presented: unknown): Promise<void> {
   if (typeof presented !== 'string' || !presented) {
     throw AppError.badRequest(
       'Password confirmation is required for this action. Please enter your password and try again.'
@@ -68,6 +65,7 @@ async function requirePasswordConfirmation(
   }
   const user = await User.findById(userId).select('+password');
   if (!user) throw AppError.notFound('User not found');
+
   const ok = await user.comparePassword(presented);
   if (!ok) throw AppError.unauthorized('Password confirmation failed');
 }
@@ -83,7 +81,9 @@ export const register = asyncHandler<unknown, unknown, RegisterInput>(async (req
     // Pay the same bcrypt cost a successful registration pays, so the
     // duplicate-email answer is not distinguishable by timing either.
     await bcrypt.hash(password, 10);
-    throw AppError.conflict('Unable to create an account with these details. If you already have an account, please sign in instead.');
+    throw AppError.conflict(
+      'Unable to create an account with these details. If you already have an account, please sign in instead.'
+    );
   }
 
   let user;
@@ -102,11 +102,17 @@ export const register = asyncHandler<unknown, unknown, RegisterInput>(async (req
     // above; the unique index rejects the loser. That is the same
     // generic 409 as a known duplicate, never a 500.
     if ((err as { code?: unknown } | null)?.code === 11000) {
-      throw AppError.conflict('Unable to create an account with these details. If you already have an account, please sign in instead.');
+      throw AppError.conflict(
+        'Unable to create an account with these details. If you already have an account, please sign in instead.'
+      );
     }
     throw err;
   }
-  const token = signAccessToken({ sub: String(user._id), role: user.role, tokenVersion: user.tokenVersion ?? 0 });
+  const token = signAccessToken({
+    sub: String(user._id),
+    role: user.role,
+    tokenVersion: user.tokenVersion ?? 0,
+  });
 
   // The JWT goes in an httpOnly cookie (never in the response body), so
   // JavaScript cannot read it. The client stores only the user profile.
@@ -144,14 +150,15 @@ export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res)
   // below, whose atomic filter excludes already-locked accounts, so it
   // neither extends the lock nor reveals it.
   if (passwordOk && user.lockUntil && user.lockUntil.getTime() > Date.now()) {
-    throw AppError.unauthorized('Account temporarily locked after too many failed sign-in attempts. Please try again later.');
+    throw AppError.unauthorized(
+      'Account temporarily locked after too many failed sign-in attempts. Please try again later.'
+    );
   }
   if (!passwordOk) {
     // Threshold and duration are admin-editable (/admin/settings) and
     // read live: a failed login is low-traffic, so no caching — the
     // same pattern as the deletion settings.
-    const { maxFailedLogins, lockDurationMinutes } =
-      await getLoginSecuritySettings();
+    const { maxFailedLogins, lockDurationMinutes } = await getLoginSecuritySettings();
     const now = new Date();
     const cutoff = new Date(now.getTime() - lockDurationMinutes * 60 * 1000);
     const lockUntil = new Date(now.getTime() + lockDurationMinutes * 60 * 1000);
@@ -211,10 +218,7 @@ export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res)
         $and: [
           epoch === 0
             ? {
-                $or: [
-                  { loginLockEpoch: 0 },
-                  { loginLockEpoch: { $exists: false } },
-                ],
+                $or: [{ loginLockEpoch: 0 }, { loginLockEpoch: { $exists: false } }],
               }
             : { loginLockEpoch: epoch },
           {
@@ -285,7 +289,11 @@ export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res)
   // recovers explicitly (POST /api/auth/cancel-deletion), so the client
   // can show the scheduled deletion and ask first. A sign-in that
   // silently cancelled it would undo a deliberate deletion.
-  const token = signAccessToken({ sub: String(fresh._id), role: fresh.role, tokenVersion: fresh.tokenVersion ?? 0 });
+  const token = signAccessToken({
+    sub: String(fresh._id),
+    role: fresh.role,
+    tokenVersion: fresh.tokenVersion ?? 0,
+  });
   // httpOnly cookie (see register): the token is never returned in the body.
   setAuthCookie(res, token);
   res.json({
@@ -389,9 +397,17 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
   async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
     const userId = req.user.sub;
-    const { name, pantry, cookingHistory, dietaryPreferences, allergies, marketingOptIn, dietaryConsent, dismissedHints } = req.body;
-    const rawExpectedVersion =
-      req.body.expectedVersion ?? req.body.expectedProfileVersion;
+    const {
+      name,
+      pantry,
+      cookingHistory,
+      dietaryPreferences,
+      allergies,
+      marketingOptIn,
+      dietaryConsent,
+      dismissedHints,
+    } = req.body;
+    const rawExpectedVersion = req.body.expectedVersion ?? req.body.expectedProfileVersion;
     const expectedVersion =
       rawExpectedVersion === undefined
         ? undefined
@@ -401,8 +417,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
     const expectedUpdatedAt = req.body.expectedUpdatedAt
       ? new Date(req.body.expectedUpdatedAt)
       : undefined;
-    const hasPrecondition =
-      expectedVersion !== undefined || expectedUpdatedAt !== undefined;
+    const hasPrecondition = expectedVersion !== undefined || expectedUpdatedAt !== undefined;
 
     type PantryItem = {
       ingredient: string;
@@ -474,20 +489,17 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
       if (!current) throw AppError.notFound('User not found');
       const currentVersion = current.profileVersion ?? 0;
       if (
-        (expectedVersion !== undefined &&
-          expectedVersion !== currentVersion) ||
+        (expectedVersion !== undefined && expectedVersion !== currentVersion) ||
         (expectedUpdatedAt !== undefined &&
           current.updatedAt.getTime() !== expectedUpdatedAt.getTime())
       ) {
-        throw AppError.conflict(
-          'Your profile changed since it was loaded. Reload and retry.'
-        );
+        throw AppError.conflict('Your profile changed since it was loaded. Reload and retry.');
       }
       const plainPantry = (items: unknown): PantryItem[] =>
         ((items ?? []) as Array<Record<string, unknown>>).map((item) => {
           const plain =
             typeof (item as { toObject?: unknown }).toObject === 'function'
-              ? ((item as { toObject: () => Record<string, unknown> }).toObject())
+              ? (item as { toObject: () => Record<string, unknown> }).toObject()
               : item;
           return plain as unknown as PantryItem;
         });
@@ -521,9 +533,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
           });
         } else {
           const baseByKey = new Map(base.pantry.map((i) => [pantryKey(i), i]));
-          const currentByKey = new Map(
-            currentPantry.map((i) => [pantryKey(i), i])
-          );
+          const currentByKey = new Map(currentPantry.map((i) => [pantryKey(i), i]));
           const merged = new Map<string, PantryItem>();
           for (const item of incomingPantry) {
             const key = pantryKey(item);
@@ -537,10 +547,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
             ) {
               // We did not touch it; the concurrent write did. Keep theirs.
               merged.set(key, currentItem);
-            } else if (
-              currentItem &&
-              samePantryFields(currentItem, item)
-            ) {
+            } else if (currentItem && samePantryFields(currentItem, item)) {
               merged.set(key, { ...item, addedAt: currentItem.addedAt });
             } else {
               merged.set(key, item);
@@ -578,11 +585,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
         return result;
       };
       if (allergies !== undefined) {
-        set.allergies = mergeStringSet(
-          allergies,
-          base.allergies,
-          current.allergies ?? []
-        );
+        set.allergies = mergeStringSet(allergies, base.allergies, current.allergies ?? []);
       }
       if (dietaryPreferences !== undefined) {
         set.dietaryPreferences = mergeStringSet(
@@ -593,9 +596,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
       }
       if (dismissedHints !== undefined) {
         // Monotonic: a dismissal is never undone by a stale snapshot.
-        set.dismissedHints = [
-          ...new Set([...(current.dismissedHints ?? []), ...dismissedHints]),
-        ];
+        set.dismissedHints = [...new Set([...(current.dismissedHints ?? []), ...dismissedHints])];
       }
       if (incomingHistory !== undefined) {
         // Append-only: union by entry identity, newest 500 kept.
@@ -616,10 +617,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
       const versionFilter =
         currentVersion === 0
           ? {
-              $or: [
-                { profileVersion: 0 },
-                { profileVersion: { $exists: false } },
-              ],
+              $or: [{ profileVersion: 0 }, { profileVersion: { $exists: false } }],
             }
           : { profileVersion: currentVersion };
       const updated = await User.findOneAndUpdate(
@@ -630,9 +628,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
           // concurrent write between the read above and this update
           // changes updatedAt/profileVersion and makes this match
           // nothing, answered as 409 below.
-          ...(expectedUpdatedAt !== undefined
-            ? { updatedAt: expectedUpdatedAt }
-            : {}),
+          ...(expectedUpdatedAt !== undefined ? { updatedAt: expectedUpdatedAt } : {}),
           ...(expectedVersion !== undefined && expectedVersion !== 0
             ? { profileVersion: expectedVersion }
             : {}),
@@ -649,16 +645,12 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
         return;
       }
       if (hasPrecondition) {
-        throw AppError.conflict(
-          'Your profile changed since it was loaded. Reload and retry.'
-        );
+        throw AppError.conflict('Your profile changed since it was loaded. Reload and retry.');
       }
       // CAS lost to a concurrent profile write: loop re-reads and
       // three-way merges against the winner.
     }
-    throw AppError.conflict(
-      'Your profile changed concurrently. Reload and retry.'
-    );
+    throw AppError.conflict('Your profile changed concurrently. Reload and retry.');
   }
 );
 
@@ -678,7 +670,7 @@ export const exportData = asyncHandler(async (req: Request, res: Response) => {
       req.headers['x-password-confirmation']
   );
 
-  const [user, mealPlans, groceryLists, authoredRecipes] = await Promise.all([
+  const [user, rawMealPlans, groceryLists, authoredRecipes] = await Promise.all([
     User.findById(userId),
     MealPlan.find({ user: userId }).lean(),
     GroceryList.find({ user: userId }).lean(),
@@ -686,6 +678,21 @@ export const exportData = asyncHandler(async (req: Request, res: Response) => {
   ]);
 
   if (!user) throw AppError.notFound('User not found');
+
+  // lean() bypasses the schema's legacy-single wrapping, so normalize
+  // slot boxes here: the export always carries arrays.
+  const mealPlans = rawMealPlans.map((plan) => ({
+    ...plan,
+    days: (plan.days ?? []).map((day) => {
+      const out: Record<string, unknown> = { ...day };
+      for (const slot of MEAL_PLAN_SLOTS) {
+        const value = (day as Record<string, unknown>)[slot];
+        out[slot] =
+          value === null || value === undefined ? [] : Array.isArray(value) ? value : [value];
+      }
+      return out;
+    }),
+  }));
 
   const exportPayload = {
     exportDate: new Date().toISOString(),
@@ -735,10 +742,7 @@ export const deleteAccount = asyncHandler(async (req: Request, res: Response) =>
   const settings = await getDeletionSettings();
   const deleteAt = new Date(Date.now() + settings.graceDays * DAY_MS);
 
-  const conflictFor = (existing: {
-    status: string;
-    deleteAt?: Date | null;
-  }): AppError => {
+  const conflictFor = (existing: { status: string; deleteAt?: Date | null }): AppError => {
     if (existing.status === 'deleting') {
       return AppError.conflict(
         'Your account deletion is already in progress and cannot be scheduled again.'
@@ -772,19 +776,14 @@ export const deleteAccount = asyncHandler(async (req: Request, res: Response) =>
   // same checks without cross-document serialization.
   let user: UserDocument | null = null;
   let scheduled: { deleteAt?: Date | null } | null = null;
-  const schedule = async (
-    session?: mongoose.ClientSession
-  ): Promise<void> => {
+  const schedule = async (session?: mongoose.ClientSession): Promise<void> => {
     user = await User.findById(userId).session(session ?? null);
     if (!user) throw AppError.notFound('User not found');
     // An admin cannot schedule deletion if no admin would survive it:
     // other admins who already have a live deletion request are
     // leaving too (scheduling leaves their role intact until the
     // sweep), so they do not count as the remaining administrator.
-    if (
-      user.role === 'admin' &&
-      (await countSurvivingAdmins(String(user._id), session)) === 0
-    ) {
+    if (user.role === 'admin' && (await countSurvivingAdmins(String(user._id), session)) === 0) {
       throw AppError.badRequest(
         'You are the only admin who is not scheduled for deletion. Promote another admin before deleting your account.'
       );

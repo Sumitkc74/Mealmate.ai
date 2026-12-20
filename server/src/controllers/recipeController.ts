@@ -9,7 +9,7 @@ import {
   isDuplicateKeyError,
   type ExistingRecipeRef,
 } from '../services/recipeDuplicates';
-import { MealPlan } from '../models/MealPlan';
+import { MealPlan, MEAL_PLAN_SLOTS, normalizeSlotIds } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { randomUUID } from 'node:crypto';
 import { AppError } from '../utils/AppError';
@@ -61,9 +61,7 @@ function recipeToPlain(recipe: unknown): Record<string, unknown> {
   // toJSON, not toObject: the schema's toJSON transform (id/version,
   // no _id/__v) is the wire shape res.json applied before stripping.
   const doc = recipe as { toJSON?: () => Record<string, unknown> };
-  return typeof doc.toJSON === 'function'
-    ? doc.toJSON()
-    : (recipe as Record<string, unknown>);
+  return typeof doc.toJSON === 'function' ? doc.toJSON() : (recipe as Record<string, unknown>);
 }
 
 export const listRecipes = asyncHandler(async (req, res) => {
@@ -519,7 +517,7 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
         imageCredit:
           req.body.imageUrl !== undefined && req.body.imageUrl !== recipe.imageUrl
             ? normalizeImageCredit(req.body.imageCredit)
-            : normalizeImageCredit(req.body.imageCredit) ?? recipe.imageCredit,
+            : (normalizeImageCredit(req.body.imageCredit) ?? recipe.imageCredit),
         difficulty: req.body.difficulty ?? recipe.difficulty ?? 'medium',
         targetRecipeId: recipe._id,
         baseRecipeUpdatedAt: recipe.updatedAt,
@@ -550,7 +548,7 @@ export const updateRecipe = asyncHandler<{ id: string }, unknown, UpdateRecipeIn
       recipe.imageCredit =
         req.body.imageUrl !== previousImageUrl
           ? normalizeImageCredit(req.body.imageCredit)
-          : normalizeImageCredit(req.body.imageCredit) ?? previousImageCredit;
+          : (normalizeImageCredit(req.body.imageCredit) ?? previousImageCredit);
     } else if (req.body.imageCredit !== undefined) {
       recipe.imageCredit = normalizeImageCredit(req.body.imageCredit);
     }
@@ -611,25 +609,21 @@ export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
   const recipe = await Recipe.findById(req.params.id);
   if (!recipe) throw AppError.notFound('Recipe not found');
 
-  // Dangling-ref cleanup before delete: meal-plan slots/snacks clear,
+  // Dangling-ref cleanup before delete: every meal-plan slot box clears,
   // grocery sources keep their title snapshot but lose the recipe id,
   // favorites drop the id. (Suggestions keep targetRecipeId — the admin
   // list already renders target-deleted explicitly.)
   const recipeId = recipe._id;
+  // Equality matches a legacy single stored id as well as an array
+  // containing it.
   const plans = await MealPlan.find({
-    $or: [
-      { 'days.breakfast': recipeId },
-      { 'days.lunch': recipeId },
-      { 'days.dinner': recipeId },
-      { 'days.snacks': recipeId },
-    ],
+    $or: MEAL_PLAN_SLOTS.map((slot) => ({ [`days.${slot}`]: recipeId })),
   });
   for (const plan of plans) {
     for (const day of plan.days) {
-      if (String(day.breakfast) === String(recipeId)) day.breakfast = undefined;
-      if (String(day.lunch) === String(recipeId)) day.lunch = undefined;
-      if (String(day.dinner) === String(recipeId)) day.dinner = undefined;
-      day.snacks = (day.snacks ?? []).filter((id) => String(id) !== String(recipeId));
+      for (const slot of MEAL_PLAN_SLOTS) {
+        day[slot] = normalizeSlotIds(day[slot]).filter((id) => String(id) !== String(recipeId));
+      }
     }
     try {
       await plan.save();
@@ -638,10 +632,9 @@ export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
       const fresh = await MealPlan.findById(plan._id);
       if (fresh) {
         for (const day of fresh.days) {
-          if (String(day.breakfast) === String(recipeId)) day.breakfast = undefined;
-          if (String(day.lunch) === String(recipeId)) day.lunch = undefined;
-          if (String(day.dinner) === String(recipeId)) day.dinner = undefined;
-          day.snacks = (day.snacks ?? []).filter((id) => String(id) !== String(recipeId));
+          for (const slot of MEAL_PLAN_SLOTS) {
+            day[slot] = normalizeSlotIds(day[slot]).filter((id) => String(id) !== String(recipeId));
+          }
         }
         await fresh.save();
       }

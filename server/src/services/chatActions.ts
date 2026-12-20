@@ -19,9 +19,13 @@ import { Types } from 'mongoose';
 import {
   MealPlan,
   DAYS_OF_WEEK,
+  MEAL_PLAN_SLOTS,
+  MEAL_PLAN_POPULATE_PATHS,
   assignMealPlanSlot,
+  emptyDayPlan,
   type DayOfWeek,
   type IDayPlan,
+  type MealPlanSlot,
 } from '../models/MealPlan';
 import { Recipe, slugifyRecipeTitle, type IRecipe, type IRecipeIngredient } from '../models/Recipe';
 import { User } from '../models/User';
@@ -36,16 +40,13 @@ import { logger } from '../config/logger';
 import { syncRecipesToRag } from './ragSync';
 import { upsertGeneratedGroceryList } from './groceryGeneration';
 import { isDuplicateKeyError } from './recipeDuplicates';
-import {
-  addWeeks,
-  calendarDateInTimezone,
-  currentWeekStart,
-  mondayOfWeekUTC,
-} from '../utils/week';
+import { addWeeks, calendarDateInTimezone, currentWeekStart, mondayOfWeekUTC } from '../utils/week';
 
 const DAY_SET = new Set<DayOfWeek>(DAYS_OF_WEEK);
-const SLOTS = ['breakfast', 'lunch', 'dinner'] as const;
-type Slot = (typeof SLOTS)[number];
+const SLOTS = MEAL_PLAN_SLOTS;
+type Slot = MealPlanSlot;
+/** Singular forms the AI may emit for the plural slot boxes. */
+const SLOT_ALIASES: Record<string, Slot> = { snack: 'snacks', drink: 'drinks' };
 
 export interface RawAction {
   type?: string;
@@ -159,11 +160,7 @@ const MONTH_INDEX: Record<string, number> = {
  * the future, otherwise next year) so "add salmon on dec 1" said in late
  * November doesn't fly off to last December.
  */
-function parseExplicitDate(
-  text: string,
-  now: Date = new Date(),
-  timezone?: string
-): Date | null {
+function parseExplicitDate(text: string, now: Date = new Date(), timezone?: string): Date | null {
   if (!text) return null;
   const lower = text.toLowerCase();
   // "today" is the user's local calendar day when their timezone is
@@ -656,7 +653,7 @@ async function upsertGroceryListForPlan(
   // before writing and pass sourceMealPlanVersion; stale retries fresh.
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const populated = await MealPlan.findById(mealPlanId).populate(
-      'days.breakfast days.lunch days.dinner days.snacks',
+      MEAL_PLAN_POPULATE_PATHS,
       'ingredients servings title'
     );
     if (!populated) return;
@@ -773,7 +770,8 @@ async function applyAddToPlan(
 ): Promise<AppliedAction> {
   const recipeQuery = String(raw.recipe_query ?? '').trim();
   const dayRaw = String(raw.day ?? '');
-  const slotRaw = String(raw.slot ?? '').toLowerCase();
+  const slotInput = String(raw.slot ?? '').toLowerCase();
+  const slotRaw = SLOT_ALIASES[slotInput] ?? slotInput;
   const aiWeekOffset = Number.isFinite(raw.week_offset)
     ? Math.max(0, Math.min(8, Math.trunc(raw.week_offset as number)))
     : 0;
@@ -920,10 +918,7 @@ async function applyAddToPlan(
 
   try {
     const weekStartDate = resolvedWeekStart ?? targetWeekStart(resolvedWeekOffset, baseMonday);
-    const defaultDays: IDayPlan[] = DAYS_OF_WEEK.map((d) => ({
-      day: d,
-      snacks: [] as Types.ObjectId[],
-    }));
+    const defaultDays: IDayPlan[] = DAYS_OF_WEEK.map((d) => emptyDayPlan(d));
 
     // Find-or-create (upsert race loses to unique index -> re-read),
     // then atomic slot assign: chat-vs-chat never VersionErrors and a
@@ -940,12 +935,15 @@ async function applyAddToPlan(
       basePlan = await MealPlan.findOne({ user: new Types.ObjectId(userId), weekStartDate });
       if (!basePlan) throw err;
     }
+    // add_to_plan appends to the slot box instead of replacing what
+    // is already planned there (dedupe + cap live in the model).
     const plan = await assignMealPlanSlot({
       planId: basePlan._id,
       userId,
       day: resolvedDay as DayOfWeek,
       slot: slotRaw,
       recipeId: recipe._id,
+      action: 'add',
     });
     if (!plan) throw new Error('Meal plan disappeared during chat assign');
     broadcastMealPlan({

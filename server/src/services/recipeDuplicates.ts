@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { Recipe, slugifyRecipeTitle } from '../models/Recipe';
-import { MealPlan } from '../models/MealPlan';
+import { MealPlan, MEAL_PLAN_SLOTS, normalizeSlotIds } from '../models/MealPlan';
 import { GroceryList } from '../models/GroceryList';
 import { RecipeSuggestion } from '../models/RecipeSuggestion';
 import { User } from '../models/User';
@@ -102,26 +102,22 @@ async function foldDuplicateIntoKeeper(
   keeperId: Types.ObjectId,
   duplicateId: Types.ObjectId
 ): Promise<void> {
+  // Equality matches both a legacy single stored id and an array
+  // containing it, so pre-multi-item plans are found too.
   const plans = await MealPlan.find({
-    $or: [
-      { 'days.breakfast': duplicateId },
-      { 'days.lunch': duplicateId },
-      { 'days.dinner': duplicateId },
-      { 'days.snacks': duplicateId },
-    ],
+    $or: MEAL_PLAN_SLOTS.map((slot) => ({ [`days.${slot}`]: duplicateId })),
   });
   for (const plan of plans) {
     for (const day of plan.days) {
-      if (String(day.breakfast) === String(duplicateId)) day.breakfast = keeperId;
-      if (String(day.lunch) === String(duplicateId)) day.lunch = keeperId;
-      if (String(day.dinner) === String(duplicateId)) day.dinner = keeperId;
-      day.snacks = [
-        ...new Map(
-          (day.snacks ?? [])
-            .map((id) => (String(id) === String(duplicateId) ? keeperId : id))
-            .map((id) => [String(id), id] as const)
-        ).values(),
-      ];
+      for (const slot of MEAL_PLAN_SLOTS) {
+        day[slot] = [
+          ...new Map(
+            normalizeSlotIds(day[slot])
+              .map((id) => (String(id) === String(duplicateId) ? keeperId : id))
+              .map((id) => [String(id), id] as const)
+          ).values(),
+        ];
+      }
     }
     await plan.save();
   }

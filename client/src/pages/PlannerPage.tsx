@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, newGuestId } from '@/stores/guestStore';
@@ -24,7 +24,7 @@ import {
   useMealPlans,
   useMealPlan,
   useCreateMealPlan,
-  useAssignSlot,
+  useUpdatePlanDays,
   useGenerateGrocery,
 } from '@/hooks/useMealPlans';
 import {
@@ -45,9 +45,20 @@ import {
 } from '@/lib/week';
 import { extractErrorMessage } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
-import type { DayName, Recipe, Slot, MealPlan } from '@/types';
+import type { DayName, Recipe, Slot, MealPlan, MealPlanDay } from '@/types';
+import {
+  MAX_ITEMS_PER_SLOT,
+  MEAL_SLOTS,
+  addItemToDays,
+  normalizeMealPlan,
+  planItemCount,
+  removeItemFromDays,
+  slotItemId,
+  slotItems,
+  slotRecipes,
+} from '@/lib/mealPlanSlots';
 
-const SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner'];
+const SLOTS: Slot[] = MEAL_SLOTS;
 // Stable empty reference: returning a fresh `[]` from a zustand selector
 // on every call would look like a changed value and re-render in a loop.
 const NO_ALLERGIES: string[] = [];
@@ -58,28 +69,55 @@ const OBJECTIVES: { value: PlannerObjective; label: string; hint: string }[] = [
   { value: 'pantry', label: 'Use pantry first', hint: 'use what you have' },
 ];
 
-function recipeFromSlot(value: unknown): Recipe | null {
-  if (!value || typeof value === 'string') return null;
+type PlannerView = 'week' | 'day';
 
-  const recipe = value as Recipe & { _id?: string };
-  if (!recipe.id && recipe._id) {
-    return { ...recipe, id: String(recipe._id) };
+function storedPlannerView(): PlannerView {
+  try {
+    return window.localStorage.getItem('mealmate.planner.view') === 'day'
+      ? 'day'
+      : 'week';
+  } catch {
+    return 'week';
   }
+}
 
-  return recipe;
+function storedPlannerDay(): DayName {
+  try {
+    const saved = window.localStorage.getItem('mealmate.planner.day');
+    if (saved && (DAYS_OF_WEEK as string[]).includes(saved)) {
+      return saved as DayName;
+    }
+  } catch {
+    // fall through to today
+  }
+  // JS weeks start on Sunday; DAYS_OF_WEEK starts on Monday.
+  return DAYS_OF_WEEK[(new Date().getDay() + 6) % 7]!;
 }
 
 export function PlannerPage() {
   usePageMetadata({
     title: 'Weekly Meal Planner | MealMate',
     description:
-      'Schedule your weekly breakfast, lunch, and dinner plans with automatic pantry ingredient matching and balanced daily macronutrient targets on MealMate.',
+      'Schedule your weekly breakfast, lunch, dinner, drinks, and snacks with automatic pantry ingredient matching and balanced daily macronutrient targets on MealMate.',
   });
 
   const navigate = useNavigate();
   const isAuthed = useAuthStore((s) => Boolean(s.user));
   const userAllergies = useAuthStore((s) => s.user?.allergies ?? NO_ALLERGIES);
   const [weekStart, setWeekStart] = useState<Date>(() => startOfWeekMondayUTC());
+  // Day view is a filter of the same week plan: fill just one day, or
+  // switch back to Week to see everything. The choice is remembered.
+  const [view, setView] = useState<PlannerView>(storedPlannerView);
+  const [selectedDay, setSelectedDay] = useState<DayName>(storedPlannerDay);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('mealmate.planner.view', view);
+      window.localStorage.setItem('mealmate.planner.day', selectedDay);
+    } catch {
+      // storage unavailable: the toggle still works for this visit
+    }
+  }, [view, selectedDay]);
+  const visibleDays = view === 'day' ? [selectedDay] : DAYS_OF_WEEK;
   const [picker, setPicker] = useState<{ day: DayName; slot: Slot } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Pending manual add held behind the allergy warn-and-confirm dialog.
@@ -96,6 +134,7 @@ export function PlannerPage() {
   const guestAllergies = useGuestStore((s) => s.allergies);
   const guestCreatePlan = useGuestStore((s) => s.createMealPlan);
   const guestAssignSlot = useGuestStore((s) => s.assignSlot);
+  const guestRemoveSlotItem = useGuestStore((s) => s.removeSlotItem);
   const guestGroceryLists = useGuestStore((s) => s.groceryLists);
   const guestUpsertGroceryList = useGuestStore((s) => s.upsertGroceryList);
 
@@ -127,7 +166,7 @@ export function PlannerPage() {
   } = useMealPlan(isAuthed ? planForWeek?.id : undefined);
   const plan = isAuthed ? serverPlan : planForWeek;
   const createPlan = useCreateMealPlan();
-  const assignSlot = useAssignSlot();
+  const updatePlanDays = useUpdatePlanDays();
   const genGrocery = useGenerateGrocery();
   const genWeek = useGenerateWeekPlan();
   const aiStatus = useAiStatus();
@@ -161,49 +200,114 @@ export function PlannerPage() {
     }
   }
 
+  /** Items currently in one box of the loaded plan (empty if no plan). */
+  function boxItems(day: DayName, slot: Slot) {
+    const dayDoc = (plan ?? planForWeek)?.days.find((d) => d.day === day);
+    return slotItems(dayDoc?.[slot]);
+  }
+
+  /**
+   * Why a recipe cannot go into this box, in plain words, or null when
+   * it can: the same recipe twice in one box, or a full box.
+   */
+  function addBlockedMessage(day: DayName, slot: Slot, recipeId: string): string | null {
+    const items = boxItems(day, slot);
+    if (items.some((item) => slotItemId(item) === recipeId)) {
+      return 'That recipe is already in this box.';
+    }
+    if (items.length >= MAX_ITEMS_PER_SLOT) {
+      return `This box is full. You can add up to ${MAX_ITEMS_PER_SLOT} recipes in each box.`;
+    }
+    return null;
+  }
+
+  /** Open the picker for a box, unless the box is already full. */
+  function handlePickRequest(day: DayName, slot: Slot) {
+    setError(null);
+    if (boxItems(day, slot).length >= MAX_ITEMS_PER_SLOT) {
+      setError(
+        `This box is full. You can add up to ${MAX_ITEMS_PER_SLOT} recipes in each box.`
+      );
+      return;
+    }
+    setPicker({ day, slot });
+  }
+
   /**
    * Manual add-to-plan choke point — every manual entry funnels through
-   * here (recipe picker, drag-and-drop from the drawer). Anyone with
-   * saved allergies — signed-in users from their profile, guests from
-   * the pantry page's allergy input (guest store) — gets a
-   * warn-and-confirm when the picked recipe contains a conflicting
-   * ingredient; cancelling leaves the slot untouched.
+   * here (recipe picker, drag-and-drop from the drawer). The recipe is
+   * added to the box; recipes already there stay. Anyone with saved
+   * allergies — signed-in users from their profile, guests from the
+   * pantry page's allergy input (guest store) — gets a warn-and-confirm
+   * when the picked recipe contains a conflicting ingredient;
+   * cancelling leaves the box untouched.
    */
-  async function handleAssign(day: DayName, slot: Slot, recipeId: string | null) {
+  async function handleAssign(day: DayName, slot: Slot, recipeId: string) {
     setError(null);
-    if (recipeId) {
-      const allergies = isAuthed ? userAllergies : guestAllergies;
-      if (allergies.length > 0) {
-        const recipe = await resolveGuestRecipe(recipeId);
-        if (recipe) {
-          const conflict = findGuestRecipeAllergyConflict(recipe, allergies);
-          if (conflict) {
-            setAllergyConfirm({ day, slot, recipeId, conflict });
-            return;
-          }
+    const blocked = addBlockedMessage(day, slot, recipeId);
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
+    const allergies = isAuthed ? userAllergies : guestAllergies;
+    if (allergies.length > 0) {
+      const recipe = await resolveGuestRecipe(recipeId);
+      if (recipe) {
+        const conflict = findGuestRecipeAllergyConflict(recipe, allergies);
+        if (conflict) {
+          setAllergyConfirm({ day, slot, recipeId, conflict });
+          return;
         }
-        // Unresolvable recipe: fall through and assign (fail-open) rather
-        // than blocking the user over a lookup failure.
       }
+      // Unresolvable recipe: fall through and add (fail-open) rather
+      // than blocking the user over a lookup failure.
     }
     await performAssign(day, slot, recipeId);
   }
 
-  /** The actual slot write, used by handleAssign and by the dialog's confirm. */
-  async function performAssign(day: DayName, slot: Slot, recipeId: string | null) {
+  /** Save updated days for a signed-in user (full week, id arrays). */
+  async function saveDays(target: MealPlan, days: MealPlanDay[]) {
+    await updatePlanDays.mutateAsync({
+      planId: target.id,
+      days,
+      version: typeof target.version === 'number' ? target.version : undefined,
+    });
+  }
+
+  /** The actual add, used by handleAssign and by the dialog's confirm. */
+  async function performAssign(day: DayName, slot: Slot, recipeId: string) {
     try {
+      const target = await ensurePlan();
       if (!isAuthed) {
-        const target = await ensurePlan();
-        const recipe = recipeId ? await resolveGuestRecipe(recipeId) : null;
-        if (recipeId && !recipe) {
+        const recipe = await resolveGuestRecipe(recipeId);
+        if (!recipe) {
           setError('Could not find that recipe.');
           return;
         }
         guestAssignSlot(target.id, day, slot, recipe);
         return;
       }
+      const days = addItemToDays(target.days, day, slot, recipeId);
+      if (!days) {
+        setError(addBlockedMessage(day, slot, recipeId) ?? 'Could not add that recipe.');
+        return;
+      }
+      await saveDays(target, days);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Could not update slot'));
+    }
+  }
+
+  /** Take one recipe out of a box; the rest of the box stays. */
+  async function handleRemove(day: DayName, slot: Slot, recipeId: string) {
+    setError(null);
+    try {
       const target = await ensurePlan();
-      await assignSlot.mutateAsync({ planId: target.id, day, slot, recipeId });
+      if (!isAuthed) {
+        guestRemoveSlotItem(target.id, day, slot, recipeId);
+        return;
+      }
+      await saveDays(target, removeItemFromDays(target.days, day, slot, recipeId));
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not update slot'));
     }
@@ -270,6 +374,9 @@ export function PlannerPage() {
       setLastAiResponse(ai);
       let assigned = 0;
       let skipped = 0;
+      // Build the whole updated week first (recipes already in a box
+      // stay; duplicates and full boxes are skipped), then save once.
+      let days = normalizeMealPlan(target).days;
       for (const d of ai.days) {
         for (const m of d.meals) {
           if (!m._id) {
@@ -282,10 +389,16 @@ export function PlannerPage() {
             rawDay.slice(1)) as DayName;
           const slot = m.slot.toLowerCase() as Slot;
           if (!DAYS_OF_WEEK.includes(day) || !SLOTS.includes(slot)) continue;
-          await assignSlot.mutateAsync({ planId: target.id, day, slot, recipeId: m._id });
+          const next = addItemToDays(days, day, slot, m._id);
+          if (!next) {
+            skipped += 1;
+            continue;
+          }
+          days = next;
           assigned += 1;
         }
       }
+      if (assigned > 0) await saveDays(target, days);
       const strategyLabel = ai.strategy === 'llm' ? 'AI' : 'MealMate';
       setAiNote(
         skipped > 0
@@ -315,11 +428,14 @@ export function PlannerPage() {
       const days = plan.days
         .map((d) => ({
           day: d.day,
-          meals: SLOTS.flatMap((slot) => {
-            const r = recipeFromSlot(d[slot]);
-            if (!r) return [];
-            return [{ slot, recipe_id: r.id, title: r.title, tags: r.tags ?? [] }];
-          }),
+          meals: SLOTS.flatMap((slot) =>
+            slotRecipes(d[slot]).map((r) => ({
+              slot,
+              recipe_id: r.id,
+              title: r.title,
+              tags: r.tags ?? [],
+            }))
+          ),
         }))
         .filter((d) => d.meals.length > 0);
       if (days.length > 0) {
@@ -329,14 +445,18 @@ export function PlannerPage() {
     return lastAiResponse;
   }, [plan, lastAiResponse]);
 
-  const filledCount = plan
+  // Every recipe in every box counts; the bar tracks how many of the
+  // week's boxes (7 days × 5) have at least one recipe.
+  const filledCount = planItemCount(plan);
+  const filledBoxes = plan
     ? plan.days.reduce(
         (count, day) =>
-          count + SLOTS.filter((slot) => recipeFromSlot(day[slot])).length,
+          count + SLOTS.filter((slot) => slotItems(day[slot]).length > 0).length,
         0
       )
     : 0;
-  const planProgress = Math.round((filledCount / 21) * 100);
+  const totalBoxes = DAYS_OF_WEEK.length * SLOTS.length;
+  const planProgress = Math.round((filledBoxes / totalBoxes) * 100);
 
   // Sustainability follows the current plan (saved/manual/generated/guest),
   // not just the last Generate response, so it survives reloads.
@@ -345,18 +465,14 @@ export function PlannerPage() {
     return DAYS_OF_WEEK.flatMap((day) => {
       const dayDoc = dayMap[day];
       if (!dayDoc) return [];
-      return SLOTS.flatMap((slot) => {
-        const r = recipeFromSlot(dayDoc[slot]);
-        if (!r) return [];
-        return [
-          {
-            day,
-            recipeId: r.id,
-            title: r.title,
-            ingredients: (r.ingredients ?? []).map((i) => i.name).filter(Boolean),
-          },
-        ];
-      });
+      return SLOTS.flatMap((slot) =>
+        slotRecipes(dayDoc[slot]).map((r) => ({
+          day,
+          recipeId: r.id,
+          title: r.title,
+          ingredients: (r.ingredients ?? []).map((i) => i.name).filter(Boolean),
+        }))
+      );
     });
   }, [plan, dayMap]);
   const sustainability = usePlanSustainability(plannedMeals);
@@ -367,11 +483,12 @@ export function PlannerPage() {
 
         <header className="border-b border-line pb-5">
           <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
-            Plan your week
+            {view === 'day' ? 'Plan your day' : 'Plan your week'}
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
             Tap <span className="font-semibold text-ink">+ Add</span> in any
-            meal slot, drag recipes on desktop, or let MealMate draft the week.
+            box to add recipes. You can add up to {MAX_ITEMS_PER_SLOT} recipes
+            in each box, including drinks and snacks.
           </p>
         </header>
 
@@ -449,14 +566,14 @@ export function PlannerPage() {
             <div className="w-full min-w-0">
               <div>
                 <p className="text-sm font-semibold text-ink">
-                  {filledCount} of 21 meals planned
+                  {filledCount} {filledCount === 1 ? 'meal' : 'meals'} planned
                 </p>
                 <p className="mt-0.5 text-xs text-ink-mute">
                   {filledCount === 0
                     ? 'Add one meal to start your grocery list.'
-                    : filledCount === 21
-                      ? 'Your week is complete.'
-                      : 'Keep filling slots, or shop for what you have planned.'}
+                    : filledBoxes === totalBoxes
+                      ? 'Every box has something in it.'
+                      : 'Keep filling boxes, or shop for what you have planned.'}
                 </p>
               </div>
               <div
@@ -464,8 +581,8 @@ export function PlannerPage() {
                 role="progressbar"
                 aria-label="Meals planned"
                 aria-valuemin={0}
-                aria-valuemax={21}
-                aria-valuenow={filledCount}
+                aria-valuemax={totalBoxes}
+                aria-valuenow={filledBoxes}
               >
                 <div
                   className="h-full rounded-full bg-brand-600 transition-all"
@@ -522,7 +639,7 @@ export function PlannerPage() {
                     <Button
                       variant="secondary"
                       onClick={handleAiGenerate}
-                      loading={genWeek.isPending || assignSlot.isPending}
+                      loading={genWeek.isPending || updatePlanDays.isPending}
                       disabled={createPlan.isPending}
                       title="Fill the week using your pantry, preferences and allergies"
                       className="max-w-full whitespace-nowrap"
@@ -578,6 +695,42 @@ export function PlannerPage() {
                 </Button>
               </div>
             </div>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div role="group" aria-label="Planner view" className="flex items-center gap-2">
+                <Button
+                  variant={view === 'day' ? 'primary' : 'secondary'}
+                  size="sm"
+                  aria-pressed={view === 'day'}
+                  onClick={() => setView('day')}
+                >
+                  Day
+                </Button>
+                <Button
+                  variant={view === 'week' ? 'primary' : 'secondary'}
+                  size="sm"
+                  aria-pressed={view === 'week'}
+                  onClick={() => setView('week')}
+                >
+                  Week
+                </Button>
+              </div>
+              {view === 'day' && (
+                <div role="group" aria-label="Choose a day" className="flex flex-wrap items-center gap-2">
+                  {DAYS_OF_WEEK.map((d) => (
+                    <Button
+                      key={d}
+                      variant={selectedDay === d ? 'primary' : 'secondary'}
+                      size="sm"
+                      aria-pressed={selectedDay === d}
+                      aria-label={`Plan ${d}`}
+                      onClick={() => setSelectedDay(d)}
+                    >
+                      {d.slice(0, 3)}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
             {loadingPlans || loadingPlan ? (
               <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] gap-1.5 lg:grid-cols-[56px_repeat(7,minmax(0,1fr))]">
                 {Array.from({ length: 8 * 4 }).map((_, i) => (
@@ -590,10 +743,16 @@ export function PlannerPage() {
                     7 days fit the card width (fluid columns, no fixed
                     minimum), so there is no scrollbar. */}
                 <div className="overflow-x-auto lg:overflow-visible">
-                  <div className="grid min-w-[760px] grid-cols-[88px_repeat(7,minmax(110px,1fr))] gap-2 lg:min-w-0 lg:grid-cols-[56px_repeat(7,minmax(0,1fr))] lg:gap-1.5">
+                  <div
+                    className={
+                      view === 'day'
+                        ? 'grid min-w-0 grid-cols-[88px_minmax(0,1fr)] gap-2 lg:grid-cols-[56px_minmax(0,1fr)] lg:gap-1.5'
+                        : 'grid min-w-[760px] grid-cols-[88px_repeat(7,minmax(110px,1fr))] gap-2 lg:min-w-0 lg:grid-cols-[56px_repeat(7,minmax(0,1fr))] lg:gap-1.5'
+                    }
+                  >
                     <div />
-                    {DAYS_OF_WEEK.map((d, i) => {
-                      const date = addDays(weekStart, i);
+                    {visibleDays.map((d) => {
+                      const date = addDays(weekStart, DAYS_OF_WEEK.indexOf(d));
                       return (
                         <div key={d} className="min-w-0 text-center">
                           <p className="truncate text-xs font-semibold uppercase tracking-wide text-ink-mute">
@@ -615,19 +774,18 @@ export function PlannerPage() {
                         <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-mute lg:text-[10px] lg:tracking-normal">
                           {slot}
                         </div>
-                        {DAYS_OF_WEEK.map((day) => {
+                        {visibleDays.map((day) => {
                           const dayDoc = dayMap[day];
-                          const r = recipeFromSlot(dayDoc?.[slot]);
                           return (
                             <MealSlot
                               key={`${day}-${slot}`}
                               day={day}
                               slot={slot}
-                              recipe={r}
+                              items={slotItems(dayDoc?.[slot])}
                               onAssign={(recipeId) => handleAssign(day, slot, recipeId)}
-                              onClear={() => handleAssign(day, slot, null)}
-                              onPickRequest={() => setPicker({ day, slot })}
-                              disabled={assignSlot.isPending || createPlan.isPending}
+                              onRemove={(recipeId) => handleRemove(day, slot, recipeId)}
+                              onPickRequest={() => handlePickRequest(day, slot)}
+                              disabled={updatePlanDays.isPending || createPlan.isPending}
                             />
                           );
                         })}
@@ -639,31 +797,6 @@ export function PlannerPage() {
               </>
             )}
 
-            {plan && plan.days.some((d) => (d.snacks ?? []).length > 0) && (
-              <div className="mt-4 rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink-soft">
-                <p className="font-semibold text-ink">Also planned (extras)</p>
-                <ul className="mt-1 space-y-1">
-                  {plan.days.flatMap((d) =>
-                    (d.snacks ?? []).map((snack, i) => {
-                      const r = recipeFromSlot(snack);
-                      return (
-                        <li key={`${d.day}-${i}`}>
-                          {d.day}:{' '}
-                          {r ? (
-                            <Link to={`/recipes/${r.id}`} className="font-medium text-brand-700 hover:underline">
-                              {r.title}
-                            </Link>
-                          ) : (
-                            'extra recipe'
-                          )}
-                        </li>
-                      );
-                    })
-                  )}
-                </ul>
-              </div>
-            )}
-
             <div
               role="group"
               aria-label="Use this plan"
@@ -671,6 +804,11 @@ export function PlannerPage() {
             >
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-mute">
                 Use this plan
+                {view === 'day' && (
+                  <span className="mt-0.5 block font-normal normal-case tracking-normal">
+                    The grocery list uses the whole week.
+                  </span>
+                )}
               </p>
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
                 <Button
