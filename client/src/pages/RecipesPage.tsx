@@ -150,6 +150,31 @@ export function RecipesPage() {
     if (requireAuth('Sign in to import recipes.')) setIsImportModalOpen(true);
   }
 
+  const pagination =
+    data && !guestFavoritesOnly && data.pages > 1 ? (
+      <div className="flex items-center justify-center gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={page <= 1}
+          onClick={() => updateParam('page', String(page - 1))}
+        >
+          ← Prev
+        </Button>
+        <span className="text-sm text-ink-soft">
+          Page {page} of {data.pages}
+        </span>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={page >= data.pages}
+          onClick={() => updateParam('page', String(page + 1))}
+        >
+          Next →
+        </Button>
+      </div>
+    ) : null;
+
   return (
     <div className="space-y-6">
 
@@ -244,6 +269,11 @@ export function RecipesPage() {
             </Button>
           )}
         </div>
+        {!isAuthed && (
+          <p className="mt-3 text-xs text-ink-mute">
+            Favorites are saved in this browser only. Sign in to keep them everywhere.
+          </p>
+        )}
 
         {showFilters && (
           <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -334,6 +364,7 @@ export function RecipesPage() {
         </div>
       ) : data && visibleLibraryRecipes.length > 0 ? (
         <>
+          {pagination}
           <div
             className={cn(
               'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 transition-opacity',
@@ -345,29 +376,7 @@ export function RecipesPage() {
             ))}
           </div>
 
-          {!guestFavoritesOnly && data.pages > 1 && (
-            <div className="flex items-center justify-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => updateParam('page', String(page - 1))}
-              >
-                ← Prev
-              </Button>
-              <span className="text-sm text-ink-soft">
-                Page {page} of {data.pages}
-              </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page >= data.pages}
-                onClick={() => updateParam('page', String(page + 1))}
-              >
-                Next →
-              </Button>
-            </div>
-          )}
+          {pagination}
         </>
       ) : (
         <EmptyState
