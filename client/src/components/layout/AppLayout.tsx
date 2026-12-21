@@ -32,7 +32,7 @@ export function AppLayout() {
         </div>
       </main>
 
-      <footer className="border-t border-line bg-canvas-soft px-4 pb-28 pt-8 text-center space-y-4 sm:px-6 md:pb-8">
+      <footer style={{ marginBottom: 'var(--cookie-banner-height, 0px)' }} className="border-t border-line bg-canvas-soft px-4 pb-28 pt-8 text-center space-y-4 sm:px-6 md:pb-8">
         <div className="mx-auto max-w-4xl flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-ink-soft">
           <Link to="/privacy" className="hover:text-ink hover:underline">
             Privacy Policy

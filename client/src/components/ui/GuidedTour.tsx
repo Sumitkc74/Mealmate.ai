@@ -431,7 +431,7 @@ export function GuidedTour() {
       <div
         role="region"
         aria-label="Guided tour offer"
-        className="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-md rounded-2xl border border-line bg-card p-4 shadow-soft md:bottom-6"
+        className="fixed inset-x-4 top-20 z-40 mx-auto max-w-md rounded-2xl border border-line bg-card p-4 shadow-soft"
       >
         <h2 className="font-serif text-lg font-semibold text-ink">
           Want a guided tour?

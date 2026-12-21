@@ -64,6 +64,7 @@ function presetPageTourEligible() {
 describe('GuidedTour', () => {
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem('mealmate_cookie_consent', JSON.stringify({ essential: true, analytics: false, marketing: false, decidedAt: '2026-12-21' }));
     mockedPatch.mockReset();
     mockedPatch.mockResolvedValue({ data: { user: null } });
     useAuthStore.setState({ user: null });

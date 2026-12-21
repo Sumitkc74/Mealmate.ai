@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from './Button';
 import {
@@ -10,6 +10,29 @@ export function CookieConsentBanner() {
   const [showBanner, setShowBanner] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [analyticsOptIn, setAnalyticsOptIn] = useState(false);
+  const bannerRef = useRef<HTMLElement>(null);
+
+  // Reserve space so the footer sits completely above the banner
+  // instead of hiding behind it.
+  useEffect(() => {
+    const el = bannerRef.current;
+    if (!showBanner || !el) {
+      document.documentElement.style.removeProperty('--cookie-banner-height');
+      return;
+    }
+    const set = () =>
+      document.documentElement.style.setProperty(
+        '--cookie-banner-height',
+        `${el.offsetHeight}px`
+      );
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty('--cookie-banner-height');
+    };
+  }, [showBanner]);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
 
   useEffect(() => {
@@ -56,6 +79,7 @@ export function CookieConsentBanner() {
       {/* ──────── Cookie Consent Banner (Bottom of Screen) ──────── */}
       {showBanner && !showModal && (
         <aside
+          ref={bannerRef}
           aria-label="Cookie and Storage Consent"
           className="fixed bottom-0 inset-x-0 z-50 p-4 md:p-6 bg-canvas/95 backdrop-blur-md border-t border-line shadow-2xl transition-all animate-in fade-in slide-in-from-bottom-4 duration-300"
         >
