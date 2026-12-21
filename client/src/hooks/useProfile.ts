@@ -77,7 +77,7 @@ export function useUpdateProfile() {
         // Refetch the current profile; adopt it only if it is still
         // the same account this edit started as.
         const { data: me } = await api.get<MeResponse>('/auth/me');
-        if (me.user.id !== startUser.id) throw err;
+        if (!me.user || me.user.id !== startUser.id) throw err;
         if (useAuthStore.getState().user?.id === startUser.id) {
           setUser(me.user);
         }

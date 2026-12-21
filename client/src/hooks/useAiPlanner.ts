@@ -87,6 +87,7 @@ export interface MealPlanSlot {
 
 export interface MealPlanDay {
   day: string;
+  date?: string;
   meals: MealPlanSlot[];
   co2_kg?: number;
   cost_usd?: number;
@@ -108,7 +109,7 @@ export interface MealPlanResponse {
   sustainability?: SustainabilitySummary;
 }
 
-/** Generate a 7-day meal plan based on the user's pantry / preferences. */
+/** Generate a 1-7 day meal plan based on the user's pantry / preferences. */
 export function useGenerateWeekPlan() {
   return useMutation({
     mutationFn: async (vars: {
@@ -116,6 +117,8 @@ export function useGenerateWeekPlan() {
       objective?: PlannerObjective;
       includeSnacks?: boolean;
       includeDrinks?: boolean;
+      durationDays?: number;
+      startDate?: string;
       weights?: Record<string, number>;
     }): Promise<MealPlanResponse> => {
       const { data } = await api.post<MealPlanResponse>('/ai/plan/week', {
@@ -123,6 +126,8 @@ export function useGenerateWeekPlan() {
         objective: vars.objective ?? 'balanced',
         include_snacks: vars.includeSnacks ?? false,
         include_drinks: vars.includeDrinks ?? false,
+        duration_days: Math.min(7, Math.max(1, vars.durationDays ?? 7)),
+        start_date: vars.startDate,
         weights: vars.weights,
         useProfile: true,
       });

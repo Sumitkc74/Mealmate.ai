@@ -282,6 +282,8 @@ def create_app() -> FastAPI:
             weights_override=payload.weights,
             include_snacks=payload.include_snacks,
             include_drinks=payload.include_drinks,
+            duration_days=payload.duration_days,
+            start_date=payload.start_date,
         )
 
     @app.post("/chat", response_model=ChatResponse, tags=["assistant"])

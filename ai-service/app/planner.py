@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date, timedelta
 from collections import Counter
 from typing import Any, Mapping
 
@@ -64,6 +65,26 @@ from .sustainability import (
 )
 
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+MAX_DURATION_DAYS = 7
+
+
+def _day_sequence(duration_days: int, start_date: str | None) -> list[tuple[str, str | None]]:
+    """(weekday name, ISO date) for each generated day, max one week."""
+    count = max(1, min(MAX_DURATION_DAYS, int(duration_days)))
+    start = None
+    if start_date:
+        try:
+            start = date.fromisoformat(start_date)
+        except ValueError:
+            start = None
+    out = []
+    for i in range(count):
+        if start is not None:
+            d = start + timedelta(days=i)
+            out.append((DAYS[d.weekday()], d.isoformat()))
+        else:
+            out.append((DAYS[i], None))
+    return out
 SLOTS: tuple[str, ...] = ("breakfast", "lunch", "dinner")
 # Optional extras, opt-in only: snacks fill the snacks box; drinks
 # have no box and land in dinner. Neither is added by default.
@@ -253,8 +274,10 @@ def generate_heuristic(
     max_repeats: int = 2,
     include_snacks: bool = False,
     include_drinks: bool = False,
+    duration_days: int = 7,
+    start_date: str | None = None,
 ) -> MealPlanResponse:
-    """Build a 7-day × 3-meal plan via multi-objective utility maximisation."""
+    """Build a 1-7 day × 3-meal plan via multi-objective utility maximisation."""
     pool, similarity = _build_pool_with_scores(rec, pantry, prefs, allergies)
     if not pool:
         weights = resolve_weights(objective, weights_override)
@@ -327,7 +350,7 @@ def generate_heuristic(
         return choice
 
     days: list[MealPlanDay] = []
-    for day in DAYS:
+    for day, day_date in _day_sequence(duration_days, start_date):
         slots: list[MealPlanSlot] = []
         day_co2 = 0.0
         day_cost = 0.0
@@ -377,6 +400,7 @@ def generate_heuristic(
         days.append(
             MealPlanDay(
                 day=day,
+                date=day_date,
                 meals=slots,
                 co2_kg=round(day_co2, 3),
                 cost_usd=round(day_cost, 2),
@@ -413,6 +437,8 @@ def generate_with_llm(
     weights_override: Mapping[str, float] | None = None,
     include_snacks: bool = False,
     include_drinks: bool = False,
+    duration_days: int = 7,
+    start_date: str | None = None,
 ) -> MealPlanResponse | None:
     """Generate a weekly plan via Gemini.
 
@@ -431,9 +457,12 @@ def generate_with_llm(
         for r in rec.recipes
     ]
 
+    sequence = _day_sequence(duration_days, start_date)
+    day_list = ", ".join(name for name, _ in sequence)
     system = (
-        "You are MealMate's meal-planning assistant. Build a balanced 7-day "
-        "meal plan (Monday–Sunday) with breakfast, lunch and dinner each day. "
+        "You are MealMate's meal-planning assistant. Build a balanced "
+        f"{len(sequence)}-day meal plan for these days in order: {day_list}. "
+        "Breakfast, lunch and dinner each day. "
         + (
             "Also add one light snack per day in the snacks slot; never a full meal. "
             if include_snacks
@@ -478,8 +507,9 @@ def generate_with_llm(
 
     by_id = {r.recipe_id: r for r in rec.recipes}
     days: list[MealPlanDay] = []
+    returned = data.get("days", []) or []
     chosen_footprints: list[RecipeFootprint] = []
-    for d in data.get("days", []):
+    for idx, d in enumerate(returned[: len(sequence)]):
         slots: list[MealPlanSlot] = []
         day_co2 = 0.0
         day_cost = 0.0
@@ -524,14 +554,15 @@ def generate_with_llm(
         if slots:
             days.append(
                 MealPlanDay(
-                    day=str(d.get("day", "")),
+                    day=sequence[idx][0],
+                    date=sequence[idx][1],
                     meals=slots,
                     co2_kg=round(day_co2, 3),
                     cost_usd=round(day_cost, 2),
                 )
             )
 
-    if len(days) < 5:
+    if len(days) < min(5, len(sequence)):
         return None
     summary_dict = summarize_week(chosen_footprints)
     return MealPlanResponse(
@@ -559,6 +590,8 @@ def generate_plan(
     weights_override: Mapping[str, float] | None = None,
     include_snacks: bool = False,
     include_drinks: bool = False,
+    duration_days: int = 7,
+    start_date: str | None = None,
 ) -> MealPlanResponse:
     """Public entry point used by the FastAPI route."""
     if use_llm:
@@ -568,6 +601,8 @@ def generate_plan(
             weights_override=weights_override,
             include_snacks=include_snacks,
             include_drinks=include_drinks,
+            duration_days=duration_days,
+            start_date=start_date,
         )
         if plan is not None:
             return plan
@@ -577,4 +612,6 @@ def generate_plan(
         weights_override=weights_override,
         include_snacks=include_snacks,
         include_drinks=include_drinks,
+        duration_days=duration_days,
+        start_date=start_date,
     )

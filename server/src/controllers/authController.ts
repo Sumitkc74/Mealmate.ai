@@ -310,7 +310,12 @@ export const login = asyncHandler<unknown, unknown, LoginInput>(async (req, res)
  * scheduled.
  */
 export const me = asyncHandler(async (req: Request, res: Response) => {
-  if (!req.user) throw AppError.unauthorized();
+  // Guest session check: 200 with user:null instead of 401, so the
+  // app-load probe doesn't log a console error for every visitor.
+  if (!req.user) {
+    res.json({ success: true, user: null, scheduledDeletion: null });
+    return;
+  }
   const user = await User.findById(req.user.sub);
   if (!user) throw AppError.notFound('User not found');
   const scheduled = await findScheduledDeletion(req.user.sub);

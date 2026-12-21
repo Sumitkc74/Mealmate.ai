@@ -236,7 +236,7 @@ describe('GuidedTour', () => {
     expect(
       screen.getByRole('dialog', { name: /about the planner page/i })
     ).toBeInTheDocument();
-    expect(screen.getByText(/fill my week/i)).toBeInTheDocument();
+    expect(screen.getByText(/fill with AI/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /got it/i }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

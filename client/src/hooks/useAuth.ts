@@ -136,7 +136,7 @@ export function useMe() {
       // (switched in another tab, or restored after sign-out): drop the
       // previous identity's caches before adopting the fetched user.
       // Keep ['me'] itself — this fetch is resolving it.
-      if ((useAuthStore.getState().user?.id ?? null) !== data.user.id) {
+      if ((useAuthStore.getState().user?.id ?? null) !== (data.user?.id ?? null)) {
         clearAccountQueryCache(queryClient, { keepMe: true });
         clearGroceryCache();
         disconnectRealtimeSocket();

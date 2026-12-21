@@ -1,0 +1,12 @@
+# MealMate
+
+> MealMate is a meal-planning web app: browse recipes, plan meals for up to a week, track your pantry, and generate grocery lists from your plan. Guests can try non-AI features without an account; AI generation needs sign-in.
+
+## Pages
+- [Recipes](https://mealmate-ai.sumitkc74.com.np/recipes): recipe library with search and filters
+- [Planner](https://mealmate-ai.sumitkc74.com.np/planner): weekly meal planner, AI fill for 1-7 days
+- [Pantry](https://mealmate-ai.sumitkc74.com.np/pantry): track ingredients at home
+- [Grocery](https://mealmate-ai.sumitkc74.com.np/grocery): shopping lists from your plan
+- [Nutrition](https://mealmate-ai.sumitkc74.com.np/nutrition): weekly nutrition totals
+- [Privacy Policy](https://mealmate-ai.sumitkc74.com.np/privacy)
+- [Terms of Service](https://mealmate-ai.sumitkc74.com.np/terms)

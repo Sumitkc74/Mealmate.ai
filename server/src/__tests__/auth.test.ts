@@ -103,9 +103,11 @@ describe('Auth routes', () => {
     expect(res.status).toBe(401);
   });
 
-  it('GET /api/auth/me requires a token', async () => {
+  it('GET /api/auth/me without a token returns guest, not 401', async () => {
     const res = await request(app).get('/api/auth/me');
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(200);
+    expect(res.body.user).toBeNull();
+    expect(res.body.scheduledDeletion).toBeNull();
   });
 
   it('GET /api/auth/me returns the current user', async () => {
@@ -330,7 +332,8 @@ describe('Auth routes', () => {
     const after = await request(app)
       .get('/api/auth/me')
       .set('Authorization', `Bearer ${token}`);
-    expect(after.status).toBe(401);
+    expect(after.status).toBe(200);
+    expect(after.body.user).toBeNull();
 
     // The account itself is fine: a fresh sign-in works.
     const backIn = await request(app)

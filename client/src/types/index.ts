@@ -41,7 +41,7 @@ export interface ScheduledDeletion {
 
 /** GET /auth/me response: the profile plus any scheduled deletion. */
 export interface MeResponse {
-  user: User;
+  user: User | null;
   scheduledDeletion: ScheduledDeletion | null;
 }
 

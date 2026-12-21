@@ -13,7 +13,7 @@ import {
   cancelDeletion,
 } from '../controllers/authController';
 import { validate } from '../middleware/validate';
-import { protect } from '../middleware/authMiddleware';
+import { optionalProtect, protect } from '../middleware/authMiddleware';
 import { skipAdminRateLimit } from '../middleware/rateLimitSkip';
 import { getDeletionPolicy } from '../controllers/deletionSettingsController';
 import { env } from '../config/env';
@@ -67,7 +67,7 @@ router.post('/logout', logout);
 // Public — the number is already disclosed in the deletion emails, so
 // there is nothing to protect here.
 router.get('/deletion-policy', getDeletionPolicy);
-router.get('/me', protect, me);
+router.get('/me', optionalProtect, me);
 router.patch('/me', protect, validate({ body: updateProfileSchema }), updateProfile);
 // Data export requires password re-confirmation (see exportData):
 // POST with { password } in the body, or the legacy GET with an

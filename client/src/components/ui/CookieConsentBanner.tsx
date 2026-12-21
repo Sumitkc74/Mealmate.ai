@@ -7,7 +7,9 @@ import {
 } from './cookiePreferences';
 
 export function CookieConsentBanner() {
-  const [showBanner, setShowBanner] = useState(false);
+  const [showBanner, setShowBanner] = useState(
+    () => getStoredCookiePreferences() === null
+  );
   const [showModal, setShowModal] = useState(false);
   const [analyticsOptIn, setAnalyticsOptIn] = useState(false);
   const bannerRef = useRef<HTMLElement>(null);
@@ -38,9 +40,7 @@ export function CookieConsentBanner() {
   useEffect(() => {
     const existing = getStoredCookiePreferences();
     if (!existing) {
-      // Delay showing banner slightly to avoid layout shift on initial load
-      const t = setTimeout(() => setShowBanner(true), 600);
-      return () => clearTimeout(t);
+      setShowBanner(true);
     } else {
       setAnalyticsOptIn(existing.analytics);
       setMarketingOptIn(existing.marketing);
@@ -85,10 +85,10 @@ export function CookieConsentBanner() {
         >
           <div className="mx-auto max-w-6xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1 max-w-3xl">
-              <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
                 <span className="inline-block h-2 w-2 rounded-full bg-brand-600" />
                 Privacy &amp; Cookie Preferences
-              </h3>
+              </h2>
               <p className="text-xs text-ink-soft leading-relaxed">
                 MealMate uses local browser storage for strictly necessary authentication and security. We also request permission for privacy-preserving analytics and personalized preferences to improve our meal planner. You can customize or change these choices anytime.{' '}
                 <Link to="/privacy" className="text-brand-700 underline font-medium hover:text-brand-800">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, newGuestId } from '@/stores/guestStore';
@@ -71,30 +71,6 @@ const OBJECTIVES: { value: PlannerObjective; label: string; hint: string }[] = [
   { value: 'pantry', label: 'Use pantry first', hint: 'use what you have' },
 ];
 
-type PlannerView = 'week' | 'day';
-
-function storedPlannerView(): PlannerView {
-  try {
-    return window.localStorage.getItem('mealmate.planner.view') === 'day'
-      ? 'day'
-      : 'week';
-  } catch {
-    return 'week';
-  }
-}
-
-function storedPlannerDay(): DayName {
-  try {
-    const saved = window.localStorage.getItem('mealmate.planner.day');
-    if (saved && (DAYS_OF_WEEK as string[]).includes(saved)) {
-      return saved as DayName;
-    }
-  } catch {
-    // fall through to today
-  }
-  // JS weeks start on Sunday; DAYS_OF_WEEK starts on Monday.
-  return DAYS_OF_WEEK[(new Date().getDay() + 6) % 7]!;
-}
 
 export function PlannerPage() {
   usePageMetadata({
@@ -107,18 +83,6 @@ export function PlannerPage() {
   const isAuthed = useAuthStore((s) => Boolean(s.user));
   const userAllergies = useAuthStore((s) => s.user?.allergies ?? NO_ALLERGIES);
   const [weekStart, setWeekStart] = useState<Date>(() => startOfWeekMondayUTC());
-  // Day view is a filter of the same week plan: fill just one day, or
-  // switch back to Week to see everything. The choice is remembered.
-  const [view, setView] = useState<PlannerView>(storedPlannerView);
-  const [selectedDay, setSelectedDay] = useState<DayName>(storedPlannerDay);
-  useEffect(() => {
-    try {
-      window.localStorage.setItem('mealmate.planner.view', view);
-      window.localStorage.setItem('mealmate.planner.day', selectedDay);
-    } catch {
-      // storage unavailable: the toggle still works for this visit
-    }
-  }, [view, selectedDay]);
   const [picker, setPicker] = useState<{ day: DayName; slot: Slot } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Pending manual add held behind the allergy warn-and-confirm dialog.
@@ -180,10 +144,24 @@ export function PlannerPage() {
   const llmAvailable = aiStatus.llmOnline;
   const serviceOnline = aiStatus.serviceOnline;
   const [aiNote, setAiNote] = useState<string | null>(null);
-  const [useLlm, setUseLlm] = useState(false);
   // Snacks and drinks are opt-in: AI fill adds them only if asked.
   const [includeSnacks, setIncludeSnacks] = useState(false);
   const [includeDrinks, setIncludeDrinks] = useState(false);
+  // AI fill duration: any span up to one week. Default is the full
+  // displayed week (Monday to Sunday); pick a start and end date.
+  const [aiStart, setAiStart] = useState(() => toIsoDate(startOfWeekMondayUTC()));
+  const [aiEnd, setAiEnd] = useState(() =>
+    toIsoDate(addDays(startOfWeekMondayUTC(), 6))
+  );
+  useEffect(() => {
+    setAiStart(toIsoDate(weekStart));
+    setAiEnd(toIsoDate(addDays(weekStart, 6)));
+  }, [weekStart]);
+  const aiDurationDays = Math.round(
+    (Date.parse(`${aiEnd}T00:00:00Z`) - Date.parse(`${aiStart}T00:00:00Z`)) /
+      86_400_000
+  ) + 1;
+  const aiDurationValid = aiDurationDays >= 1 && aiDurationDays <= 7;
   const [objective, setObjective] = useState<PlannerObjective>('balanced');
   const [lastAiResponse, setLastAiResponse] = useState<MealPlanResponse | null>(null);
 
@@ -387,42 +365,65 @@ export function PlannerPage() {
   }
 
   /**
-   * Build a full week from the AI service. Recipes that aren't seeded into
+   * Build the chosen days from the AI service. Recipes that aren't seeded into
    * Mongo (no `_id`) are skipped — the user can drag those in manually.
    */
   async function handleAiGenerate() {
     if (!isAuthed) {
       navigate('/login', {
-        state: { from: '/planner', message: 'Sign in to generate your week with AI.' },
+        state: { from: '/planner', message: 'Sign in to generate a plan with AI.' },
       });
+      return;
+    }
+    if (!aiDurationValid) {
+      setError('Pick an end date within 7 days of the start date.');
       return;
     }
     setError(null);
     setAiNote(null);
     try {
-      const target = await ensurePlan();
       const ai = await genWeek.mutateAsync({
-        useLlm: useLlm && llmAvailable,
+        useLlm: llmAvailable,
         objective,
         includeSnacks,
         includeDrinks,
+        durationDays: aiDurationDays,
+        startDate: aiStart,
       });
       setLastAiResponse(ai);
       let assigned = 0;
       let skipped = 0;
-      // Build the whole updated week first (recipes already in a box
-      // stay; duplicates and full boxes are skipped), then save once.
-      let days = normalizeMealPlan(target).days;
-      for (const d of ai.days) {
+      // Group generated days by their week's plan (a span of up to 7
+      // days can cross into the next week). Recipes already in a box
+      // stay; duplicates and full boxes are skipped.
+      const byWeek = new Map<string, { plan: MealPlan; days: MealPlanDay[] }>();
+      const startDate = new Date(`${aiStart}T00:00:00Z`);
+      for (const [index, d] of ai.days.entries()) {
+        const date = d.date
+          ? new Date(`${d.date}T00:00:00Z`)
+          : addDays(startDate, index);
+        const monday = startOfWeekMondayUTC(
+          new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+        );
+        const mondayIso = toIsoDate(monday);
+        let bucket = byWeek.get(mondayIso);
+        if (!bucket) {
+          let target =
+            mondayIso === weekIso
+              ? (plan ?? planForWeek)
+              : plans?.find((p) => toIsoDate(new Date(p.weekStartDate)) === mondayIso);
+          if (!target) {
+            target = await createPlan.mutateAsync({ weekStartDate: mondayIso });
+          }
+          bucket = { plan: target, days: normalizeMealPlan(target).days };
+          byWeek.set(mondayIso, bucket);
+        }
+        const day = DAYS_OF_WEEK[(date.getUTCDay() + 6) % 7]!;
         for (const m of d.meals) {
           if (!m._id) {
             skipped += 1;
             continue;
           }
-          // AI service sends lowercase day names; DayName is capitalized.
-          const rawDay = d.day.trim().toLowerCase();
-          const day = (rawDay.charAt(0).toUpperCase() +
-            rawDay.slice(1)) as DayName;
           const rawSlot = m.slot.toLowerCase();
           // Drinks live in a meal box; snacks/drinks only when opted in.
           const isDrink =
@@ -435,17 +436,21 @@ export function PlannerPage() {
           // AI snacks must be light: drop full-meal picks, never warn.
           if (isSnack && looksLikeFullMeal({ tags: m.tags ?? [] })) continue;
           const slot = (isDrink ? 'dinner' : isSnack ? 'snacks' : rawSlot) as Slot;
-          if (!DAYS_OF_WEEK.includes(day) || !SLOTS.includes(slot)) continue;
-          const next = addItemToDays(days, day, slot, m._id);
+          if (!SLOTS.includes(slot)) continue;
+          const next = addItemToDays(bucket.days, day, slot, m._id);
           if (!next) {
             skipped += 1;
             continue;
           }
-          days = next;
+          bucket.days = next;
           assigned += 1;
         }
       }
-      if (assigned > 0) await saveDays(target, days);
+      if (assigned > 0) {
+        for (const bucket of byWeek.values()) {
+          await saveDays(bucket.plan, bucket.days);
+        }
+      }
       const strategyLabel = ai.strategy === 'llm' ? 'AI' : 'MealMate';
       setAiNote(
         skipped > 0
@@ -453,7 +458,7 @@ export function PlannerPage() {
           : `${strategyLabel} filled ${assigned} meals based on your pantry and preferences.`
       );
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not generate week plan'));
+      setError(extractErrorMessage(err, 'Could not generate plan'));
     }
   }
 
@@ -523,6 +528,21 @@ export function PlannerPage() {
     });
   }, [plan, dayMap]);
   const sustainability = usePlanSustainability(plannedMeals);
+  // Sidebar panel matches the top section's height (recipe list
+  // scrolls inside) and sticks while scrolling, so every day row —
+  // including Sunday — stays reachable while dragging.
+  const topSectionRef = useRef<HTMLElement>(null);
+  const [topSectionHeight, setTopSectionHeight] = useState<number>();
+  useEffect(() => {
+    const el = topSectionRef.current;
+    if (!el) return;
+    const set = () => setTopSectionHeight(el.offsetHeight);
+    set();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
     <DndProvider backend={HTML5Backend}>
@@ -530,7 +550,7 @@ export function PlannerPage() {
 
         <header className="border-b border-line pb-5">
           <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
-            {view === 'day' ? 'Plan your day' : 'Plan your week'}
+            Plan your week
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
             Tap <span className="font-semibold text-ink">+ Add</span> in any
@@ -546,7 +566,7 @@ export function PlannerPage() {
             <Link to="/login" className="font-medium text-brand-700 hover:underline">
               sign in
             </Link>
-            . AI week generation still needs an account.
+            . AI generation still needs an account.
           </div>
         )}
 
@@ -606,6 +626,7 @@ export function PlannerPage() {
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr),260px] lg:items-stretch">
           <div className="min-w-0 space-y-4">
         <section
+          ref={topSectionRef}
           aria-label="Week progress and actions"
           className="rounded-2xl border border-line bg-card p-4 shadow-soft"
         >
@@ -641,13 +662,63 @@ export function PlannerPage() {
             <div className="flex w-full min-w-0 flex-wrap items-stretch gap-3">
               <div
                 role="group"
-                aria-label="Fill my week"
+                aria-label="Fill with AI"
                 className="min-w-0 rounded-xl border border-line bg-canvas p-3"
               >
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-mute">
-                  Fill my week
+                  Fill with AI
+                </p>
+                <p className="mb-2 text-xs text-ink-mute">
+                  Pick up to 7 days. Meals already in a box stay.
                 </p>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <label
+                    htmlFor="planner-ai-start"
+                    className="text-sm font-medium text-ink"
+                  >
+                    Start
+                  </label>
+                  <input
+                    id="planner-ai-start"
+                    name="ai-start-date"
+                    type="date"
+                    value={aiStart}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      if (!next) return;
+                      const shift =
+                        Date.parse(`${next}T00:00:00Z`) -
+                        Date.parse(`${aiStart}T00:00:00Z`);
+                      setAiStart(next);
+                      setAiEnd(
+                        toIsoDate(
+                          new Date(Date.parse(`${aiEnd}T00:00:00Z`) + shift)
+                        )
+                      );
+                    }}
+                    className="h-11 rounded-full border border-line-strong bg-card px-3 text-base font-medium text-ink focus:border-brand-500 sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-200"
+                  />
+                  <label
+                    htmlFor="planner-ai-end"
+                    className="text-sm font-medium text-ink"
+                  >
+                    End
+                  </label>
+                  <input
+                    id="planner-ai-end"
+                    name="ai-end-date"
+                    type="date"
+                    value={aiEnd}
+                    min={aiStart}
+                    max={toIsoDate(addDays(new Date(`${aiStart}T00:00:00Z`), 6))}
+                    onChange={(e) => e.target.value && setAiEnd(e.target.value)}
+                    className="h-11 rounded-full border border-line-strong bg-card px-3 text-base font-medium text-ink focus:border-brand-500 sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-200"
+                  />
+                  <span className="text-sm text-ink-mute" aria-live="polite">
+                    {aiDurationValid
+                      ? `${aiDurationDays} ${aiDurationDays === 1 ? 'day' : 'days'}`
+                      : 'Up to 7 days'}
+                  </span>
                   <label
                     htmlFor="planner-priority"
                     className="text-sm font-medium text-ink"
@@ -658,30 +729,15 @@ export function PlannerPage() {
                     id="planner-priority"
                     value={objective}
                     onChange={(e) => setObjective(e.target.value as PlannerObjective)}
-                    className="h-11 w-full min-w-0 max-w-full rounded-full border border-line-strong bg-card px-3 text-base font-medium text-ink focus:border-brand-500 sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-200 sm:w-auto"
-                    title="What to prioritize when filling your week"
+                    className="h-11 w-[132px] min-w-0 max-w-full rounded-full border border-line-strong bg-card px-3 text-base font-medium text-ink focus:border-brand-500 sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-200"
+                    title={OBJECTIVES.find((o) => o.value === objective)?.hint}
                   >
                     {OBJECTIVES.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}: {o.hint}
+                      <option key={o.value} value={o.value} title={o.hint}>
+                        {o.label}
                       </option>
                     ))}
                   </select>
-                  {llmAvailable && serviceOnline && (
-                    <label
-                      className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3 text-sm font-medium text-ink transition hover:bg-canvas-soft"
-                      title="On: AI picks the meals. Off: MealMate picks them for you."
-                    >
-                      <input
-          name="use-ai-planner"
-                        type="checkbox"
-                        checked={useLlm}
-                        onChange={(e) => setUseLlm(e.target.checked)}
-                        className="h-4 w-4 accent-brand-600"
-                      />
-                      AI picks the meals
-                    </label>
-                  )}
                   <label
                     className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3 text-sm font-medium text-ink transition hover:bg-canvas-soft"
                     title="Off: no snacks are added. You can add snacks yourself any time."
@@ -693,7 +749,7 @@ export function PlannerPage() {
                       onChange={(e) => setIncludeSnacks(e.target.checked)}
                       className="h-4 w-4 accent-brand-600"
                     />
-                    Add snacks?
+                    Add snacks
                   </label>
                   <label
                     className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3 text-sm font-medium text-ink transition hover:bg-canvas-soft"
@@ -706,7 +762,7 @@ export function PlannerPage() {
                       onChange={(e) => setIncludeDrinks(e.target.checked)}
                       className="h-4 w-4 accent-brand-600"
                     />
-                    Add drinks?
+                    Add drinks
                   </label>
                   {serviceOnline || !isAuthed ? (
                     <Button
@@ -714,10 +770,10 @@ export function PlannerPage() {
                       onClick={handleAiGenerate}
                       loading={genWeek.isPending || updatePlanDays.isPending}
                       disabled={createPlan.isPending}
-                      title="Fill the week using your pantry, preferences and allergies"
+                      title="Fill the chosen days using your pantry, preferences and allergies"
                       className="max-w-full whitespace-nowrap"
                     >
-                      Generate my week
+                      Generate plan
                     </Button>
                   ) : aiStatus.loading ? (
                     <p className="rounded-full border border-line bg-canvas-soft px-3 py-2 text-xs text-ink-soft">
@@ -768,42 +824,6 @@ export function PlannerPage() {
                 </Button>
               </div>
             </div>
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <div role="group" aria-label="Planner view" className="flex items-center gap-2">
-                <Button
-                  variant={view === 'day' ? 'primary' : 'secondary'}
-                  size="sm"
-                  aria-pressed={view === 'day'}
-                  onClick={() => setView('day')}
-                >
-                  Day
-                </Button>
-                <Button
-                  variant={view === 'week' ? 'primary' : 'secondary'}
-                  size="sm"
-                  aria-pressed={view === 'week'}
-                  onClick={() => setView('week')}
-                >
-                  Week
-                </Button>
-              </div>
-              {view === 'day' && (
-                <div role="group" aria-label="Choose a day" className="flex flex-wrap items-center gap-2">
-                  {DAYS_OF_WEEK.map((d) => (
-                    <Button
-                      key={d}
-                      variant={selectedDay === d ? 'primary' : 'secondary'}
-                      size="sm"
-                      aria-pressed={selectedDay === d}
-                      aria-label={`Plan ${d}`}
-                      onClick={() => setSelectedDay(d)}
-                    >
-                      {d.slice(0, 3)}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </div>
             {loadingPlans || loadingPlan ? (
               <div className="grid grid-cols-[64px_repeat(4,minmax(0,1fr))] gap-1.5 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))]">
                 {Array.from({ length: 5 * 8 }).map((_, i) => (
@@ -812,11 +832,9 @@ export function PlannerPage() {
               </div>
             ) : (
               <>
-                {/* Week view: days as rows, meals as columns, so each
-                    box is wider. Day view keeps one column of boxes.
-                    Mobile keeps the horizontal scroll. */}
+                {/* Days as rows, meals as columns, so each box is
+                    wider. Mobile keeps the horizontal scroll. */}
                 <div className="overflow-x-auto lg:overflow-visible">
-                  {view === 'week' ? (
                     <div className="grid min-w-[640px] grid-cols-[88px_repeat(4,minmax(120px,1fr))] gap-2 lg:min-w-0 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))] lg:gap-1.5">
                       <div />
                       {SLOTS.map((slot) => (
@@ -860,41 +878,6 @@ export function PlannerPage() {
                         );
                       })}
                     </div>
-                  ) : (
-                    <div className="grid min-w-0 grid-cols-[88px_minmax(0,1fr)] gap-2 lg:grid-cols-[56px_minmax(0,1fr)] lg:gap-1.5">
-                      <div />
-                      <div className="min-w-0 text-center">
-                        <p className="truncate text-xs font-semibold uppercase tracking-wide text-ink-mute">
-                          {selectedDay.slice(0, 3)}
-                        </p>
-                        <p className="truncate text-xs text-ink-mute">
-                          {addDays(weekStart, DAYS_OF_WEEK.indexOf(selectedDay)).toLocaleDateString(
-                            undefined,
-                            { month: 'short', day: 'numeric', timeZone: 'UTC' }
-                          )}
-                        </p>
-                      </div>
-                      {SLOTS.map((slot) => {
-                        const dayDoc = dayMap[selectedDay];
-                        return (
-                          <FragmentRow key={slot}>
-                            <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-mute lg:text-[10px] lg:tracking-normal">
-                              {slot}
-                            </div>
-                            <MealSlot
-                              day={selectedDay}
-                              slot={slot}
-                              items={slotItems(dayDoc?.[slot])}
-                              onAssign={(recipeId) => handleAssign(selectedDay, slot, recipeId)}
-                              onRemove={(recipeId) => handleRemove(selectedDay, slot, recipeId)}
-                              onPickRequest={() => handlePickRequest(selectedDay, slot)}
-                              disabled={updatePlanDays.isPending || createPlan.isPending}
-                            />
-                          </FragmentRow>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
 
               </>
@@ -907,11 +890,6 @@ export function PlannerPage() {
             >
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-mute">
                 Use this plan
-                {view === 'day' && (
-                  <span className="mt-0.5 block font-normal normal-case tracking-normal">
-                    The grocery list uses the whole week.
-                  </span>
-                )}
               </p>
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
                 <Button
@@ -939,8 +917,8 @@ export function PlannerPage() {
           </div>
           </div>
 
-          <div className="relative hidden min-w-0 lg:block">
-            <RecipeDrawer />
+          <div className="hidden min-w-0 lg:block">
+            <RecipeDrawer height={topSectionHeight} />
           </div>
         </div>
 

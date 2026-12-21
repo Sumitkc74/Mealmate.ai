@@ -599,6 +599,12 @@ const planWeekSchema = z.object({
   /** Snacks/drinks are opt-in; AI fill adds them only when true. */
   include_snacks: z.boolean().default(false),
   include_drinks: z.boolean().default(false),
+  /** Any duration up to one week. */
+  duration_days: z.number().int().min(1).max(7).default(7),
+  start_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
 });
 
 router.post(
@@ -632,7 +638,11 @@ router.post(
         weights: body.weights,
         include_snacks: body.include_snacks,
         include_drinks: body.include_drinks,
+        duration_days: body.duration_days,
+        start_date: body.start_date,
       });
+      // Cap at the requested duration whatever the AI returned.
+      plan.days = plan.days.slice(0, body.duration_days);
       // Enforce opt-ins here too, whatever the AI service returned:
       // no snacks/drinks unless asked, no full meals as snacks, and
       // drinks land in dinner (there is no drinks box).

@@ -146,7 +146,7 @@ export function GroceryPage() {
       )}
 
       {isLoading ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid min-h-[320px] gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-28 w-full" />
           ))}
@@ -201,9 +201,9 @@ export function GroceryPage() {
                           })
                         : ''}
                     </p>
-                    <h3 className="mt-0.5 font-serif text-lg font-semibold text-ink">
+                    <h2 className="mt-0.5 font-serif text-lg font-semibold text-ink">
                       {total} item{total === 1 ? '' : 's'}
-                    </h3>
+                    </h2>
                   </div>
                   <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">
                     {pct}%

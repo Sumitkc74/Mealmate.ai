@@ -11,6 +11,8 @@ import { recipeLifecycleNotice } from '@/lib/recipeLifecycleNotice';
 interface RecipeCardProps {
   recipe: Recipe;
   className?: string;
+  /** First card on the page: load its image eagerly (LCP). */
+  priority?: boolean;
 }
 
 const difficultyColors: Record<string, string> = {
@@ -19,7 +21,7 @@ const difficultyColors: Record<string, string> = {
   hard: 'bg-canvas text-text border border-line',
 };
 
-export function RecipeCard({ recipe, className }: RecipeCardProps) {
+export function RecipeCard({ recipe, className, priority }: RecipeCardProps) {
   const total = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
   const [imageOk, setImageOk] = useState(true);
   const showImage = Boolean(recipe.imageUrl) && imageOk;
@@ -40,12 +42,13 @@ export function RecipeCard({ recipe, className }: RecipeCardProps) {
         {showImage ? (
           <img
             src={wikimediaThumbUrl(recipe.imageUrl, 500) ?? resolveImageUrl(recipe.imageUrl)}
-            srcSet={wikimediaSrcSet(recipe.imageUrl, [330, 500, 960])}
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px"
+            srcSet={wikimediaSrcSet(recipe.imageUrl, [250, 330, 500, 960])}
+            sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) calc(50vw - 2rem), 360px"
             alt={recipe.title}
             width={400}
             height={250}
-            loading="lazy"
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : 'auto'}
             decoding="async"
             referrerPolicy="no-referrer"
             className="h-full w-full object-cover transition-transform group-hover:scale-102"

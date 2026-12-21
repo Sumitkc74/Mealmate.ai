@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -43,8 +43,6 @@ describe('PlannerPage', () => {
     post.mockReset();
     patch.mockReset();
     patch.mockResolvedValue({ data: { plan: { id: 'p1', days: [] } } });
-    window.localStorage.removeItem('mealmate.planner.view');
-    window.localStorage.removeItem('mealmate.planner.day');
     useAuthStore.setState({
       user: {
         id: 'u1',
@@ -177,7 +175,7 @@ describe('PlannerPage', () => {
     expect(slots).toHaveLength(28);
     expect(get).not.toHaveBeenCalledWith('/mealplans', expect.anything());
 
-    const generateBtn = await screen.findByRole('button', { name: /generate my week/i });
+    const generateBtn = await screen.findByRole('button', { name: /generate plan/i });
     await userEvent.setup().click(generateBtn);
     expect(await screen.findByText('Login page')).toBeInTheDocument();
   });
@@ -195,12 +193,12 @@ describe('PlannerPage', () => {
     expect(await screen.findByText(/trying MealMate as a guest/i)).toBeInTheDocument();
     // A guest click only ever navigates to login, so the button must render
     // even though the AI service is unreachable (no "AI planner offline" wall).
-    const generateBtn = await screen.findByRole('button', { name: /generate my week/i });
+    const generateBtn = await screen.findByRole('button', { name: /generate plan/i });
     await userEvent.setup().click(generateBtn);
     expect(await screen.findByText('Login page')).toBeInTheDocument();
   });
 
-  it('groups planner controls into Fill my week and Use this plan', async () => {
+  it('groups planner controls into Fill with AI and Use this plan', async () => {
     get.mockImplementation((url: string) => {
       if (url === '/ai/capabilities') {
         return Promise.resolve({
@@ -223,13 +221,13 @@ describe('PlannerPage', () => {
 
     renderPlanner();
 
-    const fillGroup = await screen.findByRole('group', { name: /fill my week/i });
+    const fillGroup = await screen.findByRole('group', { name: /fill with AI/i });
     expect(within(fillGroup).getByLabelText(/priority/i)).toBeInTheDocument();
     expect(
-      await within(fillGroup).findByLabelText(/ai picks the meals/i)
-    ).toBeInTheDocument();
+      within(fillGroup).queryByLabelText(/ai picks the meals/i)
+    ).not.toBeInTheDocument();
     expect(
-      within(fillGroup).getByRole('button', { name: /generate my week/i })
+      await within(fillGroup).findByRole('button', { name: /generate plan/i })
     ).toBeInTheDocument();
     expect(
       within(fillGroup).queryByRole('button', { name: /generate grocery list/i })
@@ -424,7 +422,7 @@ describe('PlannerPage', () => {
       expect(screen.getByText('1 meals')).toBeInTheDocument();
     });
 
-    it('still shows after Generate my week fills the plan', async () => {
+    it('still shows after Generate plan fills the plan', async () => {
       const emptyPlan = {
         id: 'p1',
         user: 'u1',
@@ -493,7 +491,7 @@ describe('PlannerPage', () => {
       ).toBeInTheDocument();
       const user = userEvent.setup();
       await user.click(
-        await screen.findByRole('button', { name: /generate my week/i })
+        await screen.findByRole('button', { name: /generate plan/i })
       );
       expect(await screen.findByText(/filled 1 meals/i)).toBeInTheDocument();
       expect(await screen.findByText('1.0 kg')).toBeInTheDocument();
@@ -705,22 +703,20 @@ describe('PlannerPage', () => {
       ).toBeInTheDocument();
     });
 
-    it('keeps the recipe list scrollable and stretches to the planner height', async () => {
+    it('keeps the recipe list scrollable inside a sticky sidebar matched to the top section', async () => {
       mockLayoutGets();
       renderPlanner();
       const list = await screen.findByTestId('recipe-library-list');
       expect(list).toHaveClass('overflow-y-auto');
-      // No fixed cap: the list flexes and scrolls inside the sidebar
-      // card. The card is absolutely positioned in a relative wrapper,
-      // so it exactly fills the grid row (set by the left column) and
-      // its content can never drive the row taller.
+      // The list flexes and scrolls inside the sidebar card. The card
+      // is sticky with its height matched to the top section (measured
+      // in the page), so it never extends alongside the week grid and
+      // Sunday stays reachable while dragging.
       expect(list).toHaveClass('min-h-0');
       expect(list).toHaveClass('flex-1');
-      expect(list).not.toHaveClass('max-h-[480px]');
       const card = list.closest('aside');
-      expect(card).toHaveClass('absolute');
-      expect(card).toHaveClass('inset-0');
-      expect(card?.parentElement).toHaveClass('relative');
+      expect(card).toHaveClass('sticky');
+      expect(card).toHaveClass('max-h-[calc(100vh-7rem)]');
     });
 
     it('fits all 4 meal columns in the card on desktop without horizontal scroll', async () => {
@@ -883,7 +879,7 @@ describe('PlannerPage', () => {
     });
   });
 
-  describe('multi-item boxes and day view', () => {
+  describe('multi-item boxes', () => {
     const weekIso = toIsoDate(startOfWeekMondayUTC());
     const pasta = {
       id: 'r1',
@@ -1002,7 +998,7 @@ describe('PlannerPage', () => {
       });
     });
 
-    it('day view shows only the chosen day, and week view shows all days again', async () => {
+    it('has no Day/Week toggle; AI duration defaults to 7 days and is customizable', async () => {
       const plan = {
         id: 'p1',
         user: 'u1',
@@ -1010,24 +1006,95 @@ describe('PlannerPage', () => {
         days: [{ day: 'Monday', dinner: [pasta] }],
       };
       mockPlanGets(plan);
-      const user = userEvent.setup();
       renderPlanner();
       expect(await screen.findAllByTestId(/^slot-/)).toHaveLength(28);
+      expect(screen.queryByRole('group', { name: /planner view/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^day$/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^week$/i })).not.toBeInTheDocument();
+      // Default: full displayed week, 7 days.
+      const start = screen.getByLabelText(/^start$/i) as HTMLInputElement;
+      const end = screen.getByLabelText(/^end$/i) as HTMLInputElement;
+      expect(start.value).toBe(weekIso);
+      expect(screen.getByText('7 days')).toBeInTheDocument();
+      expect(end.max).toBe(
+        new Date(Date.parse(`${weekIso}T00:00:00Z`) + 6 * 86_400_000)
+          .toISOString()
+          .slice(0, 10)
+      );
+      // Any shorter span: end two days after start = 3 days.
+      const end3 = new Date(Date.parse(`${weekIso}T00:00:00Z`) + 2 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      fireEvent.change(end, { target: { value: end3 } });
+      expect(await screen.findByText('3 days')).toBeInTheDocument();
+    });
 
-      await user.click(screen.getByRole('button', { name: /^day$/i }));
-      expect(screen.getAllByTestId(/^slot-/)).toHaveLength(4);
-      // The grocery list still covers the whole week.
-      expect(screen.getByText(/grocery list uses the whole week/i)).toBeInTheDocument();
-
-      await user.click(screen.getByRole('button', { name: /plan tuesday/i }));
-      expect(screen.getByTestId('slot-Tuesday-breakfast')).toBeInTheDocument();
-      expect(screen.queryByTestId('slot-Tuesday-drinks')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('slot-Monday-breakfast')).not.toBeInTheDocument();
-      expect(screen.getAllByTestId(/^slot-/)).toHaveLength(4);
-
-      await user.click(screen.getByRole('button', { name: /^week$/i }));
-      expect(screen.getAllByTestId(/^slot-/)).toHaveLength(28);
-      expect(screen.getByTestId('slot-Monday-dinner')).toBeInTheDocument();
+    it('AI fill crossing Sunday writes into both week plans', async () => {
+      const plan = {
+        id: 'p1',
+        user: 'u1',
+        weekStartDate: weekIso,
+        days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(
+          (day) => ({ day })
+        ),
+      };
+      const sunday = new Date(Date.parse(`${weekIso}T00:00:00Z`) + 6 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      const nextMonday = new Date(Date.parse(`${weekIso}T00:00:00Z`) + 7 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      const nextPlan = { ...plan, id: 'p2', weekStartDate: nextMonday };
+      get.mockImplementation((url: string) => {
+        if (url === '/ai/capabilities') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              llm: { provider: 'gemini', model: 'x', available: true },
+              features: { recommend: true, similar: true, plan_week: true, chat: true, pantry_parse: true },
+            },
+          });
+        }
+        if (url === '/mealplans') return Promise.resolve({ data: { items: [plan] } });
+        if (url.startsWith('/mealplans/')) return Promise.resolve({ data: { plan } });
+        return Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 25 } });
+      });
+      post.mockImplementation((url: string) => {
+        if (url === '/ai/plan/week') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              strategy: 'heuristic',
+              days: [
+                { day: 'sunday', date: sunday, meals: [{ slot: 'dinner', recipe_id: 'pasta', title: 'Pasta', tags: [], _id: 'r1' }] },
+                { day: 'monday', date: nextMonday, meals: [{ slot: 'dinner', recipe_id: 'pasta', title: 'Pasta', tags: [], _id: 'r1' }] },
+              ],
+            },
+          });
+        }
+        if (url === '/mealplans') return Promise.resolve({ data: { plan: nextPlan } });
+        return Promise.resolve({ data: {} });
+      });
+      const user = userEvent.setup();
+      renderPlanner();
+      const start = await screen.findByLabelText(/^start$/i);
+      const end = screen.getByLabelText(/^end$/i);
+      fireEvent.change(start, { target: { value: sunday } });
+      fireEvent.change(end, { target: { value: nextMonday } });
+      expect(await screen.findByText('2 days')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /generate plan/i }));
+      expect(await screen.findByText(/filled 2 meals/i)).toBeInTheDocument();
+      expect(post).toHaveBeenCalledWith(
+        '/ai/plan/week',
+        expect.objectContaining({ duration_days: 2, start_date: sunday })
+      );
+      expect(post).toHaveBeenCalledWith(
+        '/mealplans',
+        expect.objectContaining({ weekStartDate: nextMonday })
+      );
+      const patched = patch.mock.calls.map((c: unknown[]) => c[0]);
+      expect(patched).toContain('/mealplans/p1');
+      expect(patched).toContain('/mealplans/p2');
     });
   });
 
@@ -1070,8 +1137,8 @@ describe('PlannerPage', () => {
     it('AI snacks/drinks checkboxes default off', async () => {
       setupGuest();
       renderPlanner();
-      expect(await screen.findByLabelText(/add snacks\?/i)).not.toBeChecked();
-      expect(screen.getByLabelText(/add drinks\?/i)).not.toBeChecked();
+      expect(await screen.findByLabelText(/^add snacks$/i)).not.toBeChecked();
+      expect(screen.getByLabelText(/^add drinks$/i)).not.toBeChecked();
     });
   });
 

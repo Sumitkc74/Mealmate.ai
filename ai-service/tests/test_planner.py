@@ -208,3 +208,31 @@ def test_heuristic_snacks_opt_in_light_only():
         assert "snack" in m.tags or "dessert" in m.tags
         assert not ({"main", "lunch", "dinner"} & set(m.tags))
     assert all(m.slot != "drinks" for d in plan.days for m in d.meals)
+
+
+def test_heuristic_duration_and_start_date():
+    s = _service()
+    # 2026-12-23 is a Wednesday; 3 days crosses into Friday.
+    plan = generate_heuristic(
+        s, pantry=["tomato"], prefs=[], allergies=[],
+        duration_days=3, start_date="2026-12-23",
+    )
+    assert [d.day for d in plan.days] == ["wednesday", "thursday", "friday"]
+    assert [d.date for d in plan.days] == ["2026-12-23", "2026-12-24", "2026-12-25"]
+    one = generate_heuristic(
+        s, pantry=["tomato"], prefs=[], allergies=[],
+        duration_days=1, start_date="2026-12-27",
+    )
+    assert [d.day for d in one.days] == ["sunday"]
+
+
+def test_plan_endpoint_duration_cap():
+    client = TestClient(app)
+    resp = client.post(
+        "/plan/week",
+        json={"ingredients": ["tomato"], "duration_days": 2, "start_date": "2026-12-26"},
+    )
+    assert resp.status_code == 200
+    assert [d["day"] for d in resp.json()["days"]] == ["saturday", "sunday"]
+    over = client.post("/plan/week", json={"duration_days": 8})
+    assert over.status_code == 422

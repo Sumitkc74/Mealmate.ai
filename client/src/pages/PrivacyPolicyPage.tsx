@@ -52,16 +52,16 @@ export function PrivacyPolicyPage() {
       <nav aria-label="Privacy Policy Sections" className="border border-line rounded-xl p-4 bg-card text-xs md:text-sm">
         <h3 className="font-semibold text-ink mb-2">Sections</h3>
         <ol className="grid md:grid-cols-2 gap-1.5 list-decimal pl-5 text-brand-700">
-          <li><a href="#controller" className="hover:underline">Data Controller &amp; Contact Information</a></li>
-          <li><a href="#data-collected" className="hover:underline">What Personal Data We Collect</a></li>
-          <li><a href="#lawful-bases" className="hover:underline">Lawful Bases for Processing (GDPR Art. 6 &amp; 9)</a></li>
-          <li><a href="#purposes" className="hover:underline">Why We Collect Data &amp; Purpose Limitation</a></li>
-          <li><a href="#subprocessors" className="hover:underline">Third-Party Service Providers &amp; AI Sub-Processors</a></li>
-          <li><a href="#retention" className="hover:underline">Data Retention &amp; Automated Deletion</a></li>
-          <li><a href="#rights" className="hover:underline">Your Statutory Privacy Rights (GDPR &amp; CCPA)</a></li>
-          <li><a href="#children" className="hover:underline">Children's Privacy (COPPA &amp; Age Restriction)</a></li>
-          <li><a href="#cookies" className="hover:underline">Cookies &amp; Local Storage Technology</a></li>
-          <li><a href="#security" className="hover:underline">Security Measures &amp; International Transfers</a></li>
+          <li><a href="#controller" className="inline-flex min-h-[32px] items-center hover:underline">Data Controller &amp; Contact Information</a></li>
+          <li><a href="#data-collected" className="inline-flex min-h-[32px] items-center hover:underline">What Personal Data We Collect</a></li>
+          <li><a href="#lawful-bases" className="inline-flex min-h-[32px] items-center hover:underline">Lawful Bases for Processing (GDPR Art. 6 &amp; 9)</a></li>
+          <li><a href="#purposes" className="inline-flex min-h-[32px] items-center hover:underline">Why We Collect Data &amp; Purpose Limitation</a></li>
+          <li><a href="#subprocessors" className="inline-flex min-h-[32px] items-center hover:underline">Third-Party Service Providers &amp; AI Sub-Processors</a></li>
+          <li><a href="#retention" className="inline-flex min-h-[32px] items-center hover:underline">Data Retention &amp; Automated Deletion</a></li>
+          <li><a href="#rights" className="inline-flex min-h-[32px] items-center hover:underline">Your Statutory Privacy Rights (GDPR &amp; CCPA)</a></li>
+          <li><a href="#children" className="inline-flex min-h-[32px] items-center hover:underline">Children's Privacy (COPPA &amp; Age Restriction)</a></li>
+          <li><a href="#cookies" className="inline-flex min-h-[32px] items-center hover:underline">Cookies &amp; Local Storage Technology</a></li>
+          <li><a href="#security" className="inline-flex min-h-[32px] items-center hover:underline">Security Measures &amp; International Transfers</a></li>
         </ol>
       </nav>
 
@@ -207,19 +207,19 @@ export function PrivacyPolicyPage() {
         </p>
         <div className="grid md:grid-cols-2 gap-3 text-xs text-ink-soft">
           <div className="border border-line rounded-xl p-3 bg-card">
-            <h4 className="font-semibold text-ink">Right to Access &amp; Portability</h4>
+            <h3 className="font-semibold text-ink">Right to Access &amp; Portability</h3>
             <p className="mt-1">Download your full data archive (profile, plans, lists, recipes) in machine-readable JSON format at any time.</p>
           </div>
           <div className="border border-line rounded-xl p-3 bg-card">
-            <h4 className="font-semibold text-ink">Right to Erasure (Be Forgotten)</h4>
+            <h3 className="font-semibold text-ink">Right to Erasure (Be Forgotten)</h3>
             <p className="mt-1">Delete your account from the Privacy page — the deletion takes effect after a grace period, and you can recover your account any time before then by signing in and choosing Recover my account — signing in alone does not cancel the deletion.</p>
           </div>
           <div className="border border-line rounded-xl p-3 bg-card">
-            <h4 className="font-semibold text-ink">Right to Rectification</h4>
+            <h3 className="font-semibold text-ink">Right to Rectification</h3>
             <p className="mt-1">Update incorrect allergies, dietary preferences, or account details directly in your profile settings.</p>
           </div>
           <div className="border border-line rounded-xl p-3 bg-card">
-            <h4 className="font-semibold text-ink">Right to Withdraw Consent</h4>
+            <h3 className="font-semibold text-ink">Right to Withdraw Consent</h3>
             <p className="mt-1">Revoke processing permissions for health/dietary data or marketing communications whenever you choose.</p>
           </div>
         </div>

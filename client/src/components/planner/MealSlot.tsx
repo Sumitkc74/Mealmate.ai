@@ -61,7 +61,7 @@ export function MealSlot({
       data-testid={`slot-${day}-${slot}`}
       aria-label={`${day} ${slotLabel[slot]}`}
       className={cn(
-        'flex min-h-[96px] min-w-0 flex-col rounded-xl border p-2.5 text-xs transition lg:p-1.5',
+        'flex min-h-[72px] min-w-0 flex-col rounded-xl border p-2 text-xs transition lg:min-h-[64px] lg:p-1.5',
         filled
           ? 'border-brand-200 bg-brand-50/60'
           : 'border-dashed border-line-strong bg-canvas',
@@ -79,7 +79,7 @@ export function MealSlot({
       )}
 
       {filled && (
-        <ul className="flex min-w-0 flex-col gap-1">
+        <ul className="flex min-w-0 flex-col gap-0.5">
           {items.map((item) => {
             const id = slotItemId(item);
             const recipe = typeof item === 'string' ? null : item;
@@ -92,7 +92,7 @@ export function MealSlot({
                     className="flex min-w-0 flex-1 flex-col rounded-sm outline-none transition hover:bg-canvas focus-visible:ring-2 focus-visible:ring-brand-400"
                     aria-label={`Open recipe ${title}`}
                   >
-                    <p className="line-clamp-2 break-words text-sm font-medium text-ink hover:text-brand-700 lg:text-xs">
+                    <p className="line-clamp-2 break-words text-[13px] font-medium leading-tight text-ink hover:text-brand-700 lg:text-[11px]">
                       {title}
                     </p>
                     <p className="text-[10px] text-ink-soft">
@@ -100,7 +100,7 @@ export function MealSlot({
                     </p>
                   </Link>
                 ) : (
-                  <p className="min-w-0 flex-1 break-words text-sm font-medium text-ink lg:text-xs">
+                  <p className="min-w-0 flex-1 break-words text-[13px] font-medium leading-tight text-ink lg:text-[11px]">
                     {title}
                   </p>
                 )}
@@ -126,7 +126,7 @@ export function MealSlot({
         title={full ? `This box is full. You can add up to ${MAX_ITEMS_PER_SLOT} recipes.` : undefined}
         className={cn(
           'flex items-center justify-center rounded-lg font-medium text-ink-mute transition hover:bg-card hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed',
-          filled ? 'mt-1 min-h-[32px]' : 'min-h-[44px] flex-1'
+          filled ? 'mt-0.5 min-h-[28px] lg:min-h-[24px]' : 'min-h-[44px] flex-1 lg:min-h-[36px]'
         )}
       >
         + Add

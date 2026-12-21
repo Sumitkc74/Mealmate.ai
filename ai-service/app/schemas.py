@@ -130,6 +130,14 @@ class MealPlanRequest(BaseModel):
             "(maximise pantry utilisation)."
         ),
     )
+    duration_days: int = Field(
+        default=7, ge=1, le=7,
+        description="How many consecutive days to generate (1-7, max one week).",
+    )
+    start_date: str | None = Field(
+        default=None,
+        description="ISO date (YYYY-MM-DD) of the first generated day.",
+    )
     include_snacks: bool = Field(
         default=False,
         description="Opt-in: add a light snack per day. Default off.",
@@ -159,6 +167,7 @@ class MealPlanSlot(BaseModel):
 
 class MealPlanDay(BaseModel):
     day: str
+    date: str | None = None
     meals: list[MealPlanSlot]
     co2_kg: float | None = None
     cost_usd: float | None = None

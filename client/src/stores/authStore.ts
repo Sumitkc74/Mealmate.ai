@@ -29,7 +29,7 @@ interface AuthState {
    */
   authedAt: number | null;
   setAuth: (payload: { user: User }) => void;
-  setUser: (user: User) => void;
+  setUser: (user: User | null) => void;
   setScheduledDeletion: (scheduledDeletion: ScheduledDeletion | null) => void;
   logout: () => void;
 }

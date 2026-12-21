@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { RecipeCardSkeleton } from '@/components/ui/Skeleton';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
 import { SuggestedRecipes } from '@/components/recipes/SuggestedRecipes';
+import { wikimediaThumbUrl } from '@/lib/imageSrcset';
 const RecipeImportModal = lazy(() =>
   import('@/components/recipes/RecipeImportModal').then((m) => ({
     default: m.RecipeImportModal,
@@ -129,6 +130,19 @@ export function RecipesPage() {
   const visibleLibraryRecipes = (data?.items ?? []).filter(
     (r) => !favoritesOnly || isAuthed || favoriteIds.includes(r.id)
   );
+  // LCP: preload the first card's image as soon as the list lands.
+  const firstImageUrl = visibleLibraryRecipes[0]?.imageUrl;
+  useEffect(() => {
+    const href = wikimediaThumbUrl(firstImageUrl, 500);
+    if (!href) return;
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'image';
+    link.href = href;
+    link.setAttribute('fetchpriority', 'high');
+    document.head.appendChild(link);
+    return () => link.remove();
+  }, [firstImageUrl]);
   const guestFavoritesOnly = favoritesOnly && !isAuthed;
   const displayedRecipeCount = data
     ? guestFavoritesOnly
@@ -372,6 +386,7 @@ export function RecipesPage() {
       ) : data && visibleLibraryRecipes.length > 0 ? (
         <>
           <div ref={listTopRef} className="scroll-mt-24" />
+          <h2 className="sr-only">Recipe library</h2>
           {pagination}
           <div
             className={cn(
@@ -379,8 +394,8 @@ export function RecipesPage() {
               isFetching && 'opacity-70'
             )}
           >
-            {visibleLibraryRecipes.map((recipe) => (
-              <RecipeCard key={recipe.id} recipe={recipe} />
+            {visibleLibraryRecipes.map((recipe, index) => (
+              <RecipeCard key={recipe.id} recipe={recipe} priority={index === 0} />
             ))}
           </div>
 

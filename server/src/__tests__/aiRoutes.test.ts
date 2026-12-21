@@ -565,7 +565,36 @@ describe('AI routes', () => {
         weights: undefined,
         include_snacks: true,
         include_drinks: true,
+        duration_days: 7,
+        start_date: undefined,
       });
+    });
+
+    it('forwards duration up to 7 days, caps returned days, rejects over a week', async () => {
+      const token = await authedToken();
+      const day = (d: string) => ({
+        day: d,
+        meals: [{ slot: 'dinner', recipe_id: 'x', title: 'X', tags: [] }],
+      });
+      mockedWeek.mockResolvedValueOnce({
+        success: true,
+        strategy: 'heuristic',
+        days: [day('wednesday'), day('thursday'), day('friday')],
+      });
+      const res = await request(app)
+        .post('/api/ai/plan/week')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ duration_days: 2, start_date: '2026-12-23' });
+      expect(res.status).toBe(200);
+      expect(res.body.days).toHaveLength(2);
+      expect(mockedWeek).toHaveBeenCalledWith(
+        expect.objectContaining({ duration_days: 2, start_date: '2026-12-23' })
+      );
+      const over = await request(app)
+        .post('/api/ai/plan/week')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ duration_days: 8 });
+      expect(over.status).toBe(400);
     });
 
     it('substitutes unhydrated AI meals from the library, rotating without adjacent repeats', async () => {

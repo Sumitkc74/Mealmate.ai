@@ -105,6 +105,7 @@ export interface MealPlanSlot {
 }
 
 export interface MealPlanDay {
+  date?: string;
   day: string;
   meals: MealPlanSlot[];
   co2_kg?: number;
@@ -146,6 +147,8 @@ export async function generateWeekPlan(payload: {
   weights?: Record<string, number>;
   include_snacks?: boolean;
   include_drinks?: boolean;
+  duration_days?: number;
+  start_date?: string;
 }): Promise<MealPlanResponse> {
   try {
     const { data } = await getClient().post<MealPlanResponse>('/plan/week', payload, {

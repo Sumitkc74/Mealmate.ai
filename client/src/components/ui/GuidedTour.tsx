@@ -73,7 +73,7 @@ const PAGE_TOURS = [
     id: 'planner',
     target: '/planner',
     title: 'Planner',
-    line: 'Tap a slot to add a recipe, or “Fill my week” to plan it for you. Then generate a grocery list or export the week as a PDF.',
+    line: 'Tap a slot to add a recipe, or “Fill with AI” to plan it for you. Then generate a grocery list or export the week as a PDF.',
     match: (path: string) => path === '/planner',
   },
   {
