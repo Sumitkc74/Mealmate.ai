@@ -21,7 +21,7 @@ const slotLabel: Record<Slot, string> = {
   breakfast: 'Breakfast',
   lunch: 'Lunch',
   dinner: 'Dinner',
-  drinks: 'Drinks',
+  drinks: 'Dinner',
   snacks: 'Snacks',
 };
 
@@ -59,6 +59,7 @@ export function MealSlot({
     <div
       ref={ref}
       data-testid={`slot-${day}-${slot}`}
+      aria-label={`${day} ${slotLabel[slot]}`}
       className={cn(
         'flex min-h-[96px] min-w-0 flex-col rounded-xl border p-2.5 text-xs transition lg:p-1.5',
         filled
@@ -68,14 +69,14 @@ export function MealSlot({
         disabled && 'opacity-60'
       )}
     >
-      <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-ink-mute lg:text-[9px] lg:tracking-normal">
-        <span className="truncate">{slotLabel[slot]}</span>
-        {filled && (
-          <span className="shrink-0 normal-case tracking-normal">
+      {/* No meal label inside the box: the column/row header says it. */}
+      {filled && (
+        <div className="mb-1 flex items-center justify-end text-[10px] font-semibold text-ink-mute">
+          <span className="shrink-0">
             {items.length}/{MAX_ITEMS_PER_SLOT}
           </span>
-        )}
-      </div>
+        </div>
+      )}
 
       {filled && (
         <ul className="flex min-w-0 flex-col gap-1">

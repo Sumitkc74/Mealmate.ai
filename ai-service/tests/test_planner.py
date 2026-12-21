@@ -186,3 +186,25 @@ def test_add_to_plan_action_accepts_drinks_and_snacks_slots():
             recipe_query="Berry Smoothie", day="Monday", slot=slot
         )
         assert action.slot == slot
+
+
+def test_heuristic_no_snacks_or_drinks_by_default():
+    s = _service()
+    plan = generate_heuristic(s, pantry=["tomato"], prefs=[], allergies=[])
+    for d in plan.days:
+        assert [m.slot for m in d.meals] == ["breakfast", "lunch", "dinner"]
+        for m in d.meals:
+            assert "drink" not in m.tags and "snack" not in m.tags
+
+
+def test_heuristic_snacks_opt_in_light_only():
+    s = _service()
+    plan = generate_heuristic(
+        s, pantry=["tomato"], prefs=[], allergies=[], include_snacks=True
+    )
+    snacks = [m for d in plan.days for m in d.meals if m.slot == "snacks"]
+    assert snacks, "opted-in snacks should be filled when a light recipe exists"
+    for m in snacks:
+        assert "snack" in m.tags or "dessert" in m.tags
+        assert not ({"main", "lunch", "dinner"} & set(m.tags))
+    assert all(m.slot != "drinks" for d in plan.days for m in d.meals)

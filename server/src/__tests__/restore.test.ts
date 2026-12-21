@@ -358,10 +358,11 @@ describe('POST /api/admin/restore', () => {
     expect(planRes.status).toBe(200);
     const monday = planRes.body.plan.days.find((d: { day: string }) => d.day === 'Monday');
     // Legacy single dinner reads back as a one-item array; the
-    // drinks/snacks arrays revive and populate too.
+    // drinks array revives but merges into dinner (deduped here,
+    // same recipe), snacks populate too.
     expect(monday.dinner).toHaveLength(1);
     expect(monday.dinner[0].title).toBe('Restored Soup');
-    expect(monday.drinks[0].title).toBe('Restored Soup');
+    expect(monday.drinks).toEqual([]);
     expect(monday.snacks[0].title).toBe('Restored Soup');
     expect(monday.breakfast).toEqual([]);
 

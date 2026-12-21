@@ -411,7 +411,9 @@ describe('RecipeDetailPage edit/delete permissions', () => {
     });
     renderPage();
     expect(await screen.findByRole('button', { name: /^edit$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^delete$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^delete now$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^archive$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /schedule deletion/i })).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /suggest an edit/i })
     ).not.toBeInTheDocument();

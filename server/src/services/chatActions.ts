@@ -27,7 +27,7 @@ import {
   type IDayPlan,
   type MealPlanSlot,
 } from '../models/MealPlan';
-import { Recipe, slugifyRecipeTitle, type IRecipe, type IRecipeIngredient } from '../models/Recipe';
+import { Recipe, slugifyRecipeTitle, RECIPE_VISIBLE_FILTER, type IRecipe, type IRecipeIngredient } from '../models/Recipe';
 import { User } from '../models/User';
 import { aggregateGroceryItems, collectRecipesFromPlan } from '../utils/groceryAggregator';
 import { findAllergyConflict } from '../utils/allergens';
@@ -46,7 +46,7 @@ const DAY_SET = new Set<DayOfWeek>(DAYS_OF_WEEK);
 const SLOTS = MEAL_PLAN_SLOTS;
 type Slot = MealPlanSlot;
 /** Singular forms the AI may emit for the plural slot boxes. */
-const SLOT_ALIASES: Record<string, Slot> = { snack: 'snacks', drink: 'drinks' };
+const SLOT_ALIASES: Record<string, Slot> = { snack: 'snacks', drink: 'dinner', drinks: 'dinner' };
 
 export interface RawAction {
   type?: string;
@@ -404,19 +404,21 @@ export async function resolveRecipe(
 
   // 1. Exact slug match (fastest, indexed).
   if (slug) {
-    const bySlug = await Recipe.findOne({ slug });
+    const bySlug = await Recipe.findOne({ slug, ...RECIPE_VISIBLE_FILTER });
     if (bySlug) return bySlug as IRecipe & { _id: Types.ObjectId };
   }
 
   // 2. Exact title (case-insensitive).
   const exactTitle = await Recipe.findOne({
     title: new RegExp(`^${escapeRegex(trimmed)}$`, 'i'),
+    ...RECIPE_VISIBLE_FILTER,
   });
   if (exactTitle) return exactTitle as IRecipe & { _id: Types.ObjectId };
 
   // 3. Whole-query substring on title (e.g. "chicken biryani" -> "Chicken Biryani Bowl").
   const substring = await Recipe.find({
     title: new RegExp(escapeRegex(trimmed), 'i'),
+    ...RECIPE_VISIBLE_FILTER,
   })
     .sort({ title: 1 })
     .limit(5);
@@ -438,7 +440,7 @@ export async function resolveRecipe(
   if (tokens.length === 0) return null;
 
   const orPattern = tokens.map(escapeRegex).join('|');
-  const candidates = await Recipe.find({ title: new RegExp(orPattern, 'i') }).limit(50);
+  const candidates = await Recipe.find({ title: new RegExp(orPattern, 'i'), ...RECIPE_VISIBLE_FILTER }).limit(50);
 
   let best: (IRecipe & { _id: Types.ObjectId }) | null = null;
   let bestScore = 0;
@@ -497,6 +499,8 @@ export async function saveGeneratedRecipe(
     // is saved under a suffixed title+slug, since normalizedTitle is
     // unique and the bare title cannot repeat.
     const usable = (doc: InstanceType<typeof Recipe>) =>
+      !doc.archivedAt &&
+      !doc.deletionScheduledAt &&
       Boolean(doc.imageUrl) &&
       /^https:\/\//i.test(doc.imageUrl ?? '') &&
       !findAllergyConflict(

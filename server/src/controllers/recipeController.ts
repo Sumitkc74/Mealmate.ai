@@ -1,7 +1,7 @@
 import { syncRecipesToRag } from '../services/ragSync';
 import type { FilterQuery, SortOrder } from 'mongoose';
 import { Types } from 'mongoose';
-import { Recipe, slugifyRecipeTitle, type IRecipe } from '../models/Recipe';
+import { Recipe, slugifyRecipeTitle, RECIPE_VISIBLE_FILTER, type IRecipe } from '../models/Recipe';
 import { RecipeSuggestion } from '../models/RecipeSuggestion';
 import {
   findDuplicateRecipe,
@@ -9,8 +9,11 @@ import {
   isDuplicateKeyError,
   type ExistingRecipeRef,
 } from '../services/recipeDuplicates';
-import { MealPlan, MEAL_PLAN_SLOTS, normalizeSlotIds } from '../models/MealPlan';
-import { GroceryList } from '../models/GroceryList';
+import {
+  hardDeleteRecipe,
+  notifyRecipeLifecycle,
+  RECIPE_DELETION_GRACE_DAYS,
+} from '../services/recipeLifecycle';
 import { randomUUID } from 'node:crypto';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -69,6 +72,12 @@ export const listRecipes = asyncHandler(async (req, res) => {
     req.query as unknown as ListRecipesQuery;
 
   const filter: FilterQuery<IRecipe> = {};
+  // Archived / deletion-scheduled recipes leave the library for
+  // everyone except admin. Favorites keep them (refs still work,
+  // client shows the notice).
+  if (!favoritesOnly && req.user?.role !== 'admin') {
+    Object.assign(filter, RECIPE_VISIBLE_FILTER);
+  }
   if (cuisine) filter.cuisine = cuisine;
   if (tag) filter.tags = tag;
   if (typeof maxPrepTime === 'number') filter.prepTime = { $lte: maxPrepTime };
@@ -597,58 +606,105 @@ export const estimateNutritionController = asyncHandler<
   res.json(result);
 });
 
-export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
+function requireAdminRecipe(req: { user?: { role?: string } }) {
   if (!req.user) throw AppError.unauthorized();
-  // Deleting a library recipe is admin-only — not the owner, not any
-  // signed-in user for a community recipe. (Deleting your own recipes
-  // as part of deleting your account is a separate flow and still
-  // works.) Checked before the lookup so non-admins cannot probe ids.
   if (req.user.role !== 'admin') {
-    throw AppError.forbidden('Only an admin can delete recipes');
+    throw AppError.forbidden('Only an admin can manage recipe archive/deletion');
   }
-  const recipe = await Recipe.findById(req.params.id);
-  if (!recipe) throw AppError.notFound('Recipe not found');
+}
 
-  // Dangling-ref cleanup before delete: every meal-plan slot box clears,
-  // grocery sources keep their title snapshot but lose the recipe id,
-  // favorites drop the id. (Suggestions keep targetRecipeId — the admin
-  // list already renders target-deleted explicitly.)
-  const recipeId = recipe._id;
-  // Equality matches a legacy single stored id as well as an array
-  // containing it.
-  const plans = await MealPlan.find({
-    $or: MEAL_PLAN_SLOTS.map((slot) => ({ [`days.${slot}`]: recipeId })),
-  });
-  for (const plan of plans) {
-    for (const day of plan.days) {
-      for (const slot of MEAL_PLAN_SLOTS) {
-        day[slot] = normalizeSlotIds(day[slot]).filter((id) => String(id) !== String(recipeId));
-      }
-    }
-    try {
-      await plan.save();
-    } catch (err) {
-      if (!(err instanceof Error && err.name === 'VersionError')) throw err;
-      const fresh = await MealPlan.findById(plan._id);
-      if (fresh) {
-        for (const day of fresh.days) {
-          for (const slot of MEAL_PLAN_SLOTS) {
-            day[slot] = normalizeSlotIds(day[slot]).filter((id) => String(id) !== String(recipeId));
-          }
-        }
-        await fresh.save();
-      }
-    }
+async function loadAdminRecipe(id: string) {
+  const recipe = await Recipe.findById(id);
+  if (!recipe) throw AppError.notFound('Recipe not found');
+  return recipe;
+}
+
+function lifecycleResponse(recipe: NonNullable<Awaited<ReturnType<typeof Recipe.findById>>>, notified: number) {
+  return { success: true, recipe: recipeToPlain(recipe), notified };
+}
+
+export const archiveRecipe = asyncHandler<{ id: string }>(async (req, res) => {
+  requireAdminRecipe(req);
+  const recipe = await loadAdminRecipe(req.params.id);
+  let notified = 0;
+  if (!recipe.archivedAt && !recipe.deletionScheduledAt) {
+    recipe.archivedAt = new Date();
+    await recipe.save();
+    notified = await notifyRecipeLifecycle({
+      recipe,
+      type: 'recipe-archived',
+      actorId: req.user!.sub,
+      email: true,
+    });
+    void syncRecipesToRag();
   }
-  await GroceryList.updateMany(
-    { 'items.sources.recipe': recipeId },
-    { $unset: { 'items.$[].sources.$[s].recipe': '' }, $inc: { __v: 1 } },
-    { arrayFilters: [{ 's.recipe': recipeId }] }
-  );
-  await User.updateMany({ favoriteRecipes: recipeId }, { $pull: { favoriteRecipes: recipeId } });
-  await recipe.deleteOne();
+  res.json(lifecycleResponse(recipe, notified));
+});
+
+export const unarchiveRecipe = asyncHandler<{ id: string }>(async (req, res) => {
+  requireAdminRecipe(req);
+  const recipe = await loadAdminRecipe(req.params.id);
+  if (recipe.archivedAt && !recipe.deletionScheduledAt) {
+    recipe.archivedAt = null;
+    await recipe.save();
+    void syncRecipesToRag();
+  }
+  res.json(lifecycleResponse(recipe, 0));
+});
+
+export const scheduleRecipeDeletion = asyncHandler<{ id: string }>(async (req, res) => {
+  requireAdminRecipe(req);
+  const recipe = await loadAdminRecipe(req.params.id);
+  let notified = 0;
+  if (!recipe.deletionScheduledAt) {
+    const requestedDays = (req.body as { days?: unknown } | undefined)?.days;
+    const days =
+      typeof requestedDays === 'number' && requestedDays >= 0 && requestedDays <= 365
+        ? requestedDays
+        : RECIPE_DELETION_GRACE_DAYS;
+    recipe.archivedBeforeDeletion = Boolean(recipe.archivedAt);
+    recipe.deletionRequestedAt = new Date();
+    recipe.deletionScheduledAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    await recipe.save();
+    notified = await notifyRecipeLifecycle({
+      recipe,
+      type: 'recipe-deletion-scheduled',
+      actorId: req.user!.sub,
+      email: true,
+    });
+    void syncRecipesToRag();
+  }
+  res.json(lifecycleResponse(recipe, notified));
+});
+
+export const cancelRecipeDeletion = asyncHandler<{ id: string }>(async (req, res) => {
+  requireAdminRecipe(req);
+  const recipe = await loadAdminRecipe(req.params.id);
+  let notified = 0;
+  if (recipe.deletionScheduledAt) {
+    recipe.deletionScheduledAt = null;
+    recipe.deletionRequestedAt = null;
+    if (!recipe.archivedBeforeDeletion) recipe.archivedAt = null;
+    recipe.archivedBeforeDeletion = false;
+    await recipe.save();
+    notified = await notifyRecipeLifecycle({
+      recipe,
+      type: 'recipe-deletion-cancelled',
+      actorId: req.user!.sub,
+      email: false,
+    });
+    void syncRecipesToRag();
+  }
+  res.json(lifecycleResponse(recipe, notified));
+});
+
+export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {
+  // Admin-only instant hard delete ("Delete now"), with dangling-ref
+  // cleanup and a tombstone — see services/recipeLifecycle.
+  requireAdminRecipe(req);
+  const recipe = await loadAdminRecipe(req.params.id);
+  await hardDeleteRecipe(recipe);
   res.json({ success: true, message: 'Recipe deleted' });
-  void syncRecipesToRag();
 });
 
 /**

@@ -154,6 +154,25 @@ const MealPlanSchema = new Schema<IMealPlan, MealPlanModel>(
               day[slot] =
                 value === null || value === undefined ? [] : Array.isArray(value) ? value : [value];
             }
+            // Drinks have no box anymore: merge the legacy drinks
+            // box into dinner (deduped), overflow to lunch, then
+            // breakfast, then snacks. Storage keeps the field for
+            // old backups; reads always present drinks merged.
+            const itemId = (item: unknown): string =>
+              item && typeof item === 'object' && '_id' in (item as Record<string, unknown>)
+                ? String((item as Record<string, unknown>)._id)
+                : String(item);
+            for (const item of day.drinks as unknown[]) {
+              for (const slot of ['dinner', 'lunch', 'breakfast', 'snacks'] as const) {
+                const items = day[slot] as unknown[];
+                if (items.some((i) => itemId(i) === itemId(item))) break;
+                if (items.length < MAX_RECIPES_PER_SLOT) {
+                  items.push(item);
+                  break;
+                }
+              }
+            }
+            day.drinks = [];
           }
         }
         return ret;
@@ -195,6 +214,19 @@ export function normalizeMealPlanDays(days: IDayPlanInput[]): IDayPlan[] {
       }
     }
   }
+  // Merge legacy drinks into dinner (overflow lunch/breakfast/snacks).
+  for (const day of byDay.values()) {
+    for (const id of day.drinks) {
+      for (const slot of ['dinner', 'lunch', 'breakfast', 'snacks'] as const) {
+        if (day[slot].some((x) => String(x) === String(id))) break;
+        if (day[slot].length < MAX_RECIPES_PER_SLOT) {
+          day[slot].push(id);
+          break;
+        }
+      }
+    }
+    day.drinks = [];
+  }
   return [...byDay.values()];
 }
 
@@ -230,7 +262,8 @@ export async function assignMealPlanSlot(input: {
   recipeIds?: Array<Types.ObjectId | string> | null;
   action?: AssignSlotAction;
 }): Promise<MealPlanDocument | null> {
-  const { planId, userId, day, slot } = input;
+  const { planId, userId, day } = input;
+  const slot: MealPlanSlot = input.slot === 'drinks' ? 'dinner' : input.slot;
   const action: AssignSlotAction =
     input.action ?? (input.recipeId || input.recipeIds?.length ? 'set' : 'clear');
 

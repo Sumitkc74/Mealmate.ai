@@ -233,6 +233,30 @@ export function useDeleteRecipe() {
   });
 }
 
+export type RecipeLifecycleAction =
+  | 'archive'
+  | 'unarchive'
+  | 'schedule-deletion'
+  | 'cancel-deletion';
+
+/** Admin archive / scheduled-deletion actions on a library recipe. */
+export function useRecipeLifecycle() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { id: string; action: RecipeLifecycleAction }) => {
+      const { data } = await api.post<{ recipe: Recipe; notified: number }>(
+        `/recipes/${args.id}/${args.action}`
+      );
+      return { ...data, recipe: normalize(data.recipe) };
+    },
+    onSuccess: (_data, args) => {
+      qc.invalidateQueries({ queryKey: ['recipes'] });
+      qc.invalidateQueries({ queryKey: ['recipe', args.id] });
+      qc.invalidateQueries({ queryKey: ['mealplans'] });
+    },
+  });
+}
+
 export interface GenerateRecipeInput {
   query: string;
   dietaryPreferences?: string[];

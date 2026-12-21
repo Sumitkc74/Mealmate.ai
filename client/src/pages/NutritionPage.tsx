@@ -9,7 +9,7 @@ import { useWeeklyNutrition } from '@/hooks/useNutrition';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
 import { computeGuestWeeklyNutrition } from '@/lib/guestPlan';
-import { MEAL_SLOTS, slotItems } from '@/lib/mealPlanSlots';
+import { MEAL_SLOTS, normalizeMealPlan, slotItems } from '@/lib/mealPlanSlots';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Link } from 'react-router-dom';
@@ -68,7 +68,7 @@ export function NutritionPage() {
     let plannedDays = 0;
     let mealsPlanned = 0;
     let mealsMissingNutrition = 0;
-    for (const d of selectedPlan.days) {
+    for (const d of normalizeMealPlan(selectedPlan).days) {
       const items = MEAL_SLOTS.flatMap((slot) => slotItems(d[slot]));
       if (items.length > 0) plannedDays += 1;
       for (const slot of items) {

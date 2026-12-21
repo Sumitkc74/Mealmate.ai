@@ -58,10 +58,19 @@ export const getWeeklyNutrition = asyncHandler<{ id: string }>(async (req, res) 
     const dayBucket = perDay[dayPlan.day];
     // Every item in every slot box counts, drinks included. The
     // wrap also covers a legacy single populated value.
-    const recipes = MEAL_PLAN_SLOTS.flatMap((slot) => {
-      const value = dayPlan[slot] as unknown as IRecipe | IRecipe[] | undefined;
-      return value ? (Array.isArray(value) ? value : [value]) : [];
-    }).filter(Boolean) as IRecipe[];
+    const seen = new Set<string>();
+    const recipes = (
+      MEAL_PLAN_SLOTS.flatMap((slot) => {
+        const value = dayPlan[slot] as unknown as IRecipe | IRecipe[] | undefined;
+        return value ? (Array.isArray(value) ? value : [value]) : [];
+      }).filter(Boolean) as IRecipe[]
+    ).filter((r) => {
+      const id = String((r as { _id?: unknown })._id ?? '');
+      if (!id) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
 
     if (recipes.length > 0) plannedDays += 1;
     for (const r of recipes) {

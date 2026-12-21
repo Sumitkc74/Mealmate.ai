@@ -5,6 +5,7 @@ import {
 } from './services/ragSync';
 import { reverifyPendingRecipes } from './controllers/recipeController';
 import { processPendingDeletions } from './services/accountDeletion';
+import { processDueRecipeDeletions } from './services/recipeLifecycle';
 import { createApp } from './app';
 import { connectDB, disconnectDB } from './config/db';
 import { env } from './config/env';
@@ -88,11 +89,15 @@ async function bootstrap() {
     void processPendingDeletions().catch((err) =>
       logger.error({ err }, 'Startup account deletion sweep failed')
     );
+    void processDueRecipeDeletions().catch((err) =>
+      logger.error({ err }, 'Startup recipe deletion sweep failed')
+    );
     setInterval(
       () =>
-        void processPendingDeletions().catch((err) =>
-          logger.error({ err }, 'Pending account deletion sweep failed')
-        ),
+        void Promise.all([
+          processPendingDeletions(),
+          processDueRecipeDeletions(),
+        ]).catch((err) => logger.error({ err }, 'Pending deletion sweep failed')),
       10 * 60 * 1000
     ).unref();
     // Retry a failed RAG sync every 10 minutes until it catches up:

@@ -83,9 +83,11 @@ export const downloadBackup = asyncHandler(async (_req: Request, res: Response) 
     // Tombstones ride every backup, even before the first deletion
     // creates the collection: their absence in a file must mean
     // "none recorded", never "not exported".
-    if (!('accounttombstones' in collections)) {
-      collections.accounttombstones = [];
-      counts.accounttombstones = 0;
+    for (const name of ['accounttombstones', 'recipetombstones', 'usernotices']) {
+      if (!(name in collections)) {
+        collections[name] = [];
+        counts[name] = 0;
+      }
     }
     return { collections, counts };
   };

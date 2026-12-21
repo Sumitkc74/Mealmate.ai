@@ -65,9 +65,30 @@ from .sustainability import (
 
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 SLOTS: tuple[str, ...] = ("breakfast", "lunch", "dinner")
-# Optional extra boxes the LLM strategy may fill (one item each is
-# enough; the server wraps singles into slot arrays and caps boxes).
+# Optional extras, opt-in only: snacks fill the snacks box; drinks
+# have no box and land in dinner. Neither is added by default.
 OPTIONAL_SLOTS: tuple[str, ...] = ("drinks", "snacks")
+LIGHT_TAGS = ("snack", "snacks", "drink", "drinks", "dessert")
+HEAVY_TAGS = ("main", "main-course", "meal", "lunch", "dinner")
+
+
+def _tags(recipe: Recipe) -> tuple[str, ...]:
+    return tuple(t.lower() for t in recipe.tags)
+
+
+def _is_drink(recipe: Recipe) -> bool:
+    return "drink" in _tags(recipe)
+
+
+def _is_snack(recipe: Recipe) -> bool:
+    return any(t in _tags(recipe) for t in ("snack", "snacks"))
+
+
+def _is_heavy(recipe: Recipe) -> bool:
+    tags = _tags(recipe)
+    if any(t in tags for t in LIGHT_TAGS):
+        return False
+    return any(t in tags for t in HEAVY_TAGS)
 ALL_SLOTS: tuple[str, ...] = SLOTS + OPTIONAL_SLOTS
 MAX_PER_SLOT = 6
 
@@ -230,6 +251,8 @@ def generate_heuristic(
     objective: PlannerObjective = "balanced",
     weights_override: Mapping[str, float] | None = None,
     max_repeats: int = 2,
+    include_snacks: bool = False,
+    include_drinks: bool = False,
 ) -> MealPlanResponse:
     """Build a 7-day × 3-meal plan via multi-objective utility maximisation."""
     pool, similarity = _build_pool_with_scores(rec, pantry, prefs, allergies)
@@ -273,19 +296,31 @@ def generate_heuristic(
             + weights["variety"] * variety
         )
 
-    def pick(slot: str) -> Recipe | None:
+    def eligible(r: Recipe, kind: str) -> bool:
+        if kind == "drink":
+            return _is_drink(r)
+        if kind == "snack":
+            # Light only: snack/dessert tagged, never a full meal.
+            return not _is_drink(r) and not _is_heavy(r) and (
+                _is_snack(r) or "dessert" in _tags(r)
+            )
+        return not _is_drink(r) and not _is_snack(r)
+
+    def pick(slot: str, kind: str = "meal") -> Recipe | None:
         candidates: list[Recipe] = []
         for require_tag in (True, False):
             for r in pool:
                 if used[r.recipe_id] >= max_repeats:
                     continue
-                if require_tag and not _has_tag(r, slot):
+                if not eligible(r, kind):
+                    continue
+                if require_tag and kind == "meal" and not _has_tag(r, slot):
                     continue
                 candidates.append(r)
             if candidates:
                 break
         if not candidates:
-            candidates = pool
+            return None
         candidates.sort(key=lambda x: (-utility(x), used[x.recipe_id], x.recipe_id))
         choice = candidates[0]
         used[choice.recipe_id] += 1
@@ -298,6 +333,30 @@ def generate_heuristic(
         day_cost = 0.0
         for slot in SLOTS:
             r = pick(slot)
+            if r is None:
+                continue
+            fp = footprints[r.recipe_id]
+            chosen_footprints.append(fp)
+            day_co2 += fp.co2_kg
+            day_cost += fp.cost_usd
+            slots.append(
+                MealPlanSlot(
+                    slot=slot,
+                    recipe_id=r.recipe_id,
+                    title=r.title,
+                    tags=list(r.tags),
+                    co2_kg=round(fp.co2_kg, 3),
+                    cost_usd=round(fp.cost_usd, 2),
+                    eco_score=round(fp.eco_score, 3),
+                )
+            )
+        extras: list[tuple[str, str]] = []
+        if include_drinks:
+            extras.append(("dinner", "drink"))
+        if include_snacks:
+            extras.append(("snacks", "snack"))
+        for slot, kind in extras:
+            r = pick(slot, kind)
             if r is None:
                 continue
             fp = footprints[r.recipe_id]
@@ -352,6 +411,8 @@ def generate_with_llm(
     *,
     objective: PlannerObjective = "balanced",
     weights_override: Mapping[str, float] | None = None,
+    include_snacks: bool = False,
+    include_drinks: bool = False,
 ) -> MealPlanResponse | None:
     """Generate a weekly plan via Gemini.
 
@@ -373,9 +434,17 @@ def generate_with_llm(
     system = (
         "You are MealMate's meal-planning assistant. Build a balanced 7-day "
         "meal plan (Monday–Sunday) with breakfast, lunch and dinner each day. "
-        "You may also add one drinks and/or one snacks meal per day when a "
-        "suitable recipe exists. "
-        "Choose ONLY recipe_ids from the provided catalogue. Honour the user's "
+        + (
+            "Also add one light snack per day in the snacks slot; never a full meal. "
+            if include_snacks
+            else "Do not add snacks. "
+        )
+        + (
+            "Also add one drink recipe per day, placed in the dinner slot. "
+            if include_drinks
+            else "Do not add drink recipes. "
+        )
+        + "Choose ONLY recipe_ids from the provided catalogue. Honour the user's "
         "dietary preferences and avoid any recipes that contain their allergens. "
         "Vary cuisines across the week and avoid repeating any recipe more than "
         "twice. The user's objective preset is '" + str(objective) + "': prefer "
@@ -419,14 +488,23 @@ def generate_with_llm(
             rid = str(m.get("recipe_id", ""))
             recipe = by_id.get(rid)
             raw_slot = str(m.get("slot", "")).lower()
-            slot = {"snack": "snacks", "drink": "drinks"}.get(raw_slot, raw_slot)
+            slot = {"snack": "snacks", "drink": "dinner", "drinks": "dinner"}.get(
+                raw_slot, raw_slot
+            )
             if (
                 not recipe
                 or slot not in ALL_SLOTS
                 or per_slot[slot] >= MAX_PER_SLOT
                 or _violates_allergy(recipe, allergies)
+                or (_is_drink(recipe) and not include_drinks)
+                or (_is_snack(recipe) and not include_snacks)
+                or (slot == "snacks" and (_is_heavy(recipe) or _is_drink(recipe)))
             ):
                 continue
+            if _is_drink(recipe):
+                slot = "dinner"
+            elif _is_snack(recipe):
+                slot = "snacks"
             per_slot[slot] += 1
             fp = compute_recipe_footprint(recipe)
             chosen_footprints.append(fp)
@@ -479,6 +557,8 @@ def generate_plan(
     *,
     objective: PlannerObjective = "balanced",
     weights_override: Mapping[str, float] | None = None,
+    include_snacks: bool = False,
+    include_drinks: bool = False,
 ) -> MealPlanResponse:
     """Public entry point used by the FastAPI route."""
     if use_llm:
@@ -486,6 +566,8 @@ def generate_plan(
             rec, pantry, prefs, allergies,
             objective=objective,
             weights_override=weights_override,
+            include_snacks=include_snacks,
+            include_drinks=include_drinks,
         )
         if plan is not None:
             return plan
@@ -493,4 +575,6 @@ def generate_plan(
         rec, pantry, prefs, allergies,
         objective=objective,
         weights_override=weights_override,
+        include_snacks=include_snacks,
+        include_drinks=include_drinks,
     )

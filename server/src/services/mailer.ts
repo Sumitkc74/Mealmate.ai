@@ -256,3 +256,20 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
   });
   logger.info({ to }, 'password reset email sent');
 }
+
+/** Tell an affected user a recipe they saved/planned changed. Throws on failure. */
+export async function sendRecipeNoticeEmail(
+  to: string,
+  recipeTitle: string,
+  message: string
+): Promise<void> {
+  await sendEmail({
+    to,
+    subject: `MealMate recipe update: ${recipeTitle}`,
+    text: `${message}\n\nOpen MealMate to see your favorites and planner:\n${frontendBaseUrl()}/recipes`,
+    html:
+      `<p>${escapeHtml(message)}</p>` +
+      `<p><a href="${escapeHtml(`${frontendBaseUrl()}/recipes`)}">Open MealMate</a> to see your favorites and planner.</p>`,
+  });
+  logger.info({ to }, 'recipe notice email sent');
+}

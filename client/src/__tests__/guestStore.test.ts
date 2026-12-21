@@ -293,7 +293,9 @@ describe('guest multi-item boxes', () => {
     const monday = useGuestStore.getState().mealPlans[0]!.days.find(
       (d) => d.day === 'Monday'
     )!;
-    expect(monday.drinks).toHaveLength(6);
+    // Legacy drinks assign lands in dinner, capped at 6.
+    expect(monday.dinner).toHaveLength(6);
+    expect(monday.drinks).toEqual([]);
   });
 
   it('migrates an old persisted plan shape on rehydrate', async () => {

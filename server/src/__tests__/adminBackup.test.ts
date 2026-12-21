@@ -112,6 +112,8 @@ describe('GET /api/admin/backup', () => {
     // still exported, which is the point: nothing is a hardcoded list.
     expect(res.body.counts).toEqual({
       accounttombstones: 0,
+      recipetombstones: 0,
+      usernotices: 0,
       users: 3,
       recipes: 1,
       mealplans: 1,
@@ -135,7 +137,9 @@ describe('GET /api/admin/backup', () => {
       'opsrunreports',
       'recipes',
       'recipesuggestions',
+      'recipetombstones',
       'reverifyrunreports',
+      'usernotices',
       'users',
     ]);
     expect(res.body.collections.recipes[0].title).toBe('Backup Test Soup');

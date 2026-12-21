@@ -1,7 +1,7 @@
 import type { MealPlan, MealPlanDay, Recipe, DayName, Slot } from '@/types';
 import type { MealPlanResponse } from '@/hooks/useAiPlanner';
 import { DAYS_OF_WEEK } from '@/lib/week';
-import { MEAL_SLOTS, slotItems } from '@/lib/mealPlanSlots';
+import { MEAL_SLOTS, normalizeMealPlanDay, slotItems } from '@/lib/mealPlanSlots';
 
 const SLOT_TIMES: Record<Slot, { startHour: number; startMin: number; durationMin: number; emoji: string }> = {
   breakfast: { startHour: 8, startMin: 0, durationMin: 45, emoji: '🍳' },
@@ -76,9 +76,13 @@ export function extractMealsFromPlan(
       const dayDate = addLocalDays(start, offsetDays);
 
       dayPlan.meals.forEach((meal) => {
-        const slot = (meal.slot.toLowerCase() as Slot) in SLOT_TIMES
-          ? (meal.slot.toLowerCase() as Slot)
-          : 'dinner';
+        const rawSlot = meal.slot.toLowerCase();
+        const slot: Slot =
+          rawSlot === 'drink' || rawSlot === 'drinks'
+            ? 'dinner'
+            : (rawSlot as Slot) in SLOT_TIMES
+              ? (rawSlot as Slot)
+              : 'dinner';
         events.push({
           dayName: dayPlan.day as DayName,
           slot,
@@ -91,7 +95,7 @@ export function extractMealsFromPlan(
     });
   } else if ('days' in plan && Array.isArray(plan.days)) {
     // Database MealPlan
-    (plan.days as MealPlanDay[]).forEach((dayPlan) => {
+    (plan.days as MealPlanDay[]).map((d) => normalizeMealPlanDay(d)).forEach((dayPlan) => {
       const dayIdx = DAYS_OF_WEEK.indexOf(dayPlan.day);
       const offsetDays = dayIdx >= 0 ? dayIdx : 0;
       const dayDate = addLocalDays(start, offsetDays);

@@ -37,6 +37,7 @@ describe('ScheduledDeletionBanner', () => {
       data: { success: true, message: 'Deletion cancelled.' },
     });
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('renders nothing when nothing is scheduled', () => {

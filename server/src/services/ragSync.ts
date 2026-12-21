@@ -10,7 +10,7 @@
  * (GET /api/admin/ops-status) — the record never throws, so it cannot
  * break the sync itself.
  */
-import { Recipe } from '../models/Recipe';
+import { Recipe, RECIPE_VISIBLE_FILTER } from '../models/Recipe';
 import { ragIndex } from './aiClient';
 import { logger } from '../config/logger';
 import { getRagSyncLastRun, recordOpsRun, type OpsOutcome } from './opsStatus';
@@ -29,7 +29,7 @@ export interface RagSyncSummary {
 async function attemptSync(retries = 5, delayMs = 5000): Promise<RagSyncSummary> {
   for (let i = 0; i < retries; i++) {
     try {
-      const recipes = await Recipe.find({}).lean();
+      const recipes = await Recipe.find({ ...RECIPE_VISIBLE_FILTER }).lean();
       const payload = recipes.map((r) => ({
         id: String(r._id),
         title: r.title,

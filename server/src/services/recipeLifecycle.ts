@@ -1,0 +1,148 @@
+import { Types } from 'mongoose';
+import { Recipe } from '../models/Recipe';
+
+type RecipeDocument = NonNullable<Awaited<ReturnType<typeof Recipe.findById>>>;
+import { MealPlan, MEAL_PLAN_SLOTS, normalizeSlotIds } from '../models/MealPlan';
+import { GroceryList } from '../models/GroceryList';
+import { User } from '../models/User';
+import { RecipeTombstone } from '../models/RecipeTombstone';
+import { UserNotice, type IUserNotice } from '../models/UserNotice';
+import { syncRecipesToRag } from './ragSync';
+import { isMailConfigured, sendRecipeNoticeEmail } from './mailer';
+import { logger } from '../config/logger';
+
+export const RECIPE_DELETION_GRACE_DAYS = 30;
+
+function formatDate(d: Date): string {
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+/** Users who favorited or planned this recipe (one entry per user). */
+export async function affectedRecipeUsers(
+  recipeId: Types.ObjectId,
+  excludeUserId?: string
+): Promise<Array<{ _id: Types.ObjectId; email?: string }>> {
+  const [favoriters, plans] = await Promise.all([
+    User.find({ favoriteRecipes: recipeId }).select('_id email').lean(),
+    MealPlan.find({ $or: MEAL_PLAN_SLOTS.map((slot) => ({ [`days.${slot}`]: recipeId })) })
+      .select('user')
+      .lean(),
+  ]);
+  const ids = new Map<string, Types.ObjectId>();
+  for (const u of favoriters) ids.set(String(u._id), u._id);
+  for (const p of plans) if (p.user) ids.set(String(p.user), p.user);
+  if (excludeUserId) ids.delete(excludeUserId);
+  if (ids.size === 0) return [];
+  const users = await User.find({ _id: { $in: [...ids.values()] } })
+    .select('_id email')
+    .lean();
+  return users.map((u) => ({ _id: u._id, email: u.email }));
+}
+
+/**
+ * One in-app notice per affected user per action, plus email for
+ * archive / scheduled deletion. Best-effort: a mail failure never
+ * undoes the admin action. No notification preferences exist yet.
+ */
+export async function notifyRecipeLifecycle(args: {
+  recipe: RecipeDocument;
+  type: IUserNotice['type'];
+  actorId?: string;
+  email: boolean;
+}): Promise<number> {
+  const { recipe, type, actorId, email } = args;
+  const deleteAt = recipe.deletionScheduledAt ?? null;
+  const message =
+    type === 'recipe-archived'
+      ? `"${recipe.title}" was archived. It is hidden from the library, but your favorites and plans still work.`
+      : type === 'recipe-deletion-scheduled'
+        ? `"${recipe.title}" will be deleted on ${deleteAt ? formatDate(deleteAt) : 'the scheduled date'}. It is hidden from the library until then.`
+        : `Deletion of "${recipe.title}" was cancelled. The recipe is back as it was.`;
+  const recipients = await affectedRecipeUsers(recipe._id, actorId);
+  if (recipients.length === 0) return 0;
+  await UserNotice.insertMany(
+    recipients.map((u) => ({
+      user: u._id,
+      type,
+      recipeId: recipe._id,
+      recipeTitle: recipe.title,
+      message,
+      deleteAt,
+    }))
+  );
+  if (email && isMailConfigured()) {
+    for (const u of recipients) {
+      if (!u.email) continue;
+      try {
+        await sendRecipeNoticeEmail(u.email, recipe.title, message);
+      } catch (err) {
+        logger.error({ err, userId: String(u._id) }, 'Recipe notice email failed');
+      }
+    }
+  }
+  return recipients.length;
+}
+
+/**
+ * Hard delete with dangling-ref cleanup (plans, grocery sources,
+ * favorites) and a tombstone so a backup restore cannot resurrect it.
+ */
+export async function hardDeleteRecipe(recipe: RecipeDocument): Promise<void> {
+  const recipeId = recipe._id;
+  const plans = await MealPlan.find({
+    $or: MEAL_PLAN_SLOTS.map((slot) => ({ [`days.${slot}`]: recipeId })),
+  });
+  for (const plan of plans) {
+    for (const day of plan.days) {
+      for (const slot of MEAL_PLAN_SLOTS) {
+        day[slot] = normalizeSlotIds(day[slot]).filter(
+          (id) => String(id) !== String(recipeId)
+        );
+      }
+    }
+    try {
+      await plan.save();
+    } catch (err) {
+      if (!(err instanceof Error && err.name === 'VersionError')) throw err;
+      const fresh = await MealPlan.findById(plan._id);
+      if (fresh) {
+        for (const day of fresh.days) {
+          for (const slot of MEAL_PLAN_SLOTS) {
+            day[slot] = normalizeSlotIds(day[slot]).filter(
+              (id) => String(id) !== String(recipeId)
+            );
+          }
+        }
+        await fresh.save();
+      }
+    }
+  }
+  await GroceryList.updateMany(
+    { 'items.sources.recipe': recipeId },
+    { $unset: { 'items.$[].sources.$[s].recipe': '' }, $inc: { __v: 1 } },
+    { arrayFilters: [{ 's.recipe': recipeId }] }
+  );
+  await User.updateMany({ favoriteRecipes: recipeId }, { $pull: { favoriteRecipes: recipeId } });
+  await RecipeTombstone.updateOne(
+    { _id: recipeId },
+    { $set: { title: recipe.title, deletedAt: new Date() } },
+    { upsert: true }
+  );
+  await recipe.deleteOne();
+  void syncRecipesToRag();
+}
+
+/** Delete recipes whose scheduled date has passed. Startup + 10-min timer. */
+export async function processDueRecipeDeletions(now = new Date()): Promise<number> {
+  const due = await Recipe.find({ deletionScheduledAt: { $ne: null, $lte: now } });
+  let deleted = 0;
+  for (const recipe of due) {
+    try {
+      await hardDeleteRecipe(recipe);
+      deleted += 1;
+    } catch (err) {
+      logger.error({ err, recipeId: String(recipe._id) }, 'Scheduled recipe deletion failed');
+    }
+  }
+  return deleted;
+}

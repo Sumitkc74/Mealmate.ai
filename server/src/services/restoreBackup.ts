@@ -45,6 +45,8 @@ export const RESTORABLE_COLLECTIONS = new Set([
   'recipesuggestions',
   'deletionrequests',
   'accounttombstones',
+  'recipetombstones',
+  'usernotices',
   'deletionsettings',
   'loginsecuritysettings',
   'linkcheckreports',
@@ -428,6 +430,41 @@ async function restoreBackupSerialized(body: unknown): Promise<RestoreReport> {
       }
       report.reconciled.tombstonesApplied = tombstones.size;
 
+      // Recipe tombstones: merge backup + live; a hard-deleted recipe
+      // never resurrects from an older backup.
+      const recipeTombstones = new Map<string, Record<string, unknown>>();
+      for (const doc of collections.recipetombstones ?? []) {
+        const revived = reviveDocument(doc);
+        if (revived._id instanceof Types.ObjectId) {
+          recipeTombstones.set(String(revived._id), revived);
+        }
+      }
+      const liveRecipeTombstones = await db
+        .collection('recipetombstones')
+        .find({}, { session })
+        .toArray();
+      for (const doc of liveRecipeTombstones) {
+        recipeTombstones.set(String(doc._id), doc as Record<string, unknown>);
+      }
+      const recipeTombstoneIds = [...recipeTombstones.values()].map(
+        (t) => t._id as Types.ObjectId
+      );
+      if (recipeTombstoneIds.length > 0) {
+        await db.collection('recipetombstones').bulkWrite(
+          [...recipeTombstones.values()].map((t) => ({
+            replaceOne: {
+              filter: { _id: t._id as Types.ObjectId },
+              replacement: t,
+              upsert: true,
+            },
+          })),
+          { ordered: false, session }
+        );
+        await db
+          .collection('recipes')
+          .deleteMany({ _id: { $in: recipeTombstoneIds } }, { session });
+      }
+
       // Import every (allowlisted — see validateBackupFile) collection,
       // replacing by _id. The system.* skip below is defence in depth;
       // validation already rejects anything off the allowlist.
@@ -457,6 +494,20 @@ async function restoreBackupSerialized(body: unknown): Promise<RestoreReport> {
         // applied above, not just the backup's copy.
         if (name === 'accounttombstones') {
           withIds = [...tombstones.values()] as unknown as Record<string, unknown>[];
+        } else if (name === 'recipetombstones') {
+          withIds = [...recipeTombstones.values()];
+        } else if (name === 'recipes' && recipeTombstones.size > 0) {
+          const before = withIds.length;
+          withIds = withIds.filter((doc) => !recipeTombstones.has(String(doc._id)));
+          report.reconciled.suppressedTombstoned += before - withIds.length;
+          if (tombstones.size > 0) {
+            const before2 = withIds.length;
+            withIds = withIds.filter((doc) => {
+              const owner = doc.createdBy;
+              return !(owner instanceof Types.ObjectId && tombstones.has(String(owner)));
+            });
+            report.reconciled.suppressedTombstoned += before2 - withIds.length;
+          }
         } else if (name !== 'deletionrequests' && tombstones.size > 0) {
           const ownerOf = (doc: Record<string, unknown>): unknown =>
             name === 'users' ? doc._id : (doc.user ?? doc.createdBy ?? doc.suggestedBy);

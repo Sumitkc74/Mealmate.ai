@@ -16,7 +16,7 @@ import {
   groceryDisplayName,
   type GroceryPortionView,
 } from '@/lib/groceryGrouping';
-import { MEAL_SLOTS, slotItems } from '@/lib/mealPlanSlots';
+import { MEAL_SLOTS, normalizeMealPlan, slotItems } from '@/lib/mealPlanSlots';
 
 const PAGE_MARGIN = 14;
 const LINE_HEIGHT = 6;
@@ -104,7 +104,8 @@ export function generateWeekPlanPdf(plan: MealPlanResponse, weekLabel?: string):
       doc.setFontSize(10);
       const eco =
         typeof meal.eco_score === 'number' ? ` · eco ${(meal.eco_score * 100).toFixed(0)}%` : '';
-      doc.text(`  ${meal.slot.padEnd(10, ' ')} ${meal.title}${eco}`, PAGE_MARGIN, y);
+      const slotLabel = ['drink', 'drinks'].includes(meal.slot.toLowerCase()) ? 'dinner' : meal.slot;
+      doc.text(`  ${slotLabel.padEnd(10, ' ')} ${meal.title}${eco}`, PAGE_MARGIN, y);
       y += LINE_HEIGHT;
     });
     y += 2;
@@ -173,7 +174,7 @@ export function generateSavedPlanPdf(plan: MealPlan, weekLabel?: string): void {
 
   const SLOTS: Slot[] = MEAL_SLOTS;
 
-  plan.days.forEach((day) => {
+  normalizeMealPlan(plan).days.forEach((day) => {
     if (y > 255) {
       doc.addPage();
       y = 20;

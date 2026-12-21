@@ -539,7 +539,7 @@ describe('AI routes', () => {
       const res = await request(app)
         .post('/api/ai/plan/week')
         .set('Authorization', `Bearer ${token}`)
-        .send({ useProfile: true });
+        .send({ useProfile: true, include_snacks: true, include_drinks: true });
 
       expect(res.status).toBe(200);
       expect(res.body.strategy).toBe('heuristic');
@@ -549,12 +549,12 @@ describe('AI routes', () => {
       expect(res.body.days[0].meals[1]._id).toBe(String(seeded._id));
       expect(res.body.days[0].meals[1].title).toBe('Tomato Basil Pasta');
       expect(res.body.days[0].meals[1].recipe_id).toBe('tomato-pasta');
-      // Single-per-slot AI meals (plus optional drinks/snacks) are
-      // wrapped into slot-box arrays alongside the legacy meals list.
+      // Single-per-slot AI meals are wrapped into slot-box arrays;
+      // the drink lands in dinner (no drinks box).
       expect(res.body.days[0].breakfast).toHaveLength(1);
       expect(res.body.days[0].lunch).toHaveLength(1);
-      expect(res.body.days[0].dinner).toEqual([]);
-      expect(res.body.days[0].drinks[0]._id).toBe(String(seeded._id));
+      expect(res.body.days[0].dinner).toHaveLength(1);
+      expect(res.body.days[0].drinks).toEqual([]);
       expect(res.body.days[0].snacks).toHaveLength(1);
       expect(mockedWeek).toHaveBeenCalledWith({
         ingredients: ['rice'],
@@ -563,6 +563,8 @@ describe('AI routes', () => {
         use_llm: false,
         objective: 'balanced',
         weights: undefined,
+        include_snacks: true,
+        include_drinks: true,
       });
     });
 
@@ -674,6 +676,50 @@ describe('AI routes', () => {
         expect(meal._id).toBe(String(safe._id));
         expect(meal.title).toBe('Rice Bowl');
       }
+    });
+
+    it('adds no snacks or drinks by default, and fills them from the library when opted in', async () => {
+      const token = await authedToken();
+      const seed = (title: string, slug: string, tags: string[], calories?: number) =>
+        Recipe.create({
+          title, slug, tags,
+          ingredients: [{ name: 'rice' }], instructions: ['cook'],
+          prepTime: 5, cookTime: 5, servings: 1, difficulty: 'easy',
+          ...(calories ? { nutrition: { calories } } : {}),
+        });
+      await seed('Rice Bowl', 'rice-bowl', ['dinner'], 600);
+      const lassi = await seed('Mango Lassi', 'mango-lassi', ['drink'], 180);
+      const nuts = await seed('Trail Mix', 'trail-mix', ['snack'], 200);
+      await seed('Heavy Stew', 'heavy-stew', ['dinner'], 800);
+      const aiPlan = {
+        success: true, strategy: 'heuristic' as const,
+        days: [{ day: 'monday', meals: [
+          { slot: 'dinner', recipe_id: 'rice-bowl', title: 'Rice Bowl', tags: ['dinner'] },
+          { slot: 'drinks', recipe_id: 'mango-lassi', title: 'Mango Lassi', tags: ['drink'] },
+          { slot: 'snacks', recipe_id: 'heavy-stew', title: 'Heavy Stew', tags: ['dinner'] },
+        ] }],
+      };
+      mockedWeek.mockResolvedValueOnce(aiPlan);
+      const off = await request(app).post('/api/ai/plan/week')
+        .set('Authorization', `Bearer ${token}`).send({});
+      expect(off.status).toBe(200);
+      expect(off.body.days[0].meals.map((m: { slot: string }) => m.slot)).toEqual(['dinner']);
+      expect(off.body.days[0].snacks).toEqual([]);
+
+      mockedWeek.mockResolvedValueOnce({
+        success: true, strategy: 'heuristic' as const,
+        days: [{ day: 'monday', meals: [
+          { slot: 'dinner', recipe_id: 'rice-bowl', title: 'Rice Bowl', tags: ['dinner'] },
+        ] }],
+      });
+      const on = await request(app).post('/api/ai/plan/week')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ include_snacks: true, include_drinks: true });
+      expect(on.status).toBe(200);
+      // Drink substituted from library into dinner; light snack only.
+      expect(on.body.days[0].dinner.map((m: { _id?: string }) => m._id)).toContain(String(lassi._id));
+      expect(on.body.days[0].snacks).toHaveLength(1);
+      expect(on.body.days[0].snacks[0]._id).toBe(String(nuts._id));
     });
 
     it('returns 503 when AI service is unreachable', async () => {

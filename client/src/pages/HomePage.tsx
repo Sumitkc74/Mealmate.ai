@@ -400,7 +400,7 @@ export function HomePage() {
               See the whole week
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              Fill breakfast, lunch, dinner, drinks, and snacks in one place, or let MealMate
+              Fill breakfast, lunch, dinner, and snacks in one place, or let MealMate
               draft the week for you.
             </p>
           </div>

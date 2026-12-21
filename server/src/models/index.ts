@@ -38,3 +38,8 @@ export type {
   AccountTombstoneDocument,
   AccountTombstoneModel,
 } from './AccountTombstone';
+
+export { RecipeTombstone } from './RecipeTombstone';
+export type { IRecipeTombstone } from './RecipeTombstone';
+export { UserNotice } from './UserNotice';
+export type { IUserNotice } from './UserNotice';

@@ -280,6 +280,8 @@ def create_app() -> FastAPI:
             use_llm=payload.use_llm,
             objective=payload.objective,
             weights_override=payload.weights,
+            include_snacks=payload.include_snacks,
+            include_drinks=payload.include_drinks,
         )
 
     @app.post("/chat", response_model=ChatResponse, tags=["assistant"])

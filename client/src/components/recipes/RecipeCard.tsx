@@ -6,6 +6,7 @@ import { resolveImageUrl } from '@/lib/api';
 import { getImageAttribution } from '@/lib/imageAttribution';
 import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 import { FavoriteButton } from '@/components/recipes/FavoriteButton';
+import { recipeLifecycleNotice } from '@/lib/recipeLifecycleNotice';
 
 interface RecipeCardProps {
   recipe: Recipe;
@@ -80,6 +81,11 @@ export function RecipeCard({ recipe, className }: RecipeCardProps) {
           </span>
         </div>
 
+        {recipeLifecycleNotice(recipe) && (
+          <p className="rounded border border-line bg-canvas px-2 py-1 text-xs text-text">
+            {recipeLifecycleNotice(recipe)}
+          </p>
+        )}
         {recipe.description && (
           <p className="line-clamp-2 text-xs text-text-muted leading-relaxed">{recipe.description}</p>
         )}

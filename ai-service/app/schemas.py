@@ -130,6 +130,14 @@ class MealPlanRequest(BaseModel):
             "(maximise pantry utilisation)."
         ),
     )
+    include_snacks: bool = Field(
+        default=False,
+        description="Opt-in: add a light snack per day. Default off.",
+    )
+    include_drinks: bool = Field(
+        default=False,
+        description="Opt-in: add a drink per day, placed in the dinner box. Default off.",
+    )
     weights: dict[str, float] | None = Field(
         default=None,
         description=(

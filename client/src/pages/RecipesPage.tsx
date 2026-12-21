@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -150,6 +150,13 @@ export function RecipesPage() {
     if (requireAuth('Sign in to import recipes.')) setIsImportModalOpen(true);
   }
 
+  const listTopRef = useRef<HTMLDivElement>(null);
+  function goToPage(next: number) {
+    updateParam('page', String(next));
+    // Show the start of the new page's list, not the end of the old.
+    listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   const pagination =
     data && !guestFavoritesOnly && data.pages > 1 ? (
       <div className="flex items-center justify-center gap-2">
@@ -157,7 +164,7 @@ export function RecipesPage() {
           variant="secondary"
           size="sm"
           disabled={page <= 1}
-          onClick={() => updateParam('page', String(page - 1))}
+          onClick={() => goToPage(page - 1)}
         >
           ← Prev
         </Button>
@@ -168,7 +175,7 @@ export function RecipesPage() {
           variant="secondary"
           size="sm"
           disabled={page >= data.pages}
-          onClick={() => updateParam('page', String(page + 1))}
+          onClick={() => goToPage(page + 1)}
         >
           Next →
         </Button>
@@ -364,6 +371,7 @@ export function RecipesPage() {
         </div>
       ) : data && visibleLibraryRecipes.length > 0 ? (
         <>
+          <div ref={listTopRef} className="scroll-mt-24" />
           {pagination}
           <div
             className={cn(

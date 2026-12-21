@@ -7,6 +7,10 @@ import {
   bulkCreateRecipes,
   updateRecipe,
   deleteRecipe,
+  archiveRecipe,
+  unarchiveRecipe,
+  scheduleRecipeDeletion,
+  cancelRecipeDeletion,
   generateRecipe,
   verifyRecipeController,
   estimateNutritionController,
@@ -62,6 +66,10 @@ router.patch(
   updateRecipe
 );
 router.delete('/:id', protect, validate({ params: recipeIdParamSchema }), deleteRecipe);
+router.post('/:id/archive', protect, validate({ params: recipeIdParamSchema }), archiveRecipe);
+router.post('/:id/unarchive', protect, validate({ params: recipeIdParamSchema }), unarchiveRecipe);
+router.post('/:id/schedule-deletion', protect, validate({ params: recipeIdParamSchema }), scheduleRecipeDeletion);
+router.post('/:id/cancel-deletion', protect, validate({ params: recipeIdParamSchema }), cancelRecipeDeletion);
 router.post('/:id/favorite', protect, validate({ params: recipeIdParamSchema }), addFavoriteRecipe);
 router.delete('/:id/favorite', protect, validate({ params: recipeIdParamSchema }), removeFavoriteRecipe);
 

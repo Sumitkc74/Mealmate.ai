@@ -17,6 +17,8 @@ import { RecipeDrawer } from '@/components/planner/RecipeDrawer';
 import { MealSlot } from '@/components/planner/MealSlot';
 import { RecipePickerModal } from '@/components/planner/RecipePickerModal';
 import { AllergyConfirmDialog } from '@/components/planner/AllergyConfirmDialog';
+import { SnackConfirmDialog } from '@/components/planner/SnackConfirmDialog';
+import { looksLikeFullMeal } from '@/lib/snackWarning';
 import { type AllergyConflict } from '@/lib/allergens';
 import { SustainabilityPanel } from '@/components/planner/SustainabilityPanel';
 import { ExportPlanPdfButton } from '@/components/planner/ExportPlanPdfButton';
@@ -98,7 +100,7 @@ export function PlannerPage() {
   usePageMetadata({
     title: 'Weekly Meal Planner | MealMate',
     description:
-      'Schedule your weekly breakfast, lunch, dinner, drinks, and snacks with automatic pantry ingredient matching and balanced daily macronutrient targets on MealMate.',
+      'Schedule your weekly breakfast, lunch, dinner, and snacks with automatic pantry ingredient matching and balanced daily macronutrient targets on MealMate.',
   });
 
   const navigate = useNavigate();
@@ -117,7 +119,6 @@ export function PlannerPage() {
       // storage unavailable: the toggle still works for this visit
     }
   }, [view, selectedDay]);
-  const visibleDays = view === 'day' ? [selectedDay] : DAYS_OF_WEEK;
   const [picker, setPicker] = useState<{ day: DayName; slot: Slot } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Pending manual add held behind the allergy warn-and-confirm dialog.
@@ -126,6 +127,12 @@ export function PlannerPage() {
     slot: Slot;
     recipeId: string;
     conflict: AllergyConflict;
+  } | null>(null);
+  const [snackConfirm, setSnackConfirm] = useState<{
+    day: DayName;
+    slot: Slot;
+    recipeId: string;
+    title: string;
   } | null>(null);
 
   // Guests work against the local guest store; signed-in users use the API.
@@ -174,6 +181,9 @@ export function PlannerPage() {
   const serviceOnline = aiStatus.serviceOnline;
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [useLlm, setUseLlm] = useState(false);
+  // Snacks and drinks are opt-in: AI fill adds them only if asked.
+  const [includeSnacks, setIncludeSnacks] = useState(false);
+  const [includeDrinks, setIncludeDrinks] = useState(false);
   const [objective, setObjective] = useState<PlannerObjective>('balanced');
   const [lastAiResponse, setLastAiResponse] = useState<MealPlanResponse | null>(null);
 
@@ -250,6 +260,32 @@ export function PlannerPage() {
       return;
     }
     const allergies = isAuthed ? userAllergies : guestAllergies;
+    const recipe =
+      allergies.length > 0 || slot === 'snacks'
+        ? await resolveGuestRecipe(recipeId)
+        : null;
+    if (slot === 'snacks' && looksLikeFullMeal(recipe)) {
+      setSnackConfirm({ day, slot, recipeId, title: recipe?.title ?? 'This recipe' });
+      return;
+    }
+    if (allergies.length > 0 && recipe) {
+      const conflict = findGuestRecipeAllergyConflict(recipe, allergies);
+      if (conflict) {
+        setAllergyConfirm({ day, slot, recipeId, conflict });
+        return;
+      }
+    }
+    // Unresolvable recipe: fall through and add (fail-open) rather
+    // than blocking the user over a lookup failure.
+    await performAssign(day, slot, recipeId);
+  }
+
+  /** Snack dialog confirm: add it, with the allergy check still applied. */
+  async function confirmSnackAssign() {
+    if (!snackConfirm) return;
+    const { day, slot, recipeId } = snackConfirm;
+    setSnackConfirm(null);
+    const allergies = isAuthed ? userAllergies : guestAllergies;
     if (allergies.length > 0) {
       const recipe = await resolveGuestRecipe(recipeId);
       if (recipe) {
@@ -259,8 +295,6 @@ export function PlannerPage() {
           return;
         }
       }
-      // Unresolvable recipe: fall through and add (fail-open) rather
-      // than blocking the user over a lookup failure.
     }
     await performAssign(day, slot, recipeId);
   }
@@ -370,6 +404,8 @@ export function PlannerPage() {
       const ai = await genWeek.mutateAsync({
         useLlm: useLlm && llmAvailable,
         objective,
+        includeSnacks,
+        includeDrinks,
       });
       setLastAiResponse(ai);
       let assigned = 0;
@@ -387,7 +423,18 @@ export function PlannerPage() {
           const rawDay = d.day.trim().toLowerCase();
           const day = (rawDay.charAt(0).toUpperCase() +
             rawDay.slice(1)) as DayName;
-          const slot = m.slot.toLowerCase() as Slot;
+          const rawSlot = m.slot.toLowerCase();
+          // Drinks live in a meal box; snacks/drinks only when opted in.
+          const isDrink =
+            rawSlot === 'drink' || rawSlot === 'drinks' ||
+            (m.tags ?? []).some((t) => t.toLowerCase() === 'drink');
+          const isSnack =
+            rawSlot === 'snack' || rawSlot === 'snacks' ||
+            (m.tags ?? []).some((t) => ['snack', 'snacks'].includes(t.toLowerCase()));
+          if ((isDrink && !includeDrinks) || (isSnack && !includeSnacks)) continue;
+          // AI snacks must be light: drop full-meal picks, never warn.
+          if (isSnack && looksLikeFullMeal({ tags: m.tags ?? [] })) continue;
+          const slot = (isDrink ? 'dinner' : isSnack ? 'snacks' : rawSlot) as Slot;
           if (!DAYS_OF_WEEK.includes(day) || !SLOTS.includes(slot)) continue;
           const next = addItemToDays(days, day, slot, m._id);
           if (!next) {
@@ -412,7 +459,7 @@ export function PlannerPage() {
 
   const dayMap: Record<DayName, MealPlan['days'][number] | undefined> = useMemo(() => {
     const map = {} as Record<DayName, MealPlan['days'][number] | undefined>;
-    if (plan) for (const d of plan.days) map[d.day] = d;
+    if (plan) for (const d of normalizeMealPlan(plan).days) map[d.day] = d;
     return map;
   }, [plan]);
 
@@ -425,7 +472,7 @@ export function PlannerPage() {
    */
   const planToExport = useMemo<MealPlanResponse | null>(() => {
     if (plan) {
-      const days = plan.days
+      const days = normalizeMealPlan(plan).days
         .map((d) => ({
           day: d.day,
           meals: SLOTS.flatMap((slot) =>
@@ -446,10 +493,10 @@ export function PlannerPage() {
   }, [plan, lastAiResponse]);
 
   // Every recipe in every box counts; the bar tracks how many of the
-  // week's boxes (7 days × 5) have at least one recipe.
+  // week's boxes (7 days × 4) have at least one recipe.
   const filledCount = planItemCount(plan);
   const filledBoxes = plan
-    ? plan.days.reduce(
+    ? normalizeMealPlan(plan).days.reduce(
         (count, day) =>
           count + SLOTS.filter((slot) => slotItems(day[slot]).length > 0).length,
         0
@@ -488,7 +535,7 @@ export function PlannerPage() {
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
             Tap <span className="font-semibold text-ink">+ Add</span> in any
             box to add recipes. You can add up to {MAX_ITEMS_PER_SLOT} recipes
-            in each box, including drinks and snacks.
+            in each box. Drinks go in a meal box too.
           </p>
         </header>
 
@@ -635,6 +682,32 @@ export function PlannerPage() {
                       AI picks the meals
                     </label>
                   )}
+                  <label
+                    className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3 text-sm font-medium text-ink transition hover:bg-canvas-soft"
+                    title="Off: no snacks are added. You can add snacks yourself any time."
+                  >
+                    <input
+                      name="include-snacks"
+                      type="checkbox"
+                      checked={includeSnacks}
+                      onChange={(e) => setIncludeSnacks(e.target.checked)}
+                      className="h-4 w-4 accent-brand-600"
+                    />
+                    Add snacks?
+                  </label>
+                  <label
+                    className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3 text-sm font-medium text-ink transition hover:bg-canvas-soft"
+                    title="Off: no drinks are added. Drinks go in a meal box."
+                  >
+                    <input
+                      name="include-drinks"
+                      type="checkbox"
+                      checked={includeDrinks}
+                      onChange={(e) => setIncludeDrinks(e.target.checked)}
+                      className="h-4 w-4 accent-brand-600"
+                    />
+                    Add drinks?
+                  </label>
                   {serviceOnline || !isAuthed ? (
                     <Button
                       variant="secondary"
@@ -732,66 +805,96 @@ export function PlannerPage() {
               )}
             </div>
             {loadingPlans || loadingPlan ? (
-              <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] gap-1.5 lg:grid-cols-[56px_repeat(7,minmax(0,1fr))]">
-                {Array.from({ length: 8 * 4 }).map((_, i) => (
+              <div className="grid grid-cols-[64px_repeat(4,minmax(0,1fr))] gap-1.5 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))]">
+                {Array.from({ length: 5 * 8 }).map((_, i) => (
                   <Skeleton key={i} className="h-16 w-full" />
                 ))}
               </div>
             ) : (
               <>
-                {/* Mobile keeps the horizontal scroll; on desktop all
-                    7 days fit the card width (fluid columns, no fixed
-                    minimum), so there is no scrollbar. */}
+                {/* Week view: days as rows, meals as columns, so each
+                    box is wider. Day view keeps one column of boxes.
+                    Mobile keeps the horizontal scroll. */}
                 <div className="overflow-x-auto lg:overflow-visible">
-                  <div
-                    className={
-                      view === 'day'
-                        ? 'grid min-w-0 grid-cols-[88px_minmax(0,1fr)] gap-2 lg:grid-cols-[56px_minmax(0,1fr)] lg:gap-1.5'
-                        : 'grid min-w-[760px] grid-cols-[88px_repeat(7,minmax(110px,1fr))] gap-2 lg:min-w-0 lg:grid-cols-[56px_repeat(7,minmax(0,1fr))] lg:gap-1.5'
-                    }
-                  >
-                    <div />
-                    {visibleDays.map((d) => {
-                      const date = addDays(weekStart, DAYS_OF_WEEK.indexOf(d));
-                      return (
-                        <div key={d} className="min-w-0 text-center">
-                          <p className="truncate text-xs font-semibold uppercase tracking-wide text-ink-mute">
-                            {d.slice(0, 3)}
-                          </p>
-                          <p className="truncate text-xs text-ink-mute">
-                            {date.toLocaleDateString(undefined, {
-                              month: 'short',
-                              day: 'numeric',
-                              timeZone: 'UTC',
-                            })}
-                          </p>
-                        </div>
-                      );
-                    })}
-
-                    {SLOTS.map((slot) => (
-                      <FragmentRow key={slot}>
-                        <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-mute lg:text-[10px] lg:tracking-normal">
+                  {view === 'week' ? (
+                    <div className="grid min-w-[640px] grid-cols-[88px_repeat(4,minmax(120px,1fr))] gap-2 lg:min-w-0 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))] lg:gap-1.5">
+                      <div />
+                      {SLOTS.map((slot) => (
+                        <div
+                          key={slot}
+                          className="min-w-0 text-center text-xs font-semibold uppercase tracking-wide text-ink-mute"
+                        >
                           {slot}
                         </div>
-                        {visibleDays.map((day) => {
-                          const dayDoc = dayMap[day];
-                          return (
+                      ))}
+                      {DAYS_OF_WEEK.map((day) => {
+                        const date = addDays(weekStart, DAYS_OF_WEEK.indexOf(day));
+                        const dayDoc = dayMap[day];
+                        return (
+                          <FragmentRow key={day}>
+                            <div className="flex min-w-0 flex-col justify-center">
+                              <p className="truncate text-xs font-semibold uppercase tracking-wide text-ink-mute">
+                                {day.slice(0, 3)}
+                              </p>
+                              <p className="truncate text-xs text-ink-mute">
+                                {date.toLocaleDateString(undefined, {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  timeZone: 'UTC',
+                                })}
+                              </p>
+                            </div>
+                            {SLOTS.map((slot) => (
+                              <MealSlot
+                                key={`${day}-${slot}`}
+                                day={day}
+                                slot={slot}
+                                items={slotItems(dayDoc?.[slot])}
+                                onAssign={(recipeId) => handleAssign(day, slot, recipeId)}
+                                onRemove={(recipeId) => handleRemove(day, slot, recipeId)}
+                                onPickRequest={() => handlePickRequest(day, slot)}
+                                disabled={updatePlanDays.isPending || createPlan.isPending}
+                              />
+                            ))}
+                          </FragmentRow>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="grid min-w-0 grid-cols-[88px_minmax(0,1fr)] gap-2 lg:grid-cols-[56px_minmax(0,1fr)] lg:gap-1.5">
+                      <div />
+                      <div className="min-w-0 text-center">
+                        <p className="truncate text-xs font-semibold uppercase tracking-wide text-ink-mute">
+                          {selectedDay.slice(0, 3)}
+                        </p>
+                        <p className="truncate text-xs text-ink-mute">
+                          {addDays(weekStart, DAYS_OF_WEEK.indexOf(selectedDay)).toLocaleDateString(
+                            undefined,
+                            { month: 'short', day: 'numeric', timeZone: 'UTC' }
+                          )}
+                        </p>
+                      </div>
+                      {SLOTS.map((slot) => {
+                        const dayDoc = dayMap[selectedDay];
+                        return (
+                          <FragmentRow key={slot}>
+                            <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-ink-mute lg:text-[10px] lg:tracking-normal">
+                              {slot}
+                            </div>
                             <MealSlot
-                              key={`${day}-${slot}`}
-                              day={day}
+                              day={selectedDay}
                               slot={slot}
                               items={slotItems(dayDoc?.[slot])}
-                              onAssign={(recipeId) => handleAssign(day, slot, recipeId)}
-                              onRemove={(recipeId) => handleRemove(day, slot, recipeId)}
-                              onPickRequest={() => handlePickRequest(day, slot)}
+                              onAssign={(recipeId) => handleAssign(selectedDay, slot, recipeId)}
+                              onRemove={(recipeId) => handleRemove(selectedDay, slot, recipeId)}
+                              onPickRequest={() => handlePickRequest(selectedDay, slot)}
                               disabled={updatePlanDays.isPending || createPlan.isPending}
                             />
-                          );
-                        })}
-                      </FragmentRow>
-                    ))}
-                  </div>
+                          </FragmentRow>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
               </>
@@ -862,6 +965,14 @@ export function PlannerPage() {
             await handleAssign(target.day, target.slot, id);
           }}
         />
+
+        {snackConfirm && (
+          <SnackConfirmDialog
+            title={snackConfirm.title}
+            onConfirm={confirmSnackAssign}
+            onCancel={() => setSnackConfirm(null)}
+          />
+        )}
 
         {allergyConfirm && (
           <AllergyConfirmDialog

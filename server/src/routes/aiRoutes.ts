@@ -5,7 +5,7 @@ import { validate } from '../middleware/validate';
 import { asyncHandler } from '../utils/asyncHandler';
 import { AppError } from '../utils/AppError';
 import { User } from '../models/User';
-import { Recipe, type IRecipeIngredient } from '../models/Recipe';
+import { Recipe, RECIPE_VISIBLE_FILTER, type IRecipeIngredient } from '../models/Recipe';
 import type { Types } from 'mongoose';
 import {
   generateWeekPlan,
@@ -133,7 +133,7 @@ router.post(
     // peanut, tree-nuts -> almond/..., alliums -> garlic/...). The old
     // raw-substring regex matched none of those presets, and whole-word
     // matching avoids egg->eggplant / milk->coconut milk over-matches.
-    const allDbRecipes = await Recipe.find({}).lean();
+    const allDbRecipes = await Recipe.find({ ...RECIPE_VISIBLE_FILTER }).lean();
     const dbRecipes =
       allergies.length === 0
         ? allDbRecipes
@@ -495,6 +495,7 @@ async function hydrateBySlug(recipeIds: string[]) {
 
   const validObjectIds = recipeIds.filter((id) => /^[a-fA-F0-9]{24}$/.test(id));
   const docs = await Recipe.find({
+    ...RECIPE_VISIBLE_FILTER,
     $or: [{ slug: { $in: recipeIds } }, { _id: { $in: validObjectIds } }],
   })
     .select('_id slug imageUrl prepTime cookTime servings cuisine difficulty ingredients')
@@ -595,6 +596,9 @@ const planWeekSchema = z.object({
   useProfile: z.boolean().default(true),
   objective: z.enum(OBJECTIVES).default('balanced'),
   weights: z.record(z.string(), z.number().min(0)).optional(),
+  /** Snacks/drinks are opt-in; AI fill adds them only when true. */
+  include_snacks: z.boolean().default(false),
+  include_drinks: z.boolean().default(false),
 });
 
 router.post(
@@ -626,6 +630,48 @@ router.post(
         use_llm: body.use_llm,
         objective: body.objective as PlannerObjective,
         weights: body.weights,
+        include_snacks: body.include_snacks,
+        include_drinks: body.include_drinks,
+      });
+      // Enforce opt-ins here too, whatever the AI service returned:
+      // no snacks/drinks unless asked, no full meals as snacks, and
+      // drinks land in dinner (there is no drinks box).
+      const mealTags = (m: { tags?: string[] }) =>
+        (m.tags ?? []).map((t) => t.toLowerCase());
+      const isDrinkMeal = (m: { slot: string; tags?: string[] }) =>
+        ['drink', 'drinks'].includes(String(m.slot).toLowerCase()) ||
+        mealTags(m).includes('drink');
+      const isSnackMeal = (m: { slot: string; tags?: string[] }) =>
+        ['snack', 'snacks'].includes(String(m.slot).toLowerCase()) ||
+        mealTags(m).some((t) => ['snack', 'snacks'].includes(t));
+      const isHeavySnack = (m: { tags?: string[] }) => {
+        const tags = mealTags(m);
+        if (tags.some((t) => ['snack', 'snacks', 'drink', 'dessert'].includes(t))) return false;
+        return tags.some((t) => ['main', 'main-course', 'meal', 'lunch', 'dinner'].includes(t));
+      };
+      plan.days = plan.days.map((d) => {
+        const hasDrink = d.meals.some((m) => isDrinkMeal(m));
+        const hasSnack = d.meals.some((m) => isSnackMeal(m) && !isHeavySnack(m));
+        const meals = d.meals
+          .filter(
+            (m) =>
+              (body.include_drinks || !isDrinkMeal(m)) &&
+              (body.include_snacks || !isSnackMeal(m)) &&
+              !(isSnackMeal(m) && isHeavySnack(m))
+          )
+          .map((m) =>
+            isDrinkMeal(m) ? { ...m, slot: 'dinner' } : isSnackMeal(m) ? { ...m, slot: 'snacks' } : m
+          );
+        // The AI corpus may have no drink/snack recipes; when opted
+        // in, add a placeholder so library substitution fills it
+        // (drink from the library, light snack only).
+        if (body.include_drinks && !hasDrink) {
+          meals.push({ slot: 'dinner', recipe_id: '', title: 'Drink', tags: ['drink'] });
+        }
+        if (body.include_snacks && !hasSnack) {
+          meals.push({ slot: 'snacks', recipe_id: '', title: 'Snack', tags: ['snack'] });
+        }
+        return { ...d, meals };
       });
       const allIds = plan.days.flatMap((d) => d.meals.map((m) => m.recipe_id));
       const hydrated = await hydrateBySlug(Array.from(new Set(allIds)));
@@ -648,9 +694,10 @@ router.post(
         slug?: string;
         title: string;
         tags: string[];
+        calories?: number;
       }> = [];
       if (needsSubstitution) {
-        const library = await Recipe.find({}).select('_id slug title tags ingredients').lean();
+        const library = await Recipe.find({ ...RECIPE_VISIBLE_FILTER }).select('_id slug title tags ingredients nutrition').lean();
         const prefSet = new Set(prefs.map((p) => p.toLowerCase().trim()));
         pool = library
           .filter(
@@ -665,6 +712,7 @@ router.post(
             slug: r.slug,
             title: r.title,
             tags: r.tags ?? [],
+            calories: r.nutrition?.calories,
           }))
           .sort((a, b) => {
             const aPref = a.tags.some((t) => prefSet.has(t.toLowerCase())) ? 0 : 1;
@@ -682,11 +730,30 @@ router.post(
             lastRecipeId = existingId;
             return { ...m, _id: existingId };
           }
-          if (pool.length === 0) return { ...m, _id: undefined };
-          let pick = pool[rotation % pool.length]!;
-          if (pool.length > 1 && pick._id === lastRecipeId) {
+          // Substitution must respect the same rules: drink picks
+          // only for drink meals, light picks only for snacks.
+          const wantDrink = isDrinkMeal(m);
+          const wantSnack = isSnackMeal(m);
+          const eligible = pool.filter((r) => {
+            const tags = r.tags.map((t) => t.toLowerCase());
+            const drink = tags.includes('drink');
+            const snack = tags.some((t) => ['snack', 'snacks'].includes(t));
+            if (wantDrink) return drink;
+            if (drink) return false;
+            if (wantSnack) {
+              if ((r.calories ?? 0) > 500) return false;
+              if (snack || tags.includes('dessert')) return true;
+              return !tags.some((t) =>
+                ['main', 'main-course', 'meal', 'lunch', 'dinner'].includes(t)
+              );
+            }
+            return !snack;
+          });
+          if (eligible.length === 0) return { ...m, _id: undefined };
+          let pick = eligible[rotation % eligible.length]!;
+          if (eligible.length > 1 && pick._id === lastRecipeId) {
             rotation += 1;
-            pick = pool[rotation % pool.length]!;
+            pick = eligible[rotation % eligible.length]!;
           }
           rotation += 1;
           lastRecipeId = pick._id;
@@ -705,7 +772,8 @@ router.post(
           };
         });
         // The AI returns a single meal per slot (plus optional
-        // drinks/snacks); wrap them into the slot-box arrays the
+        // snacks; drinks already remapped to dinner); wrap them into
+        // the slot-box arrays the
         // planner stores, keeping `meals` for existing clients.
         // Unknown slots stay only in `meals`; each box is capped.
         const boxes = Object.fromEntries(
@@ -714,7 +782,7 @@ router.post(
         for (const meal of meals) {
           const raw = String(meal.slot ?? '').toLowerCase();
           const slot = (
-            raw === 'snack' ? 'snacks' : raw === 'drink' ? 'drinks' : raw
+            raw === 'snack' ? 'snacks' : raw === 'drink' || raw === 'drinks' ? 'dinner' : raw
           ) as MealPlanSlot;
           if (slot in boxes && boxes[slot].length < MAX_RECIPES_PER_SLOT) {
             boxes[slot].push(meal);

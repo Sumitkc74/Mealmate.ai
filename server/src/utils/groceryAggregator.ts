@@ -924,11 +924,18 @@ export function collectRecipesFromPlan(
 ): RecipeWithServings[] {
   const out: RecipeWithServings[] = [];
   for (const d of days) {
+    // Dedupe within a day: a legacy drinks item already merged into
+    // dinner must not count twice.
+    const seen = new Set<string>();
     for (const slot of ['breakfast', 'lunch', 'dinner', 'drinks', 'snacks'] as const) {
       const value = d[slot];
       if (!value) continue;
       for (const recipe of Array.isArray(value) ? value : [value]) {
-        if (recipe) out.push(recipe);
+        if (!recipe) continue;
+        const id = String((recipe as { _id?: unknown })._id ?? '');
+        if (id && seen.has(id)) continue;
+        if (id) seen.add(id);
+        out.push(recipe);
       }
     }
   }

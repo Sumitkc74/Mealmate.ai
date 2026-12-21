@@ -2,14 +2,19 @@ import type { DayName, MealPlan, MealPlanDay, Recipe, Slot } from '@/types';
 import { DAYS_OF_WEEK } from '@/lib/week';
 
 /**
- * Multi-item meal-plan boxes. Every slot of a day (breakfast, lunch,
- * dinner, drinks, snacks) holds an ARRAY of recipes, capped at
+ * Multi-item meal-plan boxes. Every visible slot of a day (breakfast,
+ * lunch, dinner, snacks) holds an ARRAY of recipes, capped at
  * MAX_ITEMS_PER_SLOT. The server returns arrays, but older data may
  * still carry a single recipe / id / null per slot (old guest
  * localStorage, cached plans), so every read goes through the
  * normalizers here.
  */
-export const MEAL_SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'drinks', 'snacks'];
+export const MEAL_SLOTS: Slot[] = ['breakfast', 'lunch', 'dinner', 'snacks'];
+
+/** Legacy drinks box: drinks now live in a meal box (dinner first). */
+export function visibleSlot(slot: Slot): Slot {
+  return slot === 'drinks' ? 'dinner' : slot;
+}
 
 export const MAX_ITEMS_PER_SLOT = 6;
 
@@ -51,17 +56,34 @@ export function emptyMealPlanDay(day: DayName): MealPlanDay {
   return { day, breakfast: [], lunch: [], dinner: [], drinks: [], snacks: [] };
 }
 
-/** Normalize one day (any legacy shape) to all-array slots. */
+/**
+ * Normalize one day (any legacy shape) to all-array slots. The old
+ * drinks box merges into dinner (deduped); overflow when dinner is
+ * full goes to lunch, then breakfast, then snacks, so nothing is
+ * lost and every box stays within the cap.
+ */
 export function normalizeMealPlanDay(day: Partial<MealPlanDay> & { day: DayName }): MealPlanDay {
   const raw = day as Record<string, unknown>;
-  return {
+  const normalized: MealPlanDay = {
     day: day.day,
     breakfast: slotItems(raw.breakfast),
     lunch: slotItems(raw.lunch),
     dinner: slotItems(raw.dinner),
-    drinks: slotItems(raw.drinks),
+    drinks: [],
     snacks: slotItems(raw.snacks),
   };
+  for (const item of slotItems(raw.drinks)) {
+    const id = slotItemId(item);
+    for (const slot of ['dinner', 'lunch', 'breakfast', 'snacks'] as Slot[]) {
+      const items = normalized[slot];
+      if (id && items.some((i) => slotItemId(i) === id)) break;
+      if (items.length < MAX_ITEMS_PER_SLOT) {
+        normalized[slot] = [...items, item];
+        break;
+      }
+    }
+  }
+  return normalized;
 }
 
 /** Normalize a plan's days, filling any missing days of the week. */
@@ -113,7 +135,7 @@ export function planDaysPayload(days: MealPlanDay[]): PlanDayPayload[] {
     breakfast: slotItems(day.breakfast).flatMap((i) => slotItemId(i) ?? []),
     lunch: slotItems(day.lunch).flatMap((i) => slotItemId(i) ?? []),
     dinner: slotItems(day.dinner).flatMap((i) => slotItemId(i) ?? []),
-    drinks: slotItems(day.drinks).flatMap((i) => slotItemId(i) ?? []),
+    drinks: [],
     snacks: slotItems(day.snacks).flatMap((i) => slotItemId(i) ?? []),
   }));
 }
@@ -128,6 +150,7 @@ export function addItemToDays(
   slot: Slot,
   item: SlotItem
 ): MealPlanDay[] | null {
+  slot = visibleSlot(slot);
   const id = slotItemId(item);
   let changed = false;
   const next = normalizeMealPlan({ days } as MealPlan).days.map((d) => {
@@ -148,6 +171,7 @@ export function removeItemFromDays(
   slot: Slot,
   recipeId: string
 ): MealPlanDay[] {
+  slot = visibleSlot(slot);
   return normalizeMealPlan({ days } as MealPlan).days.map((d) =>
     d.day === day
       ? { ...d, [slot]: slotItems(d[slot]).filter((i) => slotItemId(i) !== recipeId) }

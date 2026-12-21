@@ -77,6 +77,13 @@ export interface IRecipe {
   createdBy?: Types.ObjectId;
   /** True when the recipe was published while the AI check was unavailable, so it still needs an AI review once the service is back. */
   aiReviewPending?: boolean;
+  /** Archived by admin: hidden from library/search/AI, existing refs keep working. */
+  archivedAt?: Date | null;
+  /** When scheduled hard deletion happens; hidden from library immediately. */
+  deletionScheduledAt?: Date | null;
+  deletionRequestedAt?: Date | null;
+  /** Was archived before deletion was scheduled (cancel restores that). */
+  archivedBeforeDeletion?: boolean;
   /** Last gatekeeper result; absent on recipes verified before this was stored. */
   verification?: IRecipeVerification;
   createdAt: Date;
@@ -188,6 +195,10 @@ const RecipeSchema = new Schema<
     difficulty: { type: String, enum: ['easy', 'medium', 'hard'], default: 'medium' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
     aiReviewPending: { type: Boolean, default: false },
+    archivedAt: { type: Date, default: null },
+    deletionScheduledAt: { type: Date, default: null },
+    deletionRequestedAt: { type: Date, default: null },
+    archivedBeforeDeletion: { type: Boolean, default: false },
     verification: {
       type: new Schema<IRecipeVerification>(
         {
@@ -276,6 +287,9 @@ RecipeSchema.pre('validate', function (next) {
   }
   next();
 });
+
+/** Library-visible: not archived, no deletion scheduled. Null matches absent on old docs. */
+export const RECIPE_VISIBLE_FILTER = { archivedAt: null, deletionScheduledAt: null } as const;
 
 export const Recipe =
   (mongoose.models.Recipe as RecipeModel) ||

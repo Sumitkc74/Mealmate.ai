@@ -158,8 +158,9 @@ describe('multi-item slot boxes', () => {
     // Unpopulated create response: ids, always arrays.
     expect(monday.breakfast.map(String)).toEqual([ids.main]);
     expect(monday.lunch).toEqual([]);
-    expect(monday.dinner.map(String)).toEqual([ids.main, ids.side, ids.extra]);
-    expect(monday.drinks.map(String)).toEqual([ids.drink]);
+    // Legacy drinks merge into dinner on read/write.
+    expect(monday.dinner.map(String)).toEqual([ids.main, ids.side, ids.extra, ids.drink]);
+    expect(monday.drinks).toEqual([]);
     expect(monday.snacks.map(String)).toEqual([ids.snack]);
     const planId = create.body.plan.id;
 
@@ -194,7 +195,7 @@ describe('multi-item slot boxes', () => {
     expect(mondayOf(overCapUnion.body.plan).dinner).toHaveLength(5);
   });
 
-  it('assign add/remove one recipe incl drinks/snacks; legacy set/clear still work', async () => {
+  it('assign add/remove one recipe incl snacks (drinks land in dinner); legacy set/clear still work', async () => {
     const create = await request(app)
       .post('/api/mealplans')
       .set('Authorization', `Bearer ${token}`)
@@ -227,14 +228,15 @@ describe('multi-item slot boxes', () => {
     });
     expect(mondayOf(res.body.plan).dinner).toHaveLength(2);
 
-    // Drinks and snacks are assignable boxes.
+    // Legacy drinks assign lands in dinner; snacks is its own box.
     res = await assign({
       day: 'Monday',
       slot: 'drinks',
       recipeId: ids.drink,
       action: 'add',
     });
-    expect(mondayOf(res.body.plan).drinks[0]?.title).toBe('Berry Smoothie');
+    expect(mondayOf(res.body.plan).drinks).toEqual([]);
+    expect(mondayOf(res.body.plan).dinner.map((r) => r.title)).toContain('Berry Smoothie');
     res = await assign({
       day: 'Monday',
       slot: 'snacks',
@@ -250,7 +252,7 @@ describe('multi-item slot boxes', () => {
       recipeId: ids.main,
       action: 'remove',
     });
-    expect(mondayOf(res.body.plan).dinner.map((r) => r.id)).toEqual([ids.side]);
+    expect(mondayOf(res.body.plan).dinner.map((r) => r.id)).toEqual([ids.side, ids.drink]);
 
     // Legacy null clears the whole box.
     res = await assign({ day: 'Monday', slot: 'dinner', recipeId: null });

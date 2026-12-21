@@ -10,6 +10,8 @@ import type { MealPlan, PantryItem, Recipe, User } from '@/types';
 import {
   MAX_ITEMS_PER_SLOT,
   MEAL_SLOTS,
+  normalizeMealPlan,
+  normalizeMealPlanDay,
   slotItemId,
   slotItems,
 } from '@/lib/mealPlanSlots';
@@ -229,14 +231,15 @@ async function mergePlanIntoExistingWeek(
     ]),
   ];
   for (const dayName of dayNames) {
-    const existingDay = existing.days?.find((d) => d.day === dayName);
+    const existingRaw = existing.days?.find((d) => d.day === dayName);
+    const existingDay = existingRaw ? normalizeMealPlanDay(existingRaw) : undefined;
     const guestDay = days.find((d) => d.day === dayName);
     const merged: PlanDaysPayload[number] = {
       day: dayName,
       breakfast: existingSlotIds(existingDay?.breakfast),
       lunch: existingSlotIds(existingDay?.lunch),
       dinner: existingSlotIds(existingDay?.dinner),
-      drinks: existingSlotIds(existingDay?.drinks),
+      drinks: [],
       snacks: existingSlotIds(existingDay?.snacks),
     };
     for (const slot of MEAL_SLOTS) {
@@ -656,12 +659,12 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
     }
     try {
       if (abortIfSwitched()) return result;
-      const days = plan.days.map((d) => ({
+      const days = normalizeMealPlan(plan).days.map((d) => ({
         day: d.day,
         breakfast: slotRecipeIds(d.breakfast, recipeIdMap),
         lunch: slotRecipeIds(d.lunch, recipeIdMap),
         dinner: slotRecipeIds(d.dinner, recipeIdMap),
-        drinks: slotRecipeIds(d.drinks, recipeIdMap),
+        drinks: [],
         snacks: slotRecipeIds(d.snacks, recipeIdMap),
       }));
       const { data } = await api.post<{ plan: MealPlan }>('/mealplans', {
@@ -688,12 +691,12 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
         // A plan for this week already exists on the account: merge the
         // guest slots into it rather than failing silently every sign-in.
         try {
-          const days = plan.days.map((d) => ({
+          const days = normalizeMealPlan(plan).days.map((d) => ({
             day: d.day,
             breakfast: slotRecipeIds(d.breakfast, recipeIdMap),
             lunch: slotRecipeIds(d.lunch, recipeIdMap),
             dinner: slotRecipeIds(d.dinner, recipeIdMap),
-            drinks: slotRecipeIds(d.drinks, recipeIdMap),
+            drinks: [],
             snacks: slotRecipeIds(d.snacks, recipeIdMap),
           }));
           mergedId = await mergePlanIntoExistingWeek(plan.weekStartDate, days, warnings, stillCurrent);

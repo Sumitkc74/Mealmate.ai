@@ -114,11 +114,15 @@ export function useGenerateWeekPlan() {
     mutationFn: async (vars: {
       useLlm?: boolean;
       objective?: PlannerObjective;
+      includeSnacks?: boolean;
+      includeDrinks?: boolean;
       weights?: Record<string, number>;
     }): Promise<MealPlanResponse> => {
       const { data } = await api.post<MealPlanResponse>('/ai/plan/week', {
         use_llm: vars.useLlm ?? false,
         objective: vars.objective ?? 'balanced',
+        include_snacks: vars.includeSnacks ?? false,
+        include_drinks: vars.includeDrinks ?? false,
         weights: vars.weights,
         useProfile: true,
       });

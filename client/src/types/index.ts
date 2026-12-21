@@ -114,6 +114,8 @@ export interface Recipe {
   createdBy?: string;
   createdAt?: string;
   updatedAt?: string;
+  archivedAt?: string | null;
+  deletionScheduledAt?: string | null;
 }
 
 export type DayName =

@@ -111,8 +111,8 @@ export interface MealPlanDay {
   cost_usd?: number;
   /**
    * Slot boxes added by the server when wrapping the AI response:
-   * the AI returns at most one meal per slot (plus optional drinks /
-   * snacks), grouped here into the array shape the planner stores.
+   * the AI returns at most one meal per slot (plus optional snacks;
+   * drinks remap to dinner), grouped into the planner's array shape.
    */
   breakfast?: MealPlanSlot[];
   lunch?: MealPlanSlot[];
@@ -144,6 +144,8 @@ export async function generateWeekPlan(payload: {
   use_llm?: boolean;
   objective?: PlannerObjective;
   weights?: Record<string, number>;
+  include_snacks?: boolean;
+  include_drinks?: boolean;
 }): Promise<MealPlanResponse> {
   try {
     const { data } = await getClient().post<MealPlanResponse>('/plan/week', payload, {

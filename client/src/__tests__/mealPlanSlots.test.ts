@@ -33,7 +33,7 @@ describe('mealPlanSlots', () => {
     expect(slotItems([recipe('r1'), null, 'r2'])).toHaveLength(2);
   });
 
-  it('normalizes a legacy plan: every box becomes an array, drinks added', () => {
+  it('normalizes a legacy plan: every box becomes an array, drinks merged', () => {
     const legacy = {
       id: 'p1',
       user: 'u1',
@@ -66,8 +66,9 @@ describe('mealPlanSlots', () => {
     expect(withSecond?.[0]?.dinner).toHaveLength(2);
     // Exact duplicate in the same box: refused.
     expect(addItemToDays(withSecond!, 'Monday', 'dinner', recipe('r1'))).toBeNull();
-    // Same recipe in a different box is fine.
-    expect(addItemToDays(withSecond!, 'Monday', 'drinks', recipe('r1'))?.[0]?.drinks).toHaveLength(1);
+    // Same recipe in a different box is fine; legacy 'drinks' adds to dinner.
+    expect(addItemToDays(withSecond!, 'Monday', 'snacks', recipe('r1'))?.[0]?.snacks).toHaveLength(1);
+    expect(addItemToDays(withSecond!, 'Monday', 'drinks', recipe('r9'))?.[0]?.dinner).toHaveLength(3);
     // Full box: refused.
     let full = withSecond!;
     for (const id of ['r3', 'r4', 'r5', 'r6']) {
@@ -81,8 +82,10 @@ describe('mealPlanSlots', () => {
     const days = normalizeMealPlan({
       days: [{ day: 'Monday', drinks: [recipe('r1'), recipe('r2')] }],
     } as unknown as MealPlan).days;
+    // Legacy drinks merged into dinner; removing via 'drinks' hits dinner.
     const next = removeItemFromDays(days, 'Monday', 'drinks', 'r1');
-    expect(next[0]?.drinks.map((i) => (typeof i === 'string' ? i : i.id))).toEqual(['r2']);
+    expect(next[0]?.dinner.map((i) => (typeof i === 'string' ? i : i.id))).toEqual(['r2']);
+    expect(next[0]?.drinks).toEqual([]);
   });
 
   it('builds a full-week payload of id arrays for every box', () => {
@@ -95,8 +98,8 @@ describe('mealPlanSlots', () => {
       day: 'Monday',
       breakfast: [],
       lunch: [],
-      dinner: ['r1', 'r2'],
-      drinks: ['r3'],
+      dinner: ['r1', 'r2', 'r3'],
+      drinks: [],
       snacks: [],
     });
   });

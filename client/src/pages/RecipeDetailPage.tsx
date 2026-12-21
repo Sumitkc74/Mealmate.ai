@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { useDeleteRecipe, useRecipe } from '@/hooks/useRecipes';
+import { useDeleteRecipe, useRecipe, useRecipeLifecycle, type RecipeLifecycleAction } from '@/hooks/useRecipes';
+import { recipeLifecycleNotice } from '@/lib/recipeLifecycleNotice';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, isGuestId } from '@/stores/guestStore';
 import { extractErrorMessage, resolveImageUrl } from '@/lib/api';
@@ -55,6 +56,7 @@ export function RecipeDetailPage() {
   });
 
   const del = useDeleteRecipe();
+  const lifecycle = useRecipeLifecycle();
 
   const [imageOk, setImageOk] = useState(true);
   const [subModalOpen, setSubModalOpen] = useState(false);
@@ -197,6 +199,15 @@ export function RecipeDetailPage() {
     setSubModalOpen(true);
   }
 
+  async function handleLifecycle(action: RecipeLifecycleAction) {
+    if (!recipe) return;
+    try {
+      await lifecycle.mutateAsync({ id: recipe.id, action });
+    } catch (err) {
+      setDeleteError(extractErrorMessage(err, 'Could not update this recipe'));
+    }
+  }
+
   async function handleDelete() {
     if (!recipe) return;
     setConfirmingDelete(false);
@@ -225,6 +236,9 @@ export function RecipeDetailPage() {
         />
       )}
       {deleteError && <Alert variant="error">{deleteError}</Alert>}
+      {!isGuestRecipe && recipeLifecycleNotice(recipe) && (
+        <Alert variant="warning">{recipeLifecycleNotice(recipe)}</Alert>
+      )}
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-lg bg-emerald-950 text-white px-5 py-3 shadow-lg border border-emerald-800 animate-slideUp">
@@ -364,9 +378,39 @@ export function RecipeDetailPage() {
                   Edit
                 </Button>
               </Link>
+              {isAdmin && !recipe.deletionScheduledAt && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={lifecycle.isPending}
+                  onClick={() => void handleLifecycle(recipe.archivedAt ? 'unarchive' : 'archive')}
+                >
+                  {recipe.archivedAt ? 'Unarchive' : 'Archive'}
+                </Button>
+              )}
+              {isAdmin && !recipe.deletionScheduledAt && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={lifecycle.isPending}
+                  onClick={() => void handleLifecycle('schedule-deletion')}
+                >
+                  Schedule deletion
+                </Button>
+              )}
+              {isAdmin && recipe.deletionScheduledAt && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={lifecycle.isPending}
+                  onClick={() => void handleLifecycle('cancel-deletion')}
+                >
+                  Cancel deletion
+                </Button>
+              )}
               {canDelete && (
                 <Button variant="danger" size="sm" loading={del.isPending} onClick={() => setConfirmingDelete(true)}>
-                  Delete
+                  {isAdmin ? 'Delete now' : 'Delete'}
                 </Button>
               )}
             </div>

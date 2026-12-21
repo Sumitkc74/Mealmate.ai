@@ -23,10 +23,16 @@ function formatDate(iso: string): string {
  * shows again on the next sign-in. Recovering cancels the deletion and
  * the banner disappears for good (with a success notice).
  */
+const DISMISSED_KEY = 'mealmate.deletionBannerDismissed';
+
 export function ScheduledDeletionBanner() {
   const scheduledDeletion = useAuthStore((s) => s.scheduledDeletion);
   const cancelDeletion = useCancelOwnDeletion();
-  const [dismissed, setDismissed] = useState(false);
+  // Session-scoped: dismissing on one page hides it on every page
+  // until the next sign-in (the layout remounts between routes).
+  const [dismissed, setDismissed] = useState(
+    () => sessionStorage.getItem(DISMISSED_KEY) === '1'
+  );
   const [recovered, setRecovered] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,7 +84,7 @@ export function ScheduledDeletionBanner() {
             type="button"
             size="sm"
             variant="secondary"
-            onClick={() => setDismissed(true)}
+            onClick={() => { sessionStorage.setItem(DISMISSED_KEY, '1'); setDismissed(true); }}
           >
             Keep deletion scheduled
           </Button>

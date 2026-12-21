@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import type { Recipe } from '@/types';
 import { DRAG_TYPE_RECIPE, type RecipeDragItem } from './dnd';
 import { cn } from '@/lib/cn';
+import { recipeLifecycleNotice } from '@/lib/recipeLifecycleNotice';
 
 interface DraggableRecipeProps {
   recipe: Recipe;
@@ -40,6 +41,9 @@ export function DraggableRecipe({ recipe, onView }: DraggableRecipeProps) {
       <div className="mt-0.5 text-xs font-mono text-text-muted">
         {total} min · {recipe.servings} serv
       </div>
+      {recipeLifecycleNotice(recipe) && (
+        <p className="mt-1 text-xs text-text">{recipeLifecycleNotice(recipe)}</p>
+      )}
     </div>
   );
 }
