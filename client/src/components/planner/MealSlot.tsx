@@ -15,6 +15,8 @@ interface MealSlotProps {
   onRemove: (recipeId: string) => void;
   onPickRequest: () => void;
   disabled?: boolean;
+  /** Past day: view only, no add/remove controls. */
+  readOnly?: boolean;
 }
 
 const slotLabel: Record<Slot, string> = {
@@ -33,6 +35,7 @@ export function MealSlot({
   onRemove,
   onPickRequest,
   disabled,
+  readOnly,
 }: MealSlotProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [{ isOver, canDrop }, drop] = useDrop<
@@ -41,7 +44,7 @@ export function MealSlot({
     { isOver: boolean; canDrop: boolean }
   >(() => ({
     accept: DRAG_TYPE_RECIPE,
-    canDrop: () => !disabled,
+    canDrop: () => !disabled && !readOnly,
     drop: (item) => {
       onAssign(item.id);
     },
@@ -52,7 +55,7 @@ export function MealSlot({
     // Without deps the drop handler keeps the first render's
     // onAssign (stale plan), so a second drop into the same box
     // was lost. Recreate the spec when the handler changes.
-  }), [disabled, onAssign]);
+  }), [disabled, readOnly, onAssign]);
   drop(ref);
 
   const filled = items.length > 0;
@@ -108,7 +111,7 @@ export function MealSlot({
                     {title}
                   </p>
                 )}
-                {id && (
+                {id && !readOnly && (
                   <button
                     onClick={() => onRemove(id)}
                     disabled={disabled}
@@ -124,6 +127,7 @@ export function MealSlot({
         </ul>
       )}
 
+      {!readOnly && (
       <button
         onClick={onPickRequest}
         disabled={disabled}
@@ -135,6 +139,7 @@ export function MealSlot({
       >
         + Add
       </button>
+      )}
     </div>
   );
 }

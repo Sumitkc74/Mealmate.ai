@@ -119,6 +119,10 @@ export function PlannerPage() {
   } = useMealPlans(isAuthed);
   const plans = isAuthed ? serverPlans : guestPlans;
   const weekIso = toIsoDate(weekStart);
+  // Past days are view-only: nothing can be added before today.
+  const todayIso = toIsoDate(new Date());
+  const isPastDay = (day: DayName) =>
+    toIsoDate(addDays(weekStart, DAYS_OF_WEEK.indexOf(day))) < todayIso;
 
   const planForWeek = useMemo<MealPlan | undefined>(() => {
     if (!plans) return undefined;
@@ -154,8 +158,10 @@ export function PlannerPage() {
     toIsoDate(addDays(startOfWeekMondayUTC(), 6))
   );
   useEffect(() => {
-    setAiStart(toIsoDate(weekStart));
-    setAiEnd(toIsoDate(addDays(weekStart, 6)));
+    const start = toIsoDate(weekStart) < todayIso ? todayIso : toIsoDate(weekStart);
+    setAiStart(start);
+    setAiEnd(toIsoDate(addDays(new Date(`${start}T00:00:00Z`), 6)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStart]);
   const aiDurationDays = Math.round(
     (Date.parse(`${aiEnd}T00:00:00Z`) - Date.parse(`${aiStart}T00:00:00Z`)) /
@@ -231,6 +237,10 @@ export function PlannerPage() {
    * cancelling leaves the box untouched.
    */
   async function handleAssign(day: DayName, slot: Slot, recipeId: string) {
+    if (isPastDay(day)) {
+      setError('Past days are view-only. You cannot add meals before today.');
+      return;
+    }
     setError(null);
     const blocked = addBlockedMessage(day, slot, recipeId);
     if (blocked) {
@@ -312,6 +322,7 @@ export function PlannerPage() {
 
   /** Take one recipe out of a box; the rest of the box stays. */
   async function handleRemove(day: DayName, slot: Slot, recipeId: string) {
+    if (isPastDay(day)) return;
     setError(null);
     try {
       const target = await ensurePlan();
@@ -663,6 +674,7 @@ export function PlannerPage() {
                     name="ai-start-date"
                     type="date"
                     value={aiStart}
+                    min={todayIso}
                     onChange={(e) => {
                       const next = e.target.value;
                       if (!next) return;
@@ -856,6 +868,7 @@ export function PlannerPage() {
                                 onRemove={(recipeId) => handleRemove(day, slot, recipeId)}
                                 onPickRequest={() => handlePickRequest(day, slot)}
                                 disabled={updatePlanDays.isPending || createPlan.isPending}
+                                readOnly={isPastDay(day)}
                               />
                             ))}
                           </FragmentRow>
