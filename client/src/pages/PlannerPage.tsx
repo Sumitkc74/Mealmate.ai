@@ -786,17 +786,17 @@ export function PlannerPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  aria-label="Previous week"
-                  onClick={() => setWeekStart((w) => addDays(w, -7))}
+                  onClick={() => setWeekStart(startOfWeekMondayUTC())}
                 >
-                  ←
+                  This week
                 </Button>
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => setWeekStart(startOfWeekMondayUTC())}
+                  aria-label="Previous week"
+                  onClick={() => setWeekStart((w) => addDays(w, -7))}
                 >
-                  Today
+                  ←
                 </Button>
                 <Button
                   variant="secondary"
