@@ -10,9 +10,10 @@ import type { Recipe } from '@/types';
 
 export function RecipeDrawer() {
   const [search, setSearch] = useState('');
+  const [kind, setKind] = useState<'all' | 'meals' | 'snacks' | 'drinks'>('all');
   const [selected, setSelected] = useState<Recipe | null>(null);
   const debounced = useDebounce(search, 300);
-  const { data, isLoading } = useRecipes({ q: debounced || undefined, limit: 25, page: 1 });
+  const { data, isLoading } = useRecipes({ q: debounced || undefined, limit: 50, page: 1 });
 
   // Guest recipes (saved in this browser) are merged above the library,
   // filtered by the same search.
@@ -26,7 +27,21 @@ export function RecipeDrawer() {
     });
   }, [guestRecipes, debounced]);
 
-  const hasAny = matchingGuests.length > 0 || (data?.items.length ?? 0) > 0;
+  // Meals first, then snacks, then drinks when unfiltered.
+  const kindOf = (r: Recipe): 'meals' | 'snacks' | 'drinks' => {
+    const tags = (r.tags ?? []).map((t) => t.toLowerCase());
+    if (tags.some((t) => t === 'drink' || t === 'drinks')) return 'drinks';
+    if (tags.some((t) => ['snack', 'snacks', 'dessert'].includes(t))) return 'snacks';
+    return 'meals';
+  };
+  const order = { meals: 0, snacks: 1, drinks: 2 } as const;
+  const byKind = (list: Recipe[]) =>
+    list
+      .filter((r) => kind === 'all' || kindOf(r) === kind)
+      .sort((a, b) => order[kindOf(a)] - order[kindOf(b)]);
+  const shownGuests = byKind(matchingGuests);
+  const shownItems = byKind(data?.items ?? []);
+  const hasAny = shownGuests.length > 0 || shownItems.length > 0;
 
   return (
     <aside className="flex h-full min-h-0 w-full flex-col rounded-2xl border border-line bg-card p-4 shadow-soft">
@@ -44,6 +59,31 @@ export function RecipeDrawer() {
         />
       </div>
 
+      <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Filter recipes by type">
+        {(
+          [
+            ['all', 'All'],
+            ['meals', 'Meals'],
+            ['snacks', 'Snacks'],
+            ['drinks', 'Drinks'],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={kind === value}
+            onClick={() => setKind(value)}
+            className={
+              kind === value
+                ? 'min-h-[32px] rounded-full bg-ink px-3 text-xs font-medium text-canvas'
+                : 'min-h-[32px] rounded-full border border-line bg-card px-3 text-xs font-medium text-ink-soft hover:text-ink'
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       <div
         data-testid="recipe-library-list"
         className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1"
@@ -56,15 +96,15 @@ export function RecipeDrawer() {
           </p>
         ) : (
           <>
-            {matchingGuests.length > 0 && (
+            {shownGuests.length > 0 && (
               <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-ink-mute">
                 Saved in this browser
               </p>
             )}
-            {matchingGuests.map((r) => (
+            {shownGuests.map((r) => (
               <DraggableRecipe key={r.id} recipe={r} onView={setSelected} />
             ))}
-            {data?.items.map((r) => (
+            {shownItems.map((r) => (
               <DraggableRecipe key={r.id} recipe={r} onView={setSelected} />
             ))}
           </>

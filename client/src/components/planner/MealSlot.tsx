@@ -49,7 +49,10 @@ export function MealSlot({
       isOver: monitor.isOver(),
       canDrop: monitor.canDrop(),
     }),
-  }));
+    // Without deps the drop handler keeps the first render's
+    // onAssign (stale plan), so a second drop into the same box
+    // was lost. Recreate the spec when the handler changes.
+  }), [disabled, onAssign]);
   drop(ref);
 
   const filled = items.length > 0;
@@ -88,6 +91,7 @@ export function MealSlot({
               <li key={id ?? title} className="flex min-w-0 items-start gap-0.5">
                 {recipe && id ? (
                   <Link
+                    draggable={false}
                     to={`/recipes/${id}`}
                     className="flex min-w-0 flex-1 flex-col rounded-sm outline-none transition hover:bg-canvas focus-visible:ring-2 focus-visible:ring-brand-400"
                     aria-label={`Open recipe ${title}`}

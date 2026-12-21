@@ -17,7 +17,7 @@ export function DraggableRecipe({ recipe, onView }: DraggableRecipeProps) {
     type: DRAG_TYPE_RECIPE,
     item: { id: recipe.id, title: recipe.title },
     collect: (monitor) => ({ isDragging: monitor.isDragging() }),
-  }));
+  }), [recipe.id, recipe.title]);
   drag(ref);
 
   const total = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
