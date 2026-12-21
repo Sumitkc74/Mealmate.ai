@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, newGuestId } from '@/stores/guestStore';
@@ -528,21 +528,6 @@ export function PlannerPage() {
     });
   }, [plan, dayMap]);
   const sustainability = usePlanSustainability(plannedMeals);
-  // Sidebar panel matches the top section's height (recipe list
-  // scrolls inside) and sticks while scrolling, so every day row —
-  // including Sunday — stays reachable while dragging.
-  const topSectionRef = useRef<HTMLElement>(null);
-  const [topSectionHeight, setTopSectionHeight] = useState<number>();
-  useEffect(() => {
-    const el = topSectionRef.current;
-    if (!el) return;
-    const set = () => setTopSectionHeight(el.offsetHeight);
-    set();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(set);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   return (
     <DndProvider backend={HTML5Backend}>
@@ -621,12 +606,7 @@ export function PlannerPage() {
           )}
         </AnimatePresence>
 
-        {/* Two columns from the same top: controls + calendar on the left
-            (same width), recipe sidebar on the right. */}
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr),260px] lg:items-stretch">
-          <div className="min-w-0 space-y-4">
         <section
-          ref={topSectionRef}
           aria-label="Week progress and actions"
           className="rounded-2xl border border-line bg-card p-4 shadow-soft"
         >
@@ -790,6 +770,10 @@ export function PlannerPage() {
           </div>
         </section>
 
+        {/* Recipe sidebar sits beside the planner card at the same
+            height (list scrolls inside), so dragging to Sunday stays
+            on screen. */}
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr),260px] lg:items-stretch">
           <div className="min-w-0 rounded-2xl border border-line bg-card p-4 shadow-soft">
             {/* The week date sits on top of the calendar, next to the week
                 navigation — its heading lines up with the recipe library
@@ -915,10 +899,9 @@ export function PlannerPage() {
               </div>
             </div>
           </div>
-          </div>
 
           <div className="hidden min-w-0 lg:block">
-            <RecipeDrawer height={topSectionHeight} />
+            <RecipeDrawer />
           </div>
         </div>
 

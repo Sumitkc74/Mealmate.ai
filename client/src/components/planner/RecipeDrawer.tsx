@@ -8,7 +8,7 @@ import { RecipeDetailModal } from './RecipeDetailModal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import type { Recipe } from '@/types';
 
-export function RecipeDrawer({ height }: { height?: number }) {
+export function RecipeDrawer() {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Recipe | null>(null);
   const debounced = useDebounce(search, 300);
@@ -29,10 +29,7 @@ export function RecipeDrawer({ height }: { height?: number }) {
   const hasAny = matchingGuests.length > 0 || (data?.items.length ?? 0) > 0;
 
   return (
-    <aside
-      style={height ? { height } : undefined}
-      className="sticky top-24 flex max-h-[calc(100vh-7rem)] min-h-0 w-full flex-col rounded-2xl border border-line bg-card p-4 shadow-soft"
-    >
+    <aside className="flex h-full min-h-0 w-full flex-col rounded-2xl border border-line bg-card p-4 shadow-soft">
       <h2 className="font-serif text-lg font-semibold text-ink">Choose a recipe</h2>
       <p className="mt-0.5 text-xs leading-relaxed text-ink-mute">
         Drag one into a meal slot, or tap + Add in the calendar.
