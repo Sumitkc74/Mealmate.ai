@@ -630,7 +630,11 @@ describe('POST /api/admin/restore', () => {
     const revokedCookie = await loginCookie(victim.email, 'victimpass123');
     // Password reset / forced sign-out revoked that JWT (version 0 -> 1).
     await User.updateOne({ _id: victim._id }, { $set: { tokenVersion: 1 } });
-    expect((await request(app).get('/api/auth/me').set('Cookie', revokedCookie)).status).toBe(401);
+    // /me is a guest probe: a revoked token reads as signed out
+    // (200 with user:null), not 401.
+    const revokedMe = await request(app).get('/api/auth/me').set('Cookie', revokedCookie);
+    expect(revokedMe.status).toBe(200);
+    expect(revokedMe.body.user).toBeNull();
 
     // An older backup holding the victim at tokenVersion 0, plus a
     // user with no live copy at tokenVersion 5.
@@ -674,7 +678,11 @@ describe('POST /api/admin/restore', () => {
     expect((await User.findById(victim._id))!.tokenVersion).toBe(2);
     expect((await User.findById(absentId))!.tokenVersion).toBe(6);
     // The pre-revocation JWT stays rejected after the restore...
-    expect((await request(app).get('/api/auth/me').set('Cookie', revokedCookie)).status).toBe(401);
+    // /me is a guest probe: a revoked token reads as signed out
+    // (200 with user:null), not 401.
+    const revokedMeAfter = await request(app).get('/api/auth/me').set('Cookie', revokedCookie);
+    expect(revokedMeAfter.status).toBe(200);
+    expect(revokedMeAfter.body.user).toBeNull();
     // ...while a fresh sign-in works.
     const fresh = await loginCookie(victim.email, 'victimpass123');
     expect((await request(app).get('/api/auth/me').set('Cookie', fresh)).status).toBe(200);

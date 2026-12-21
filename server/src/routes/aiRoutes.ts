@@ -604,6 +604,12 @@ const planWeekSchema = z.object({
   start_date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
+    // AI cannot generate for the past. One day of slack for
+    // timezones ahead of/behind UTC.
+    .refine(
+      (d) => d >= new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+      'Start date cannot be in the past'
+    )
     .optional(),
 });
 

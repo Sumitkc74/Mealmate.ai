@@ -475,7 +475,10 @@ describe('PATCH /api/admin/users/:id/role', () => {
     expect((await User.findOne({ email: victim.email }))!.role).toBe('admin');
     // The old token is dead: the role change bumped tokenVersion.
     const me = await request(app).get('/api/auth/me').set('Cookie', victimCookie);
-    expect(me.status).toBe(401);
+    // /me is a guest probe: a revoked token reads as signed out
+    // (200 with user:null), not 401.
+    expect(me.status).toBe(200);
+    expect(me.body.user).toBeNull();
     // Signing in again works, with the new role in the fresh token.
     const fresh = await loginCookie(victim.email, victim.password);
     const meAgain = await request(app).get('/api/auth/me').set('Cookie', fresh);
@@ -669,7 +672,10 @@ describe('POST /api/admin/users/:id/sign-out', () => {
       before + 1
     );
     const me = await request(app).get('/api/auth/me').set('Cookie', victimCookie);
-    expect(me.status).toBe(401);
+    // /me is a guest probe: a revoked token reads as signed out
+    // (200 with user:null), not 401.
+    expect(me.status).toBe(200);
+    expect(me.body.user).toBeNull();
   });
 });
 

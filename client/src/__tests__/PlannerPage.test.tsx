@@ -253,7 +253,7 @@ describe('PlannerPage', () => {
     // Week navigation stays only at the top of the calendar card.
     expect(screen.getAllByRole('button', { name: /previous week/i })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: /next week/i })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: /^today$/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^this week$/i })).toHaveLength(1);
     expect(
       within(useGroup).queryByRole('button', { name: /next week/i })
     ).not.toBeInTheDocument();
@@ -703,20 +703,19 @@ describe('PlannerPage', () => {
       ).toBeInTheDocument();
     });
 
-    it('keeps the recipe list scrollable inside a sticky sidebar matched to the top section', async () => {
+    it('keeps the recipe list scrollable inside a same-height sidebar beside the planner', async () => {
       mockLayoutGets();
       renderPlanner();
       const list = await screen.findByTestId('recipe-library-list');
       expect(list).toHaveClass('overflow-y-auto');
       // The list flexes and scrolls inside the sidebar card. The card
-      // is sticky with its height matched to the top section (measured
-      // in the page), so it never extends alongside the week grid and
-      // Sunday stays reachable while dragging.
+      // stretches to the planner card's height (h-full in the stretched
+      // grid row), so Sunday stays reachable while dragging.
       expect(list).toHaveClass('min-h-0');
       expect(list).toHaveClass('flex-1');
       const card = list.closest('aside');
-      expect(card).toHaveClass('sticky');
-      expect(card).toHaveClass('max-h-[calc(100vh-7rem)]');
+      expect(card).toHaveClass('h-full');
+      expect(card).toHaveClass('min-h-0');
     });
 
     it('fits all 4 meal columns in the card on desktop without horizontal scroll', async () => {
