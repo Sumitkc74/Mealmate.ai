@@ -13,7 +13,7 @@ import { MEAL_SLOTS, normalizeMealPlan, slotItems } from '@/lib/mealPlanSlots';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Link } from 'react-router-dom';
-import { formatWeekRange } from '@/lib/week';
+import { addDays, formatWeekRange, toIsoDate, todayIsoLocal } from '@/lib/week';
 import { MedicalDisclaimerBanner } from '@/components/ui/MedicalDisclaimerBanner';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { Alert } from '@/components/ui/Alert';
@@ -39,7 +39,24 @@ export function NutritionPage() {
   // Guests read their local plans and compute nutrition in the browser from
   // the stored per-recipe values (no AI estimate, no API call).
   const guestPlans = useGuestStore((s) => s.mealPlans);
-  const plans = isAuthed ? serverPlans : guestPlans;
+  const rawPlans = isAuthed ? serverPlans : guestPlans;
+  // One entry per week in the selector (duplicate local plans for the
+  // same week collapse to the one with the most meals planned).
+  const plans = useMemo(() => {
+    if (!rawPlans) return rawPlans;
+    const byWeek = new Map<string, (typeof rawPlans)[number]>();
+    const count = (p: (typeof rawPlans)[number]) =>
+      normalizeMealPlan(p).days.reduce(
+        (n, d) => n + MEAL_SLOTS.reduce((m, slot) => m + slotItems(d[slot]).length, 0),
+        0
+      );
+    for (const p of rawPlans) {
+      const key = toIsoDate(new Date(p.weekStartDate));
+      const existing = byWeek.get(key);
+      if (!existing || count(p) > count(existing)) byWeek.set(key, p);
+    }
+    return [...byWeek.values()];
+  }, [rawPlans]);
   const [planId, setPlanId] = useState<string>('');
 
   // Default to the most recent plan when plans first load.
@@ -110,8 +127,41 @@ export function NutritionPage() {
   const nutrition = isAuthed ? serverNutrition : guestAdjusted;
   const loadingNutrition = isAuthed ? serverLoadingNutrition : false;
 
-  const chartData = nutrition?.days.map((d) => ({
-    day: d.day.slice(0, 3),
+  // Daily breakdown: the seven days from today, with dates, pulled
+  // from whichever week plans cover them.
+  const rollingDays = useMemo(() => {
+    const today = todayIsoLocal();
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(new Date(`${today}T00:00:00Z`), i);
+      const iso = toIsoDate(date);
+      const dayName = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][date.getUTCDay()]!;
+      const total = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+      for (const p of plans ?? []) {
+        const monday = toIsoDate(new Date(p.weekStartDate));
+        const offset = Math.round(
+          (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 86_400_000
+        );
+        if (offset < 0 || offset > 6) continue;
+        const dayDoc = normalizeMealPlan(p).days.find((d) => d.day === dayName);
+        if (!dayDoc) continue;
+        for (const item of MEAL_SLOTS.flatMap((slot) => slotItems(dayDoc[slot]))) {
+          const n =
+            item && typeof item === 'object'
+              ? (item as { nutrition?: Record<string, number | undefined> }).nutrition
+              : undefined;
+          if (!n) continue;
+          total.calories += n.calories ?? 0;
+          total.protein += n.protein ?? 0;
+          total.carbs += n.carbs ?? 0;
+          total.fat += n.fat ?? 0;
+        }
+      }
+      return { iso, dayName, date, nutrition: total };
+    });
+  }, [plans]);
+
+  const chartData = rollingDays.map((d) => ({
+    day: `${d.dayName.slice(0, 3)} ${d.date.getUTCDate()}`,
     Calories: Math.round(d.nutrition.calories),
     Protein: Math.round(d.nutrition.protein),
     Carbs: Math.round(d.nutrition.carbs),
@@ -278,9 +328,18 @@ export function NutritionPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {nutrition.days.map((d) => (
-                    <tr key={d.day} className="border-t border-line">
-                      <td className="py-2 font-medium text-ink">{d.day}</td>
+                  {rollingDays.map((d) => (
+                    <tr key={d.iso} className="border-t border-line">
+                      <td className="py-2 font-medium text-ink">
+                        {d.dayName}{' '}
+                        <span className="text-ink-mute">
+                          {d.date.toLocaleDateString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                            timeZone: 'UTC',
+                          })}
+                        </span>
+                      </td>
                       <td className="py-2 text-ink-soft">{Math.round(d.nutrition.calories)}</td>
                       <td className="py-2 text-ink-soft">{Math.round(d.nutrition.protein)} g</td>
                       <td className="py-2 text-ink-soft">{Math.round(d.nutrition.carbs)} g</td>

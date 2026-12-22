@@ -147,6 +147,11 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
           <h2 className="text-lg font-serif font-bold text-text flex items-center gap-1.5">
             <span>Suggested for you</span>
           </h2>
+          {!isAuthed && (
+            <span className="text-xs text-text-muted">
+              AI ideas need an account — sign in to use them.
+            </span>
+          )}
           {!(pantryEmpty && isExisting) && (
             <span
               className="rounded border border-line bg-canvas px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-text-muted"

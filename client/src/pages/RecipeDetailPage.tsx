@@ -742,7 +742,16 @@ export function RecipeDetailPage() {
 
       {/* Similar recipes is AI recommender scope, and guest recipes have no
           server slug, so it is hidden for guest recipes. */}
-      {!isGuestRecipe && recipe.slug && <SimilarRecipes slug={recipe.slug} currentRecipe={recipe} />}
+      {!isGuestRecipe && recipe.slug ? (
+        <SimilarRecipes slug={recipe.slug} currentRecipe={recipe} />
+      ) : (
+        <section className="rounded-lg border border-line bg-card p-6">
+          <h2 className="text-lg font-semibold text-text">Similar recipes</h2>
+          <p className="mt-1 text-sm text-text-muted">
+            AI suggestions need an account — sign in to see similar recipes.
+          </p>
+        </section>
+      )}
 
       {/* Modals */}
       <IngredientSubstituteModal

@@ -232,7 +232,7 @@ export function RecipesPage() {
         </div>
       </header>
 
-      {isAuthed && <SuggestedRecipes onGenerateNew={handleAddClick} />}
+      <SuggestedRecipes onGenerateNew={handleAddClick} />
 
       <section
         aria-label="Search and filter recipes"

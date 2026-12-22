@@ -673,6 +673,7 @@ export function PlannerPage() {
                 </p>
                 <p className="mb-2 text-xs text-ink-mute">
                   Pick up to 7 days. Meals already in a box stay.
+                  {!isAuthed && ' Sign in to use AI fill.'}
                 </p>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <DateRangePicker
