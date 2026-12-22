@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -1019,21 +1019,17 @@ describe('PlannerPage', () => {
       expect(screen.queryByRole('group', { name: /planner view/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^day$/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^week$/i })).not.toBeInTheDocument();
-      // Default: full displayed week, 7 days.
-      const start = screen.getByLabelText(/^start$/i) as HTMLInputElement;
-      const end = screen.getByLabelText(/^end$/i) as HTMLInputElement;
-      expect(start.value).toBe(weekIso);
+      // Default: full displayed week, 7 days, one calendar picker.
       expect(screen.getByText('7 days')).toBeInTheDocument();
-      expect(end.max).toBe(
-        new Date(Date.parse(`${weekIso}T00:00:00Z`) + 6 * 86_400_000)
-          .toISOString()
-          .slice(0, 10)
-      );
-      // Any shorter span: end two days after start = 3 days.
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: /–/ }));
+      const cal = screen.getByRole('dialog', { name: /pick start and end/i });
+      // Any shorter span: start Monday, end two days later = 3 days.
       const end3 = new Date(Date.parse(`${weekIso}T00:00:00Z`) + 2 * 86_400_000)
         .toISOString()
         .slice(0, 10);
-      fireEvent.change(end, { target: { value: end3 } });
+      await user.click(within(cal).getByRole('button', { name: weekIso }));
+      await user.click(within(cal).getByRole('button', { name: end3 }));
       expect(await screen.findByText('3 days')).toBeInTheDocument();
     });
 
@@ -1085,10 +1081,11 @@ describe('PlannerPage', () => {
       });
       const user = userEvent.setup();
       renderPlanner();
-      const start = await screen.findByLabelText(/^start$/i);
-      const end = screen.getByLabelText(/^end$/i);
-      fireEvent.change(start, { target: { value: sunday } });
-      fireEvent.change(end, { target: { value: nextMonday } });
+      await screen.findByRole('button', { name: /generate plan/i });
+      await user.click(screen.getByRole('button', { name: /–/ }));
+      const cal = screen.getByRole('dialog', { name: /pick start and end/i });
+      await user.click(within(cal).getByRole('button', { name: sunday }));
+      await user.click(within(cal).getByRole('button', { name: nextMonday }));
       expect(await screen.findByText('2 days')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /generate plan/i }));
       expect(await screen.findByText(/filled 2 meals/i)).toBeInTheDocument();

@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { RecipeDrawer } from '@/components/planner/RecipeDrawer';
 import { MealSlot } from '@/components/planner/MealSlot';
+import { DateRangePicker } from '@/components/planner/DateRangePicker';
 import { RecipePickerModal } from '@/components/planner/RecipePickerModal';
 import { AllergyConfirmDialog } from '@/components/planner/AllergyConfirmDialog';
 import { SnackConfirmDialog } from '@/components/planner/SnackConfirmDialog';
@@ -449,6 +450,16 @@ export function PlannerPage() {
           if (isSnack && looksLikeFullMeal({ tags: m.tags ?? [] })) continue;
           const slot = (isDrink ? 'dinner' : isSnack ? 'snacks' : rawSlot) as Slot;
           if (!SLOTS.includes(slot)) continue;
+          // Today: do not fill a meal whose time has already passed.
+          if (toIsoDate(date) === todayIso) {
+            const cutoff: Record<string, number> = {
+              breakfast: 11,
+              lunch: 15,
+              snacks: 18,
+              dinner: 22,
+            };
+            if (new Date().getHours() >= (cutoff[slot] ?? 24)) continue;
+          }
           const next = addItemToDays(bucket.days, day, slot, m._id);
           if (!next) {
             skipped += 1;
@@ -664,48 +675,13 @@ export function PlannerPage() {
                   Pick up to 7 days. Meals already in a box stay.
                 </p>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <label
-                    htmlFor="planner-ai-start"
-                    className="text-sm font-medium text-ink"
-                  >
-                    Start
-                  </label>
-                  <input
-                    id="planner-ai-start"
-                    name="ai-start-date"
-                    type="date"
-                    value={aiStart}
-                    min={todayIso}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      if (!next) return;
-                      const shift =
-                        Date.parse(`${next}T00:00:00Z`) -
-                        Date.parse(`${aiStart}T00:00:00Z`);
-                      setAiStart(next);
-                      setAiEnd(
-                        toIsoDate(
-                          new Date(Date.parse(`${aiEnd}T00:00:00Z`) + shift)
-                        )
-                      );
+                  <DateRangePicker
+                    start={aiStart}
+                    end={aiEnd}
+                    onChange={(nextStart, nextEnd) => {
+                      setAiStart(nextStart);
+                      setAiEnd(nextEnd);
                     }}
-                    className="h-11 rounded-full border border-line-strong bg-card px-3 text-base font-medium text-ink focus:border-brand-500 sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-200"
-                  />
-                  <label
-                    htmlFor="planner-ai-end"
-                    className="text-sm font-medium text-ink"
-                  >
-                    End
-                  </label>
-                  <input
-                    id="planner-ai-end"
-                    name="ai-end-date"
-                    type="date"
-                    value={aiEnd}
-                    min={aiStart}
-                    max={toIsoDate(addDays(new Date(`${aiStart}T00:00:00Z`), 6))}
-                    onChange={(e) => e.target.value && setAiEnd(e.target.value)}
-                    className="h-11 rounded-full border border-line-strong bg-card px-3 text-base font-medium text-ink focus:border-brand-500 sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-200"
                   />
                   <span className="text-sm text-ink-mute" aria-live="polite">
                     {aiDurationValid
