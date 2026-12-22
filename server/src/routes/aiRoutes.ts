@@ -581,7 +581,12 @@ router.post(
       res.json({ ...result, count: enriched.length, results: enriched });
     } catch (err) {
       const status = (err as { response?: { status?: number } }).response?.status;
-      if (status === 404) throw AppError.notFound('Recipe not found in AI dataset');
+      // Not in the AI dataset (e.g. newer library recipes): no
+      // similar recipes, not an error.
+      if (status === 404) {
+        res.json({ count: 0, results: [] });
+        return;
+      }
       throw new AppError('AI service unavailable', 503);
     }
   })
