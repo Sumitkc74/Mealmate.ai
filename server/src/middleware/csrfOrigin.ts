@@ -85,13 +85,21 @@ export function csrfOriginCheck(req: Request, _res: Response, next: NextFunction
 
   // Same-origin with the API itself (single-origin deployment, or the
   // API serving its own pages): the Origin host equals our Host.
-  const host = req.headers.host;
-  if (host) {
-    try {
-      if (new URL(presented).host === host) return next();
-    } catch {
-      // fall through to rejection
-    }
+  // Behind the Vercel rewrite the API sees its own Render host; the
+  // browser-facing host arrives as X-Forwarded-Host. A same-origin
+  // request from the custom domain matches that, while a cross-site
+  // form post carries the attacker's Origin and still fails.
+  const forwardedHost = req.headers['x-forwarded-host'];
+  const hosts = [
+    req.headers.host,
+    ...(typeof forwardedHost === 'string' ? forwardedHost.split(',') : []),
+  ]
+    .map((h) => h?.trim())
+    .filter(Boolean);
+  try {
+    if (hosts.includes(new URL(presented).host)) return next();
+  } catch {
+    // fall through to rejection
   }
 
   return next(AppError.forbidden('Cross-site request blocked'));

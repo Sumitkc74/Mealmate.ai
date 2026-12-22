@@ -235,7 +235,7 @@ export function RecipesPage() {
             onClick={handleAddClick}
             className="flex items-center gap-1.5"
           >
-            <span>+ New recipe</span>
+            <span>New recipe</span>
           </Button>
         </div>
       </header>
@@ -429,7 +429,7 @@ export function RecipesPage() {
                 type="button"
                 onClick={handleAddClick}
               >
-                + New recipe
+                New recipe
               </Button>
             )
           }

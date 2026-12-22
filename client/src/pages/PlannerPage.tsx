@@ -84,12 +84,13 @@ export function PlannerPage() {
   const navigate = useNavigate();
   const isAuthed = useAuthStore((s) => Boolean(s.user));
   const userAllergies = useAuthStore((s) => s.user?.allergies ?? NO_ALLERGIES);
-  const [weekStart, setWeekStart] = useState<Date>(() => startOfWeekMondayUTC());
-  const [picker, setPicker] = useState<{ day: DayName; slot: Slot } | null>(null);
+  const [weekStart, setWeekStart] = useState<Date>(() => new Date(`${todayIsoLocal()}T00:00:00Z`));
+  const [picker, setPicker] = useState<{ day: DayName; slot: Slot; dateIso: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Pending manual add held behind the allergy warn-and-confirm dialog.
   const [allergyConfirm, setAllergyConfirm] = useState<{
     day: DayName;
+    dateIso: string;
     slot: Slot;
     recipeId: string;
     conflict: AllergyConflict;
@@ -98,6 +99,7 @@ export function PlannerPage() {
   const [clearPrompt, setClearPrompt] = useState(false);
   const [snackConfirm, setSnackConfirm] = useState<{
     day: DayName;
+    dateIso: string;
     slot: Slot;
     recipeId: string;
     title: string;
@@ -125,12 +127,28 @@ export function PlannerPage() {
   const weekIso = toIsoDate(weekStart);
   // Past days are view-only: nothing can be added before today.
   const todayIso = todayIsoLocal();
-  const isPastDay = (day: DayName) =>
-    toIsoDate(addDays(weekStart, DAYS_OF_WEEK.indexOf(day))) < todayIso;
+  // Rolling 7 days from the displayed start (today by default, e.g.
+  // Tuesday to next Monday), reading across Monday-week plans.
+  const displayDates = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const dayNameFor = (date: Date): DayName => DAYS_OF_WEEK[(date.getUTCDay() + 6) % 7]!;
+  const mondayIsoFor = (dateIso: string) => {
+    const d = new Date(`${dateIso}T00:00:00Z`);
+    return toIsoDate(addDays(d, -((d.getUTCDay() + 6) % 7)));
+  };
+  const planForDate = (dateIso: string) =>
+    plans?.find((p) => toIsoDate(new Date(p.weekStartDate)) === mondayIsoFor(dateIso));
+  const dayDocForDate = (dateIso: string) => {
+    const p = planForDate(dateIso);
+    if (!p) return undefined;
+    const day = dayNameFor(new Date(`${dateIso}T00:00:00Z`));
+    return normalizeMealPlan(p).days.find((d) => d.day === day);
+  };
 
   const planForWeek = useMemo<MealPlan | undefined>(() => {
     if (!plans) return undefined;
-    return plans.find((p) => toIsoDate(new Date(p.weekStartDate)) === weekIso);
+    return plans.find(
+      (p) => toIsoDate(new Date(p.weekStartDate)) === mondayIsoFor(weekIso)
+    );
   }, [plans, weekIso]);
 
   // For guests the plan in the store already holds full recipe objects, so
@@ -179,11 +197,14 @@ export function PlannerPage() {
   // refresh automatically when slots change.
   useMealPlanRealtime(planForWeek?.id);
 
-  async function ensurePlan(): Promise<MealPlan> {
-    if (plan) return plan;
-    if (planForWeek) return planForWeek;
-    if (!isAuthed) return guestCreatePlan(weekIso);
-    return createPlan.mutateAsync({ weekStartDate: weekIso });
+  async function ensurePlan(dateIso: string = weekIso): Promise<MealPlan> {
+    const existing = planForDate(dateIso);
+    if (existing) {
+      return isAuthed && plan && plan.id === existing.id ? plan : existing;
+    }
+    const monday = mondayIsoFor(dateIso);
+    if (!isAuthed) return guestCreatePlan(monday);
+    return createPlan.mutateAsync({ weekStartDate: monday });
   }
 
   /** Resolve a picked/dragged recipe id to its full object for guest slots. */
@@ -199,8 +220,10 @@ export function PlannerPage() {
   }
 
   /** Items currently in one box of the loaded plan (empty if no plan). */
-  function boxItems(day: DayName, slot: Slot) {
-    const dayDoc = (plan ?? planForWeek)?.days.find((d) => d.day === day);
+  function boxItems(day: DayName, slot: Slot, dateIso?: string) {
+    const dayDoc = dateIso
+      ? dayDocForDate(dateIso)
+      : (plan ?? planForWeek)?.days.find((d) => d.day === day);
     return slotItems(dayDoc?.[slot]);
   }
 
@@ -208,8 +231,8 @@ export function PlannerPage() {
    * Why a recipe cannot go into this box, in plain words, or null when
    * it can: the same recipe twice in one box, or a full box.
    */
-  function addBlockedMessage(day: DayName, slot: Slot, recipeId: string): string | null {
-    const items = boxItems(day, slot);
+  function addBlockedMessage(day: DayName, slot: Slot, recipeId: string, dateIso?: string): string | null {
+    const items = boxItems(day, slot, dateIso);
     if (items.some((item) => slotItemId(item) === recipeId)) {
       return 'That recipe is already in this box.';
     }
@@ -220,15 +243,15 @@ export function PlannerPage() {
   }
 
   /** Open the picker for a box, unless the box is already full. */
-  function handlePickRequest(day: DayName, slot: Slot) {
+  function handlePickRequest(day: DayName, slot: Slot, dateIso: string) {
     setError(null);
-    if (boxItems(day, slot).length >= MAX_ITEMS_PER_SLOT) {
+    if (boxItems(day, slot, dateIso).length >= MAX_ITEMS_PER_SLOT) {
       setError(
         `This box is full. You can add up to ${MAX_ITEMS_PER_SLOT} recipes in each box.`
       );
       return;
     }
-    setPicker({ day, slot });
+    setPicker({ day, slot, dateIso });
   }
 
   /**
@@ -240,13 +263,13 @@ export function PlannerPage() {
    * when the picked recipe contains a conflicting ingredient;
    * cancelling leaves the box untouched.
    */
-  async function handleAssign(day: DayName, slot: Slot, recipeId: string) {
-    if (isPastDay(day)) {
+  async function handleAssign(day: DayName, slot: Slot, recipeId: string, dateIso: string = weekIso) {
+    if (dateIso < todayIso) {
       setError('Past days are view-only. You cannot add meals before today.');
       return;
     }
     setError(null);
-    const blocked = addBlockedMessage(day, slot, recipeId);
+    const blocked = addBlockedMessage(day, slot, recipeId, dateIso);
     if (blocked) {
       setError(blocked);
       return;
@@ -257,25 +280,25 @@ export function PlannerPage() {
         ? await resolveGuestRecipe(recipeId)
         : null;
     if (slot === 'snacks' && looksLikeFullMeal(recipe)) {
-      setSnackConfirm({ day, slot, recipeId, title: recipe?.title ?? 'This recipe' });
+      setSnackConfirm({ day, dateIso, slot, recipeId, title: recipe?.title ?? 'This recipe' });
       return;
     }
     if (allergies.length > 0 && recipe) {
       const conflict = findGuestRecipeAllergyConflict(recipe, allergies);
       if (conflict) {
-        setAllergyConfirm({ day, slot, recipeId, conflict });
+        setAllergyConfirm({ day, dateIso, slot, recipeId, conflict });
         return;
       }
     }
     // Unresolvable recipe: fall through and add (fail-open) rather
     // than blocking the user over a lookup failure.
-    await performAssign(day, slot, recipeId);
+    await performAssign(day, slot, recipeId, dateIso);
   }
 
   /** Snack dialog confirm: add it, with the allergy check still applied. */
   async function confirmSnackAssign() {
     if (!snackConfirm) return;
-    const { day, slot, recipeId } = snackConfirm;
+    const { day, dateIso, slot, recipeId } = snackConfirm;
     setSnackConfirm(null);
     const allergies = isAuthed ? userAllergies : guestAllergies;
     if (allergies.length > 0) {
@@ -283,12 +306,12 @@ export function PlannerPage() {
       if (recipe) {
         const conflict = findGuestRecipeAllergyConflict(recipe, allergies);
         if (conflict) {
-          setAllergyConfirm({ day, slot, recipeId, conflict });
+          setAllergyConfirm({ day, dateIso, slot, recipeId, conflict });
           return;
         }
       }
     }
-    await performAssign(day, slot, recipeId);
+    await performAssign(day, slot, recipeId, dateIso);
   }
 
   /** Save updated days for a signed-in user (full week, id arrays). */
@@ -301,9 +324,9 @@ export function PlannerPage() {
   }
 
   /** The actual add, used by handleAssign and by the dialog's confirm. */
-  async function performAssign(day: DayName, slot: Slot, recipeId: string) {
+  async function performAssign(day: DayName, slot: Slot, recipeId: string, dateIso: string = weekIso) {
     try {
-      const target = await ensurePlan();
+      const target = await ensurePlan(dateIso);
       if (!isAuthed) {
         const recipe = await resolveGuestRecipe(recipeId);
         if (!recipe) {
@@ -315,7 +338,7 @@ export function PlannerPage() {
       }
       const days = addItemToDays(target.days, day, slot, recipeId);
       if (!days) {
-        setError(addBlockedMessage(day, slot, recipeId) ?? 'Could not add that recipe.');
+        setError(addBlockedMessage(day, slot, recipeId, dateIso) ?? 'Could not add that recipe.');
         return;
       }
       await saveDays(target, days);
@@ -325,11 +348,11 @@ export function PlannerPage() {
   }
 
   /** Take one recipe out of a box; the rest of the box stays. */
-  async function handleRemove(day: DayName, slot: Slot, recipeId: string) {
-    if (isPastDay(day)) return;
+  async function handleRemove(day: DayName, slot: Slot, recipeId: string, dateIso: string = weekIso) {
+    if (dateIso < todayIso) return;
     setError(null);
     try {
-      const target = await ensurePlan();
+      const target = await ensurePlan(dateIso);
       if (!isAuthed) {
         guestRemoveSlotItem(target.id, day, slot, recipeId);
         return;
@@ -340,25 +363,28 @@ export function PlannerPage() {
     }
   }
 
-  /** Clear every box in the displayed week (past days stay). */
+  /** Clear every box in the displayed 7 days (past days stay). */
   async function handleClearWeek() {
     setClearPrompt(false);
     setError(null);
     try {
-      const target = await ensurePlan();
-      if (!isAuthed) {
-        for (const day of DAYS_OF_WEEK) {
-          if (isPastDay(day)) continue;
+      for (const date of displayDates) {
+        const dateIso = toIsoDate(date);
+        if (dateIso < todayIso) continue;
+        const target = planForDate(dateIso);
+        if (!target) continue;
+        const day = dayNameFor(date);
+        if (!isAuthed) {
           for (const slot of SLOTS) guestAssignSlot(target.id, day, slot, null);
+        } else {
+          const days = normalizeMealPlan(target).days.map((d) =>
+            d.day === day
+              ? { ...d, breakfast: [], lunch: [], dinner: [], snacks: [], drinks: [] }
+              : d
+          );
+          await saveDays(target, days);
         }
-        return;
       }
-      const days = normalizeMealPlan(target).days.map((d) =>
-        isPastDay(d.day)
-          ? d
-          : { ...d, breakfast: [], lunch: [], dinner: [], snacks: [], drinks: [] }
-      );
-      await saveDays(target, days);
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not clear the planner'));
     }
@@ -369,7 +395,7 @@ export function PlannerPage() {
     if (!allergyConfirm) return;
     const { day, slot, recipeId } = allergyConfirm;
     setAllergyConfirm(null);
-    await performAssign(day, slot, recipeId);
+    await performAssign(day, slot, recipeId, allergyConfirm.dateIso);
   }
 
   async function handleGenerateGrocery() {
@@ -836,7 +862,7 @@ export function PlannerPage() {
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-mute">
                   Week of {formatWeekRange(weekStart)}
                 </h2>
-                {DAYS_OF_WEEK.some((d) => isPastDay(d)) && (
+                {displayDates.some((d) => toIsoDate(d) < todayIso) && (
                   <p className="mt-0.5 text-xs text-ink-mute">
                     Past days are view-only. You cannot add meals before today.
                   </p>
@@ -846,7 +872,7 @@ export function PlannerPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => setWeekStart(startOfWeekMondayUTC())}
+                  onClick={() => setWeekStart(new Date(`${todayIso}T00:00:00Z`))}
                 >
                   This week
                 </Button>
@@ -896,11 +922,12 @@ export function PlannerPage() {
                           {slot}
                         </div>
                       ))}
-                      {DAYS_OF_WEEK.map((day) => {
-                        const date = addDays(weekStart, DAYS_OF_WEEK.indexOf(day));
-                        const dayDoc = dayMap[day];
+                      {displayDates.map((date) => {
+                        const day = dayNameFor(date);
+                        const dateIso = toIsoDate(date);
+                        const dayDoc = dayDocForDate(dateIso);
                         return (
-                          <FragmentRow key={day}>
+                          <FragmentRow key={dateIso}>
                             <div className="flex min-w-0 flex-col justify-center">
                               <p className="truncate text-xs font-semibold uppercase tracking-wide text-ink-mute">
                                 {day.slice(0, 3)}
@@ -919,11 +946,11 @@ export function PlannerPage() {
                                 day={day}
                                 slot={slot}
                                 items={slotItems(dayDoc?.[slot])}
-                                onAssign={(recipeId) => handleAssign(day, slot, recipeId)}
-                                onRemove={(recipeId) => handleRemove(day, slot, recipeId)}
-                                onPickRequest={() => handlePickRequest(day, slot)}
+                                onAssign={(recipeId) => handleAssign(day, slot, recipeId, dateIso)}
+                                onRemove={(recipeId) => handleRemove(day, slot, recipeId, dateIso)}
+                                onPickRequest={() => handlePickRequest(day, slot, dateIso)}
                                 disabled={updatePlanDays.isPending || createPlan.isPending}
-                                readOnly={isPastDay(day)}
+                                readOnly={dateIso < todayIso}
                               />
                             ))}
                           </FragmentRow>
@@ -991,7 +1018,7 @@ export function PlannerPage() {
             if (!picker) return;
             const target = picker;
             setPicker(null);
-            await handleAssign(target.day, target.slot, id);
+            await handleAssign(target.day, target.slot, id, target.dateIso);
           }}
         />
 
