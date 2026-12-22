@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { createApp } from '../app';
-import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
+import { connectReplicaSetDB, clearDB, disconnectReplicaSetDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { Recipe, COMMUNITY_OWNER_ID } from '../models/Recipe';
 import { RecipeSuggestion } from '../models/RecipeSuggestion';
@@ -28,7 +28,7 @@ const baseRecipe = {
 let token: string;
 
 beforeAll(async () => {
-  await connectInMemoryDB();
+  await connectReplicaSetDB();
   await Recipe.syncIndexes();
 });
 beforeEach(async () => {
@@ -41,7 +41,7 @@ afterEach(async () => {
   await clearDB();
 });
 afterAll(async () => {
-  await disconnectInMemoryDB();
+  await disconnectReplicaSetDB();
 });
 
 describe('Recipe routes', () => {
