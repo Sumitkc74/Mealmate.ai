@@ -791,9 +791,16 @@ export function PlannerPage() {
                 navigation — its heading lines up with the recipe library
                 heading in the drawer beside it. */}
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-mute">
-                Week of {formatWeekRange(weekStart)}
-              </h2>
+              <div>
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-mute">
+                  Week of {formatWeekRange(weekStart)}
+                </h2>
+                {DAYS_OF_WEEK.some((d) => isPastDay(d)) && (
+                  <p className="mt-0.5 text-xs text-ink-mute">
+                    Past days are view-only. You cannot add meals before today.
+                  </p>
+                )}
+              </div>
               <div className="flex items-center gap-2">
                 <Button
                   variant="secondary"

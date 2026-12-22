@@ -59,7 +59,7 @@ export function RecipeDrawer() {
         />
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Filter recipes by type">
+      <div className="mt-2 flex flex-nowrap gap-1" role="group" aria-label="Filter recipes by type">
         {(
           [
             ['all', 'All'],
@@ -75,8 +75,8 @@ export function RecipeDrawer() {
             onClick={() => setKind(value)}
             className={
               kind === value
-                ? 'min-h-[32px] rounded-full bg-ink px-3 text-xs font-medium text-canvas'
-                : 'min-h-[32px] rounded-full border border-line bg-card px-3 text-xs font-medium text-ink-soft hover:text-ink'
+                ? 'min-h-[32px] flex-1 rounded-full bg-ink px-1 text-xs font-medium text-canvas'
+                : 'min-h-[32px] flex-1 rounded-full border border-line bg-card px-1 text-xs font-medium text-ink-soft hover:text-ink'
             }
           >
             {label}
