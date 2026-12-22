@@ -8,7 +8,10 @@ import { MealPlan, emptyDayPlan } from '../models/MealPlan';
 import { UserNotice } from '../models/UserNotice';
 import { RecipeTombstone } from '../models/RecipeTombstone';
 import { GroceryList } from '../models/GroceryList';
-import { processDueRecipeDeletions } from '../services/recipeLifecycle';
+import {
+  processDueRecipeDeletions,
+  RECIPE_DELETION_CLAIM_TTL_MS,
+} from '../services/recipeLifecycle';
 import { sendRecipeNoticeEmail } from '../services/mailer';
 
 jest.mock('../services/mailer', () => {
@@ -189,6 +192,42 @@ describe('recipe archive + scheduled deletion', () => {
     // Claimed recipes are not re-claimed by a second sweep.
     expect(await processDueRecipeDeletions()).toBe(0);
     expect(await Recipe.findById(recipeId)).toBeTruthy();
+  });
+
+  it('an abandoned claim from a dead worker is recovered by the next sweep', async () => {
+    await asAdmin(request(app).post(`/api/recipes/${recipeId}/schedule-deletion`));
+    // Worker claimed, then died before the delete committed.
+    await Recipe.updateOne(
+      { _id: recipeId },
+      {
+        $set: {
+          deletionScheduledAt: new Date(Date.now() - 1000),
+          deletionClaimedAt: new Date(Date.now() - RECIPE_DELETION_CLAIM_TTL_MS - 1000),
+        },
+      }
+    );
+    expect(await processDueRecipeDeletions()).toBe(1);
+    expect(await Recipe.findById(recipeId)).toBeNull();
+    expect(await RecipeTombstone.findById(recipeId)).toBeTruthy();
+  });
+
+  it('cancel succeeds once a claim has expired, and clears it', async () => {
+    await asAdmin(request(app).post(`/api/recipes/${recipeId}/schedule-deletion`));
+    await Recipe.updateOne(
+      { _id: recipeId },
+      {
+        $set: {
+          deletionScheduledAt: new Date(Date.now() - 1000),
+          deletionClaimedAt: new Date(Date.now() - RECIPE_DELETION_CLAIM_TTL_MS - 1000),
+        },
+      }
+    );
+    const cancel = await asAdmin(request(app).post(`/api/recipes/${recipeId}/cancel-deletion`));
+    expect(cancel.status).toBe(200);
+    const recipe = await Recipe.findById(recipeId);
+    expect(recipe!.deletionScheduledAt).toBeNull();
+    expect(recipe!.deletionClaimedAt).toBeNull();
+    expect(await processDueRecipeDeletions()).toBe(0);
   });
 
   it('cancel before the job runs wins: sweep deletes nothing', async () => {

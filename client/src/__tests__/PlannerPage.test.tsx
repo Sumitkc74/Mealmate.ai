@@ -1210,4 +1210,94 @@ describe('PlannerPage', () => {
     });
   });
 
+
+  describe('rolling 7-day range across stored weeks', () => {
+    const soup = {
+      id: 'r1',
+      title: 'Soup',
+      prepTime: 5,
+      cookTime: 5,
+      servings: 2,
+      ingredients: [{ name: 'water', quantity: 1 }],
+      tags: [],
+    };
+    const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const mkPlan = (id: string, weekStartDate: string, filled: string[]) => ({
+      id,
+      user: 'u1',
+      weekStartDate,
+      version: 3,
+      days: dayNames.map((day) => ({
+        day,
+        breakfast: [],
+        lunch: [],
+        dinner: filled.includes(day) ? [soup] : [],
+        snacks: [],
+      })),
+    });
+    function setupRolling(planA: unknown, planB: unknown) {
+      // Tuesday Dec 22: display runs Tue Dec 22 .. Mon Dec 28, across
+      // the Dec 21 and Dec 28 stored weeks.
+      vi.setSystemTime(new Date(2026, 11, 22, 12, 0, 0));
+      get.mockImplementation((url: string) => {
+        if (url === '/mealplans') return Promise.resolve({ data: { items: [planA, planB] } });
+        if (url.startsWith('/mealplans/')) return Promise.resolve({ data: { plan: planA } });
+        return Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 25 } });
+      });
+    }
+
+    it('clear sends one version-checked update per stored plan, not per day', async () => {
+      const planA = mkPlan('p1', '2026-12-21', ['Monday', 'Tuesday', 'Sunday']);
+      const planB = mkPlan('p2', '2026-12-28', ['Monday']);
+      setupRolling(planA, planB);
+      const user = userEvent.setup();
+      renderPlanner();
+      await screen.findAllByText('Soup');
+      await user.click(screen.getByRole('button', { name: /^clear$/i }));
+      await user.click(await screen.findByRole('button', { name: /clear week/i }));
+      await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+      const calls = patch.mock.calls as Array<
+        [string, { days: Array<{ day: string; dinner: string[] }> }, { headers: Record<string, string> }]
+      >;
+      expect(calls.map((c) => c[0])).toEqual(['/mealplans/p1', '/mealplans/p2']);
+      expect(calls.every((c) => c[2].headers['If-Match'] === '3')).toBe(true);
+      const aDays = Object.fromEntries(calls[0]![1].days.map((d) => [d.day, d.dinner]));
+      expect(aDays.Monday).toEqual(['r1']); // past day stays
+      expect(aDays.Tuesday).toEqual([]);
+      expect(aDays.Sunday).toEqual([]);
+      const bDays = Object.fromEntries(calls[1]![1].days.map((d) => [d.day, d.dinner]));
+      expect(bDays.Monday).toEqual([]);
+    });
+
+    it('grocery + PDF use the displayed range even when the first week is empty', async () => {
+      const planA = mkPlan('p1', '2026-12-21', []);
+      const planB = mkPlan('p2', '2026-12-28', ['Monday']);
+      setupRolling(planA, planB);
+      post.mockResolvedValue({ data: { list: { id: 'g1', items: [] } } });
+      const user = userEvent.setup();
+      renderPlanner();
+      expect(await screen.findByText('Soup')).toBeInTheDocument();
+      const grocery = screen.getByRole('button', { name: /generate grocery list/i });
+      expect(grocery).toBeEnabled();
+      expect(
+        screen.getByRole('button', { name: /download weekly meal plan as pdf/i })
+      ).toBeEnabled();
+      await user.click(grocery);
+      await waitFor(() => expect(post).toHaveBeenCalled());
+      expect(post).toHaveBeenCalledWith('/grocery/generate', {
+        mealPlanIds: ['p1', 'p2'],
+        dates: [
+          '2026-12-22',
+          '2026-12-23',
+          '2026-12-24',
+          '2026-12-25',
+          '2026-12-26',
+          '2026-12-27',
+          '2026-12-28',
+        ],
+        usePantry: true,
+      });
+    });
+  });
+
 });

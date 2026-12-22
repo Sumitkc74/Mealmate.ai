@@ -111,7 +111,12 @@ export function useDeleteMealPlan() {
 export function useGenerateGrocery() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { mealPlanId: string; usePantry?: boolean }): Promise<GroceryList> => {
+    mutationFn: async (input: {
+      mealPlanId?: string;
+      mealPlanIds?: string[];
+      dates?: string[];
+      usePantry?: boolean;
+    }): Promise<GroceryList> => {
       const { data } = await api.post<{ list: GroceryList }>('/grocery/generate', input);
       return data.list;
     },

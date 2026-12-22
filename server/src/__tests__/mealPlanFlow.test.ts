@@ -134,6 +134,49 @@ describe('Meal plan + grocery + nutrition flow', () => {
     expect(gen.body.list.items.every((i: { category: string }) => i.category)).toBe(true);
   });
 
+  it('generates from displayed dates across two stored weeks, keyed to the first plan', async () => {
+    const mk = async (weekStartDate: string) => {
+      const create = await request(app)
+        .post('/api/mealplans')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ weekStartDate });
+      return create.body.plan.id ?? create.body.plan._id;
+    };
+    const plan1 = await mk('2026-12-21');
+    const plan2 = await mk('2026-12-28');
+    // Monday Dec 21 is before the displayed Tue..Mon range: excluded.
+    await request(app)
+      .post(`/api/mealplans/${plan1}/assign`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ day: 'Monday', slot: 'dinner', recipeId });
+    // Next Monday (second stored week) is displayed: included.
+    await request(app)
+      .post(`/api/mealplans/${plan2}/assign`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ day: 'Monday', slot: 'dinner', recipeId: recipeId2 });
+
+    const gen = await request(app)
+      .post('/api/grocery/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        mealPlanIds: [plan1, plan2],
+        dates: [
+          '2026-12-22',
+          '2026-12-23',
+          '2026-12-24',
+          '2026-12-25',
+          '2026-12-26',
+          '2026-12-27',
+          '2026-12-28',
+        ],
+      });
+    expect(gen.status).toBe(201);
+    const ingredients = gen.body.list.items.map((i: { ingredient: string }) => i.ingredient);
+    expect(ingredients).toEqual(expect.arrayContaining(['spaghetti', 'tomato', 'garlic']));
+    expect(ingredients).not.toContain('chicken');
+    expect(String(gen.body.list.mealPlan)).toBe(String(plan1));
+  });
+
   it('pantry items stay on the list marked inPantry (recipe never vanishes)', async () => {
     // Regression: 2x Thukpa + 1 Dal Bhat showed only Dal Bhat when the
     // pantry already held Thukpa's ingredients — they were dropped.

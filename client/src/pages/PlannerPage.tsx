@@ -55,7 +55,6 @@ import {
   MEAL_SLOTS,
   addItemToDays,
   normalizeMealPlan,
-  planItemCount,
   removeItemFromDays,
   slotItemId,
   slotItems,
@@ -162,6 +161,31 @@ export function PlannerPage() {
     isFetching: planFetching,
   } = useMealPlan(isAuthed ? planForWeek?.id : undefined);
   const plan = isAuthed ? serverPlan : planForWeek;
+
+  // The displayed rolling 7 days, resolved across stored Monday-week
+  // plans. Grocery, PDF, clear and the progress counts all read this,
+  // not just the first week's plan. Signed-in detail plan wins for
+  // its week (it carries tags/ingredients the list populate omits).
+  const displayedDays = displayDates.map((date) => {
+    const dateIso = toIsoDate(date);
+    const owner = planForDate(dateIso);
+    const day = dayNameFor(date);
+    const source = owner && plan && plan.id === owner.id ? plan : owner;
+    const dayDoc = source
+      ? normalizeMealPlan(source).days.find((d) => d.day === day)
+      : undefined;
+    return { date, dateIso, day, plan: owner, dayDoc };
+  });
+  const displayedFilledCount = displayedDays.reduce(
+    (count, { dayDoc }) =>
+      count + SLOTS.reduce((n, slot) => n + slotItems(dayDoc?.[slot]).length, 0),
+    0
+  );
+  const displayedFilledBoxes = displayedDays.reduce(
+    (count, { dayDoc }) =>
+      count + SLOTS.filter((slot) => slotItems(dayDoc?.[slot]).length > 0).length,
+    0
+  );
   const createPlan = useCreateMealPlan();
   const updatePlanDays = useUpdatePlanDays();
   const genGrocery = useGenerateGrocery();
@@ -368,17 +392,27 @@ export function PlannerPage() {
     setClearPrompt(false);
     setError(null);
     try {
-      for (const date of displayDates) {
-        const dateIso = toIsoDate(date);
-        if (dateIso < todayIso) continue;
-        const target = planForDate(dateIso);
-        if (!target) continue;
-        const day = dayNameFor(date);
+      // Group displayed dates by stored plan and send ONE update per
+      // plan: per-day updates reuse the same cached version, so the
+      // second day 409s after the first already saved.
+      const byPlan = new Map<string, { target: MealPlan; daysToClear: Set<DayName> }>();
+      for (const { dateIso, day, plan: target } of displayedDays) {
+        if (dateIso < todayIso || !target) continue;
+        let bucket = byPlan.get(target.id);
+        if (!bucket) {
+          bucket = { target, daysToClear: new Set() };
+          byPlan.set(target.id, bucket);
+        }
+        bucket.daysToClear.add(day);
+      }
+      for (const { target, daysToClear } of byPlan.values()) {
         if (!isAuthed) {
-          for (const slot of SLOTS) guestAssignSlot(target.id, day, slot, null);
+          for (const day of daysToClear) {
+            for (const slot of SLOTS) guestAssignSlot(target.id, day, slot, null);
+          }
         } else {
           const days = normalizeMealPlan(target).days.map((d) =>
-            d.day === day
+            daysToClear.has(d.day)
               ? { ...d, breakfast: [], lunch: [], dinner: [], snacks: [], drinks: [] }
               : d
           );
@@ -399,22 +433,43 @@ export function PlannerPage() {
   }
 
   async function handleGenerateGrocery() {
-    if (!plan) return;
+    const withPlan = displayedDays.filter(
+      (d): d is typeof d & { plan: MealPlan } => Boolean(d.plan)
+    );
+    if (withPlan.length === 0 || displayedFilledCount === 0) return;
     setError(null);
     try {
       if (!isAuthed) {
-        // Local-only: aggregate the plan's ingredients minus the guest
-        // pantry. Regenerating updates the plan's existing list (checked
-        // and manual items carry over) instead of duplicating it.
-        const fresh = aggregateGuestGrocery(plan, guestPantry);
+        // Local-only: aggregate the displayed days (across stored
+        // weeks) minus the guest pantry. Regenerating updates the
+        // first plan's existing list (checked and manual items carry
+        // over) instead of duplicating it.
+        const firstPlan = withPlan[0]!.plan;
+        const synthetic: MealPlan = {
+          id: firstPlan.id,
+          user: 'guest',
+          weekStartDate: weekIso,
+          days: displayedDays.map(
+            ({ day, dayDoc }) =>
+              dayDoc ?? {
+                day,
+                breakfast: [],
+                lunch: [],
+                dinner: [],
+                drinks: [],
+                snacks: [],
+              }
+          ),
+        };
+        const fresh = aggregateGuestGrocery(synthetic, guestPantry);
         const previousItems = guestGroceryLists
-          .filter((l) => l.mealPlan === plan.id)
+          .filter((l) => l.mealPlan === firstPlan.id)
           .flatMap((l) => l.items);
         const items = mergeRegeneratedGroceryItems(fresh, previousItems);
         const listId = guestUpsertGroceryList({
           id: newGuestId(),
           user: 'guest',
-          mealPlan: plan.id,
+          mealPlan: firstPlan.id,
           items,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -422,7 +477,11 @@ export function PlannerPage() {
         navigate(`/grocery/${listId}`);
         return;
       }
-      const list = await genGrocery.mutateAsync({ mealPlanId: plan.id, usePantry: true });
+      const list = await genGrocery.mutateAsync({
+        mealPlanIds: [...new Set(withPlan.map((d) => d.plan.id))],
+        dates: withPlan.map((d) => d.dateIso),
+        usePantry: true,
+      });
       navigate(`/grocery/${list.id}`);
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not generate grocery list'));
@@ -583,44 +642,41 @@ export function PlannerPage() {
   }, [plan]);
 
   /**
-   * The plan to export as PDF. Prefer the saved plan (it holds every
-   * manually assigned meal, not just AI-generated ones); fall back to the
-   * last AI response (e.g. for guests, who have no saved plan). Export was
-   * previously wired only to the AI response, so it stayed disabled after
-   * a manual assignment.
+   * The displayed rolling 7 days to export as PDF (across stored
+   * weeks, every manually assigned meal); fall back to the last AI
+   * response when nothing is planned yet.
    */
   const planToExport = useMemo<MealPlanResponse | null>(() => {
-    if (plan) {
-      const days = normalizeMealPlan(plan).days
-        .map((d) => ({
-          day: d.day,
-          meals: SLOTS.flatMap((slot) =>
-            slotRecipes(d[slot]).map((r) => ({
-              slot,
-              recipe_id: r.id,
-              title: r.title,
-              tags: r.tags ?? [],
-            }))
-          ),
-        }))
-        .filter((d) => d.meals.length > 0);
-      if (days.length > 0) {
-        return { success: true, strategy: 'heuristic', days };
-      }
+    const days = displayedDays
+      .map(({ date, dateIso, day, dayDoc }) => ({
+        day: `${day} ${date.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          timeZone: 'UTC',
+        })}`,
+        date: dateIso,
+        meals: SLOTS.flatMap((slot) =>
+          slotRecipes(dayDoc?.[slot]).map((r) => ({
+            slot,
+            recipe_id: r.id,
+            title: r.title,
+            tags: r.tags ?? [],
+          }))
+        ),
+      }))
+      .filter((d) => d.meals.length > 0);
+    if (days.length > 0) {
+      return { success: true, strategy: 'heuristic', days };
     }
     return lastAiResponse;
-  }, [plan, lastAiResponse]);
+    // displayedDays is rebuilt each render from plans/weekStart.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plans, plan, weekStart, lastAiResponse]);
 
   // Every recipe in every box counts; the bar tracks how many of the
   // week's boxes (7 days × 4) have at least one recipe.
-  const filledCount = planItemCount(plan);
-  const filledBoxes = plan
-    ? normalizeMealPlan(plan).days.reduce(
-        (count, day) =>
-          count + SLOTS.filter((slot) => slotItems(day[slot]).length > 0).length,
-        0
-      )
-    : 0;
+  const filledCount = displayedFilledCount;
+  const filledBoxes = displayedFilledBoxes;
   const totalBoxes = DAYS_OF_WEEK.length * SLOTS.length;
   const planProgress = Math.round((filledBoxes / totalBoxes) * 100);
 
@@ -977,7 +1033,7 @@ export function PlannerPage() {
                   size="sm"
                   onClick={handleGenerateGrocery}
                   loading={genGrocery.isPending}
-                  disabled={!plan || filledCount === 0}
+                  disabled={filledCount === 0}
                   title={
                     filledCount === 0
                       ? 'Add at least one meal first'

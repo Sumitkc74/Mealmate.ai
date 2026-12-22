@@ -75,43 +75,82 @@ export const getGroceryList = asyncHandler<{ id: string }>(async (req, res) => {
 export const generateFromPlan = asyncHandler<unknown, unknown, GenerateFromPlanInput>(
   async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
-    const { mealPlanId, name, usePantry, excludePantry } = req.body;
+    const { mealPlanId, mealPlanIds, dates, name, usePantry, excludePantry } = req.body;
+    // Rolling planner: displayed 7 days can span two stored weeks, so
+    // collect only the requested dates across all given plans. The
+    // list stays keyed to the first plan.
+    const planIds = [...new Set(mealPlanIds ?? (mealPlanId ? [mealPlanId] : []))];
+    const wantedDates = dates ? [...new Set(dates)] : null;
+    const DAY_NAMES = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ] as const;
 
-    // Snapshot guard: aggregate from a plan version, re-check it before
-    // writing, and pass it as sourceMealPlanVersion so a stale regen
-    // cannot overwrite a list built from a newer plan. A plan edit
-    // mid-generate retries from the fresh plan (bounded), then 409s.
+    // Snapshot guard: aggregate from plan versions, re-check them all
+    // before writing, and pass the first as sourceMealPlanVersion so
+    // a stale regen cannot overwrite a list built from a newer plan.
+    // A plan edit mid-generate retries from the fresh plans
+    // (bounded), then 409s.
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const plan = await MealPlan.findOne({ _id: mealPlanId, user: req.user.sub }).populate(
-        MEAL_PLAN_POPULATE_PATHS,
-        'ingredients servings title'
-      );
-      if (!plan) throw AppError.notFound('Meal plan not found');
-      const planVersion = plan.__v ?? 0;
+      const found = await MealPlan.find({
+        _id: { $in: planIds },
+        user: req.user.sub,
+      }).populate(MEAL_PLAN_POPULATE_PATHS, 'ingredients servings title');
+      const byId = new Map(found.map((p) => [String(p._id), p]));
+      const plans = planIds.map((id) => byId.get(id));
+      if (plans.some((p) => !p)) throw AppError.notFound('Meal plan not found');
+      const loaded = plans as NonNullable<(typeof plans)[number]>[];
+      const first = loaded[0]!;
+      const versions = loaded.map((p) => p.__v ?? 0);
 
       const user = usePantry || excludePantry ? await User.findById(req.user.sub) : null;
       const pantry = user?.pantry ?? [];
-      const recipes = collectRecipesFromPlan(
-        plan.days as unknown as Parameters<typeof collectRecipesFromPlan>[0]
-      );
+      type CollectDays = Parameters<typeof collectRecipesFromPlan>[0];
+      let days: CollectDays;
+      if (wantedDates) {
+        days = wantedDates.map((iso) => {
+          const date = new Date(`${iso}T00:00:00Z`);
+          if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso) {
+            throw AppError.badRequest(`Invalid date: ${iso}`);
+          }
+          const owner = loaded.find((p) => {
+            const start = p.weekStartDate.getTime();
+            return date.getTime() >= start && date.getTime() < start + 7 * 86_400_000;
+          });
+          if (!owner) throw AppError.badRequest(`Date ${iso} is not in the given meal plans`);
+          const dayName = DAY_NAMES[(date.getUTCDay() + 6) % 7]!;
+          const day = owner.days.find((d) => d.day === dayName);
+          return (day ?? {}) as unknown as CollectDays[number];
+        });
+      } else {
+        days = loaded.flatMap((p) => p.days) as unknown as CollectDays;
+      }
+      const recipes = collectRecipesFromPlan(days);
       const freshItems = aggregateGroceryItems(recipes, { pantry });
 
-      const stillCurrent = await MealPlan.exists({
-        _id: plan._id,
-        user: req.user.sub,
-        __v: planVersion,
-      });
-      if (!stillCurrent) continue;
+      const stillCurrent = await Promise.all(
+        loaded.map((p, i) =>
+          MealPlan.exists({ _id: p._id, user: req.user!.sub, __v: versions[i] })
+        )
+      );
+      if (stillCurrent.some((c) => !c)) continue;
 
       try {
         const { list, created } = await upsertGeneratedGroceryList({
           userId: req.user.sub,
-          mealPlanId: plan._id,
-          name: name ?? `Groceries for week of ${plan.weekStartDate.toISOString().slice(0, 10)}`,
+          mealPlanId: first._id,
+          name:
+            name ??
+            `Groceries for week of ${wantedDates?.[0] ?? first.weekStartDate.toISOString().slice(0, 10)}`,
           renameTo: name,
           freshItems,
           pantry,
-          sourceMealPlanVersion: planVersion,
+          sourceMealPlanVersion: versions[0],
         });
         if (!created) {
           broadcastGrocery({

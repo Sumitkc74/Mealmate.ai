@@ -13,6 +13,23 @@ import { logger } from '../config/logger';
 
 export const RECIPE_DELETION_GRACE_DAYS = 30;
 
+/**
+ * A deletion claim expires: if the worker dies after claiming but
+ * before the delete commits, a later sweep (or a cancel) must not be
+ * blocked by the stranded claim forever.
+ */
+export const RECIPE_DELETION_CLAIM_TTL_MS = 15 * 60 * 1000;
+
+/** Unclaimed, or claimed so long ago the claimer is presumed dead. */
+export function deletionClaimableFilter(now = new Date()) {
+  return {
+    $or: [
+      { deletionClaimedAt: null },
+      { deletionClaimedAt: { $lte: new Date(now.getTime() - RECIPE_DELETION_CLAIM_TTL_MS) } },
+    ],
+  };
+}
+
 function formatDate(d: Date): string {
   return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 }
@@ -133,15 +150,21 @@ export async function hardDeleteRecipe(recipe: RecipeDocument): Promise<void> {
 export async function processDueRecipeDeletions(now = new Date()): Promise<number> {
   const due = await Recipe.find({
     deletionScheduledAt: { $ne: null, $lte: now },
-    deletionClaimedAt: null,
+    ...deletionClaimableFilter(now),
   }).select('_id');
   let deleted = 0;
   for (const { _id } of due) {
-    // Atomically claim only if still due and unclaimed: a cancel that
-    // landed after the due list was read wins, and vice versa.
+    // Atomically claim only if still due and unclaimed (or the prior
+    // claim expired after a restart): a cancel that landed after the
+    // due list was read wins, and vice versa.
+    const claimedAt = now;
     const recipe = await Recipe.findOneAndUpdate(
-      { _id, deletionScheduledAt: { $ne: null, $lte: now }, deletionClaimedAt: null },
-      { $set: { deletionClaimedAt: new Date() } },
+      {
+        _id,
+        deletionScheduledAt: { $ne: null, $lte: now },
+        ...deletionClaimableFilter(now),
+      },
+      { $set: { deletionClaimedAt: claimedAt } },
       { new: true }
     );
     if (!recipe) continue;
@@ -149,7 +172,12 @@ export async function processDueRecipeDeletions(now = new Date()): Promise<numbe
       await hardDeleteRecipe(recipe);
       deleted += 1;
     } catch (err) {
-      await Recipe.updateOne({ _id }, { $set: { deletionClaimedAt: null } });
+      // Release only our own claim: if it expired and another worker
+      // re-claimed meanwhile, clearing theirs would reopen the race.
+      await Recipe.updateOne(
+        { _id, deletionClaimedAt: claimedAt },
+        { $set: { deletionClaimedAt: null } }
+      );
       logger.error({ err, recipeId: String(_id) }, 'Scheduled recipe deletion failed');
     }
   }

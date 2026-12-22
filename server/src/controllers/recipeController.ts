@@ -10,6 +10,7 @@ import {
   type ExistingRecipeRef,
 } from '../services/recipeDuplicates';
 import {
+  deletionClaimableFilter,
   hardDeleteRecipe,
   notifyRecipeLifecycle,
   RECIPE_DELETION_GRACE_DAYS,
@@ -683,14 +684,20 @@ export const cancelRecipeDeletion = asyncHandler<{ id: string }>(async (req, res
   const existing = await loadAdminRecipe(req.params.id);
   let notified = 0;
   if (existing.deletionScheduledAt) {
-    // Atomic: only cancel if the deletion job has not claimed it.
+    // Atomic: only cancel if the deletion job has not claimed it, or
+    // its claim expired (worker died mid-delete). A fresh claim 409s.
     const recipe = await Recipe.findOneAndUpdate(
-      { _id: existing._id, deletionScheduledAt: { $ne: null }, deletionClaimedAt: null },
+      {
+        _id: existing._id,
+        deletionScheduledAt: { $ne: null },
+        ...deletionClaimableFilter(),
+      },
       [
         {
           $set: {
             deletionScheduledAt: null,
             deletionRequestedAt: null,
+            deletionClaimedAt: null,
             archivedAt: { $cond: ['$archivedBeforeDeletion', '$archivedAt', null] },
             archivedBeforeDeletion: false,
           },

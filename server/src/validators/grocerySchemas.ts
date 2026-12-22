@@ -4,12 +4,23 @@ import { GROCERY_CATEGORIES } from '../models/GroceryList';
 const objectId = z.string().regex(/^[a-fA-F0-9]{24}$/, 'Invalid ObjectId');
 
 export const generateFromPlanSchema = z.object({
-  mealPlanId: objectId,
+  // Legacy single-plan form. The rolling planner sends mealPlanIds +
+  // dates instead: the displayed 7 days can span two stored weeks.
+  mealPlanId: objectId.optional(),
+  mealPlanIds: z.array(objectId).min(1).max(4).optional(),
+  // Displayed dates (YYYY-MM-DD); only those days are collected.
+  dates: z
+    .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date'))
+    .min(1)
+    .max(7)
+    .optional(),
   name: z.string().trim().max(100).optional(),
   // Client sends usePantry; excludePantry is the old name. Either way
   // pantry items are now marked inPantry, never dropped from the list.
   usePantry: z.boolean().default(true),
   excludePantry: z.boolean().optional(),
+}).refine((v) => Boolean(v.mealPlanId || v.mealPlanIds?.length), {
+  message: 'mealPlanId or mealPlanIds is required',
 });
 
 export const updateGroceryItemSchema = z.object({
