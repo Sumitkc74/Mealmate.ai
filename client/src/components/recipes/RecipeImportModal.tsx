@@ -7,6 +7,7 @@ import {
   downloadSampleExcelTemplate,
   type RecipeImportParseResult,
   MAX_IMPORT_RECIPES,
+  SAMPLE_TEMPLATE_ROWS,
 } from '@/lib/recipeImportParser';
 import { extractErrorMessage } from '@/lib/api';
 
@@ -167,6 +168,39 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
               </button>
             </div>
           </div>
+
+          {/* Sample sheet preview: headers + one example row */}
+          <details className="rounded border border-line bg-card p-4 text-xs text-ink">
+            <summary className="cursor-pointer text-sm font-semibold">
+              See a sample sheet
+            </summary>
+            <p className="mt-1 text-ink-soft">
+              First row is the headers. Each row after is one recipe.
+              Ingredients are separated by semicolons.
+            </p>
+            <div className="mt-3 overflow-x-auto">
+              <table className="min-w-[900px] border-collapse text-left text-[11px]">
+                <thead>
+                  <tr>
+                    {SAMPLE_TEMPLATE_ROWS[0]!.map((h) => (
+                      <th key={h} className="border border-line bg-canvas-soft px-2 py-1.5 font-semibold">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    {SAMPLE_TEMPLATE_ROWS[1]!.map((cell, i) => (
+                      <td key={i} className="max-w-[180px] truncate border border-line px-2 py-1.5 text-ink-soft" title={String(cell)}>
+                        {String(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
 
           {/* Upload Dropzone */}
           {!parseResult && !isParsing && (
