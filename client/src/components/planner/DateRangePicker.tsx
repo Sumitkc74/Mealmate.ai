@@ -127,7 +127,7 @@ export function DateRangePicker({ start, end, onChange }: Props) {
               <span key={d} className="py-1">{d}</span>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-0.5">
+          <div className="grid grid-cols-7 gap-y-0.5">
             {cells.map((iso, i) =>
               iso === null ? (
                 <span key={`x-${i}`} />
@@ -140,12 +140,17 @@ export function DateRangePicker({ start, end, onChange }: Props) {
                   aria-pressed={iso === start || iso === end}
                   onClick={() => pick(iso)}
                   className={cn(
-                    'flex h-9 items-center justify-center rounded-full text-sm',
+                    'relative flex h-9 items-center justify-center text-sm',
                     iso < today && 'cursor-not-allowed text-ink-mute/40',
                     iso >= today && 'text-ink hover:bg-brand-50',
-                    iso >= start && iso <= end && 'bg-brand-100',
-                    (iso === start || iso === end) &&
-                      'bg-ink font-semibold text-canvas hover:bg-ink',
+                    // Connected range bar, airline/booking style.
+                    iso > start && iso < end && 'bg-brand-100 hover:bg-brand-100',
+                    iso === start && end > start &&
+                      'rounded-l-full bg-gradient-to-r from-ink from-50% to-brand-100 to-50% font-semibold text-canvas hover:bg-transparent',
+                    iso === end && end > start &&
+                      'rounded-r-full bg-gradient-to-r from-brand-100 from-50% to-ink to-50% font-semibold text-canvas hover:bg-transparent',
+                    iso === start && iso === end &&
+                      'rounded-full bg-ink font-semibold text-canvas hover:bg-ink',
                     pickingEnd && iso > maxEnd && iso >= today && 'text-ink-mute/50'
                   )}
                 >

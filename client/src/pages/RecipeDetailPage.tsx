@@ -225,7 +225,7 @@ export function RecipeDetailPage() {
   }
 
   return (
-    <article className="space-y-6">
+    <article className="-mt-3 space-y-6 sm:-mt-5">
       {confirmingDelete && (
         <ConfirmDialog
           title="Delete recipe?"
@@ -497,12 +497,14 @@ export function RecipeDetailPage() {
       {recipe.tags && recipe.tags.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {recipe.tags.map((t) => (
-            <span
+            <Link
               key={t}
-              className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700"
+              to={`/recipes?tag=${encodeURIComponent(t)}`}
+              aria-label={`Search recipes tagged ${t}`}
+              className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 hover:bg-brand-100 hover:underline"
             >
               #{t}
-            </span>
+            </Link>
           ))}
         </div>
       )}
@@ -596,6 +598,8 @@ export function RecipeDetailPage() {
           </dl>
         </section>
       )}
+
+      <MedicalDisclaimerBanner compact />
 
       <div className="grid items-start gap-6 lg:grid-cols-[2fr,3fr]">
         {/* Ingredients section with Dynamic Servings Stepper */}
@@ -735,7 +739,6 @@ export function RecipeDetailPage() {
         </section>
       </div>
 
-      <MedicalDisclaimerBanner compact />
 
       {/* Similar recipes is AI recommender scope, and guest recipes have no
           server slug, so it is hidden for guest recipes. */}
