@@ -153,7 +153,12 @@ export function parseInstructionsString(raw: string): string[] {
     if (steps.length > 0) return steps;
   }
 
-  return [clean];
+  // Plain paragraph: split into sentences, one step each.
+  const sentences = clean
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return sentences.length > 0 ? sentences : [clean];
 }
 
 /** Parse an entire CSV or Excel file buffer */

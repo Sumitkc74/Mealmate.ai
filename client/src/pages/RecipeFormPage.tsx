@@ -28,6 +28,7 @@ import {
   extractErrorStatus,
 } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { parseInstructionsString } from '@/lib/recipeImportParser';
 import type { Difficulty } from '@/types';
 
 const ShieldCheckIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
@@ -225,7 +226,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
         quantity: toNum(i.quantity),
         unit: i.unit.trim() || undefined,
       }));
-    const instructions = form.instructions.map((s) => s.trim()).filter(Boolean);
+    const instructions = form.instructions.flatMap((s) => parseInstructionsString(s));
 
     if (!form.title.trim() || form.title.trim().length < 2) {
       setError('Please provide a recipe title (at least 2 characters long).');
@@ -706,6 +707,19 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
                 rows={2}
                 value={step}
                 onChange={(e) => setInstruction(idx, e.target.value)}
+                onBlur={(e) => {
+                  const parts = parseInstructionsString(e.target.value);
+                  if (parts.length > 1) {
+                    setForm((f) => ({
+                      ...f,
+                      instructions: [
+                        ...f.instructions.slice(0, idx),
+                        ...parts,
+                        ...f.instructions.slice(idx + 1),
+                      ],
+                    }));
+                  }
+                }}
                 aria-label={`Step ${idx + 1}`}
                 placeholder={`Step ${idx + 1}`}
                 className="min-h-20 w-full rounded border border-line bg-card px-3.5 py-2.5 text-base sm:text-sm text-ink focus:border-brand-500 focus:outline-none"

@@ -566,7 +566,38 @@ export function RecipeDetailPage() {
         </section>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[2fr,3fr]">
+      {/* Nutrition (per serving) */}
+      {recipe.nutrition && (
+        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-gray-900">Nutrition (per serving)</h2>
+            {currentServings !== baseServings && (
+              <span className="text-xs text-gray-500">
+                Total for {currentServings} servings available
+              </span>
+            )}
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            {Object.entries(recipe.nutrition).map(([k, v]) =>
+              v == null ? null : (
+                <div key={k} className="rounded-md bg-gray-50 p-3">
+                  <dt className="text-xs uppercase text-gray-500">{k}</dt>
+                  <dd className="text-base font-semibold text-gray-900">
+                    {v}
+                    {currentServings !== baseServings && typeof v === 'number' && (
+                      <span className="block text-[11px] font-normal text-gray-500">
+                        Total: {Math.round(v * currentServings)}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              )
+            )}
+          </dl>
+        </section>
+      )}
+
+      <div className="grid items-start gap-6 lg:grid-cols-[2fr,3fr]">
         {/* Ingredients section with Dynamic Servings Stepper */}
         <section className="rounded-lg border border-line bg-card p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
@@ -703,37 +734,6 @@ export function RecipeDetailPage() {
           </ol>
         </section>
       </div>
-
-      {/* Nutrition (per serving) */}
-      {recipe.nutrition && (
-        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">Nutrition (per serving)</h2>
-            {currentServings !== baseServings && (
-              <span className="text-xs text-gray-500">
-                Total for {currentServings} servings available
-              </span>
-            )}
-          </div>
-          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            {Object.entries(recipe.nutrition).map(([k, v]) =>
-              v == null ? null : (
-                <div key={k} className="rounded-md bg-gray-50 p-3">
-                  <dt className="text-xs uppercase text-gray-500">{k}</dt>
-                  <dd className="text-base font-semibold text-gray-900">
-                    {v}
-                    {currentServings !== baseServings && typeof v === 'number' && (
-                      <span className="block text-[11px] font-normal text-gray-500">
-                        Total: {Math.round(v * currentServings)}
-                      </span>
-                    )}
-                  </dd>
-                </div>
-              )
-            )}
-          </dl>
-        </section>
-      )}
 
       <MedicalDisclaimerBanner compact />
 
