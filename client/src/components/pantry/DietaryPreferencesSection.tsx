@@ -19,13 +19,18 @@ export function DietaryPreferencesSection({
   isUpdating = false,
 }: Props) {
   const [customInput, setCustomInput] = useState('');
+  const [emptyError, setEmptyError] = useState(false);
 
   const normalizedPrefs = preferences.map((p) => p.toLowerCase().trim());
 
   const handleCustomSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const val = customInput.trim();
-    if (!val) return;
+    if (!val) {
+      setEmptyError(true);
+      return;
+    }
+    setEmptyError(false);
     await onAdd(val);
     setCustomInput('');
   };
@@ -113,7 +118,7 @@ export function DietaryPreferencesSection({
             aria-label="Custom dietary preference"
             placeholder="Add custom preference (e.g. low-sodium, high-protein)..."
             value={customInput}
-            onChange={(e) => setCustomInput(e.target.value)}
+            onChange={(e) => { setCustomInput(e.target.value); setEmptyError(false); }}
             className="w-full rounded bg-card"
           />
         </div>
@@ -121,6 +126,11 @@ export function DietaryPreferencesSection({
           + Add
         </Button>
       </form>
+      {emptyError && (
+        <p role="alert" className="mt-2 text-xs font-medium text-terracotta">
+          Type a preference first, then tap Add.
+        </p>
+      )}
     </section>
   );
 }

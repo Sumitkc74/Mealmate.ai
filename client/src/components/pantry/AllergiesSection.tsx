@@ -19,13 +19,18 @@ export function AllergiesSection({
   isUpdating = false,
 }: Props) {
   const [customInput, setCustomInput] = useState('');
+  const [emptyError, setEmptyError] = useState(false);
 
   const normalizedAllergies = allergies.map((a) => a.toLowerCase().trim());
 
   const handleCustomSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const val = customInput.trim();
-    if (!val) return;
+    if (!val) {
+      setEmptyError(true);
+      return;
+    }
+    setEmptyError(false);
     await onAdd(val);
     setCustomInput('');
   };
@@ -115,7 +120,7 @@ export function AllergiesSection({
             aria-label="Custom food allergy"
             placeholder="Add custom allergy (e.g. strawberries, kiwi, nightshades)..."
             value={customInput}
-            onChange={(e) => setCustomInput(e.target.value)}
+            onChange={(e) => { setCustomInput(e.target.value); setEmptyError(false); }}
             className="w-full rounded bg-card focus:border-terracotta"
           />
         </div>
@@ -127,6 +132,11 @@ export function AllergiesSection({
           + Add Allergy
         </Button>
       </form>
+      {emptyError && (
+        <p role="alert" className="mt-2 text-xs font-medium text-terracotta">
+          Type a allergy first, then tap Add.
+        </p>
+      )}
     </section>
   );
 }
