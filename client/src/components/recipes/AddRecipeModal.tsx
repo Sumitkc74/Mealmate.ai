@@ -278,6 +278,11 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                 ? 'Review generated details, adjust ingredients or steps, and confirm to save.'
                 : 'Choose how you want to add this recipe to your collection.'}
             </p>
+            {!isAuthed && (
+              <p className="mt-1 text-xs font-medium text-ink">
+                Saved in this browser only. Sign in to keep it in your account.
+              </p>
+            )}
           </div>
           <button
             type="button"
