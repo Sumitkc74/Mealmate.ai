@@ -215,7 +215,7 @@ describe('RecipesPage guest browsing', () => {
     expect(screen.queryByText('Login page')).not.toBeInTheDocument();
   });
 
-  it('hides the pantry-aware suggestions panel from guests', async () => {
+  it('shows the pantry-aware suggestions panel to guests', async () => {
     mockedGet.mockResolvedValue({
       data: { success: true, page: 1, limit: 12, total: 0, pages: 1, items: [] },
     });
@@ -223,7 +223,7 @@ describe('RecipesPage guest browsing', () => {
     renderPageAsGuest();
 
     await screen.findByRole('heading', { name: /no recipes yet/i });
-    expect(screen.queryByLabelText('Suggested for you')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Suggested for you')).toBeInTheDocument();
   });
 
   it('lets guests save favorites locally without an account', async () => {

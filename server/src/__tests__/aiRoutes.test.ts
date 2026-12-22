@@ -420,7 +420,7 @@ describe('AI routes', () => {
       expect(mockedSimilar).toHaveBeenCalledWith('pesto-pasta', 5, 'tfidf');
     });
 
-    it('returns 404 when AI service returns 404', async () => {
+    it('returns empty results when AI service returns 404', async () => {
       const token = await authedToken();
       const err = Object.assign(new Error('not found'), {
         response: { status: 404 },
@@ -432,7 +432,8 @@ describe('AI routes', () => {
         .post('/api/ai/recipes/unknown/similar')
         .set('Authorization', `Bearer ${token}`)
         .send({});
-      expect(res.status).toBe(404);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ count: 0, results: [] });
     });
 
     it('serves guests without a token', async () => {

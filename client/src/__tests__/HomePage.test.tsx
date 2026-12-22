@@ -49,6 +49,10 @@ describe('HomePage pantry preview', () => {
 
     // Butter is required for Garlic Butter Spaghetti and selectable.
     expect(screen.getByRole('button', { name: /^butter$/i })).toBeInTheDocument();
+    // Sample starts from the real pantry (Garlic only); pick the rest.
+    for (const name of [/^eggs$/i, /^olive oil$/i, /^canned tomatoes$/i]) {
+      await user.click(screen.getByRole('button', { name }));
+    }
     expect(screen.getByText('Spaghetti, Butter, Parmesan')).toBeInTheDocument();
     await user.click(
       screen.getByRole('button', { name: /use these ingredients in my pantry/i })
@@ -79,6 +83,9 @@ describe('HomePage pantry preview', () => {
     });
     const user = userEvent.setup();
     renderHome();
+    for (const name of [/^garlic$/i, /^olive oil$/i, /^canned tomatoes$/i]) {
+      await user.click(screen.getByRole('button', { name }));
+    }
     await user.click(
       screen.getByRole('button', { name: /use these ingredients in my pantry/i })
     );
