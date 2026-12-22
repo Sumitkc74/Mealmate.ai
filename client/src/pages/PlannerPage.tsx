@@ -757,7 +757,7 @@ export function PlannerPage() {
               <div
                 role="group"
                 aria-label="Fill with AI"
-                className="min-w-0 rounded-xl border border-line bg-canvas p-3"
+                className="w-full min-w-0 flex-1 rounded-xl border border-line bg-canvas p-3"
               >
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-mute">
                   Fill with AI
@@ -766,7 +766,7 @@ export function PlannerPage() {
                   Pick up to 7 days. Meals already in a box stay.
                   {!isAuthed && <strong className="font-semibold text-ink"> Sign in to use AI fill.</strong>}
                 </p>
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <DateRangePicker
                     start={aiStart}
                     end={aiEnd}
