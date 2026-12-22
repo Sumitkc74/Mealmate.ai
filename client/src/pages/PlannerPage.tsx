@@ -94,6 +94,8 @@ export function PlannerPage() {
     recipeId: string;
     conflict: AllergyConflict;
   } | null>(null);
+  const [aiExistingPrompt, setAiExistingPrompt] = useState(false);
+  const [clearPrompt, setClearPrompt] = useState(false);
   const [snackConfirm, setSnackConfirm] = useState<{
     day: DayName;
     slot: Slot;
@@ -338,6 +340,30 @@ export function PlannerPage() {
     }
   }
 
+  /** Clear every box in the displayed week (past days stay). */
+  async function handleClearWeek() {
+    setClearPrompt(false);
+    setError(null);
+    try {
+      const target = await ensurePlan();
+      if (!isAuthed) {
+        for (const day of DAYS_OF_WEEK) {
+          if (isPastDay(day)) continue;
+          for (const slot of SLOTS) guestAssignSlot(target.id, day, slot, null);
+        }
+        return;
+      }
+      const days = normalizeMealPlan(target).days.map((d) =>
+        isPastDay(d.day)
+          ? d
+          : { ...d, breakfast: [], lunch: [], dinner: [], snacks: [], drinks: [] }
+      );
+      await saveDays(target, days);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Could not clear the planner'));
+    }
+  }
+
   /** Dialog confirm: the user accepted the warning, so add it anyway. */
   async function confirmAllergyAssign() {
     if (!allergyConfirm) return;
@@ -381,6 +407,27 @@ export function PlannerPage() {
    * Build the chosen days from the AI service. Recipes that aren't seeded into
    * Mongo (no `_id`) are skipped — the user can drag those in manually.
    */
+  function existingInAiRange(): number {
+    let count = 0;
+    for (let i = 0; i < aiDurationDays; i += 1) {
+      const date = addDays(new Date(`${aiStart}T00:00:00Z`), i);
+      const iso = toIsoDate(date);
+      const dayName = DAYS_OF_WEEK[(date.getUTCDay() + 6) % 7]!;
+      for (const p of plans ?? []) {
+        const monday = toIsoDate(new Date(p.weekStartDate));
+        const offset = Math.round(
+          (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 86_400_000
+        );
+        if (offset < 0 || offset > 6) continue;
+        const dayDoc = normalizeMealPlan(p).days.find((d) => d.day === dayName);
+        if (dayDoc) {
+          count += SLOTS.reduce((n, slot) => n + slotItems(dayDoc[slot]).length, 0);
+        }
+      }
+    }
+    return count;
+  }
+
   async function handleAiGenerate() {
     if (!isAuthed) {
       navigate('/login', {
@@ -392,6 +439,15 @@ export function PlannerPage() {
       setError('Pick an end date within 7 days of the start date.');
       return;
     }
+    if (existingInAiRange() > 0) {
+      setAiExistingPrompt(true);
+      return;
+    }
+    await runAiGenerate(false);
+  }
+
+  async function runAiGenerate(replaceExisting: boolean) {
+    setAiExistingPrompt(false);
     setError(null);
     setAiNote(null);
     try {
@@ -432,6 +488,13 @@ export function PlannerPage() {
           byWeek.set(mondayIso, bucket);
         }
         const day = DAYS_OF_WEEK[(date.getUTCDay() + 6) % 7]!;
+        if (replaceExisting) {
+          bucket.days = bucket.days.map((dd) =>
+            dd.day === day
+              ? { ...dd, breakfast: [], lunch: [], dinner: [], snacks: [], drinks: [] }
+              : dd
+          );
+        }
         for (const m of d.meals) {
           if (!m._id) {
             skipped += 1;
@@ -673,7 +736,7 @@ export function PlannerPage() {
                 </p>
                 <p className="mb-2 text-xs text-ink-mute">
                   Pick up to 7 days. Meals already in a box stay.
-                  {!isAuthed && ' Sign in to use AI fill.'}
+                  {!isAuthed && <strong className="font-semibold text-ink"> Sign in to use AI fill.</strong>}
                 </p>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <DateRangePicker
@@ -803,6 +866,13 @@ export function PlannerPage() {
                 >
                   →
                 </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setClearPrompt(true)}
+                >
+                  Clear
+                </Button>
               </div>
             </div>
             {loadingPlans || loadingPlan ? (
@@ -924,6 +994,66 @@ export function PlannerPage() {
             await handleAssign(target.day, target.slot, id);
           }}
         />
+
+        {clearPrompt && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Clear planner"
+            onClick={() => setClearPrompt(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-lg border border-line bg-card p-5 shadow-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-base font-semibold text-ink">Clear this week?</h3>
+              <p className="mt-2 text-sm text-ink-soft">
+                All meals in this week will be removed. Past days stay.
+              </p>
+              <div className="mt-4 flex justify-end gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setClearPrompt(false)}>
+                  Cancel
+                </Button>
+                <Button variant="danger" size="sm" onClick={() => void handleClearWeek()}>
+                  Clear week
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {aiExistingPrompt && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Meals already planned"
+            onClick={() => setAiExistingPrompt(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-lg border border-line bg-card p-5 shadow-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-base font-semibold text-ink">Recipes already there</h3>
+              <p className="mt-2 text-sm text-ink-soft">
+                There are recipes in these days. Do you want AI to replace
+                them, or add only the missing meals?
+              </p>
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setAiExistingPrompt(false)}>
+                  Cancel
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => void runAiGenerate(true)}>
+                  Replace
+                </Button>
+                <Button size="sm" onClick={() => void runAiGenerate(false)}>
+                  Add missing only
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {snackConfirm && (
           <SnackConfirmDialog

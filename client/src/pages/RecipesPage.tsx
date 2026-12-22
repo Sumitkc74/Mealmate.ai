@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { RecipeCardSkeleton } from '@/components/ui/Skeleton';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
 import { SuggestedRecipes } from '@/components/recipes/SuggestedRecipes';
-import { wikimediaThumbUrl } from '@/lib/imageSrcset';
+import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 const RecipeImportModal = lazy(() =>
   import('@/components/recipes/RecipeImportModal').then((m) => ({
     default: m.RecipeImportModal,
@@ -139,6 +139,14 @@ export function RecipesPage() {
     link.rel = 'preload';
     link.as = 'image';
     link.href = href;
+    // Match the card's srcset/sizes, or the browser picks another
+    // width and the preload goes unused.
+    const srcSet = wikimediaSrcSet(firstImageUrl, [250, 330, 500, 960]);
+    if (srcSet) {
+      link.imageSrcset = srcSet;
+      link.imageSizes =
+        '(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) calc(50vw - 2rem), 360px';
+    }
     link.setAttribute('fetchpriority', 'high');
     document.head.appendChild(link);
     return () => link.remove();

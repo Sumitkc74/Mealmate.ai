@@ -268,13 +268,13 @@ export function Navbar() {
             <>
               <Link
                 to="/login"
-                className="inline-flex min-h-[44px] items-center rounded-full px-3.5 py-2 text-sm font-medium text-ink-soft hover:bg-canvas-soft hover:text-ink"
+                className="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium text-ink-soft hover:bg-canvas-soft hover:text-ink sm:px-3.5"
               >
                 Sign in
               </Link>
               <Link
                 to="/register"
-                className="inline-flex min-h-[44px] items-center rounded-full bg-ink px-4 py-2 text-sm font-semibold text-canvas shadow-soft transition hover:bg-brand-700"
+                className="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full bg-ink px-3.5 py-2 text-sm font-semibold text-canvas shadow-soft transition hover:bg-brand-700 sm:px-4"
               >
                 Get started
               </Link>

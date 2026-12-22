@@ -71,12 +71,13 @@ export function HomePage() {
   const [confirmingHandoff, setConfirmingHandoff] = useState(false);
   const handoffButtonRef = useRef<HTMLButtonElement>(null);
   const handoffHeadingRef = useRef<HTMLHeadingElement>(null);
-  const [selectedIngredients, setSelectedIngredients] = useState<string[]>([
-    'Eggs',
-    'Garlic',
-    'Olive Oil',
-    'Canned Tomatoes',
-  ]);
+  // Start from the real pantry, not a preset: an empty pantry shows
+  // nothing selected instead of pretending ingredients are there.
+  const [selectedIngredients, setSelectedIngredients] = useState<string[]>(() => {
+    const pantry = isAuthed ? (user?.pantry ?? []) : guestPantry;
+    const names = new Set(pantry.map((i) => i.ingredient.trim().toLowerCase()));
+    return AVAILABLE_STAPLES.filter((s) => names.has(s.toLowerCase()));
+  });
 
   const existingNames = new Set(
     (isAuthed ? (user?.pantry ?? []) : guestPantry).map((i) =>
