@@ -44,6 +44,7 @@ import {
   formatWeekRange,
   startOfWeekMondayUTC,
   toIsoDate,
+  todayIsoLocal,
 } from '@/lib/week';
 import { extractErrorMessage } from '@/lib/api';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
@@ -120,7 +121,7 @@ export function PlannerPage() {
   const plans = isAuthed ? serverPlans : guestPlans;
   const weekIso = toIsoDate(weekStart);
   // Past days are view-only: nothing can be added before today.
-  const todayIso = toIsoDate(new Date());
+  const todayIso = todayIsoLocal();
   const isPastDay = (day: DayName) =>
     toIsoDate(addDays(weekStart, DAYS_OF_WEEK.indexOf(day))) < todayIso;
 

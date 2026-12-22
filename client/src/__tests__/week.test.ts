@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { startOfWeekMondayUTC, toIsoDate } from '@/lib/week';
+import { startOfWeekMondayUTC, toIsoDate, todayIsoLocal } from '@/lib/week';
 import { extractMealsFromPlan, generateIcsString } from '@/lib/calendarExport';
 import type { MealPlan } from '@/types';
 
@@ -15,6 +15,13 @@ describe('startOfWeekMondayUTC (local week)', () => {
   it('Monday local time starts a new week', () => {
     const monday = new Date(2026, 11, 7, 0, 30, 0);
     expect(toIsoDate(startOfWeekMondayUTC(monday))).toBe('2026-12-07');
+  });
+
+  it('today is the local calendar date, not the UTC date', () => {
+    // Monday 19:00 local in the Americas is already Tuesday in UTC; the
+    // planner must not treat Monday as a past, view-only day that evening.
+    const mondayEvening = new Date(2026, 11, 21, 19, 0, 0);
+    expect(todayIsoLocal(mondayEvening)).toBe('2026-12-21');
   });
 });
 

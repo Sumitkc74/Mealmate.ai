@@ -36,6 +36,15 @@ export function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/**
+ * Today as an ISO date in the user's LOCAL timezone. Using the UTC date
+ * (toIsoDate(new Date())) marks today as past on Monday evening in the
+ * Americas, when UTC has already rolled to Tuesday.
+ */
+export function todayIsoLocal(date: Date = new Date()): string {
+  return toIsoDate(new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())));
+}
+
 /** "Apr 26 – May 2, 2026" */
 export function formatWeekRange(weekStart: Date): string {
   const end = addDays(weekStart, 6);

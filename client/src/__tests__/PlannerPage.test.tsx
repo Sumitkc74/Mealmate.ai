@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
@@ -39,6 +39,11 @@ function renderPlanner() {
 
 describe('PlannerPage', () => {
   beforeEach(() => {
+    // Pin "today" to a Monday: these tests add/remove in Monday boxes, and
+    // past days are view-only, so on Tue–Sun (or Monday evening UTC in CI)
+    // the + Add / remove buttons correctly disappear and the tests fail.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 21, 12, 0, 0)); // Mon Dec 21, 2026, local noon
     get.mockReset();
     post.mockReset();
     patch.mockReset();
@@ -55,6 +60,10 @@ describe('PlannerPage', () => {
       },
     });
     useGuestStore.setState({ recipes: [], mealPlans: [], pantry: [], groceryLists: [] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('shows empty slots when there is no plan for the current week', async () => {
