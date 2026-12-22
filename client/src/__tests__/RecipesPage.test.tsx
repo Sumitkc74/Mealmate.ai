@@ -206,7 +206,7 @@ describe('RecipesPage guest browsing', () => {
 
     renderPageAsGuest();
     const user = userEvent.setup();
-    const addButtons = await screen.findAllByRole('button', { name: /\+ new recipe/i });
+    const addButtons = await screen.findAllByRole('button', { name: /^new recipe$/i });
     await user.click(addButtons[0]!);
 
     // Guests can add recipes locally, so the modal opens instead of the
