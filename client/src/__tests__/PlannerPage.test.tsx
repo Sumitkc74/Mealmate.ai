@@ -1101,6 +1101,69 @@ describe('PlannerPage', () => {
       expect(patched).toContain('/mealplans/p1');
       expect(patched).toContain('/mealplans/p2');
     });
+
+    it('AI replace keeps passed meals and opted-out snacks', async () => {
+      const plan = {
+        id: 'p1',
+        user: 'u1',
+        weekStartDate: weekIso,
+        days: [
+          { day: 'Monday', breakfast: ['old-b'], snacks: ['old-s'], dinner: ['old-d'] },
+          ...['Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(
+            (day) => ({ day })
+          ),
+        ],
+      };
+      get.mockImplementation((url: string) => {
+        if (url === '/ai/capabilities') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              llm: { provider: 'gemini', model: 'x', available: true },
+              features: { recommend: true, similar: true, plan_week: true, chat: true, pantry_parse: true },
+            },
+          });
+        }
+        if (url === '/mealplans') return Promise.resolve({ data: { items: [plan] } });
+        if (url.startsWith('/mealplans/')) return Promise.resolve({ data: { plan } });
+        return Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 25 } });
+      });
+      post.mockImplementation((url: string) => {
+        if (url === '/ai/plan/week') {
+          return Promise.resolve({
+            data: {
+              success: true,
+              strategy: 'heuristic',
+              days: [
+                {
+                  day: 'monday',
+                  date: weekIso,
+                  meals: [
+                    { slot: 'breakfast', recipe_id: 'new-b', title: 'New B', tags: [], _id: 'new-b' },
+                    { slot: 'snacks', recipe_id: 'new-s', title: 'New S', tags: ['snack'], _id: 'new-s' },
+                    { slot: 'dinner', recipe_id: 'new-d', title: 'New D', tags: [], _id: 'new-d' },
+                  ],
+                },
+              ],
+            },
+          });
+        }
+        return Promise.resolve({ data: {} });
+      });
+      const user = userEvent.setup();
+      renderPlanner();
+      await user.click(await screen.findByRole('button', { name: /generate plan/i }));
+      await user.click(await screen.findByRole('button', { name: /^replace$/i }));
+      expect(await screen.findByText(/filled 1 meals/i)).toBeInTheDocument();
+      const body = patch.mock.calls.find((c: unknown[]) => c[0] === '/mealplans/p1')![1] as {
+        days: Array<Record<string, unknown>>;
+      };
+      const monday = body.days.find((d) => d.day === 'Monday')!;
+      // Noon: breakfast already passed, snacks not opted in — both kept.
+      expect(monday.breakfast).toEqual(['old-b']);
+      expect(monday.snacks).toEqual(['old-s']);
+      expect(monday.dinner).toEqual(['new-d']);
+    });
   });
 
   describe('snack full-meal warning and AI opt-ins', () => {

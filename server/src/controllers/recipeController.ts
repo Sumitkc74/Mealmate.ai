@@ -664,6 +664,7 @@ export const scheduleRecipeDeletion = asyncHandler<{ id: string }>(async (req, r
         : RECIPE_DELETION_GRACE_DAYS;
     recipe.archivedBeforeDeletion = Boolean(recipe.archivedAt);
     recipe.deletionRequestedAt = new Date();
+    recipe.deletionClaimedAt = null;
     recipe.deletionScheduledAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
     await recipe.save();
     notified = await notifyRecipeLifecycle({
@@ -679,14 +680,27 @@ export const scheduleRecipeDeletion = asyncHandler<{ id: string }>(async (req, r
 
 export const cancelRecipeDeletion = asyncHandler<{ id: string }>(async (req, res) => {
   requireAdminRecipe(req);
-  const recipe = await loadAdminRecipe(req.params.id);
+  const existing = await loadAdminRecipe(req.params.id);
   let notified = 0;
-  if (recipe.deletionScheduledAt) {
-    recipe.deletionScheduledAt = null;
-    recipe.deletionRequestedAt = null;
-    if (!recipe.archivedBeforeDeletion) recipe.archivedAt = null;
-    recipe.archivedBeforeDeletion = false;
-    await recipe.save();
+  if (existing.deletionScheduledAt) {
+    // Atomic: only cancel if the deletion job has not claimed it.
+    const recipe = await Recipe.findOneAndUpdate(
+      { _id: existing._id, deletionScheduledAt: { $ne: null }, deletionClaimedAt: null },
+      [
+        {
+          $set: {
+            deletionScheduledAt: null,
+            deletionRequestedAt: null,
+            archivedAt: { $cond: ['$archivedBeforeDeletion', '$archivedAt', null] },
+            archivedBeforeDeletion: false,
+          },
+        },
+      ],
+      { new: true }
+    );
+    if (!recipe) {
+      throw new AppError('Deletion already started and cannot be cancelled', 409);
+    }
     notified = await notifyRecipeLifecycle({
       recipe,
       type: 'recipe-deletion-cancelled',
@@ -694,8 +708,10 @@ export const cancelRecipeDeletion = asyncHandler<{ id: string }>(async (req, res
       email: false,
     });
     void syncRecipesToRag();
+    res.json(lifecycleResponse(recipe, notified));
+    return;
   }
-  res.json(lifecycleResponse(recipe, notified));
+  res.json(lifecycleResponse(existing, notified));
 });
 
 export const deleteRecipe = asyncHandler<{ id: string }>(async (req, res) => {

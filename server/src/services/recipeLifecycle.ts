@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { Recipe } from '../models/Recipe';
 
 type RecipeDocument = NonNullable<Awaited<ReturnType<typeof Recipe.findById>>>;
@@ -89,59 +89,68 @@ export async function notifyRecipeLifecycle(args: {
  */
 export async function hardDeleteRecipe(recipe: RecipeDocument): Promise<void> {
   const recipeId = recipe._id;
-  const plans = await MealPlan.find({
-    $or: MEAL_PLAN_SLOTS.map((slot) => ({ [`days.${slot}`]: recipeId })),
-  });
-  for (const plan of plans) {
-    for (const day of plan.days) {
-      for (const slot of MEAL_PLAN_SLOTS) {
-        day[slot] = normalizeSlotIds(day[slot]).filter(
-          (id) => String(id) !== String(recipeId)
-        );
-      }
-    }
-    try {
-      await plan.save();
-    } catch (err) {
-      if (!(err instanceof Error && err.name === 'VersionError')) throw err;
-      const fresh = await MealPlan.findById(plan._id);
-      if (fresh) {
-        for (const day of fresh.days) {
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const plans = await MealPlan.find({
+        $or: MEAL_PLAN_SLOTS.map((slot) => ({ [`days.${slot}`]: recipeId })),
+      }).session(session);
+      for (const plan of plans) {
+        for (const day of plan.days) {
           for (const slot of MEAL_PLAN_SLOTS) {
             day[slot] = normalizeSlotIds(day[slot]).filter(
               (id) => String(id) !== String(recipeId)
             );
           }
         }
-        await fresh.save();
+        await plan.save({ session });
       }
-    }
+      await GroceryList.updateMany(
+        { 'items.sources.recipe': recipeId },
+        { $unset: { 'items.$[].sources.$[s].recipe': '' }, $inc: { __v: 1 } },
+        { arrayFilters: [{ 's.recipe': recipeId }], session }
+      );
+      await User.updateMany(
+        { favoriteRecipes: recipeId },
+        { $pull: { favoriteRecipes: recipeId } },
+        { session }
+      );
+      await RecipeTombstone.updateOne(
+        { _id: recipeId },
+        { $set: { title: recipe.title, deletedAt: new Date() } },
+        { upsert: true, session }
+      );
+      await Recipe.deleteOne({ _id: recipeId }, { session });
+    });
+  } finally {
+    await session.endSession();
   }
-  await GroceryList.updateMany(
-    { 'items.sources.recipe': recipeId },
-    { $unset: { 'items.$[].sources.$[s].recipe': '' }, $inc: { __v: 1 } },
-    { arrayFilters: [{ 's.recipe': recipeId }] }
-  );
-  await User.updateMany({ favoriteRecipes: recipeId }, { $pull: { favoriteRecipes: recipeId } });
-  await RecipeTombstone.updateOne(
-    { _id: recipeId },
-    { $set: { title: recipe.title, deletedAt: new Date() } },
-    { upsert: true }
-  );
-  await recipe.deleteOne();
+  // Search-index sync only after the transaction commits.
   void syncRecipesToRag();
 }
 
 /** Delete recipes whose scheduled date has passed. Startup + 10-min timer. */
 export async function processDueRecipeDeletions(now = new Date()): Promise<number> {
-  const due = await Recipe.find({ deletionScheduledAt: { $ne: null, $lte: now } });
+  const due = await Recipe.find({
+    deletionScheduledAt: { $ne: null, $lte: now },
+    deletionClaimedAt: null,
+  }).select('_id');
   let deleted = 0;
-  for (const recipe of due) {
+  for (const { _id } of due) {
+    // Atomically claim only if still due and unclaimed: a cancel that
+    // landed after the due list was read wins, and vice versa.
+    const recipe = await Recipe.findOneAndUpdate(
+      { _id, deletionScheduledAt: { $ne: null, $lte: now }, deletionClaimedAt: null },
+      { $set: { deletionClaimedAt: new Date() } },
+      { new: true }
+    );
+    if (!recipe) continue;
     try {
       await hardDeleteRecipe(recipe);
       deleted += 1;
     } catch (err) {
-      logger.error({ err, recipeId: String(recipe._id) }, 'Scheduled recipe deletion failed');
+      await Recipe.updateOne({ _id }, { $set: { deletionClaimedAt: null } });
+      logger.error({ err, recipeId: String(_id) }, 'Scheduled recipe deletion failed');
     }
   }
   return deleted;

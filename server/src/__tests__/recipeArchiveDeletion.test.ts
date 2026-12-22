@@ -1,12 +1,13 @@
 import request from 'supertest';
 import { createApp } from '../app';
-import { connectInMemoryDB, clearDB, disconnectInMemoryDB } from '../test/db';
+import { connectReplicaSetDB, clearDB, disconnectReplicaSetDB } from '../test/db';
 import { tokenFromCookie } from '../test/auth';
 import { Recipe } from '../models/Recipe';
 import { User } from '../models/User';
 import { MealPlan, emptyDayPlan } from '../models/MealPlan';
 import { UserNotice } from '../models/UserNotice';
 import { RecipeTombstone } from '../models/RecipeTombstone';
+import { GroceryList } from '../models/GroceryList';
 import { processDueRecipeDeletions } from '../services/recipeLifecycle';
 import { sendRecipeNoticeEmail } from '../services/mailer';
 
@@ -34,7 +35,7 @@ let recipeId: string;
 let fanId: string;
 
 beforeAll(async () => {
-  await connectInMemoryDB();
+  await connectReplicaSetDB();
   await Recipe.syncIndexes();
 });
 beforeEach(async () => {
@@ -84,7 +85,7 @@ afterEach(async () => {
   await clearDB();
 });
 afterAll(async () => {
-  await disconnectInMemoryDB();
+  await disconnectReplicaSetDB();
 });
 
 const asAdmin = (r: request.Test) => r.set('Authorization', `Bearer ${adminToken}`);
@@ -175,6 +176,55 @@ describe('recipe archive + scheduled deletion', () => {
     expect(await RecipeTombstone.findById(recipeId)).toBeTruthy();
     // Idempotent sweep.
     expect(await processDueRecipeDeletions()).toBe(0);
+  });
+
+  it('cancel after the job claims deletion reports already started', async () => {
+    await asAdmin(request(app).post(`/api/recipes/${recipeId}/schedule-deletion`));
+    await Recipe.updateOne(
+      { _id: recipeId },
+      { $set: { deletionScheduledAt: new Date(Date.now() - 1000), deletionClaimedAt: new Date() } }
+    );
+    const cancel = await asAdmin(request(app).post(`/api/recipes/${recipeId}/cancel-deletion`));
+    expect(cancel.status).toBe(409);
+    // Claimed recipes are not re-claimed by a second sweep.
+    expect(await processDueRecipeDeletions()).toBe(0);
+    expect(await Recipe.findById(recipeId)).toBeTruthy();
+  });
+
+  it('cancel before the job runs wins: sweep deletes nothing', async () => {
+    await asAdmin(request(app).post(`/api/recipes/${recipeId}/schedule-deletion`));
+    await Recipe.updateOne(
+      { _id: recipeId },
+      { $set: { deletionScheduledAt: new Date(Date.now() - 1000) } }
+    );
+    const cancel = await asAdmin(request(app).post(`/api/recipes/${recipeId}/cancel-deletion`));
+    expect(cancel.status).toBe(200);
+    expect(await processDueRecipeDeletions()).toBe(0);
+    expect(await Recipe.findById(recipeId)).toBeTruthy();
+  });
+
+  it('failure partway through cleanup rolls back every change', async () => {
+    await asAdmin(request(app).post(`/api/recipes/${recipeId}/schedule-deletion`));
+    await Recipe.updateOne(
+      { _id: recipeId },
+      { $set: { deletionScheduledAt: new Date(Date.now() - 1000) } }
+    );
+    const spy = jest
+      .spyOn(GroceryList, 'updateMany')
+      .mockRejectedValueOnce(new Error('boom'));
+    expect(await processDueRecipeDeletions()).toBe(0);
+    spy.mockRestore();
+    // Nothing partially applied: recipe, favorite, plan ref all intact,
+    // claim released so a later sweep can retry.
+    const recipe = await Recipe.findById(recipeId);
+    expect(recipe).toBeTruthy();
+    expect(recipe!.deletionClaimedAt).toBeNull();
+    const fan = await User.findById(fanId);
+    expect(fan!.favoriteRecipes).toHaveLength(1);
+    const plan = await MealPlan.findOne({ user: fanId });
+    expect(plan!.days[0]!.dinner).toHaveLength(1);
+    expect(await RecipeTombstone.findById(recipeId)).toBeNull();
+    expect(await processDueRecipeDeletions()).toBe(1);
   });
 
   it('notice dismiss marks read', async () => {

@@ -82,6 +82,8 @@ export interface IRecipe {
   /** When scheduled hard deletion happens; hidden from library immediately. */
   deletionScheduledAt?: Date | null;
   deletionRequestedAt?: Date | null;
+  /** Set atomically when the deletion job claims this recipe. */
+  deletionClaimedAt?: Date | null;
   /** Was archived before deletion was scheduled (cancel restores that). */
   archivedBeforeDeletion?: boolean;
   /** Last gatekeeper result; absent on recipes verified before this was stored. */
@@ -198,6 +200,7 @@ const RecipeSchema = new Schema<
     archivedAt: { type: Date, default: null },
     deletionScheduledAt: { type: Date, default: null },
     deletionRequestedAt: { type: Date, default: null },
+    deletionClaimedAt: { type: Date, default: null },
     archivedBeforeDeletion: { type: Boolean, default: false },
     verification: {
       type: new Schema<IRecipeVerification>(

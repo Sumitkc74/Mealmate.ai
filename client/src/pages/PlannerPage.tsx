@@ -514,13 +514,7 @@ export function PlannerPage() {
           byWeek.set(mondayIso, bucket);
         }
         const day = DAYS_OF_WEEK[(date.getUTCDay() + 6) % 7]!;
-        if (replaceExisting) {
-          bucket.days = bucket.days.map((dd) =>
-            dd.day === day
-              ? { ...dd, breakfast: [], lunch: [], dinner: [], snacks: [], drinks: [] }
-              : dd
-          );
-        }
+        const replacedSlots = new Set<string>();
         for (const m of d.meals) {
           if (!m._id) {
             skipped += 1;
@@ -548,6 +542,14 @@ export function PlannerPage() {
               dinner: 22,
             };
             if (new Date().getHours() >= (cutoff[slot] ?? 24)) continue;
+          }
+          // Replace only slots the generator actually fills: passed
+          // meals today and opted-out snacks/drinks keep existing.
+          if (replaceExisting && !replacedSlots.has(slot)) {
+            bucket.days = bucket.days.map((dd) =>
+              dd.day === day ? { ...dd, [slot]: [] } : dd
+            );
+            replacedSlots.add(slot);
           }
           const next = addItemToDays(bucket.days, day, slot, m._id);
           if (!next) {
