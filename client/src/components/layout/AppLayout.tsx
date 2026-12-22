@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Outlet, useLocation, Link } from 'react-router-dom';
 import { Navbar } from './Navbar';
 const AiAssistant = lazy(() =>
@@ -14,6 +14,10 @@ import { PageSkeleton } from '@/components/ui/Skeleton';
 
 export function AppLayout() {
   const location = useLocation();
+  // New page opens at the top, not where the previous list was scrolled.
+  useEffect(() => {
+    if (!location.hash) window.scrollTo(0, 0);
+  }, [location.pathname, location.hash]);
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <Navbar />
