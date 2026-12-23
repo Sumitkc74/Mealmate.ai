@@ -1,4 +1,18 @@
+import { useEffect, useState } from 'react';
 import type { SustainabilitySummary } from '@/hooks/useAiPlanner';
+import {
+  SUSTAINABILITY_CURRENCIES,
+  SUSTAINABILITY_HISTORY_SHOWN_WEEKS,
+  formatSustainabilityCost,
+  loadSustainabilityCurrency,
+  loadSustainabilityHistory,
+  recordSustainabilitySnapshot,
+  saveSustainabilityCurrency,
+  staticRateNote,
+  sustainabilityWeekKey,
+  type SustainabilityCurrency,
+  type SustainabilitySnapshot,
+} from '@/lib/sustainability';
 
 interface Props {
   /** Aggregated footprint for the meals currently in the plan. */
@@ -8,6 +22,12 @@ interface Props {
   /** Meals in the plan, scored or not — drives the empty state. */
   mealsPlanned: number;
   isLoading?: boolean;
+  /**
+   * Monday (or displayed-range start) of the plan being shown, ISO
+   * date `YYYY-MM-DD` — keys the weekly history snapshot. Optional:
+   * when the caller doesn't pass it, the current calendar week is used.
+   */
+  weekStartIso?: string;
 }
 
 function ecoColor(score: number): string {
@@ -16,9 +36,20 @@ function ecoColor(score: number): string {
   return 'text-rose-700 bg-rose-50 ring-rose-200';
 }
 
+/** "Dec 22" for a snapshot's Monday ISO date. */
+function formatWeekLabel(weekIso: string): string {
+  const [year = 1970, month = 1, day = 1] = weekIso.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(
+    undefined,
+    { month: 'short', day: 'numeric', timeZone: 'UTC' }
+  );
+}
+
 /**
  * Sustainability + cost summary for the current plan. Always rendered:
  * empty state when nothing is planned, values once meals are in.
+ * Currency choice and weekly history live in this browser only
+ * (localStorage), the same for guests and signed-in users.
  */
 export function SustainabilityPanel({
   summary,
@@ -26,24 +57,82 @@ export function SustainabilityPanel({
   objective,
   mealsPlanned,
   isLoading,
+  weekStartIso,
 }: Props) {
+  const [currency, setCurrency] = useState<SustainabilityCurrency>(
+    loadSustainabilityCurrency
+  );
+  const [history, setHistory] = useState<SustainabilitySnapshot[]>(
+    loadSustainabilityHistory
+  );
+
+  const week = weekStartIso ?? sustainabilityWeekKey();
+  const co2 = summary?.co2_kg;
+  const costUsd = summary?.cost_usd;
+  const meals = summary?.meals;
+
+  // Keep this week's snapshot in step with the plan as it changes.
+  useEffect(() => {
+    if (co2 == null || costUsd == null || !meals) return;
+    setHistory(
+      recordSustainabilitySnapshot({
+        week,
+        co2: Math.round(co2 * 100) / 100,
+        costUSD: Math.round(costUsd * 100) / 100,
+        meals,
+        savedAt: new Date().toISOString(),
+      })
+    );
+  }, [week, co2, costUsd, meals]);
+
+  const rateNote = staticRateNote(currency);
+  const shownHistory = history.slice(-SUSTAINABILITY_HISTORY_SHOWN_WEEKS);
+  const maxCo2 = Math.max(...shownHistory.map((s) => s.co2), 0);
+
   return (
     <section className="min-w-0 rounded-lg border border-line bg-card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-serif font-semibold text-text">
           Sustainability
         </h2>
-        {summary && (
-          <p className="text-xs text-text-muted">
-            {objective && (
-              <>
-                Objective{' '}
-                <span className="font-medium text-text">{objective}</span> ·{' '}
-              </>
-            )}
-            {summary.meals} meals
-          </p>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {summary && (
+            <p className="text-xs text-text-muted">
+              {objective && (
+                <>
+                  Objective{' '}
+                  <span className="font-medium text-text">{objective}</span>{' '}
+                  ·{' '}
+                </>
+              )}
+              {summary.meals} meals
+            </p>
+          )}
+          <span className="flex items-center gap-2">
+            <label
+              htmlFor="sustainability-currency"
+              className="text-xs text-text-muted"
+            >
+              Currency
+            </label>
+            <select
+              id="sustainability-currency"
+              value={currency}
+              onChange={(e) => {
+                const next = e.target.value as SustainabilityCurrency;
+                setCurrency(next);
+                saveSustainabilityCurrency(next);
+              }}
+              className="h-11 min-w-0 max-w-full rounded-full border border-line-strong bg-card px-3 text-base font-medium text-ink focus:border-brand-500 sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-200"
+            >
+              {SUSTAINABILITY_CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </span>
+        </div>
       </div>
 
       {!summary ? (
@@ -64,7 +153,7 @@ export function SustainabilityPanel({
             />
             <Metric
               label="Estimated cost"
-              value={`$${summary.cost_usd.toFixed(2)}`}
+              value={formatSustainabilityCost(summary.cost_usd, currency)}
               subtitle="per week"
             />
             <div className={`min-w-0 rounded-lg p-3 ring-1 ${ecoColor(summary.eco_score)}`}>
@@ -76,6 +165,35 @@ export function SustainabilityPanel({
             </div>
           </div>
 
+          <p className="mt-3 text-xs text-text-muted">
+            <span className="font-medium text-text">How this is estimated:</span>{' '}
+            Each meal&apos;s ingredients are matched to approximate CO₂ and
+            cost values per kilogram, assuming about 100 g per ingredient,
+            then added up. The CO₂ values are rough estimates based on
+            published food-emission ranges —{' '}
+            <a
+              href="https://doi.org/10.1126/science.aaq0216"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-text underline"
+            >
+              Poore &amp; Nemecek (2018), Science
+            </a>{' '}
+            and{' '}
+            <a
+              href="https://ourworldindata.org/environmental-impacts-of-food"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-text underline"
+            >
+              Our World in Data
+            </a>{' '}
+            — rounded to typical values per ingredient type, not exact
+            measurements for your specific ingredients. Costs are
+            approximate US prices. It is a rough guide, not an exact measure.
+            {rateNote && <> {rateNote}</>}
+          </p>
+
           {days && days.length > 0 && (
             <div className="mt-5">
               <h3 className="text-sm font-medium text-text">Daily breakdown</h3>
@@ -84,7 +202,8 @@ export function SustainabilityPanel({
                   <li key={d.day} className="flex items-center justify-between py-1.5">
                     <span className="capitalize text-text">{d.day}</span>
                     <span className="text-xs font-mono text-text-muted">
-                      {d.co2_kg.toFixed(1)} kg CO₂ · ${d.cost_usd.toFixed(2)}
+                      {d.co2_kg.toFixed(1)} kg CO₂ ·{' '}
+                      {formatSustainabilityCost(d.cost_usd, currency)}
                     </span>
                   </li>
                 ))}
@@ -92,6 +211,45 @@ export function SustainabilityPanel({
             </div>
           )}
         </>
+      )}
+
+      {shownHistory.length > 0 && (
+        <div className="mt-5">
+          <h3 className="text-sm font-medium text-text">
+            Weekly history{' '}
+            <span className="font-normal text-text-muted">
+              (saved in this browser only)
+            </span>
+          </h3>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            {shownHistory.map((s) => (
+              <li key={s.week} className="flex items-center gap-3">
+                <span className="w-16 shrink-0 text-text">
+                  {formatWeekLabel(s.week)}
+                  {s.week === week && (
+                    <span className="text-xs text-text-muted"> · now</span>
+                  )}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-gray-100"
+                >
+                  <span
+                    className="block h-full rounded-full bg-emerald-500"
+                    style={{
+                      width: `${maxCo2 > 0 ? Math.max((s.co2 / maxCo2) * 100, 2) : 0}%`,
+                    }}
+                  />
+                </span>
+                <span className="shrink-0 text-xs font-mono text-text-muted">
+                  {s.co2.toFixed(1)} kg CO₂ ·{' '}
+                  {formatSustainabilityCost(s.costUSD, currency)} · {s.meals}{' '}
+                  meals
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

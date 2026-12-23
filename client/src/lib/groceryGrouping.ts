@@ -30,13 +30,90 @@ function formatQty(quantity: number): string {
   return String(Math.round(quantity * 10) / 10);
 }
 
+const ML_UNITS = new Set(['ml', 'milliliter', 'milliliters', 'millilitre', 'millilitres']);
+const G_UNITS = new Set(['g', 'gram', 'grams', 'gm', 'gms']);
+
+/** True when `quantity` is an exact multiple of `step` (float-safe). */
+function isCleanMultiple(quantity: number, step: number): boolean {
+  const ratio = quantity / step;
+  return Math.abs(ratio - Math.round(ratio)) < 1e-9;
+}
+
+/**
+ * Display-only friendly units: stored amounts stay in ml/g, but a
+ * clean 5 ml reads as 1 tsp, 15 ml as 1 tbsp, 480 ml as 2 cups,
+ * 1000 ml as 1 L, and 1500 g as 1.5 kg. Amounts that do not convert
+ * cleanly (7 ml, 200 ml, 1234 g) keep their stored unit.
+ */
+function formatAmount(quantity: number, unit: string | undefined): string {
+  const u = (unit ?? '').trim().toLowerCase();
+  if (ML_UNITS.has(u) && quantity > 0) {
+    if (quantity >= 1000) {
+      const liters = quantity / 1000;
+      if (Math.abs(liters * 100 - Math.round(liters * 100)) < 1e-9) {
+        return `${String(Math.round(liters * 100) / 100)} L`;
+      }
+    } else if (quantity >= 120 && isCleanMultiple(quantity, 60)) {
+      // Quarter-cup steps from half a cup up (120 ml = 0.5 cup).
+      const cups = quantity / 240;
+      return `${String(Math.round(cups * 100) / 100)} cup${cups === 1 ? '' : 's'}`;
+    } else if (isCleanMultiple(quantity, 15)) {
+      return `${formatQty(quantity / 15)} tbsp`;
+    } else if (quantity < 15 && isCleanMultiple(quantity, 5)) {
+      return `${formatQty(quantity / 5)} tsp`;
+    }
+    return `${formatQty(quantity)} ml`;
+  }
+  if (G_UNITS.has(u) && quantity >= 1000) {
+    const kg = quantity / 1000;
+    if (Math.abs(kg * 100 - Math.round(kg * 100)) < 1e-9) {
+      return `${String(Math.round(kg * 100) / 100)} kg`;
+    }
+    return `${formatQty(quantity)} g`;
+  }
+  return unit ? `${formatQty(quantity)} ${unit}` : formatQty(quantity);
+}
+
 /**
  * Amount label for one grocery line. When the same food was merged from
  * incompatible units (garlic 4 cloves + 1 tsp → 5 ml), every per-unit
- * total from the source contributions is shown, e.g. "5 ml + 4 cloves",
+ * total from the source contributions is shown, e.g. "1 tsp + 4 cloves",
  * instead of only the primary quantity stored on the item.
  */
 export type GroceryPortionView = 'total' | 'one';
+
+/** Friendly display for one amount, e.g. 1500 g -> "1.5 kg". */
+export function formatGroceryAmount(quantity: number, unit: string | undefined): string {
+  return formatAmount(quantity, unit);
+}
+
+export interface PantryAmountLike {
+  required: number;
+  pantry: number;
+  remaining: number;
+  unit?: string;
+}
+
+/**
+ * Partial-pantry line, e.g. "Need 500 g · In pantry 200 g · Buy 300 g".
+ * Empty when there is no split to show: fully covered, or no pantry
+ * stock at all (the badge already says that much).
+ */
+export function pantryAmountLabel(
+  amounts: readonly PantryAmountLike[] | undefined
+): string {
+  if (!amounts || amounts.length === 0) return '';
+  if (!amounts.some((a) => a.pantry > 0) || !amounts.some((a) => a.remaining > 0)) return '';
+  const join = (parts: string[]) => parts.join(' + ');
+  const need = join(amounts.map((a) => formatAmount(a.required, a.unit)));
+  const inPantry = join(
+    amounts.filter((a) => a.pantry > 0).map((a) => formatAmount(a.pantry, a.unit))
+  );
+  const buy = join(
+    amounts.filter((a) => a.remaining > 0).map((a) => formatAmount(a.remaining, a.unit))
+  );
+  return `Need ${need} · In pantry ${inPantry} · Buy ${buy}`;
+}
 
 export function groceryAmountLabel(
   item: GroceryItem,
@@ -46,9 +123,7 @@ export function groceryAmountLabel(
     const portions = view === 'one' ? 1 : (item.portions ?? 1);
     return [...item.portionAmounts]
       .sort((a, b) => b.quantity - a.quantity)
-      .map((a) =>
-        a.unit ? `${formatQty(a.quantity * portions)} ${a.unit}` : formatQty(a.quantity * portions)
-      )
+      .map((a) => formatAmount(a.quantity * portions, a.unit))
       .join(' + ');
   }
   const byUnit = new Map<string, number>();
@@ -61,14 +136,11 @@ export function groceryAmountLabel(
   if (byUnit.size > 1) {
     return [...byUnit.entries()]
       .sort((a, b) => b[1] - a[1])
-      .map(([unit, qty]) =>
-        unit ? `${formatQty(qty / divisor)} ${unit}` : formatQty(qty / divisor)
-      )
+      .map(([unit, qty]) => formatAmount(qty / divisor, unit || undefined))
       .join(' + ');
   }
   if (typeof item.quantity === 'number') {
-    const qty = item.quantity / divisor;
-    return item.unit ? `${formatQty(qty)} ${item.unit}` : formatQty(qty);
+    return formatAmount(item.quantity / divisor, item.unit);
   }
   return '';
 }

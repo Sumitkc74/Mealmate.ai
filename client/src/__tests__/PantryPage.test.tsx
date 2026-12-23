@@ -331,7 +331,8 @@ describe('PantryPage & Modern Minimalist Pantry UI', () => {
     await user.type(pScreen.getByLabelText(/ingredient name/i), 'tomato');
     await user.click(pScreen.getByRole('button', { name: /^\+ add$/i }));
 
-    expect(await pScreen.findByText('tomato')).toBeInTheDocument();
+    // Chip plus the expiring-soon banner (produce expires within 7 days).
+    expect((await pScreen.findAllByText('tomato')).length).toBeGreaterThan(0);
     expect(mockedPatch).not.toHaveBeenCalled();
     expect(useGuestStore.getState().pantry.map((p) => p.ingredient)).toEqual(['tomato']);
   });
@@ -363,7 +364,8 @@ describe('PantryPage & Modern Minimalist Pantry UI', () => {
       '/auth/me',
       expect.objectContaining({ pantry: [expect.objectContaining({ ingredient: 'tomato' })] }),
     );
-    expect(await pScreen.findByText('tomato')).toBeInTheDocument();
+    // Chip plus the expiring-soon banner (produce expires within 7 days).
+    expect((await pScreen.findAllByText('tomato')).length).toBeGreaterThan(0);
     expect(screen.queryByText(/could not add pantry item/i)).not.toBeInTheDocument();
   });
 });

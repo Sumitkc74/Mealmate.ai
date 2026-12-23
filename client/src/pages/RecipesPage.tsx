@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { RecipeCardSkeleton } from '@/components/ui/Skeleton';
-import { RecipeCard } from '@/components/recipes/RecipeCard';
+import { RecipeCard, pantryMatchFor } from '@/components/recipes/RecipeCard';
 import { SuggestedRecipes } from '@/components/recipes/SuggestedRecipes';
 import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 const RecipeImportModal = lazy(() =>
@@ -25,6 +25,14 @@ import { extractErrorMessage } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { useFavorites } from '@/hooks/useFavorites';
+import {
+  MEAL_TYPES,
+  MAX_TOTAL_TIME_OPTIONS,
+  collectCuisines,
+  collectTags,
+  matchesClientFilters,
+} from '@/lib/recipeFilters';
+import { DIET_PRESETS } from '@/components/pantry/dietPresets';
 
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 const SORTS = [
@@ -50,6 +58,11 @@ export function RecipesPage() {
   const tag = (searchParams.get('tag') ?? '').trim().toLowerCase();
   const difficulty = (searchParams.get('difficulty') ?? '') as '' | 'easy' | 'medium' | 'hard';
   const maxPrepTimeRaw = searchParams.get('maxPrepTime');
+  // Client-side filters over the loaded recipes (see lib/recipeFilters).
+  const maxTotalTimeRaw = searchParams.get('maxTotalTime');
+  const maxTotalTime = maxTotalTimeRaw ? Number(maxTotalTimeRaw) : null;
+  const mealType = searchParams.get('meal') ?? '';
+  const diet = searchParams.get('diet') ?? '';
   const sort = (searchParams.get('sort') ?? 'recent') as 'recent' | 'fastest' | 'relevance';
   const page = Number(searchParams.get('page') ?? '1') || 1;
 
@@ -66,7 +79,38 @@ export function RecipesPage() {
   }, [debouncedSearch]);
 
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [cookableOnly, setCookableOnly] = useState(false);
+  const [allergenFreeOnly, setAllergenFreeOnly] = useState(false);
   const isAuthedForFavorites = useAuthStore((s) => Boolean(s.user));
+  // Pantry for the card match line and the cookable filter: the
+  // account profile when signed in, the local guest pantry otherwise.
+  const userPantry = useAuthStore((s) => s.user?.pantry);
+  const guestPantry = useGuestStore((s) => s.pantry);
+  const pantry = isAuthedForFavorites ? userPantry : guestPantry;
+  // Saved allergies/dietary preferences for the filters below: the
+  // account profile when signed in, the local guest values otherwise.
+  const userAllergies = useAuthStore((s) => s.user?.allergies);
+  const userDietary = useAuthStore((s) => s.user?.dietaryPreferences);
+  const guestAllergies = useGuestStore((s) => s.allergies);
+  const guestDietary = useGuestStore((s) => s.dietaryPreferences);
+  const savedAllergies = isAuthedForFavorites ? (userAllergies ?? []) : guestAllergies;
+  const savedDietary = isAuthedForFavorites ? (userDietary ?? []) : guestDietary;
+  const allergenFilterActive = allergenFreeOnly && savedAllergies.length > 0;
+  const clientFilters = {
+    maxTotalMinutes: maxTotalTime,
+    mealType,
+    diet,
+    savedDietaryPreferences: savedDietary,
+    allergenFreeOnly: allergenFilterActive,
+    savedAllergies,
+  };
+  const hasClientFilters = Boolean(
+    maxTotalTime || mealType || diet || allergenFilterActive
+  );
+  // Cookable is checked here against the pantry, so fetch a wide page
+  // and filter below (same approach as guest favorites).
+  const wideFetch =
+    cookableOnly || hasClientFilters || (favoritesOnly && !isAuthedForFavorites);
 
   const params: ListRecipesParams = {
     q: debouncedSearch || undefined,
@@ -78,8 +122,8 @@ export function RecipesPage() {
     // Signed-in favorites filter on the server, before pagination.
     // Guests keep theirs locally: fetch a wide page and filter below.
     favoritesOnly: favoritesOnly && isAuthedForFavorites ? true : undefined,
-    page: favoritesOnly && !isAuthedForFavorites ? 1 : page,
-    limit: favoritesOnly && !isAuthedForFavorites ? 100 : 12,
+    page: wideFetch ? 1 : page,
+    limit: wideFetch ? 100 : 12,
   };
 
   const { data, isLoading, isError, error, isFetching } = useRecipes(params);
@@ -94,10 +138,21 @@ export function RecipesPage() {
 
   function clearFilters() {
     setSearch('');
+    setCookableOnly(false);
+    setAllergenFreeOnly(false);
     setSearchParams({}, { replace: true });
   }
 
-  const hasFilters = Boolean(cuisine || tag || difficulty || maxPrepTimeRaw || debouncedSearch);
+  const hasFilters = Boolean(
+    cuisine ||
+      tag ||
+      difficulty ||
+      maxPrepTimeRaw ||
+      debouncedSearch ||
+      cookableOnly ||
+      hasClientFilters ||
+      allergenFreeOnly
+  );
 
   const [showFilters, setShowFilters] = useState(false);
   const { favoriteIds } = useFavorites();
@@ -123,13 +178,23 @@ export function RecipesPage() {
       if (cuisine && (r.cuisine ?? '').toLowerCase() !== cuisine.toLowerCase()) return false;
       if (tag && !(r.tags ?? []).some((t) => t.toLowerCase() === tag.toLowerCase())) return false;
       if (difficulty && r.difficulty !== difficulty) return false;
+      if (cookableOnly && pantryMatchFor(r, pantry)?.percent !== 100) return false;
+      if (!matchesClientFilters(r, clientFilters)) return false;
       return true;
     });
-  }, [guestRecipes, debouncedSearch, cuisine, tag, difficulty, favoritesOnly, favoriteIds]);
+    // clientFilters is rebuilt each render from the values below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guestRecipes, debouncedSearch, cuisine, tag, difficulty, favoritesOnly, favoriteIds, cookableOnly, pantry, maxTotalTime, mealType, diet, allergenFilterActive, savedAllergies, savedDietary]);
 
   const visibleLibraryRecipes = (data?.items ?? []).filter(
-    (r) => !favoritesOnly || isAuthed || favoriteIds.includes(r.id)
+    (r) =>
+      (!favoritesOnly || isAuthed || favoriteIds.includes(r.id)) &&
+      (!cookableOnly || pantryMatchFor(r, pantry)?.percent === 100) &&
+      matchesClientFilters(r, clientFilters)
   );
+  // Searchable dropdown options for cuisine/tag, from what is loaded.
+  const cuisineOptions = collectCuisines([...(data?.items ?? []), ...guestRecipes]);
+  const tagOptions = collectTags([...(data?.items ?? []), ...guestRecipes]);
   // LCP: preload the first card's image as soon as the list lands.
   const firstImageUrl = visibleLibraryRecipes[0]?.imageUrl;
   useEffect(() => {
@@ -152,8 +217,9 @@ export function RecipesPage() {
     return () => link.remove();
   }, [firstImageUrl]);
   const guestFavoritesOnly = favoritesOnly && !isAuthed;
+  const clientFiltered = guestFavoritesOnly || cookableOnly || hasClientFilters;
   const displayedRecipeCount = data
-    ? guestFavoritesOnly
+    ? clientFiltered
       ? visibleLibraryRecipes.length + visibleGuestRecipes.length
       : data.total
     : null;
@@ -180,7 +246,7 @@ export function RecipesPage() {
   }
 
   const pagination =
-    data && !guestFavoritesOnly && data.pages > 1 ? (
+    data && !clientFiltered && data.pages > 1 ? (
       <div className="flex items-center justify-center gap-2">
         <Button
           variant="secondary"
@@ -285,6 +351,32 @@ export function RecipesPage() {
           </Button>
           <Button
             type="button"
+            variant={cookableOnly ? 'primary' : 'secondary'}
+            aria-pressed={cookableOnly}
+            title="Show only recipes whose ingredients are all in your pantry"
+            onClick={() => {
+              setCookableOnly((on) => !on);
+              updateParam('page', '1');
+            }}
+            className="flex items-center gap-1.5"
+          >
+            Cookable now
+          </Button>
+          <Button
+            type="button"
+            variant={allergenFreeOnly ? 'primary' : 'secondary'}
+            aria-pressed={allergenFreeOnly}
+            title="Hide recipes with any of your saved allergies"
+            onClick={() => {
+              setAllergenFreeOnly((on) => !on);
+              updateParam('page', '1');
+            }}
+            className="flex items-center gap-1.5"
+          >
+            Safe for my allergies
+          </Button>
+          <Button
+            type="button"
             variant="secondary"
             aria-expanded={showFilters}
             onClick={() => setShowFilters((open) => !open)}
@@ -303,21 +395,49 @@ export function RecipesPage() {
             Favorites are saved in this browser only. Sign in to keep them everywhere.
           </p>
         )}
+        {allergenFreeOnly && savedAllergies.length === 0 && (
+          <p className="mt-3 text-xs text-ink-mute">
+            No allergies saved yet, so nothing is hidden. Add yours on the
+            Pantry page first.
+          </p>
+        )}
+        {cookableOnly && (!pantry || pantry.length === 0) && (
+          <p className="mt-3 text-xs text-ink-mute">
+            Your pantry is empty, so nothing is cookable yet. Add what you
+            have on the Pantry page first.
+          </p>
+        )}
 
         {showFilters && (
           <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Input
-              label="Cuisine"
-              placeholder="italian, asian…"
-              value={cuisine}
-              onChange={(e) => updateParam('cuisine', e.target.value)}
-            />
-            <Input
-              label="Tag"
-              placeholder="vegetarian"
-              value={tag}
-              onChange={(e) => updateParam('tag', e.target.value)}
-            />
+            <div>
+              <Input
+                label="Cuisine"
+                placeholder="italian, asian…"
+                value={cuisine}
+                list="cuisine-options"
+                onChange={(e) => updateParam('cuisine', e.target.value)}
+              />
+              <datalist id="cuisine-options">
+                {cuisineOptions.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </div>
+            <div>
+              <Input
+                label="Tag"
+                placeholder="vegetarian"
+                value={tag}
+                list="tag-options"
+                onChange={(e) => updateParam('tag', e.target.value)}
+              />
+              <datalist id="tag-options">
+                {tagOptions.map((t) => (
+                  <option key={t} value={t} />
+                ))}
+              </datalist>
+            </div>
             <div className="flex flex-col gap-1.5">
               <label
                 className="text-sm font-medium text-ink-soft"
@@ -359,6 +479,76 @@ export function RecipesPage() {
                 ))}
               </select>
             </div>
+            <div className="flex flex-col gap-1.5">
+              <label
+                className="text-sm font-medium text-ink-soft"
+                htmlFor="cooking-time-select"
+              >
+                Cooking time
+              </label>
+              <select
+                id="cooking-time-select"
+                value={maxTotalTimeRaw ?? ''}
+                onChange={(e) => updateParam('maxTotalTime', e.target.value || null)}
+                className="h-11 rounded-xl border border-line-strong bg-card px-3 text-base text-ink sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              >
+                <option value="">Any time</option>
+                {MAX_TOTAL_TIME_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label
+                className="text-sm font-medium text-ink-soft"
+                htmlFor="meal-type-select"
+              >
+                Meal type
+              </label>
+              <select
+                id="meal-type-select"
+                value={mealType}
+                onChange={(e) => updateParam('meal', e.target.value || null)}
+                className="h-11 rounded-xl border border-line-strong bg-card px-3 text-base text-ink sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              >
+                <option value="">Any meal</option>
+                {MEAL_TYPES.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label
+                className="text-sm font-medium text-ink-soft"
+                htmlFor="dietary-select"
+              >
+                Dietary
+              </label>
+              <select
+                id="dietary-select"
+                value={diet}
+                onChange={(e) => updateParam('diet', e.target.value || null)}
+                className="h-11 rounded-xl border border-line-strong bg-card px-3 text-base text-ink sm:text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              >
+                <option value="">Any diet</option>
+                {savedDietary.length > 0 && (
+                  <option value="saved">My saved preferences</option>
+                )}
+                {DIET_PRESETS.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="text-xs text-ink-mute sm:col-span-2 lg:col-span-4">
+              Cooking time, meal type and dietary check the recipes loaded
+              here. Meal type comes from each recipe's tags.
+            </p>
           </div>
         )}
       </section>
@@ -373,7 +563,7 @@ export function RecipesPage() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {visibleGuestRecipes.map((recipe) => (
-              <RecipeCard key={recipe.id} recipe={recipe} />
+              <RecipeCard key={recipe.id} recipe={recipe} pantry={pantry} />
             ))}
           </div>
         </section>
@@ -403,19 +593,31 @@ export function RecipesPage() {
             )}
           >
             {visibleLibraryRecipes.map((recipe, index) => (
-              <RecipeCard key={recipe.id} recipe={recipe} priority={index === 0} />
+              <RecipeCard key={recipe.id} recipe={recipe} priority={index === 0} pantry={pantry} />
             ))}
           </div>
 
           {pagination}
         </>
-      ) : (
+      ) : visibleGuestRecipes.length > 0 ? null : (
         <EmptyState
-          title={favoritesOnly ? 'No favorites here yet' : 'No recipes yet'}
+          title={
+            hasClientFilters
+              ? 'No recipes match these filters'
+              : cookableOnly
+              ? 'Nothing cookable yet'
+              : favoritesOnly
+                ? 'No favorites here yet'
+                : 'No recipes yet'
+          }
           description={
-            favoritesOnly
-              ? 'Tap the heart on a recipe to save it here.'
-              : hasFilters
+            hasClientFilters
+              ? 'Try a longer cooking time, or clear a filter to see more recipes.'
+              : cookableOnly
+              ? 'No recipe here has every ingredient in your pantry. Add more pantry items, or clear this filter.'
+              : favoritesOnly
+                ? 'Tap the heart on a recipe to save it here.'
+                : hasFilters
                 ? 'Try clearing your filters or use a different search term.'
                 : 'Be the first to add a recipe to MealMate.'
           }

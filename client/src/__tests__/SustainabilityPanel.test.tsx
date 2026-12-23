@@ -1,0 +1,132 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { SustainabilityPanel } from '@/components/planner/SustainabilityPanel';
+import {
+  SUSTAINABILITY_CURRENCY_STORAGE_KEY,
+  loadSustainabilityHistory,
+  recordSustainabilitySnapshot,
+} from '@/lib/sustainability';
+
+const summary = { co2_kg: 4.0, cost_usd: 9.0, eco_score: 0.73, meals: 3 };
+const days = [
+  { day: 'Monday', co2_kg: 3.0, cost_usd: 6.5 },
+  { day: 'Tuesday', co2_kg: 1.0, cost_usd: 2.5 },
+];
+
+describe('SustainabilityPanel', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('shows sources for the estimates', () => {
+    render(
+      <SustainabilityPanel summary={summary} days={days} mealsPlanned={3} />
+    );
+    expect(screen.getByText(/how this is estimated/i)).toBeInTheDocument();
+    expect(screen.getByText(/approximate/i)).toBeInTheDocument();
+    const poore = screen.getByRole('link', {
+      name: /poore & nemecek \(2018\), science/i,
+    });
+    expect(poore).toHaveAttribute(
+      'href',
+      'https://doi.org/10.1126/science.aaq0216'
+    );
+    const owid = screen.getByRole('link', { name: /our world in data/i });
+    expect(owid).toHaveAttribute(
+      'href',
+      'https://ourworldindata.org/environmental-impacts-of-food'
+    );
+  });
+
+  it('converts cost figures when the currency changes and persists it', async () => {
+    const user = userEvent.setup();
+    render(
+      <SustainabilityPanel summary={summary} days={days} mealsPlanned={3} />
+    );
+    expect(screen.getByText('$9.00')).toBeInTheDocument();
+    expect(screen.getByText(/\$6\.50/)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(/currency/i), 'NPR');
+    expect(screen.getByText('Rs 1,197')).toBeInTheDocument();
+    // Daily breakdown converts too: $6.50 × 133 = Rs 865 (rounded).
+    expect(screen.getByText(/Rs 865/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 USD ≈ 133 NPR.*approximate, not a live/i)
+    ).toBeInTheDocument();
+    expect(localStorage.getItem(SUSTAINABILITY_CURRENCY_STORAGE_KEY)).toBe(
+      'NPR'
+    );
+
+    await user.selectOptions(screen.getByLabelText(/currency/i), 'EUR');
+    expect(screen.getByText('€8.28')).toBeInTheDocument();
+  });
+
+  it('restores the saved currency on mount', () => {
+    localStorage.setItem(SUSTAINABILITY_CURRENCY_STORAGE_KEY, 'EUR');
+    render(<SustainabilityPanel summary={summary} mealsPlanned={3} />);
+    expect(screen.getByText('€8.28')).toBeInTheDocument();
+    expect(screen.getByLabelText(/currency/i)).toHaveValue('EUR');
+  });
+
+  it('records the current week and shows the trend', () => {
+    recordSustainabilitySnapshot({
+      week: '2026-12-14',
+      co2: 6,
+      costUSD: 12,
+      meals: 5,
+      savedAt: '2026-12-14T00:00:00.000Z',
+    });
+    render(
+      <SustainabilityPanel
+        summary={summary}
+        mealsPlanned={3}
+        weekStartIso="2026-12-21"
+      />
+    );
+    expect(
+      screen.getByText(/weekly history/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/saved in this browser only/i)).toBeInTheDocument();
+    expect(screen.getByText('Dec 14')).toBeInTheDocument();
+    expect(screen.getByText(/Dec 21/)).toBeInTheDocument();
+    expect(screen.getByText(/6\.0 kg CO₂ · \$12\.00 · 5 meals/)).toBeInTheDocument();
+
+    const history = loadSustainabilityHistory();
+    expect(history.map((s) => s.week)).toEqual(['2026-12-14', '2026-12-21']);
+    expect(history[1]).toMatchObject({ co2: 4, costUSD: 9, meals: 3 });
+    expect(history[1]?.savedAt).toBeTruthy();
+  });
+
+  it('updates the current week snapshot when values change', () => {
+    const { rerender } = render(
+      <SustainabilityPanel
+        summary={summary}
+        mealsPlanned={3}
+        weekStartIso="2026-12-21"
+      />
+    );
+    rerender(
+      <SustainabilityPanel
+        summary={{ co2_kg: 2.5, cost_usd: 5, eco_score: 0.8, meals: 2 }}
+        mealsPlanned={2}
+        weekStartIso="2026-12-21"
+      />
+    );
+    const history = loadSustainabilityHistory();
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ co2: 2.5, costUSD: 5, meals: 2 });
+  });
+
+  it('shows past history even with nothing planned, records nothing', () => {
+    recordSustainabilitySnapshot({
+      week: '2026-12-14',
+      co2: 6,
+      costUSD: 12,
+      meals: 5,
+      savedAt: '2026-12-14T00:00:00.000Z',
+    });
+    render(<SustainabilityPanel summary={null} mealsPlanned={0} />);
+    expect(screen.getByText(/nothing planned yet/i)).toBeInTheDocument();
+    expect(screen.getByText('Dec 14')).toBeInTheDocument();
+    expect(loadSustainabilityHistory()).toHaveLength(1);
+  });
+});

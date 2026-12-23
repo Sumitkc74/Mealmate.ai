@@ -10,7 +10,12 @@ import type {
 import { newGuestId, useGuestStore } from '@/stores/guestStore';
 import { findAllergyConflict, type AllergyConflict } from '@/lib/allergens';
 import { DAYS_OF_WEEK } from '@/lib/week';
-import { MEAL_SLOTS, normalizeMealPlan, slotItems } from '@/lib/mealPlanSlots';
+import {
+  MEAL_SLOTS,
+  effectivePortions,
+  normalizeMealPlan,
+  slotItems,
+} from '@/lib/mealPlanSlots';
 
 /**
  * Client-side mirrors of the server's grocery aggregation and weekly
@@ -450,16 +455,26 @@ function recipeFromSlot(value: unknown): Recipe | null {
 
 /** Collect the recipes assigned across all slots of a plan. */
 export function collectPlanRecipes(plan: MealPlan): Recipe[] {
-  const recipes: Recipe[] = [];
+  return collectPlanOccurrences(plan).map((o) => o.recipe);
+}
+
+/**
+ * Planned occurrences with servings to cook (explicit portions, else
+ * the recipe's servings), mirroring the server's collectRecipesFromPlan.
+ */
+export function collectPlanOccurrences(
+  plan: MealPlan
+): Array<{ recipe: Recipe; portionsToCook: number }> {
+  const out: Array<{ recipe: Recipe; portionsToCook: number }> = [];
   for (const day of normalizeMealPlan(plan).days) {
     for (const slot of MEAL_SLOTS) {
       for (const item of slotItems(day[slot])) {
         const r = recipeFromSlot(item);
-        if (r) recipes.push(r);
+        if (r) out.push({ recipe: r, portionsToCook: effectivePortions(day, slot, item) });
       }
     }
   }
-  return recipes;
+  return out;
 }
 
 /**
@@ -511,12 +526,18 @@ export function aggregateGuestGrocery(
     { item: GroceryItem; amounts: Map<string, number>; instances: Set<number> }
   >();
 
-  collectPlanRecipes(plan).forEach((recipe, recipeIndex) => {
+  collectPlanOccurrences(plan).forEach(({ recipe, portionsToCook }, recipeIndex) => {
+    // Quantities scale by servings-to-cook / recipe servings; at the
+    // default (portions = servings) this is the full recipe, as before.
+    const scale = recipe.servings ? portionsToCook / recipe.servings : 1;
     const recipeTitle = (recipe.title ?? '').trim();
     for (const ing of recipe.ingredients) {
       const name = canonicalIngredientName(ing.name);
       if (!name) continue;
-      const normalized = normalizeUnit(ing.quantity, ing.unit);
+      const normalized = normalizeUnit(
+        ing.quantity === undefined ? undefined : ing.quantity * scale,
+        ing.unit
+      );
       const unitKey = normalized?.unit ?? '';
       const key = `${name}::${recipe.id ?? recipeTitle.toLowerCase()}`;
       let entry = bucket.get(key);
@@ -772,24 +793,28 @@ const EMPTY_NUTRITION: Required<Nutrition> = {
 /**
  * Weekly nutrition for a guest plan, computed from the stored per-recipe
  * nutrition only (no AI estimate). A recipe's nutrition is per serving;
- * each assigned slot counts once.
+ * each planned meal counts per-serving x portions (servings to cook,
+ * default the recipe's servings) — the household total cooked.
  */
 export function computeGuestWeeklyNutrition(plan: MealPlan): WeeklyNutrition {
   const days = DAYS_OF_WEEK.map((day) => {
     const dayDoc = normalizeMealPlan(plan).days.find((d) => d.day === day);
     const total: Required<Nutrition> = { ...EMPTY_NUTRITION };
     if (dayDoc) {
-      for (const value of MEAL_SLOTS.flatMap((slot) => slotItems(dayDoc[slot]))) {
-        const r = recipeFromSlot(value);
-        const n = r?.nutrition;
-        if (!n) continue;
-        total.calories += n.calories ?? 0;
-        total.protein += n.protein ?? 0;
-        total.carbs += n.carbs ?? 0;
-        total.fat += n.fat ?? 0;
-        total.fiber += n.fiber ?? 0;
-        total.sugar += n.sugar ?? 0;
-        total.sodium += n.sodium ?? 0;
+      for (const slot of MEAL_SLOTS) {
+        for (const value of slotItems(dayDoc[slot])) {
+          const r = recipeFromSlot(value);
+          const n = r?.nutrition;
+          if (!n) continue;
+          const servings = effectivePortions(dayDoc, slot, value);
+          total.calories += (n.calories ?? 0) * servings;
+          total.protein += (n.protein ?? 0) * servings;
+          total.carbs += (n.carbs ?? 0) * servings;
+          total.fat += (n.fat ?? 0) * servings;
+          total.fiber += (n.fiber ?? 0) * servings;
+          total.sugar += (n.sugar ?? 0) * servings;
+          total.sodium += (n.sodium ?? 0) * servings;
+        }
       }
     }
     return { day, nutrition: total };

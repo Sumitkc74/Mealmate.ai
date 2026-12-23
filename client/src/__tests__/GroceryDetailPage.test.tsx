@@ -191,7 +191,7 @@ describe('GroceryDetailPage', () => {
           { title: 'Sauce', quantity: 5, unit: 'ml' },
         ],
       })
-    ).toBe('5 ml + 4 cloves');
+    ).toBe('1 tsp + 4 cloves');
     expect(
       groceryAmountLabel({
         _id: 'c',
@@ -552,8 +552,8 @@ describe('GroceryDetailPage', () => {
         { quantity: 5, unit: 'ml' },
       ],
     };
-    expect(groceryAmountLabel(garlic, 'total')).toBe('10 ml + 8 cloves');
-    expect(groceryAmountLabel(garlic, 'one')).toBe('5 ml + 4 cloves');
+    expect(groceryAmountLabel(garlic, 'total')).toBe('2 tsp + 8 cloves');
+    expect(groceryAmountLabel(garlic, 'one')).toBe('1 tsp + 4 cloves');
   });
 
   it('select all / deselect all call the bulk endpoint and reflect state', async () => {
@@ -615,5 +615,51 @@ describe('GroceryDetailPage', () => {
     expect(screen.getByText('tomato')).toBeInTheDocument();
     expect(screen.queryByText('chicken')).not.toBeInTheDocument();
     expect(screen.queryByText('milk')).not.toBeInTheDocument();
+  });
+
+  it('shows partial pantry amounts and manual prices with section subtotals', async () => {
+    useAuthStore.setState({
+      user: {
+        id: 'u1',
+        name: 'Test',
+        email: 't@x.com',
+        role: 'user',
+        pantry: [{ ingredient: 'chicken', quantity: '100', unit: 'g' }],
+        dietaryPreferences: [],
+        allergies: [],
+      },
+    });
+    get.mockResolvedValue({ data: { list: sampleList } });
+    const user = userEvent.setup();
+
+    renderAt('g1');
+    expect(await screen.findByText('chicken')).toBeInTheDocument();
+    // 300 g needed, 100 g in the pantry, 200 g still to buy.
+    expect(screen.getByText('Need 300 g · In pantry 100 g · Buy 200 g')).toBeInTheDocument();
+    expect(screen.getByText(/total \$0\.00/i)).toBeInTheDocument();
+
+    const chickenPrice = screen.getByLabelText(/price for chicken/i);
+    await user.type(chickenPrice, '6.50');
+    await user.tab();
+    const tomatoPrice = screen.getByLabelText(/price for tomato/i);
+    await user.type(tomatoPrice, '2.25');
+    await user.tab();
+
+    expect(await screen.findByText(/total \$8\.75/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 of 3 priced/i)).toBeInTheDocument();
+    expect(screen.getByText(/meat: \$6\.50/i)).toBeInTheDocument();
+    expect(screen.getByText(/produce: \$2\.25/i)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('mealmate_grocery_prices_v1:g1') ?? '{}')).toEqual({
+      i2: 6.5,
+      i1: 2.25,
+    });
+
+    // Clearing a price removes it from storage and the total.
+    await user.clear(screen.getByLabelText(/price for tomato/i));
+    await user.tab();
+    expect(await screen.findByText(/total \$6\.50/i)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('mealmate_grocery_prices_v1:g1') ?? '{}')).toEqual({
+      i2: 6.5,
+    });
   });
 });

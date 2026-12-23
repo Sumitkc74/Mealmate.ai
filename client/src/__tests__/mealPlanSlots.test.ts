@@ -2,9 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   MAX_ITEMS_PER_SLOT,
   addItemToDays,
+  effectivePortions,
   normalizeMealPlan,
   planDaysPayload,
   removeItemFromDays,
+  setPortionsInDays,
   slotItems,
 } from '@/lib/mealPlanSlots';
 import type { MealPlan, Recipe } from '@/types';
@@ -102,5 +104,59 @@ describe('mealPlanSlots', () => {
       drinks: [],
       snacks: [],
     });
+  });
+
+  it('normalizes portions: prunes absent/invalid, drinks portions follow the item', () => {
+    const plan = normalizeMealPlan({
+      days: [
+        {
+          day: 'Monday',
+          dinner: [recipe('r1')],
+          drinks: [recipe('r2')],
+          portions: {
+            dinner: { r1: 2, gone: 3 },
+            drinks: { r2: 1 },
+            lunch: { r1: 9 },
+          },
+        },
+      ],
+    } as unknown as MealPlan);
+    // r2 merged drinks -> dinner with its portions; absent/invalid dropped.
+    expect(plan.days[0]?.portions).toEqual({ dinner: { r1: 2, r2: 1 } });
+  });
+
+  it('effective portions default to recipe servings; payload carries explicit only', () => {
+    const stew = { ...recipe('r1'), servings: 4 };
+    const days = normalizeMealPlan({
+      days: [{ day: 'Monday', dinner: [stew] }],
+    } as unknown as MealPlan).days;
+    expect(effectivePortions(days[0], 'dinner', stew)).toBe(4);
+    expect(planDaysPayload(days)[0]).not.toHaveProperty('portions');
+
+    const set = setPortionsInDays(days, 'Monday', 'dinner', 'r1', 2);
+    expect(effectivePortions(set[0], 'dinner', stew)).toBe(2);
+    expect(planDaysPayload(set)[0]?.portions).toEqual({ dinner: { r1: 2 } });
+
+    // Out-of-range sets are refused; null clears back to default.
+    expect(setPortionsInDays(set, 'Monday', 'dinner', 'r1', 9)[0]?.portions).toEqual({
+      dinner: { r1: 2 },
+    });
+    const cleared = setPortionsInDays(set, 'Monday', 'dinner', 'r1', null);
+    expect(cleared[0]?.portions).toBeUndefined();
+    expect(effectivePortions(cleared[0], 'dinner', stew)).toBe(4);
+  });
+
+  it('removing a recipe drops its portions, keeping the rest', () => {
+    const days = normalizeMealPlan({
+      days: [
+        {
+          day: 'Monday',
+          dinner: [recipe('r1'), recipe('r2')],
+          portions: { dinner: { r1: 2, r2: 3 } },
+        },
+      ],
+    } as unknown as MealPlan).days;
+    const next = removeItemFromDays(days, 'Monday', 'dinner', 'r1');
+    expect(next[0]?.portions).toEqual({ dinner: { r2: 3 } });
   });
 });

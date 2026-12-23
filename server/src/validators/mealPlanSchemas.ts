@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { DAYS_OF_WEEK, MEAL_PLAN_SLOTS, MAX_RECIPES_PER_SLOT } from '../models/MealPlan';
+import {
+  DAYS_OF_WEEK,
+  MEAL_PLAN_SLOTS,
+  MAX_RECIPES_PER_SLOT,
+  MIN_PORTIONS,
+  MAX_PORTIONS,
+} from '../models/MealPlan';
 
 const objectIdRegex = /^[a-fA-F0-9]{24}$/;
 const objectId = z.string().regex(objectIdRegex, 'Invalid ObjectId');
@@ -18,6 +24,34 @@ const slotBox = z
   ])
   .transform((value): string[] => (value === null ? [] : Array.isArray(value) ? value : [value]));
 
+/**
+ * Explicit servings to cook per planned recipe:
+ * portions[slot][recipeId] = whole servings (1–8). Optional and
+ * sparse — a missing entry means the default, the recipe's own
+ * servings. Entries for recipes not in the box are pruned server-side
+ * (normalizeMealPlanDays), not rejected, so a save that removes a
+ * recipe and its portions in any order still succeeds.
+ */
+const portionsMap = z
+  .object(
+    Object.fromEntries(
+      MEAL_PLAN_SLOTS.map((slot) => [
+        slot,
+        z
+          .record(
+            objectId,
+            z
+              .number()
+              .int(`Portions must be whole servings (${MIN_PORTIONS}–${MAX_PORTIONS})`)
+              .min(MIN_PORTIONS, `Portions must be at least ${MIN_PORTIONS}`)
+              .max(MAX_PORTIONS, `Portions must be at most ${MAX_PORTIONS}`)
+          )
+          .optional(),
+      ])
+    ) as Record<(typeof MEAL_PLAN_SLOTS)[number], z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>>
+  )
+  .strict();
+
 const dayPlanSchema = z.object({
   day: z.enum(DAYS_OF_WEEK),
   breakfast: slotBox.default([]),
@@ -25,6 +59,7 @@ const dayPlanSchema = z.object({
   dinner: slotBox.default([]),
   drinks: slotBox.default([]),
   snacks: slotBox.default([]),
+  portions: portionsMap.optional(),
 });
 
 export const createMealPlanSchema = z.object({

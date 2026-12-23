@@ -7,6 +7,9 @@ import { categorizeIngredient } from '@/lib/guestPlan';
 import { extractErrorMessage } from '@/lib/api';
 import { SuggestedRecipes } from '@/components/recipes/SuggestedRecipes';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { useRecipes } from '@/hooks/useRecipes';
+import { resolveImageUrl } from '@/lib/api';
+import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 
 interface InteractiveRecipe {
   id: string;
@@ -67,6 +70,11 @@ export function HomePage() {
   const updateProfile = useUpdateProfile();
   const guestPantry = useGuestStore((s) => s.pantry);
   const guestAddItem = useGuestStore((s) => s.addPantryItem);
+  // Hero collage uses real recipe photos from the library — no new assets.
+  const heroRecipes = useRecipes({ limit: 8 });
+  const collage = (heroRecipes.data?.items ?? [])
+    .filter((r) => r.imageUrl)
+    .slice(0, 4);
   const [handoffError, setHandoffError] = useState<string | null>(null);
   const [confirmingHandoff, setConfirmingHandoff] = useState(false);
   const handoffButtonRef = useRef<HTMLButtonElement>(null);
@@ -154,6 +162,8 @@ export function HomePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-12 sm:space-y-16">
       <header className="pb-2 pt-4 md:pt-10">
+        <div className={collage.length > 0 ? 'grid items-center gap-8 lg:grid-cols-2' : undefined}>
+        <div>
         <p className="mm-eyebrow">Meal planning without the guesswork</p>
         <h1 className="mt-4 max-w-3xl font-serif text-4xl leading-tight tracking-tight text-ink md:text-6xl">
           From what&apos;s in your kitchen to a week of meals.
@@ -183,8 +193,73 @@ export function HomePage() {
             features and syncing across devices.
           </p>
         )}
+        </div>
 
+        {collage.length > 0 && (
+          <div
+            aria-label="Recipes from the MealMate library"
+            className="grid grid-cols-2 gap-3"
+          >
+            {collage.map((recipe, i) => (
+              <Link
+                key={recipe.id}
+                to={`/recipes/${recipe.id}`}
+                className={`group relative overflow-hidden rounded-2xl border border-line bg-card shadow-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
+                  i === 0 ? 'col-span-2 aspect-[16/9]' : 'aspect-[4/3]'
+                }`}
+              >
+                <img
+                  src={wikimediaThumbUrl(recipe.imageUrl, i === 0 ? 960 : 500) ?? resolveImageUrl(recipe.imageUrl)}
+                  srcSet={wikimediaSrcSet(recipe.imageUrl, [250, 330, 500, 960])}
+                  sizes={i === 0 ? '(min-width: 1024px) 480px, 100vw' : '(min-width: 1024px) 240px, 50vw'}
+                  alt={recipe.title}
+                  loading={i === 0 ? 'eager' : 'lazy'}
+                  className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]"
+                />
+                <span className="absolute inset-x-0 bottom-0 bg-ink/55 px-3 py-1.5 text-left text-xs font-medium text-canvas">
+                  {recipe.title}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+        </div>
       </header>
+
+      <section aria-labelledby="ai-features-heading" className="border-t border-line pt-10">
+        <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
+          With AI
+        </span>
+        <h2 id="ai-features-heading" className="mt-1 font-serif text-2xl font-semibold text-ink">
+          Let AI do the planning legwork
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-ink-soft">
+          AI features need a free account. Everything else works as a guest.
+        </p>
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          <Link to="/planner" className="rounded-2xl border border-line bg-card p-5 transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
+            <p className="text-sm font-semibold text-brand-700">AI week planner</p>
+            <h3 className="mt-2 font-serif text-lg font-semibold text-ink">Fill my week for me</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              Pick the days and meals, and AI drafts a week around your pantry, diet, and allergies.
+            </p>
+          </Link>
+          <Link to="/recipes" className="rounded-2xl border border-line bg-card p-5 transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
+            <p className="text-sm font-semibold text-brand-700">AI recipe ideas</p>
+            <h3 className="mt-2 font-serif text-lg font-semibold text-ink">Cook from what you have</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              Get recipe ideas matched to your pantry, or generate a new recipe from a short prompt.
+            </p>
+          </Link>
+          <Link to="/pantry" className="rounded-2xl border border-line bg-card p-5 transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
+            <p className="text-sm font-semibold text-brand-700">Smart pantry import</p>
+            <h3 className="mt-2 font-serif text-lg font-semibold text-ink">Paste a list or snap your fridge</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              AI reads a pasted list or fridge photo and turns it into pantry items for you.
+            </p>
+          </Link>
+        </div>
+      </section>
 
       <section
         aria-label="Interactive pantry matching demo"

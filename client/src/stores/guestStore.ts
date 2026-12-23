@@ -18,7 +18,9 @@ import {
   addItemToDays,
   emptyMealPlanDay,
   normalizeMealPlan,
+  pruneDayPortions,
   removeItemFromDays,
+  setPortionsInDays,
   slotItemId,
   slotItems,
 } from '@/lib/mealPlanSlots';
@@ -196,6 +198,14 @@ interface GuestState {
    */
   assignSlot: (planId: string, day: DayName, slot: Slot, recipe: Recipe | null) => void;
   removeSlotItem: (planId: string, day: DayName, slot: Slot, recipeId: string) => void;
+  /** Set servings to cook (1-8) for one planned recipe; null = default. */
+  setSlotPortions: (
+    planId: string,
+    day: DayName,
+    slot: Slot,
+    recipeId: string,
+    portions: number | null
+  ) => void;
   deleteMealPlan: (planId: string) => void;
   recordMigratedPlan: (guestPlanId: string, serverPlanId: string, accountId: string) => void;
   forgetMigratedPlan: (guestPlanId: string, accountId?: string) => void;
@@ -300,7 +310,7 @@ export const useGuestStore = create<GuestState>()(
             const days = recipe
               ? (addItemToDays(p.days, day, slot, recipe) ?? normalizeMealPlan(p).days)
               : normalizeMealPlan(p).days.map((d) =>
-                  d.day === day ? { ...d, [slot]: [] } : d
+                  d.day === day ? pruneDayPortions({ ...d, [slot]: [] }) : d
                 );
             return { ...p, days, updatedAt: new Date().toISOString() };
           }),
@@ -312,6 +322,18 @@ export const useGuestStore = create<GuestState>()(
               ? {
                   ...p,
                   days: removeItemFromDays(p.days, day, slot, recipeId),
+                  updatedAt: new Date().toISOString(),
+                }
+              : p
+          ),
+        })),
+      setSlotPortions: (planId, day, slot, recipeId, portions) =>
+        set((s) => ({
+          mealPlans: s.mealPlans.map((p) =>
+            p.id === planId
+              ? {
+                  ...p,
+                  days: setPortionsInDays(p.days, day, slot, recipeId, portions),
                   updatedAt: new Date().toISOString(),
                 }
               : p
@@ -520,7 +542,7 @@ export const useGuestStore = create<GuestState>()(
                     (item) => slotItemId(item) !== id
                   );
                 }
-                return nextDay;
+                return pruneDayPortions(nextDay);
               }),
             })),
           };

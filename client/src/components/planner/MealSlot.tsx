@@ -4,7 +4,13 @@ import { useDrop } from 'react-dnd';
 import type { DayName, Recipe, Slot } from '@/types';
 import { DRAG_TYPE_RECIPE, type RecipeDragItem } from './dnd';
 import { cn } from '@/lib/cn';
-import { MAX_ITEMS_PER_SLOT, slotItemId } from '@/lib/mealPlanSlots';
+import {
+  MAX_ITEMS_PER_SLOT,
+  MAX_PORTIONS,
+  MIN_PORTIONS,
+  isValidPortions,
+  slotItemId,
+} from '@/lib/mealPlanSlots';
 
 interface MealSlotProps {
   day: DayName;
@@ -13,6 +19,10 @@ interface MealSlotProps {
   items: Array<Recipe | string>;
   onAssign: (recipeId: string) => void;
   onRemove: (recipeId: string) => void;
+  /** Explicit servings to cook per recipe id in this box (sparse). */
+  portions?: Record<string, number>;
+  /** Set servings to cook (1-8) for one recipe in this box. */
+  onPortionsChange?: (recipeId: string, portions: number) => void;
   onPickRequest: () => void;
   disabled?: boolean;
   /** Past day: view only, no add/remove controls. */
@@ -33,6 +43,8 @@ export function MealSlot({
   items,
   onAssign,
   onRemove,
+  portions,
+  onPortionsChange,
   onPickRequest,
   disabled,
   readOnly,
@@ -90,8 +102,18 @@ export function MealSlot({
             const id = slotItemId(item);
             const recipe = typeof item === 'string' ? null : item;
             const title = recipe?.title ?? 'Scheduled recipe';
+            // Servings to cook: explicit portions, else the recipe's
+            // own servings. Bare ids have no known default, so they
+            // only show a stepper once portions were set elsewhere.
+            const explicit = id ? portions?.[id] : undefined;
+            const servingsToCook = isValidPortions(explicit)
+              ? explicit
+              : recipe?.servings && recipe.servings > 0
+                ? recipe.servings
+                : null;
             return (
-              <li key={id ?? title} className="flex min-w-0 items-start gap-0.5">
+              <li key={id ?? title} className="flex min-w-0 flex-col gap-0.5">
+                <div className="flex min-w-0 items-start gap-0.5">
                 {recipe && id ? (
                   <Link
                     draggable={false}
@@ -120,6 +142,50 @@ export function MealSlot({
                   >
                     ×
                   </button>
+                )}
+                </div>
+                {id && servingsToCook !== null && (
+                  <div
+                    className="flex items-center gap-1 text-[10px] text-ink-soft"
+                    role="group"
+                    aria-label={`Servings to cook for ${title} on ${day}`}
+                  >
+                    {!readOnly && onPortionsChange && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onPortionsChange(
+                            id,
+                            Math.max(MIN_PORTIONS, Math.min(MAX_PORTIONS, servingsToCook - 1))
+                          )
+                        }
+                        disabled={disabled || servingsToCook <= MIN_PORTIONS}
+                        aria-label={`Cook fewer servings of ${title}`}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-card text-sm leading-none text-ink-soft transition hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-40 lg:h-6 lg:w-6"
+                      >
+                        −
+                      </button>
+                    )}
+                    <span aria-label={`${servingsToCook} servings to cook`}>
+                      {servingsToCook} {servingsToCook === 1 ? 'serving' : 'servings'}
+                    </span>
+                    {!readOnly && onPortionsChange && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onPortionsChange(
+                            id,
+                            Math.max(MIN_PORTIONS, Math.min(MAX_PORTIONS, servingsToCook + 1))
+                          )
+                        }
+                        disabled={disabled || servingsToCook >= MAX_PORTIONS}
+                        aria-label={`Cook more servings of ${title}`}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-card text-sm leading-none text-ink-soft transition hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-40 lg:h-6 lg:w-6"
+                      >
+                        +
+                      </button>
+                    )}
+                  </div>
                 )}
               </li>
             );

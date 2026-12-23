@@ -16,6 +16,7 @@ export function useWeeklyNutrition(mealPlanId: string | undefined) {
         average: data.average,
         plannedDays: data.plannedDays,
         mealsPlanned: data.mealsPlanned,
+        servingsPlanned: data.servingsPlanned,
         mealsMissingNutrition: data.mealsMissingNutrition,
         complete: data.complete,
       };

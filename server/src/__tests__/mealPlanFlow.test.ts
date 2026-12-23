@@ -383,10 +383,13 @@ describe('Meal plan + grocery + nutrition flow', () => {
       .set('Authorization', `Bearer ${token}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.total.calories).toBe(970); // 450 + 520
+    // Per-serving calories x portions cooked (default = recipe
+    // servings, 2 here): (450 + 520) x 2, household total.
+    expect(res.body.total.calories).toBe(1940);
+    expect(res.body.servingsPlanned).toBe(4);
     expect(res.body.days).toHaveLength(7);
     const monday = res.body.days.find((d: { day: string }) => d.day === 'Monday');
-    expect(monday.nutrition.calories).toBe(450);
+    expect(monday.nutrition.calories).toBe(900);
   });
 
   it("blocks access to another user's meal plan", async () => {

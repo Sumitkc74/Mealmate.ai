@@ -55,11 +55,22 @@ import {
   MEAL_SLOTS,
   addItemToDays,
   normalizeMealPlan,
+  pruneDayPortions,
   removeItemFromDays,
+  setPortionsInDays,
   slotItemId,
   slotItems,
   slotRecipes,
 } from '@/lib/mealPlanSlots';
+import { copyDayIntoDays, lockKey, toggleLock } from '@/lib/plannerCopyLock';
+import {
+  buildWeekTemplate,
+  loadWeekTemplate,
+  saveWeekTemplate,
+  templateDayAsMealPlanDay,
+  templateMealCount,
+  type WeekTemplate,
+} from '@/lib/plannerTemplate';
 
 const SLOTS: Slot[] = MEAL_SLOTS;
 // Stable empty reference: returning a fresh `[]` from a zustand selector
@@ -82,6 +93,14 @@ export function PlannerPage() {
 
   const navigate = useNavigate();
   const isAuthed = useAuthStore((s) => Boolean(s.user));
+  const userId = useAuthStore((s) => s.user?.id);
+  // Weekly template saved in this browser (scoped to this account).
+  const [weekTemplate, setWeekTemplate] = useState<WeekTemplate | null>(null);
+  const [templateSavePrompt, setTemplateSavePrompt] = useState(false);
+  const [templateBusy, setTemplateBusy] = useState(false);
+  useEffect(() => {
+    setWeekTemplate(loadWeekTemplate(userId));
+  }, [userId]);
   const userAllergies = useAuthStore((s) => s.user?.allergies ?? NO_ALLERGIES);
   const [weekStart, setWeekStart] = useState<Date>(() => new Date(`${todayIsoLocal()}T00:00:00Z`));
   const [picker, setPicker] = useState<{ day: DayName; slot: Slot; dateIso: string } | null>(null);
@@ -95,6 +114,8 @@ export function PlannerPage() {
     conflict: AllergyConflict;
   } | null>(null);
   const [aiExistingPrompt, setAiExistingPrompt] = useState(false);
+  // Boxes locked against AI fill/replace (local only, date+slot keys).
+  const [lockedSlots, setLockedSlots] = useState<ReadonlySet<string>>(new Set());
   const [clearPrompt, setClearPrompt] = useState(false);
   const [snackConfirm, setSnackConfirm] = useState<{
     day: DayName;
@@ -111,6 +132,7 @@ export function PlannerPage() {
   const guestCreatePlan = useGuestStore((s) => s.createMealPlan);
   const guestAssignSlot = useGuestStore((s) => s.assignSlot);
   const guestRemoveSlotItem = useGuestStore((s) => s.removeSlotItem);
+  const guestSetSlotPortions = useGuestStore((s) => s.setSlotPortions);
   const guestGroceryLists = useGuestStore((s) => s.groceryLists);
   const guestUpsertGroceryList = useGuestStore((s) => s.upsertGroceryList);
 
@@ -387,6 +409,28 @@ export function PlannerPage() {
     }
   }
 
+  /** Set servings to cook for one planned recipe (stepper in the box). */
+  async function handlePortions(
+    day: DayName,
+    slot: Slot,
+    recipeId: string,
+    portions: number,
+    dateIso: string = weekIso
+  ) {
+    if (dateIso < todayIso) return;
+    setError(null);
+    try {
+      const target = await ensurePlan(dateIso);
+      if (!isAuthed) {
+        guestSetSlotPortions(target.id, day, slot, recipeId, portions);
+        return;
+      }
+      await saveDays(target, setPortionsInDays(target.days, day, slot, recipeId, portions));
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Could not update servings'));
+    }
+  }
+
   /** Clear every box in the displayed 7 days (past days stay). */
   async function handleClearWeek() {
     setClearPrompt(false);
@@ -413,7 +457,14 @@ export function PlannerPage() {
         } else {
           const days = normalizeMealPlan(target).days.map((d) =>
             daysToClear.has(d.day)
-              ? { ...d, breakfast: [], lunch: [], dinner: [], snacks: [], drinks: [] }
+              ? pruneDayPortions({
+                  ...d,
+                  breakfast: [],
+                  lunch: [],
+                  dinner: [],
+                  snacks: [],
+                  drinks: [],
+                })
               : d
           );
           await saveDays(target, days);
@@ -421,6 +472,176 @@ export function PlannerPage() {
       }
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not clear the planner'));
+    }
+  }
+
+  /**
+   * Copy one displayed day's meals to another displayed day (same
+   * boxes, adding only what is missing). The target day is never a
+   * past day; copying from a past day only reads it. One update for
+   * the target day's stored plan, grouped like handleClearWeek.
+   */
+  async function handleCopyDay(sourceDateIso: string, targetDateIso: string) {
+    if (targetDateIso < todayIso || targetDateIso === sourceDateIso) return;
+    const sourceDay = dayDocForDate(sourceDateIso);
+    const targetDay = dayNameFor(new Date(`${targetDateIso}T00:00:00Z`));
+    setError(null);
+    try {
+      const target = await ensurePlan(targetDateIso);
+      // Group by stored plan (one target day = one bucket) so the
+      // versioned save happens once, like clear-week.
+      const byPlan = new Map<string, { target: MealPlan; days: MealPlanDay[]; copied: number }>();
+      const result = copyDayIntoDays(sourceDay, normalizeMealPlan(target).days, targetDay);
+      byPlan.set(target.id, { target, days: result.days, copied: result.copied });
+      if (result.copied === 0) {
+        setError('Nothing copied — those meals are already on that day, or its boxes are full.');
+        return;
+      }
+      for (const bucket of byPlan.values()) {
+        if (!isAuthed) {
+          const beforeDay = normalizeMealPlan(bucket.target).days.find(
+            (d) => d.day === targetDay
+          );
+          for (const slot of SLOTS) {
+            const already = new Set(
+              slotItems(beforeDay?.[slot]).map((i) => slotItemId(i))
+            );
+            for (const item of slotItems(sourceDay?.[slot])) {
+              const recipe =
+                slotRecipes([item])[0] ??
+                (await resolveGuestRecipe(slotItemId(item) ?? ''));
+              if (!recipe) continue;
+              guestAssignSlot(bucket.target.id, targetDay, slot, recipe);
+              // Servings to cook copy with newly copied meals only.
+              const id = slotItemId(item);
+              const portions = id ? sourceDay?.portions?.[slot]?.[id] : undefined;
+              if (id && portions !== undefined && !already.has(id)) {
+                guestSetSlotPortions(bucket.target.id, targetDay, slot, id, portions);
+              }
+            }
+          }
+        } else {
+          await saveDays(bucket.target, bucket.days);
+        }
+      }
+      setAiNote(
+        `Copied ${result.copied} ${result.copied === 1 ? 'meal' : 'meals'} to ${targetDay}. Meals already there stayed.`
+      );
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Could not copy that day'));
+    }
+  }
+
+  /** Save the displayed 7 days as this browser's weekly template. */
+  function handleSaveTemplate() {
+    setTemplateSavePrompt(false);
+    setError(null);
+    const template = buildWeekTemplate(displayedDays);
+    if (templateMealCount(template) === 0) {
+      setError('Add at least one meal first, then save the template.');
+      return;
+    }
+    if (!saveWeekTemplate(userId, template)) {
+      setError('This browser could not save the template. Storage may be full or blocked.');
+      return;
+    }
+    setWeekTemplate(template);
+    setAiNote(
+      `Template saved in this browser (${templateMealCount(template)} meals). Apply it to any week to add those meals.`
+    );
+  }
+
+  /**
+   * Apply the saved template to the displayed 7 days, weekday by
+   * weekday, adding only what is missing. Past days are untouched.
+   * Displayed days are grouped by their stored plan and each plan gets
+   * ONE update, like clear-week and copy-day, so versioned saves do
+   * not collide.
+   */
+  async function handleApplyTemplate() {
+    if (!weekTemplate || templateBusy) return;
+    setError(null);
+    setTemplateBusy(true);
+    try {
+      const byPlan = new Map<
+        string,
+        { target: MealPlan; days: MealPlanDay[]; added: number }
+      >();
+      let added = 0;
+      let skipped = 0;
+      let pastSkipped = 0;
+      for (const { dateIso, day } of displayedDays) {
+        const sourceDay = templateDayAsMealPlanDay(weekTemplate, day);
+        const wanted = SLOTS.reduce((n, slot) => n + slotItems(sourceDay[slot]).length, 0);
+        if (wanted === 0) continue;
+        if (dateIso < todayIso) {
+          pastSkipped += wanted;
+          continue;
+        }
+        const target = await ensurePlan(dateIso);
+        let bucket = byPlan.get(target.id);
+        if (!bucket) {
+          bucket = { target, days: normalizeMealPlan(target).days, added: 0 };
+          byPlan.set(target.id, bucket);
+        }
+        const result = copyDayIntoDays(sourceDay, bucket.days, day);
+        bucket.days = result.days;
+        bucket.added += result.copied;
+        added += result.copied;
+        skipped += result.skipped;
+      }
+      if (added === 0) {
+        setError(
+          pastSkipped > 0 && skipped === 0
+            ? 'Nothing applied — the template meals for these days are all in the past. Past days stay as they are.'
+            : 'Nothing applied — those meals are already in this week, or their boxes are full.'
+        );
+        return;
+      }
+      let unresolved = 0;
+      for (const bucket of byPlan.values()) {
+        if (bucket.added === 0) continue;
+        if (!isAuthed) {
+          // Guests store full recipes; resolve each template id and
+          // add only the ones the merge actually placed.
+          const before = normalizeMealPlan(bucket.target).days;
+          for (const dayDoc of bucket.days) {
+            for (const slot of SLOTS) {
+              const already = new Set(
+                slotItems(before.find((d) => d.day === dayDoc.day)?.[slot]).map((i) =>
+                  slotItemId(i)
+                )
+              );
+              for (const item of slotItems(dayDoc[slot])) {
+                const id = slotItemId(item);
+                if (!id || already.has(id)) continue;
+                const recipe = await resolveGuestRecipe(id);
+                if (recipe) {
+                  guestAssignSlot(bucket.target.id, dayDoc.day, slot, recipe);
+                  const portions = dayDoc.portions?.[slot]?.[id];
+                  if (portions !== undefined) {
+                    guestSetSlotPortions(bucket.target.id, dayDoc.day, slot, id, portions);
+                  }
+                } else unresolved += 1;
+              }
+            }
+          }
+        } else {
+          await saveDays(bucket.target, bucket.days);
+        }
+      }
+      const placed = added - unresolved;
+      const parts = [
+        `Template applied: added ${placed} ${placed === 1 ? 'meal' : 'meals'}. Meals already there stayed.`,
+      ];
+      if (unresolved > 0) parts.push(`${unresolved} could not be found anymore.`);
+      if (skipped > 0) parts.push(`${skipped} skipped (already there or box full).`);
+      if (pastSkipped > 0) parts.push('Past days were left alone.');
+      setAiNote(parts.join(' '));
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Could not apply the template'));
+    } finally {
+      setTemplateBusy(false);
     }
   }
 
@@ -506,7 +727,13 @@ export function PlannerPage() {
         if (offset < 0 || offset > 6) continue;
         const dayDoc = normalizeMealPlan(p).days.find((d) => d.day === dayName);
         if (dayDoc) {
-          count += SLOTS.reduce((n, slot) => n + slotItems(dayDoc[slot]).length, 0);
+          count += SLOTS.reduce(
+            (n, slot) =>
+              lockedSlots.has(lockKey(iso, slot))
+                ? n
+                : n + slotItems(dayDoc[slot]).length,
+            0
+          );
         }
       }
     }
@@ -592,6 +819,8 @@ export function PlannerPage() {
           if (isSnack && looksLikeFullMeal({ tags: m.tags ?? [] })) continue;
           const slot = (isDrink ? 'dinner' : isSnack ? 'snacks' : rawSlot) as Slot;
           if (!SLOTS.includes(slot)) continue;
+          // Locked box: AI neither clears nor adds to it.
+          if (lockedSlots.has(lockKey(toIsoDate(date), slot))) continue;
           // Today: do not fill a meal whose time has already passed.
           if (toIsoDate(date) === todayIso) {
             const cutoff: Record<string, number> = {
@@ -606,7 +835,7 @@ export function PlannerPage() {
           // meals today and opted-out snacks/drinks keep existing.
           if (replaceExisting && !replacedSlots.has(slot)) {
             bucket.days = bucket.days.map((dd) =>
-              dd.day === day ? { ...dd, [slot]: [] } : dd
+              dd.day === day ? pruneDayPortions({ ...dd, [slot]: [] }) : dd
             );
             replacedSlots.add(slot);
           }
@@ -625,21 +854,24 @@ export function PlannerPage() {
         }
       }
       const strategyLabel = ai.strategy === 'llm' ? 'AI' : 'MealMate';
+      // Honest why note: the plan response carries no per-meal
+      // reasons, so say what the picks were based on overall — the
+      // chosen priority, pantry, preferences and allergies — rather
+      // than inventing a reason for each meal.
+      const chosen = OBJECTIVES.find((o) => o.value === (ai.objective ?? objective));
+      const why = chosen
+        ? ` Why these meals: chosen for your “${chosen.label}” priority (${chosen.hint}), using your pantry, preferences and allergies. No per-meal reasons come back from the planner, so this is the overall basis, not a reason for each pick.`
+        : '';
       setAiNote(
-        skipped > 0
+        (skipped > 0
           ? `${strategyLabel} filled ${assigned} meals. ${skipped} slots stayed empty — no matching recipe in the library.`
-          : `${strategyLabel} filled ${assigned} meals based on your pantry and preferences.`
+          : `${strategyLabel} filled ${assigned} meals based on your pantry and preferences.`) +
+          why
       );
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not generate plan'));
     }
   }
-
-  const dayMap: Record<DayName, MealPlan['days'][number] | undefined> = useMemo(() => {
-    const map = {} as Record<DayName, MealPlan['days'][number] | undefined>;
-    if (plan) for (const d of normalizeMealPlan(plan).days) map[d.day] = d;
-    return map;
-  }, [plan]);
 
   /**
    * The displayed rolling 7 days to export as PDF (across stored
@@ -682,21 +914,24 @@ export function PlannerPage() {
 
   // Sustainability follows the current plan (saved/manual/generated/guest),
   // not just the last Generate response, so it survives reloads.
-  const plannedMeals = useMemo<PlannedMealFootprintInput[]>(() => {
-    if (!plan) return [];
-    return DAYS_OF_WEEK.flatMap((day) => {
-      const dayDoc = dayMap[day];
-      if (!dayDoc) return [];
-      return SLOTS.flatMap((slot) =>
-        slotRecipes(dayDoc[slot]).map((r) => ({
-          day,
-          recipeId: r.id,
-          title: r.title,
-          ingredients: (r.ingredients ?? []).map((i) => i.name).filter(Boolean),
-        }))
-      );
-    });
-  }, [plan, dayMap]);
+  const plannedMeals = useMemo<PlannedMealFootprintInput[]>(
+    () =>
+      displayedDays.flatMap(({ day, dayDoc }) =>
+        dayDoc
+          ? SLOTS.flatMap((slot) =>
+              slotRecipes(dayDoc[slot]).map((r) => ({
+                day,
+                recipeId: r.id,
+                title: r.title,
+                ingredients: (r.ingredients ?? []).map((i) => i.name).filter(Boolean),
+              }))
+            )
+          : []
+      ),
+    // displayedDays is rebuilt each render from plans/weekStart.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [plans, plan, weekStart]
+  );
   const sustainability = usePlanSustainability(plannedMeals);
 
   return (
@@ -709,8 +944,8 @@ export function PlannerPage() {
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
             Tap <span className="font-semibold text-ink">+ Add</span> in any
-            box to add recipes. You can add up to {MAX_ITEMS_PER_SLOT} recipes
-            in each box. Drinks go in a meal box too.
+            box to add recipes (up to {MAX_ITEMS_PER_SLOT} per box, drinks
+            included). Use − and + on a meal to set how many servings to cook.
           </p>
         </header>
 
@@ -819,7 +1054,7 @@ export function PlannerPage() {
                   Fill with AI
                 </p>
                 <p className="mb-2 text-xs text-ink-mute">
-                  Pick up to 7 days. Meals already in a box stay.
+                  Pick up to 7 days. Meals already in a box stay. Locked boxes are left alone.
                   {!isAuthed && <strong className="font-semibold text-ink"> Sign in to use AI fill.</strong>}
                 </p>
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -925,6 +1160,11 @@ export function PlannerPage() {
                     Past days are view-only. You cannot add meals before today.
                   </p>
                 )}
+                <p className="mt-0.5 text-xs text-ink-mute">
+                  Save these 7 days as a template in this browser, then apply
+                  it to another week. Applying adds missing meals only and
+                  leaves past days alone.
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <Button
@@ -949,6 +1189,35 @@ export function PlannerPage() {
                   onClick={() => setWeekStart((w) => addDays(w, 7))}
                 >
                   →
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={filledCount === 0}
+                  title={
+                    filledCount === 0
+                      ? 'Add at least one meal first'
+                      : 'Save these 7 days as a template in this browser'
+                  }
+                  onClick={() =>
+                    weekTemplate ? setTemplateSavePrompt(true) : handleSaveTemplate()
+                  }
+                >
+                  Save template
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={!weekTemplate || templateBusy}
+                  loading={templateBusy}
+                  title={
+                    weekTemplate
+                      ? 'Add the saved template meals to this week'
+                      : 'Save a template first'
+                  }
+                  onClick={() => void handleApplyTemplate()}
+                >
+                  Apply template
                 </Button>
                 <Button
                   variant="secondary"
@@ -986,7 +1255,7 @@ export function PlannerPage() {
                         const dayDoc = dayDocForDate(dateIso);
                         return (
                           <FragmentRow key={dateIso}>
-                            <div className="flex min-w-0 flex-col justify-center">
+                            <div className="flex min-w-0 flex-col justify-center gap-1">
                               <p className="truncate text-xs font-semibold uppercase tracking-wide text-ink-mute">
                                 {day.slice(0, 3)}
                               </p>
@@ -997,6 +1266,64 @@ export function PlannerPage() {
                                   timeZone: 'UTC',
                                 })}
                               </p>
+                              {SLOTS.some((slot) => slotItems(dayDoc?.[slot]).length > 0) && (
+                                <select
+                                  aria-label={`Copy ${day} meals to another day`}
+                                  value=""
+                                  onChange={(e) => {
+                                    if (e.target.value) void handleCopyDay(dateIso, e.target.value);
+                                  }}
+                                  className="h-7 w-full min-w-0 rounded-full border border-line bg-card px-1 text-[11px] text-ink-soft focus:border-brand-500 focus:outline-none"
+                                >
+                                  <option value="">Copy to…</option>
+                                  {displayedDays
+                                    .filter((d) => d.dateIso !== dateIso && d.dateIso >= todayIso)
+                                    .map((d) => (
+                                      <option key={d.dateIso} value={d.dateIso}>
+                                        {d.day.slice(0, 3)}{' '}
+                                        {d.date.toLocaleDateString(undefined, {
+                                          month: 'short',
+                                          day: 'numeric',
+                                          timeZone: 'UTC',
+                                        })}
+                                      </option>
+                                    ))}
+                                </select>
+                              )}
+                              {dateIso >= todayIso &&
+                                SLOTS.some((slot) => slotItems(dayDoc?.[slot]).length > 0) && (
+                                  <div
+                                    className="flex flex-wrap gap-0.5"
+                                    role="group"
+                                    aria-label={`Lock ${day} boxes for AI`}
+                                  >
+                                    {SLOTS.filter(
+                                      (slot) => slotItems(dayDoc?.[slot]).length > 0
+                                    ).map((slot) => {
+                                      const locked = lockedSlots.has(lockKey(dateIso, slot));
+                                      return (
+                                        <button
+                                          key={slot}
+                                          type="button"
+                                          aria-pressed={locked}
+                                          aria-label={`${locked ? 'Unlock' : 'Lock'} ${day} ${slot} for AI replace`}
+                                          title={`${locked ? 'Unlock' : 'Lock'} ${slot}: AI will ${locked ? 'be able to change' : 'not change'} this box`}
+                                          onClick={() =>
+                                            setLockedSlots((prev) => toggleLock(prev, dateIso, slot))
+                                          }
+                                          className={`rounded-full border px-1.5 py-0.5 text-[10px] font-medium uppercase transition ${
+                                            locked
+                                              ? 'border-ink bg-ink text-canvas'
+                                              : 'border-line bg-card text-ink-mute hover:text-ink'
+                                          }`}
+                                        >
+                                          {slot.slice(0, 1)}
+                                          
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
                             </div>
                             {SLOTS.map((slot) => (
                               <MealSlot
@@ -1004,6 +1331,10 @@ export function PlannerPage() {
                                 day={day}
                                 slot={slot}
                                 items={slotItems(dayDoc?.[slot])}
+                                portions={dayDoc?.portions?.[slot]}
+                                onPortionsChange={(recipeId, portions) =>
+                                  handlePortions(day, slot, recipeId, portions, dateIso)
+                                }
                                 onAssign={(recipeId) => handleAssign(day, slot, recipeId, dateIso)}
                                 onRemove={(recipeId) => handleRemove(day, slot, recipeId, dateIso)}
                                 onPickRequest={() => handlePickRequest(day, slot, dateIso)}
@@ -1102,6 +1433,35 @@ export function PlannerPage() {
                 </Button>
                 <Button variant="danger" size="sm" onClick={() => void handleClearWeek()}>
                   Clear week
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {templateSavePrompt && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Replace saved template"
+            onClick={() => setTemplateSavePrompt(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-lg border border-line bg-card p-5 shadow-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-base font-semibold text-ink">Replace saved template?</h3>
+              <p className="mt-2 text-sm text-ink-soft">
+                You already have a template saved in this browser. Saving now
+                replaces it with these 7 days.
+              </p>
+              <div className="mt-4 flex justify-end gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setTemplateSavePrompt(false)}>
+                  Cancel
+                </Button>
+                <Button size="sm" onClick={handleSaveTemplate}>
+                  Replace template
                 </Button>
               </div>
             </div>

@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useAuthStore } from '@/stores/authStore';
+import { useGuestStore } from '@/stores/guestStore';
 import { MemoryRouter } from 'react-router-dom';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
 import { resolveImageUrl } from '@/lib/api';
@@ -115,5 +119,81 @@ describe('RecipeCard images', () => {
       </MemoryRouter>,
     );
     expect(screen.queryByText(/Wikimedia|Pollinations|cached by MealMate/)).not.toBeInTheDocument();
+  });
+});
+
+describe('RecipeCard tags, pantry match and add to meal plan', () => {
+  it('hides a tag that just repeats the cuisine', () => {
+    render(
+      <MemoryRouter>
+        <RecipeCard
+          recipe={{ ...biryani(undefined), tags: ['Indian', 'spicy'] }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('Indian')).not.toBeInTheDocument();
+    expect(screen.getByText('spicy')).toBeInTheDocument();
+    // The cuisine itself still shows once, in the meta line.
+    expect(screen.getByText('indian')).toBeInTheDocument();
+  });
+
+  it('shows the pantry match percent and cookable state', () => {
+    const recipe = {
+      ...biryani(undefined),
+      ingredients: [
+        { name: 'chicken', quantity: 500, unit: 'g' },
+        { name: 'rice', quantity: 300, unit: 'g' },
+      ],
+    };
+    const { rerender } = render(
+      <MemoryRouter>
+        <RecipeCard recipe={recipe} pantry={[{ ingredient: 'chicken' }]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/pantry match 50%/i)).toBeInTheDocument();
+    expect(screen.queryByText(/cookable now/i)).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <RecipeCard
+          recipe={recipe}
+          pantry={[{ ingredient: 'chicken' }, { ingredient: 'rice' }]}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/pantry match 100%/i)).toBeInTheDocument();
+    expect(screen.getByText(/cookable now/i)).toBeInTheDocument();
+  });
+
+  it('adds the recipe to the guest meal plan from the card', async () => {
+    useAuthStore.setState({ user: null });
+    useGuestStore.setState({ mealPlans: [], allergies: [] });
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <RecipeCard recipe={biryani(undefined)} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await user.click(
+      screen.getByRole('button', { name: /add chicken biryani to meal plan/i })
+    );
+    expect(
+      screen.getByRole('dialog', { name: /add chicken biryani to meal plan/i })
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^add to plan$/i }));
+    expect(await screen.findByText(/added to .* dinner/i)).toBeInTheDocument();
+    const plans = useGuestStore.getState().mealPlans;
+    expect(plans).toHaveLength(1);
+    const titles = plans[0]!.days.flatMap((d) =>
+      d.dinner.map((item) =>
+        typeof item === 'string' ? item : item.title
+      )
+    );
+    expect(titles).toEqual(['Chicken Biryani']);
   });
 });

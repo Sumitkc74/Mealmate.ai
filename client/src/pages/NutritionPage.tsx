@@ -1,15 +1,18 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 const NutritionCharts = lazy(() =>
   import('@/components/nutrition/NutritionCharts').then((m) => ({
     default: m.NutritionCharts,
   }))
 );
 import { useMealPlans } from '@/hooks/useMealPlans';
-import { useWeeklyNutrition } from '@/hooks/useNutrition';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
-import { computeGuestWeeklyNutrition } from '@/lib/guestPlan';
-import { MEAL_SLOTS, normalizeMealPlan, slotItems } from '@/lib/mealPlanSlots';
+import {
+  MEAL_SLOTS,
+  effectivePortions,
+  normalizeMealPlan,
+  slotItems,
+} from '@/lib/mealPlanSlots';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Link } from 'react-router-dom';
@@ -19,6 +22,11 @@ import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { extractErrorMessage } from '@/lib/api';
+import {
+  NUTRITION_RANGES,
+  nutritionRangeStart,
+  type NutritionRangeKind,
+} from '@/lib/nutritionRange';
 
 export function NutritionPage() {
   usePageMetadata({
@@ -36,12 +44,14 @@ export function NutritionPage() {
     refetch: refetchPlans,
     isFetching: plansFetching,
   } = useMealPlans(isAuthed);
-  // Guests read their local plans and compute nutrition in the browser from
-  // the stored per-recipe values (no AI estimate, no API call).
+  // Guests read their local plans; signed-in plans arrive with each
+  // recipe's nutrition populated. Either way the figures below are
+  // computed in the browser from the plans list, for the seven days
+  // the user picks (next 7 days by default, like the planner).
   const guestPlans = useGuestStore((s) => s.mealPlans);
   const rawPlans = isAuthed ? serverPlans : guestPlans;
-  // One entry per week in the selector (duplicate local plans for the
-  // same week collapse to the one with the most meals planned).
+  // Duplicate local plans for the same week collapse to the one with
+  // the most meals planned, so a day is never counted twice.
   const plans = useMemo(() => {
     if (!rawPlans) return rawPlans;
     const byWeek = new Map<string, (typeof rawPlans)[number]>();
@@ -57,85 +67,29 @@ export function NutritionPage() {
     }
     return [...byWeek.values()];
   }, [rawPlans]);
-  const [planId, setPlanId] = useState<string>('');
 
-  // Default to the most recent plan when plans first load.
-  useEffect(() => {
-    if (!planId && plans && plans.length > 0 && plans[0]) setPlanId(plans[0].id);
-  }, [plans, planId]);
-
-  const {
-    data: serverNutrition,
-    isLoading: serverLoadingNutrition,
-    isError: nutritionIsError,
-    error: nutritionError,
-    refetch: refetchNutrition,
-    isFetching: nutritionFetching,
-  } = useWeeklyNutrition(isAuthed ? planId || undefined : undefined);
-  const selectedPlan = plans?.find((p) => p.id === planId);
-  const guestNutrition = useMemo(
-    () => (!isAuthed && selectedPlan ? computeGuestWeeklyNutrition(selectedPlan) : null),
-    [isAuthed, selectedPlan]
+  const today = useMemo(() => new Date(`${todayIsoLocal()}T00:00:00Z`), []);
+  const [rangeKind, setRangeKind] = useState<NutritionRangeKind>('next7');
+  const rangeStart = useMemo(
+    () => nutritionRangeStart(rangeKind, today),
+    [rangeKind, today]
   );
-  // Guest nutrition is computed in lib/guestPlan (average over 7); the
-  // page recomputes the per-planned-day average and completeness from
-  // the selected plan's slots so guests get the same figures as the API.
-  const guestAdjusted = useMemo(() => {
-    if (isAuthed || !guestNutrition || !selectedPlan) return guestNutrition;
-    let plannedDays = 0;
-    let mealsPlanned = 0;
-    let mealsMissingNutrition = 0;
-    for (const d of normalizeMealPlan(selectedPlan).days) {
-      const items = MEAL_SLOTS.flatMap((slot) => slotItems(d[slot]));
-      if (items.length > 0) plannedDays += 1;
-      for (const slot of items) {
-        mealsPlanned += 1;
-        const n =
-          slot && typeof slot === 'object'
-            ? (slot as { nutrition?: Record<string, number | undefined> }).nutrition
-            : undefined;
-        if (
-          !n ||
-          n.calories === undefined ||
-          n.protein === undefined ||
-          n.carbs === undefined ||
-          n.fat === undefined
-        ) {
-          mealsMissingNutrition += 1;
-        }
-      }
-    }
-    const t = guestNutrition.total;
-    const div = plannedDays > 0 ? plannedDays : 1;
-    return {
-      ...guestNutrition,
-      plannedDays,
-      mealsPlanned,
-      mealsMissingNutrition,
-      complete: mealsMissingNutrition === 0,
-      average: {
-        calories: plannedDays ? t.calories / div : 0,
-        protein: plannedDays ? t.protein / div : 0,
-        carbs: plannedDays ? t.carbs / div : 0,
-        fat: plannedDays ? t.fat / div : 0,
-        fiber: plannedDays ? t.fiber / div : 0,
-        sugar: plannedDays ? t.sugar / div : 0,
-        sodium: plannedDays ? t.sodium / div : 0,
-      },
-    };
-  }, [isAuthed, guestNutrition, selectedPlan]);
-  const nutrition = isAuthed ? serverNutrition : guestAdjusted;
-  const loadingNutrition = isAuthed ? serverLoadingNutrition : false;
+  const rangeLabel = formatWeekRange(rangeStart);
+  const rangeDescription =
+    NUTRITION_RANGES.find((r) => r.value === rangeKind)?.description ?? '';
 
-  // Daily breakdown: the seven days from today, with dates, pulled
-  // from whichever week plans cover them.
-  const rollingDays = useMemo(() => {
-    const today = todayIsoLocal();
+  // The seven chosen days, with dates, pulled from whichever week
+  // plans cover them. Nutrition values are per serving; each planned
+  // meal counts per-serving x portions (servings to cook, default the
+  // recipe's servings) — the household total for what is cooked.
+  const rangeDays = useMemo(() => {
     return Array.from({ length: 7 }, (_, i) => {
-      const date = addDays(new Date(`${today}T00:00:00Z`), i);
+      const date = addDays(rangeStart, i);
       const iso = toIsoDate(date);
       const dayName = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][date.getUTCDay()]!;
       const total = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+      let mealsPlanned = 0;
+      let mealsMissingNutrition = 0;
       for (const p of plans ?? []) {
         const monday = toIsoDate(new Date(p.weekStartDate));
         const offset = Math.round(
@@ -144,23 +98,67 @@ export function NutritionPage() {
         if (offset < 0 || offset > 6) continue;
         const dayDoc = normalizeMealPlan(p).days.find((d) => d.day === dayName);
         if (!dayDoc) continue;
-        for (const item of MEAL_SLOTS.flatMap((slot) => slotItems(dayDoc[slot]))) {
-          const n =
-            item && typeof item === 'object'
-              ? (item as { nutrition?: Record<string, number | undefined> }).nutrition
-              : undefined;
-          if (!n) continue;
-          total.calories += n.calories ?? 0;
-          total.protein += n.protein ?? 0;
-          total.carbs += n.carbs ?? 0;
-          total.fat += n.fat ?? 0;
+        for (const slot of MEAL_SLOTS) {
+          for (const item of slotItems(dayDoc[slot])) {
+            mealsPlanned += 1;
+            const n =
+              item && typeof item === 'object'
+                ? (item as { nutrition?: Record<string, number | undefined> }).nutrition
+                : undefined;
+            if (
+              !n ||
+              n.calories === undefined ||
+              n.protein === undefined ||
+              n.carbs === undefined ||
+              n.fat === undefined
+            ) {
+              mealsMissingNutrition += 1;
+            }
+            if (!n) continue;
+            const servings = effectivePortions(dayDoc, slot, item);
+            total.calories += (n.calories ?? 0) * servings;
+            total.protein += (n.protein ?? 0) * servings;
+            total.carbs += (n.carbs ?? 0) * servings;
+            total.fat += (n.fat ?? 0) * servings;
+          }
         }
       }
-      return { iso, dayName, date, nutrition: total };
+      return { iso, dayName, date, nutrition: total, mealsPlanned, mealsMissingNutrition };
     });
-  }, [plans]);
+  }, [plans, rangeStart]);
 
-  const chartData = rollingDays.map((d) => ({
+  // Summary figures come from the same chosen range as the daily
+  // breakdown, so the cards, totals, and table always agree.
+  const nutrition = useMemo(() => {
+    const total = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+    let plannedDays = 0;
+    let mealsPlanned = 0;
+    let mealsMissingNutrition = 0;
+    for (const d of rangeDays) {
+      total.calories += d.nutrition.calories;
+      total.protein += d.nutrition.protein;
+      total.carbs += d.nutrition.carbs;
+      total.fat += d.nutrition.fat;
+      if (d.mealsPlanned > 0) plannedDays += 1;
+      mealsPlanned += d.mealsPlanned;
+      mealsMissingNutrition += d.mealsMissingNutrition;
+    }
+    const div = plannedDays > 0 ? plannedDays : 1;
+    return {
+      total,
+      plannedDays,
+      mealsPlanned,
+      mealsMissingNutrition,
+      average: {
+        calories: plannedDays ? total.calories / div : 0,
+        protein: plannedDays ? total.protein / div : 0,
+        carbs: plannedDays ? total.carbs / div : 0,
+        fat: plannedDays ? total.fat / div : 0,
+      },
+    };
+  }, [rangeDays]);
+
+  const chartData = rangeDays.map((d) => ({
     day: `${d.dayName.slice(0, 3)} ${d.date.getUTCDate()}`,
     Calories: Math.round(d.nutrition.calories),
     Protein: Math.round(d.nutrition.protein),
@@ -213,22 +211,46 @@ export function NutritionPage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-3xl font-semibold text-ink">Nutrition</h1>
-          <p className="mt-1 text-sm text-ink-soft">A simple weekly view of the meals you planned.</p>
+          <p className="mt-1 text-sm text-ink-soft">{rangeDescription}</p>
         </div>
-        <select
-          name="nutrition-plan"
-          value={planId}
-          onChange={(e) => setPlanId(e.target.value)}
-          className="h-11 rounded-full border border-line-strong bg-card px-3 text-base font-medium sm:text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-          aria-label="Select meal plan"
-        >
-          {plans.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name ?? formatWeekRange(new Date(p.weekStartDate))}
-            </option>
-          ))}
-        </select>
+        <span className="inline-flex min-h-[44px] items-center rounded-full border border-line-strong bg-card px-4 text-sm font-medium text-ink">
+          {rangeLabel}
+        </span>
       </header>
+
+      <div
+        role="group"
+        aria-label="Nutrition date range"
+        className="flex flex-wrap gap-2"
+      >
+        {NUTRITION_RANGES.map((r) => {
+          const selected = r.value === rangeKind;
+          return (
+            <button
+              key={r.value}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setRangeKind(r.value)}
+              className={`inline-flex min-h-[44px] items-center rounded-full border px-4 text-sm font-medium transition ${
+                selected
+                  ? 'border-ink bg-ink text-canvas'
+                  : 'border-line bg-card text-ink-soft hover:text-ink'
+              }`}
+            >
+              {r.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="text-sm text-ink-soft">
+        How this is worked out: each planned meal counts the servings you
+        plan to cook (set with − and + in the planner; by default the
+        recipe&apos;s servings), using the per-serving nutrition saved on
+        its recipe. Totals are for all those servings together, not per
+        person. Values are estimates, and meals with missing nutrition
+        count as zero, so totals can be too low.
+      </p>
 
       <MedicalDisclaimerBanner compact />
 
@@ -244,41 +266,25 @@ export function NutritionPage() {
       {!isAuthed && (
         <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
           Guest view — these numbers come from the nutrition saved on your
-          recipes, computed in this browser. Sign in for AI nutrition
-          estimates.
+          recipes, computed in this browser.
         </div>
       )}
 
-      {isAuthed && nutritionIsError && !nutrition ? (
+      {nutrition.plannedDays === 0 ? (
         <EmptyState
-          title="Nutrition could not be loaded"
-          description={`${extractErrorMessage(nutritionError, 'Could not load nutrition.')} This is a loading error, not zero nutrition.`}
+          title="No meals planned for these seven days"
+          description={`Nothing is planned for ${rangeLabel} yet. Add meals in the planner to see nutrition here.`}
           action={
-            <Button type="button" loading={nutritionFetching} onClick={() => void refetchNutrition()}>
-              Retry
-            </Button>
+            <Link
+              to="/planner"
+              className="inline-flex min-h-[44px] items-center rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-canvas transition-colors hover:bg-brand-700"
+            >
+              Open planner
+            </Link>
           }
         />
-      ) : loadingNutrition || !nutrition ? (
-        <div className="space-y-6" aria-hidden>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-28 w-full" />
-            ))}
-          </div>
-          <Skeleton className="h-64 w-full" />
-          <Skeleton className="h-80 w-full" />
-        </div>
       ) : (
         <>
-          {isAuthed && nutritionIsError && (
-            <Alert variant="error">
-              {extractErrorMessage(nutritionError, 'Could not refresh nutrition.')}{' '}
-              <Button type="button" size="sm" variant="secondary" loading={nutritionFetching} onClick={() => void refetchNutrition()}>
-                Retry
-              </Button>
-            </Alert>
-          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <SummaryCard label="Calories / planned day" value={nutrition.average.calories} unit="kcal" />
             <SummaryCard label="Protein / planned day" value={nutrition.average.protein} unit="g" />
@@ -286,13 +292,10 @@ export function NutritionPage() {
             <SummaryCard label="Fat / planned day" value={nutrition.average.fat} unit="g" />
           </div>
           <p className="text-sm text-ink-soft">
-            Averages are per planned day
-            {nutrition.plannedDays !== undefined
-              ? ` (${nutrition.plannedDays} of 7 days planned)`
-              : ''}
-            .
+            Averages are per planned day ({nutrition.plannedDays} of 7 days
+            planned), for all servings cooked that day.
           </p>
-          {(nutrition.mealsMissingNutrition ?? 0) > 0 && (
+          {nutrition.mealsMissingNutrition > 0 && (
             <div
               role="alert"
               className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
@@ -304,7 +307,7 @@ export function NutritionPage() {
             </div>
           )}
           <p className="text-sm text-ink-soft">
-            Week total: {Math.round(nutrition.total.calories)} kcal ·{' '}
+            Seven-day total: {Math.round(nutrition.total.calories)} kcal ·{' '}
             {Math.round(nutrition.total.protein)} g protein ·{' '}
             {Math.round(nutrition.total.carbs)} g carbs ·{' '}
             {Math.round(nutrition.total.fat)} g fat
@@ -328,7 +331,7 @@ export function NutritionPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rollingDays.map((d) => (
+                  {rangeDays.map((d) => (
                     <tr key={d.iso} className="border-t border-line">
                       <td className="py-2 font-medium text-ink">
                         {d.dayName}{' '}
@@ -340,10 +343,18 @@ export function NutritionPage() {
                           })}
                         </span>
                       </td>
-                      <td className="py-2 text-ink-soft">{Math.round(d.nutrition.calories)}</td>
-                      <td className="py-2 text-ink-soft">{Math.round(d.nutrition.protein)} g</td>
-                      <td className="py-2 text-ink-soft">{Math.round(d.nutrition.carbs)} g</td>
-                      <td className="py-2 text-ink-soft">{Math.round(d.nutrition.fat)} g</td>
+                      {d.mealsPlanned === 0 ? (
+                        <td colSpan={4} className="py-2 text-ink-mute">
+                          Not planned
+                        </td>
+                      ) : (
+                        <>
+                          <td className="py-2 text-ink-soft">{Math.round(d.nutrition.calories)}</td>
+                          <td className="py-2 text-ink-soft">{Math.round(d.nutrition.protein)} g</td>
+                          <td className="py-2 text-ink-soft">{Math.round(d.nutrition.carbs)} g</td>
+                          <td className="py-2 text-ink-soft">{Math.round(d.nutrition.fat)} g</td>
+                        </>
+                      )}
                     </tr>
                   ))}
                 </tbody>

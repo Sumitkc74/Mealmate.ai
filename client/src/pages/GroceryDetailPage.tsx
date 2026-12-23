@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { newGuestId, useGuestStore } from '@/stores/guestStore';
@@ -19,7 +19,6 @@ import { ExportGroceryPdfButton } from '@/components/grocery/ExportGroceryPdfBut
 import { extractErrorMessage } from '@/lib/api';
 import {
   applyPortionsToItem,
-  assessItemsPantry,
   canonicalIngredientName,
   categorizeIngredient,
   createPantryAssessor,
@@ -36,8 +35,21 @@ import {
   groceryAmountLabel,
   groceryDisplayName,
   groupGroceryItemsByRecipe,
+  pantryAmountLabel,
   type GroceryPortionView,
 } from '@/lib/groceryGrouping';
+import {
+  assessItemsPantryWithAmounts,
+  type AssessedGroceryItem,
+} from '@/lib/groceryPantry';
+import {
+  formatGroceryPrice,
+  groceryPriceTotals,
+  loadGroceryPrices,
+  parseGroceryPrice,
+  saveGroceryPrices,
+  type GroceryPrices,
+} from '@/lib/groceryPrices';
 
 const CATEGORY_LABELS: Record<GroceryCategory, { label: string; icon: string }> = {
   produce: { label: 'Produce', icon: '' },
@@ -109,12 +121,15 @@ function compareGroceryItems(a: GroceryItem, b: GroceryItem, sortBy: GrocerySort
 }
 
 interface GroceryItemRowProps {
-  item: GroceryItem;
+  item: AssessedGroceryItem;
   onToggle: (item: GroceryItem) => void;
   showCategoryBadge?: boolean;
   /** Ingredient names appearing on multiple lines (shown with recipe in brackets). */
   duplicateNames?: Set<string>;
   portionView?: GroceryPortionView;
+  /** Manual price for this line, saved in this browser only. */
+  price?: number;
+  onPriceChange?: (item: GroceryItem, price: number | null) => void;
 }
 
 function GroceryItemRow({
@@ -123,8 +138,11 @@ function GroceryItemRow({
   showCategoryBadge = false,
   duplicateNames,
   portionView = 'total',
+  price,
+  onPriceChange,
 }: GroceryItemRowProps) {
   const meta = CATEGORY_LABELS[item.category] ?? { label: item.category, icon: '' };
+  const pantryLabel = pantryAmountLabel(item.pantryAmounts);
   return (
     <li
       key={item._id}
@@ -175,6 +193,7 @@ function GroceryItemRow({
               </span>
             )}
           </span>
+          {pantryLabel && <span className="text-xs text-ink-soft">{pantryLabel}</span>}
           {item.sources && item.sources.length > 0 && (
             <span className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] uppercase tracking-wide text-ink-mute">
@@ -223,8 +242,39 @@ function GroceryItemRow({
           )}
         </span>
       </label>
-      <span className="shrink-0 pt-0.5 text-sm font-medium text-ink-soft">
-        {groceryAmountLabel(item, portionView)}
+      <span className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
+        <span className="text-sm font-medium text-ink-soft">
+          {groceryAmountLabel(item, portionView)}
+        </span>
+        {onPriceChange && (
+          <span className="flex items-center gap-1 text-sm text-ink-soft">
+            <span aria-hidden>$</span>
+            <input
+              // Remount when the saved price changes so the field shows it.
+              key={`${item._id}-${price ?? ''}`}
+              name="grocery-item-price"
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              placeholder="Price"
+              defaultValue={price ?? ''}
+              aria-label={`Price for ${item.ingredient}`}
+              onBlur={(e) => {
+                const parsed = parseGroceryPrice(e.currentTarget.value);
+                if (parsed === undefined) {
+                  e.currentTarget.value = price !== undefined ? String(price) : '';
+                  return;
+                }
+                if (parsed !== (price ?? null)) onPriceChange(item, parsed);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }}
+              className="h-9 w-24 rounded-xl border border-line-strong bg-card px-2.5 text-base text-ink sm:text-sm placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            />
+          </span>
+        )}
       </span>
     </li>
   );
@@ -301,16 +351,38 @@ export function GroceryDetailPage() {
   const [portionView, setPortionView] = useState<GroceryPortionView>('total');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [prices, setPrices] = useState<GroceryPrices>({});
+
+  // Manual prices live in this browser only, one map per list.
+  useEffect(() => {
+    setPrices(id ? loadGroceryPrices(id) : {});
+  }, [id]);
+
+  function handlePriceChange(item: GroceryItem, price: number | null) {
+    if (!id) return;
+    setPrices((prev) => {
+      const next = { ...prev };
+      if (price === null) delete next[item._id];
+      else next[item._id] = price;
+      saveGroceryPrices(id, next);
+      return next;
+    });
+  }
 
   // Badges re-assess against the CURRENT pantry on every render, so a
   // pantry change is reflected without regenerating the list.
   const assessedItems = useMemo(
     () =>
-      assessItemsPantry(
+      assessItemsPantryWithAmounts(
         list?.items ?? [],
         isAuthed ? (authPantry ?? []) : guestPantry
       ),
     [authPantry, guestPantry, isAuthed, list?.items]
+  );
+
+  const priceTotals = useMemo(
+    () => groceryPriceTotals(assessedItems, prices),
+    [assessedItems, prices]
   );
 
   // Queued offline edits for items/lists that no longer exist would
@@ -384,7 +456,7 @@ export function GroceryDetailPage() {
   }, [filteredItems, sortBy]);
 
   const grouped = useMemo(() => {
-    const map = new Map<GroceryCategory, GroceryItem[]>();
+    const map = new Map<GroceryCategory, AssessedGroceryItem[]>();
     for (const item of filteredItems) {
       const existing = map.get(item.category) ?? [];
       existing.push(item);
@@ -576,15 +648,19 @@ export function GroceryDetailPage() {
     if (!id) return;
     if (!isAuthed) {
       // Select-all skips In pantry lines; deselect-all clears everything.
+      // Use the same assessed flags the page shows.
+      const inPantryIds = new Set(
+        assessedItems.filter((i) => i.inPantry).map((i) => i._id)
+      );
       const state = useGuestStore.getState();
       useGuestStore.setState({
         groceryLists: state.groceryLists.map((l) =>
           l.id === id
             ? {
                 ...l,
-                items: assessItemsPantry(l.items, state.pantry).map((it) => ({
+                items: l.items.map((it) => ({
                   ...it,
-                  checked: checked ? !it.inPantry : false,
+                  checked: checked ? !inPantryIds.has(it._id) : false,
                 })),
               }
             : l
@@ -643,6 +719,9 @@ export function GroceryDetailPage() {
               ? 'Everything is purchased.'
               : `${leftToBuy} item${leftToBuy === 1 ? '' : 's'} left to buy`}{' '}
             · {done} of {buyableItems.length} purchased ({pct}%)
+          </p>
+          <p className="mt-1 text-sm text-ink-soft">
+            Quantities cover each recipe&apos;s full servings.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -854,6 +933,37 @@ export function GroceryDetailPage() {
           </div>
         </div>
 
+        <div className="mt-3 border-t border-line pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-ink-mute">
+              Prices
+            </span>
+            <span className="text-sm font-medium text-ink">
+              Total {formatGroceryPrice(priceTotals.total)}
+            </span>
+            <span className="text-sm text-ink-soft">
+              ({priceTotals.pricedCount} of {total} priced)
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-ink-soft">
+            Type a price beside any item to see its store-section subtotal and the
+            total. Prices are saved only in this browser.
+          </p>
+          {priceTotals.pricedCount > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {CATEGORY_ORDER.filter((c) => priceTotals.byCategory.has(c)).map((c) => (
+                <span
+                  key={c}
+                  className="inline-flex items-center rounded-md bg-canvas-soft px-2 py-0.5 text-[11px] font-medium text-ink-soft"
+                >
+                  {CATEGORY_LABELS[c].label}:{' '}
+                  {formatGroceryPrice(priceTotals.byCategory.get(c)?.subtotal ?? 0)}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <input
           name="add-item-name"
@@ -945,6 +1055,7 @@ export function GroceryDetailPage() {
             if (items.length === 0) return null;
             const meta = CATEGORY_LABELS[category];
             const categoryChecked = items.filter((i) => i.checked).length;
+            const categorySubtotal = priceTotals.byCategory.get(category);
             return (
               <section
                 key={category}
@@ -959,6 +1070,8 @@ export function GroceryDetailPage() {
                   </h2>
                   <span className="text-xs font-medium text-ink-mute">
                     {categoryChecked}/{items.length}
+                    {categorySubtotal &&
+                      ` · ${formatGroceryPrice(categorySubtotal.subtotal)}`}
                   </span>
                 </header>
                 <ul>
@@ -970,6 +1083,8 @@ export function GroceryDetailPage() {
                       showCategoryBadge={false}
                       duplicateNames={duplicateNames}
                       portionView={portionView}
+                      price={prices[item._id]}
+                      onPriceChange={handlePriceChange}
                     />
                   ))}
                 </ul>
@@ -1002,6 +1117,8 @@ export function GroceryDetailPage() {
                       showCategoryBadge={true}
                       duplicateNames={duplicateNames}
                       portionView={portionView}
+                      price={prices[item._id]}
+                      onPriceChange={handlePriceChange}
                     />
                   ))}
                 </ul>
@@ -1028,6 +1145,8 @@ export function GroceryDetailPage() {
                 showCategoryBadge={true}
                 duplicateNames={duplicateNames}
                 portionView={portionView}
+                price={prices[item._id]}
+                onPriceChange={handlePriceChange}
               />
             ))}
           </ul>

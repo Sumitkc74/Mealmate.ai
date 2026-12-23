@@ -12,6 +12,8 @@ import { DietaryPreferencesSection } from '@/components/pantry/DietaryPreference
 import { AllergiesSection } from '@/components/pantry/AllergiesSection';
 import { CookingHistorySection } from '@/components/pantry/CookingHistorySection';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { useRecipes } from '@/hooks/useRecipes';
+import { mergePantryItem } from '@/lib/pantryItems';
 import type { PantryItem } from '@/types';
 
 export function PantryPage() {
@@ -34,7 +36,7 @@ export function PantryPage() {
   const guestDietary = useGuestStore((s) => s.dietaryPreferences);
   const guestAllergies = useGuestStore((s) => s.allergies);
   const guestHistory = useGuestStore((s) => s.cookingHistory);
-  const guestAddItem = useGuestStore((s) => s.addPantryItem);
+  const guestSetPantry = useGuestStore((s) => s.setPantry);
   const guestRemoveItem = useGuestStore((s) => s.removePantryItem);
   const guestClearPantry = useGuestStore((s) => s.clearPantry);
   const guestAddTag = useGuestStore((s) => s.addTag);
@@ -42,6 +44,10 @@ export function PantryPage() {
   const guestToggleTag = useGuestStore((s) => s.toggleTag);
 
   const pantry = isAuthed ? (user?.pantry ?? []) : guestPantry;
+  const recipeLibrary = useRecipes({ limit: 100 });
+  const knownIngredientNames = (recipeLibrary.data?.items ?? []).flatMap((r) =>
+    (r.ingredients ?? []).map((i) => i.name).filter(Boolean)
+  );
   const dietaryPreferences = isAuthed ? (user?.dietaryPreferences ?? []) : guestDietary;
   const allergies = isAuthed ? (user?.allergies ?? []) : guestAllergies;
   const cookingHistory = isAuthed ? (user?.cookingHistory ?? []) : guestHistory;
@@ -52,8 +58,9 @@ export function PantryPage() {
   }
 
   async function handleAddPantryItem(item: PantryItem) {
+    // Same name + unit merges quantities instead of duplicating the row.
     if (!user) {
-      guestAddItem(item);
+      guestSetPantry(mergePantryItem(guestPantry, item).items);
       flashSaved();
       return;
     }
@@ -63,11 +70,29 @@ export function PantryPage() {
       // (auth responses used to return only id/name/email/role), and the
       // spread must live inside the try so a failure shows an error instead
       // of failing silently with the typed value left in the form.
-      const next = [...(user.pantry ?? []), item];
+      const next = mergePantryItem(user.pantry ?? [], item).items;
       await update.mutateAsync({ pantry: next });
       flashSaved();
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not add pantry item'));
+    }
+  }
+
+  async function handleAddManyPantryItems(newItems: PantryItem[]) {
+    // One save for the whole batch; same name + unit merges quantities.
+    let next = pantry;
+    for (const item of newItems) next = mergePantryItem(next, item).items;
+    if (!user) {
+      guestSetPantry(next);
+      flashSaved();
+      return;
+    }
+    setError(null);
+    try {
+      await update.mutateAsync({ pantry: next });
+      flashSaved();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Could not add pantry items'));
     }
   }
 
@@ -213,9 +238,12 @@ export function PantryPage() {
       <PantryInventorySection
         items={pantry}
         onAdd={handleAddPantryItem}
+        onAddMany={handleAddManyPantryItems}
+        recipes={recipeLibrary.data?.items ?? []}
         onRemove={handleRemovePantryItem}
         onClearAll={handleClearAllPantry}
         isUpdating={update.isPending}
+        knownNames={knownIngredientNames}
       />
 
       <div className="grid gap-6 lg:grid-cols-2">

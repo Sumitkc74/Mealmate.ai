@@ -64,6 +64,7 @@ const NutritionPage = lazy(() => import('@/pages/NutritionPage').then((m) => ({ 
 const PrivacyPolicyPage = lazy(() => import('@/pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
 const TermsPage = lazy(() => import('@/pages/TermsPage').then((m) => ({ default: m.TermsPage })));
 const AttributionsPage = lazy(() => import('@/pages/AttributionsPage').then((m) => ({ default: m.AttributionsPage })));
+const AboutPage = lazy(() => import('@/pages/AboutPage').then((m) => ({ default: m.AboutPage })));
 const ProfilePrivacyPage = lazy(() => import('@/pages/ProfilePrivacyPage').then((m) => ({ default: m.ProfilePrivacyPage })));
 
 function RouteFallback() {
@@ -97,6 +98,7 @@ export default function App() {
           <Route path="privacy" element={<PrivacyPolicyPage />} />
           <Route path="terms" element={<TermsPage />} />
           <Route path="attributions" element={<AttributionsPage />} />
+          <Route path="about" element={<AboutPage />} />
 
           {/* Browsing is public: guests can view the recipe library, recipe
               details, and the planner, pantry, grocery, and nutrition pages.

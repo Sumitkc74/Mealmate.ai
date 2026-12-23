@@ -380,3 +380,33 @@ describe('GuidedTour', () => {
     expect(localStorage.getItem('mealmate.tourSeen')).toBe('1');
   });
 });
+
+describe('GuidedTour cookie-banner signal', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockedPatch.mockReset();
+    mockedPatch.mockResolvedValue({ data: { user: null } });
+    useAuthStore.setState({ user: null });
+  });
+
+  it('announces the offer prompt so the cookie banner stays hidden', async () => {
+    const seen: boolean[] = [];
+    const listener = (e: Event) =>
+      seen.push(Boolean((e as CustomEvent).detail));
+    window.addEventListener('mealmate:tour-open', listener);
+    try {
+      const user = userEvent.setup();
+      renderTour();
+      expect(
+        screen.getByRole('region', { name: /guided tour offer/i })
+      ).toBeInTheDocument();
+      // Banner hides while the offer is up...
+      expect(seen[seen.length - 1]).toBe(true);
+      await user.click(screen.getByRole('button', { name: /no thanks/i }));
+      // ...and may show again once the offer is answered.
+      expect(seen[seen.length - 1]).toBe(false);
+    } finally {
+      window.removeEventListener('mealmate:tour-open', listener);
+    }
+  });
+});

@@ -300,14 +300,33 @@ describe('guestPlan helpers', () => {
 
   it('computes weekly nutrition from stored per-recipe values only', () => {
     const nutrition = computeGuestWeeklyNutrition(makePlan());
-    // Monday: soup 120 + pasta 400 = 520; Tuesday: soup 120. Total 640.
-    expect(nutrition.total.calories).toBe(640);
-    expect(nutrition.average.calories).toBeCloseTo(640 / 7);
-    expect(nutrition.total.protein).toBe(3 + 12 + 3);
+    // Per-serving x portions cooked (default = servings, 2 here):
+    // Monday: (soup 120 + pasta 400) x 2 = 1040; Tuesday: soup 240.
+    expect(nutrition.total.calories).toBe(1280);
+    expect(nutrition.average.calories).toBeCloseTo(1280 / 7);
+    expect(nutrition.total.protein).toBe((3 + 12 + 3) * 2);
     const monday = nutrition.days.find((d) => d.day === 'Monday');
-    expect(monday?.nutrition.calories).toBe(520);
+    expect(monday?.nutrition.calories).toBe(1040);
     const wednesday = nutrition.days.find((d) => d.day === 'Wednesday');
     expect(wednesday?.nutrition.calories).toBe(0);
+  });
+
+  it('scales grocery quantities and nutrition by portions cooked', () => {
+    const plan = makePlan();
+    const monday = plan.days.find((d) => d.day === 'Monday')!;
+    // Soup servings 2, cook 1 on Monday (half quantities/nutrition);
+    // pasta default, Tuesday soup default.
+    monday.portions = { lunch: { [soup.id]: 1 } };
+    const items = aggregateGuestGrocery(plan, []);
+    const soupTomato = items.find(
+      (i) => i.ingredient === 'tomato' && i.sources?.[0]?.title === 'Tomato Soup'
+    );
+    // Monday 500g x 1/2 + Tuesday 500g x 2/2 = 750g, 2 occurrences.
+    expect(soupTomato?.quantity).toBe(750);
+    expect(soupTomato?.portions).toBe(2);
+    const nutrition = computeGuestWeeklyNutrition(plan);
+    // Monday soup 120x1 + pasta 400x2 = 920; Tuesday soup 120x2 = 240.
+    expect(nutrition.total.calories).toBe(1160);
   });
 
   it('returns zero nutrition for an empty plan', () => {

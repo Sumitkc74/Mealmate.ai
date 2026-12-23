@@ -10,6 +10,13 @@ import type { Types } from 'mongoose';
 interface RecipeWithServings {
   ingredients: IRecipeIngredient[];
   servings?: number;
+  /**
+   * Servings to cook for this planned occurrence (explicit portions,
+   * else the recipe's servings). Ingredient quantities scale by
+   * portionsToCook / servings; absent or equal to servings = full
+   * recipe quantities, exactly as before portions existed.
+   */
+  portionsToCook?: number;
   /** Mongo ObjectId of the source recipe — used to attribute grocery items. */
   _id?: Types.ObjectId | string;
   /** Display title of the source recipe — shown beneath each grocery line. */
@@ -401,10 +408,31 @@ export function pickPrimaryAmount<T extends { quantity: number; unit?: string }>
   })[0];
 }
 
+/**
+ * Required vs pantry vs still-to-buy for one compatible (same normalised
+ * unit) amount. `pantry` is the stock allocated to this line, capped at
+ * `required`; `remaining` is what still needs buying. Only computed when
+ * the pantry quantity is known and in a unit comparable with the need —
+ * unknown, expired-only, or incomparable stock yields no amounts rather
+ * than a guessed split.
+ */
+export interface PantryAmount {
+  required: number;
+  pantry: number;
+  remaining: number;
+  unit?: string;
+}
+
 export interface PantryAssessment {
   inPantry: boolean;
   pantryStatus?: 'insufficient' | 'expired';
+  pantryAmounts?: PantryAmount[];
 }
+
+/** A grocery line with its transient pantry split attached (not persisted). */
+export type AssessedGroceryItem<T extends IGroceryItem = IGroceryItem> = T & {
+  pantryAmounts?: PantryAmount[];
+};
 
 const UNICODE_FRACTIONS: Record<string, number> = {
   '½': 1 / 2,
@@ -470,6 +498,9 @@ export function parsePantryQuantity(raw: string | number | undefined): number | 
  * - comparable quantities below the need -> 'insufficient';
  * - comparable quantities covering the need -> in pantry, and the stock
  *   is allocated (deducted) for later lines.
+ * Comparable amounts also report the required/pantry/remaining split
+ * (`pantryAmounts`). Partial stock is allocated to the line it partly
+ * covers, so a later line for the same food cannot reuse it.
  */
 export function createPantryAssessor(
   pantry: PantryEntryLike[] | undefined,
@@ -531,15 +562,27 @@ export function createPantryAssessor(
     // needed unit is absent from the pantry.
     const presentUnits = [...needByUnit.keys()].filter((unit) => s.byUnit.has(unit));
     if (presentUnits.length === 0) return { inPantry: true };
-    for (const unit of presentUnits) {
-      if ((s.byUnit.get(unit) ?? 0) + 1e-9 < (needByUnit.get(unit) ?? 0)) {
-        return { inPantry: false, pantryStatus: 'insufficient' };
-      }
+    // Split each comparable amount and allocate the pantry share to this
+    // line whether or not it fully covers the need: partial stock counted
+    // here must not cover a later line as well.
+    const pantryAmounts: PantryAmount[] = presentUnits.map((unit) => {
+      const required = needByUnit.get(unit) ?? 0;
+      const pantry = Math.min(s.byUnit.get(unit) ?? 0, required);
+      return {
+        required,
+        pantry,
+        remaining: required - pantry > 1e-9 ? required - pantry : 0,
+        unit: unit || undefined,
+      };
+    });
+    for (const amount of pantryAmounts) {
+      const unit = amount.unit ?? '';
+      s.byUnit.set(unit, (s.byUnit.get(unit) ?? 0) - amount.pantry);
     }
-    for (const unit of presentUnits) {
-      s.byUnit.set(unit, (s.byUnit.get(unit) ?? 0) - (needByUnit.get(unit) ?? 0));
-    }
-    return { inPantry: true };
+    const insufficient = pantryAmounts.some((a) => a.remaining > 1e-9);
+    return insufficient
+      ? { inPantry: false, pantryStatus: 'insufficient', pantryAmounts }
+      : { inPantry: true, pantryAmounts };
   };
 }
 
@@ -566,11 +609,14 @@ export function assessItemsPantry<T extends IGroceryItem>(
   items: readonly T[],
   pantry: PantryEntryLike[] | undefined,
   now: Date = new Date()
-): T[] {
+): Array<AssessedGroceryItem<T>> {
   const assess = createPantryAssessor(pantry, now);
   return items.map((item) => {
-    const { inPantry, pantryStatus } = assess(item.ingredient, itemNeededAmounts(item));
-    return { ...item, inPantry, pantryStatus };
+    const { inPantry, pantryStatus, pantryAmounts } = assess(
+      item.ingredient,
+      itemNeededAmounts(item)
+    );
+    return { ...item, inPantry, pantryStatus, pantryAmounts };
   });
 }
 
@@ -590,11 +636,15 @@ export function aggregateGroceryItems(
 ): IGroceryItem[] {
   const bucket = new Map<
     string,
-    { item: IGroceryItem; amounts: Map<string, number>; instances: Set<number> }
+    { item: AssessedGroceryItem; amounts: Map<string, number>; instances: Set<number> }
   >();
   const assessPantry = createPantryAssessor(options.pantry);
 
   recipes.forEach((recipe, recipeIndex) => {
+    const scale =
+      recipe.portionsToCook && recipe.servings
+        ? recipe.portionsToCook / recipe.servings
+        : 1;
     const recipeTitle = (recipe.title ?? '').toString().trim();
     const recipeId = recipe._id != null ? recipe._id.toString() : undefined;
     const recipeKey = recipeId ?? (recipeTitle ? recipeTitle.toLowerCase() : `anon-${recipeIndex}`);
@@ -602,7 +652,10 @@ export function aggregateGroceryItems(
     for (const ing of recipe.ingredients) {
       const name = canonicalIngredientName(ing.name);
       if (!name) continue;
-      const normalized = normalizeUnit(ing.quantity, ing.unit);
+      const normalized = normalizeUnit(
+        ing.quantity === undefined ? undefined : ing.quantity * scale,
+        ing.unit
+      );
       const unitKey = normalized?.unit ?? '';
 
       // Source contribution for this recipe — only attached when we know
@@ -666,8 +719,11 @@ export function aggregateGroceryItems(
   });
 
   const items = Array.from(bucket.values()).map(({ item, amounts, instances }) => {
-    // Portions = how many times the recipe is planned; quantity is
-    // already scaled by that, portionAmounts is the single-portion share.
+    // Grocery-line portions = how many times the recipe is planned
+    // (occurrences), unchanged by servings-to-cook: quantity already
+    // carries each occurrence's portions/servings scale, and
+    // portionAmounts is the average scaled share per occurrence, so a
+    // manual extra portion adds one more average planned cook.
     item.portions = Math.max(1, instances.size);
     item.plannedPortions = item.portions;
     item.manualExtraPortions = 0;
@@ -690,6 +746,7 @@ export function aggregateGroceryItems(
     const assessment = assessPantry(item.ingredient, itemNeededAmounts(item));
     item.inPantry = assessment.inPantry;
     item.pantryStatus = assessment.pantryStatus;
+    item.pantryAmounts = assessment.pantryAmounts;
     return item;
   });
 
@@ -911,6 +968,11 @@ export function planPantryTransfer(
  * Convenience adapter that accepts populated MealPlan day docs.
  * Every item in every slot box is collected, drinks included; a
  * legacy single populated value is wrapped rather than dropped.
+ * Each occurrence carries its servings to cook (explicit
+ * day.portions[slot][recipeId], else the recipe's servings) so the
+ * aggregator can scale quantities by portions/servings. A legacy
+ * drinks item already present in a meal box is deduped, matching the
+ * read-side drinks merge.
  */
 export function collectRecipesFromPlan(
   days: Array<
@@ -919,23 +981,38 @@ export function collectRecipesFromPlan(
         'breakfast' | 'lunch' | 'dinner' | 'drinks' | 'snacks',
         IRecipe | Array<IRecipe | null> | null | undefined
       >
-    >
+    > & {
+      portions?: Partial<
+        Record<'breakfast' | 'lunch' | 'dinner' | 'drinks' | 'snacks', Record<string, number>>
+      >;
+    }
   >
 ): RecipeWithServings[] {
   const out: RecipeWithServings[] = [];
   for (const d of days) {
-    // Dedupe within a day: a legacy drinks item already merged into
-    // dinner must not count twice.
-    const seen = new Set<string>();
+    const visibleIds = new Set<string>();
     for (const slot of ['breakfast', 'lunch', 'dinner', 'drinks', 'snacks'] as const) {
       const value = d[slot];
       if (!value) continue;
       for (const recipe of Array.isArray(value) ? value : [value]) {
         if (!recipe) continue;
         const id = String((recipe as { _id?: unknown })._id ?? '');
-        if (id && seen.has(id)) continue;
-        if (id) seen.add(id);
-        out.push(recipe);
+        if (slot === 'drinks' && id && visibleIds.has(id)) continue;
+        if (slot !== 'drinks' && id) visibleIds.add(id);
+        const explicit = id ? d.portions?.[slot]?.[id] : undefined;
+        out.push({
+          ingredients: recipe.ingredients ?? [],
+          servings: recipe.servings,
+          _id: (recipe as { _id?: Types.ObjectId | string })._id,
+          title: recipe.title,
+          portionsToCook:
+            explicit !== undefined &&
+            Number.isInteger(explicit) &&
+            explicit >= 1 &&
+            explicit <= 8
+              ? explicit
+              : recipe.servings,
+        });
       }
     }
   }

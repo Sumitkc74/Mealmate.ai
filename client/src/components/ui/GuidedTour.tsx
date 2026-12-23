@@ -6,6 +6,9 @@ import { useUpdateProfile } from '@/hooks/useProfile';
 
 /** Footer "How it works" dispatches this to replay the tour. */
 export const TOUR_REPLAY_EVENT = 'mealmate:replay-tour';
+/** Cookie banner hides while the tour dialog is open (it covers the
+ * mobile bottom nav the tour highlights). */
+export const TOUR_OPEN_EVENT = 'mealmate:tour-open';
 
 const TOUR_SEEN_KEY = 'mealmate.tourSeen';
 const TOUR_HINT_KEY = 'guided-tour';
@@ -33,7 +36,7 @@ const STEPS = [
   {
     target: '/pantry',
     title: 'Pantry',
-    line: 'What you already have at home, so suggestions and lists skip it.',
+    line: 'What you already have at home — grocery lists mark it “In pantry”.',
   },
   {
     target: '/grocery',
@@ -367,6 +370,26 @@ export function GuidedTour() {
   }
 
   const tourVisible = open || Boolean(activePage);
+
+  // The cookie banner hides while any tour surface is up — the offer
+  // prompt included, so the two never stack on a first visit. The
+  // prompt itself stays non-modal (no focus trap); only the banner
+  // signal includes it. Re-announced on navigation in case the banner
+  // remounted after the first dispatch.
+  const tourOrPromptVisible = tourVisible || showPrompt;
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent(TOUR_OPEN_EVENT, { detail: tourOrPromptVisible })
+    );
+  }, [tourOrPromptVisible, pathname]);
+  useEffect(
+    () => () => {
+      window.dispatchEvent(
+        new CustomEvent(TOUR_OPEN_EVENT, { detail: false })
+      );
+    },
+    []
+  );
   const activePageId = activePage?.id;
 
   // Modal behaviour: move focus into the card, trap Tab inside it,

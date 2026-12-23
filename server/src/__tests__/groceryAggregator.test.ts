@@ -1,5 +1,6 @@
 import {
   aggregateGroceryItems,
+  assessItemsPantry,
   categorize,
   mergeRegeneratedItems,
   normalizeUnit,
@@ -469,5 +470,117 @@ describe('planPantryTransfer expiry handling', () => {
     expect(milk?.expiresAt).toBeUndefined();
     const rice = plan.pantry.find((p) => p.ingredient === 'rice');
     expect(rice?.expiresAt).toBeUndefined();
+  });
+});
+
+describe('partial pantry quantities', () => {
+  const line = (ingredient: string, quantity: number, unit?: string): IGroceryItem => ({
+    ingredient,
+    category: 'other',
+    checked: false,
+    quantity,
+    unit,
+    portions: 1,
+    portionAmounts: [{ quantity, unit }],
+  });
+
+  it('reports required/pantry/remaining for a partly covered line', () => {
+    const [chicken] = assessItemsPantry(
+      [line('chicken', 500, 'g')],
+      [{ ingredient: 'chicken', quantity: '0.2', unit: 'kg' }]
+    );
+    expect(chicken?.inPantry).toBe(false);
+    expect(chicken?.pantryStatus).toBe('insufficient');
+    expect(chicken?.pantryAmounts).toEqual([
+      { required: 500, pantry: 200, remaining: 300, unit: 'g' },
+    ]);
+  });
+
+  it('caps the pantry share at the requirement when fully covered', () => {
+    const [rice] = assessItemsPantry(
+      [line('rice', 500, 'g')],
+      [{ ingredient: 'rice', quantity: '2', unit: 'kg' }]
+    );
+    expect(rice?.inPantry).toBe(true);
+    expect(rice?.pantryAmounts).toEqual([
+      { required: 500, pantry: 500, remaining: 0, unit: 'g' },
+    ]);
+  });
+
+  it('allocates partial stock so a later line cannot reuse it', () => {
+    const out = assessItemsPantry(
+      [line('chicken', 150, 'g'), line('chicken', 80, 'g')],
+      [{ ingredient: 'chicken', quantity: '100', unit: 'g' }]
+    );
+    expect(out.map((i) => i.inPantry)).toEqual([false, false]);
+    expect(out[0]?.pantryAmounts).toEqual([
+      { required: 150, pantry: 100, remaining: 50, unit: 'g' },
+    ]);
+    expect(out[1]?.pantryAmounts).toEqual([
+      { required: 80, pantry: 0, remaining: 80, unit: 'g' },
+    ]);
+  });
+
+  it('splits each compatible unit of a multi-unit line', () => {
+    const garlic: IGroceryItem = {
+      ingredient: 'garlic',
+      category: 'produce',
+      checked: false,
+      quantity: 4,
+      unit: 'cloves',
+      portions: 1,
+      portionAmounts: [
+        { quantity: 4, unit: 'cloves' },
+        { quantity: 5, unit: 'ml' },
+      ],
+    };
+    const [out] = assessItemsPantry([garlic], [
+      { ingredient: 'garlic', quantity: '2', unit: 'clove' },
+      { ingredient: 'garlic', quantity: '1', unit: 'tsp' },
+    ]);
+    expect(out?.inPantry).toBe(false);
+    expect(out?.pantryAmounts).toEqual([
+      { required: 4, pantry: 2, remaining: 2, unit: 'cloves' },
+      { required: 5, pantry: 5, remaining: 0, unit: 'ml' },
+    ]);
+  });
+
+  it('gives no split for unknown, expired-only, or incomparable stock', () => {
+    const unknown = assessItemsPantry([line('rice', 500, 'g')], [{ ingredient: 'rice' }]);
+    expect(unknown[0]?.inPantry).toBe(true);
+    expect(unknown[0]?.pantryAmounts).toBeUndefined();
+
+    const expired = assessItemsPantry(
+      [line('milk', 500, 'ml')],
+      [
+        {
+          ingredient: 'milk',
+          quantity: '1000',
+          unit: 'ml',
+          expiresAt: new Date(Date.now() - 1000),
+        },
+      ]
+    );
+    expect(expired[0]?.inPantry).toBe(false);
+    expect(expired[0]?.pantryStatus).toBe('expired');
+    expect(expired[0]?.pantryAmounts).toBeUndefined();
+
+    const incomparable = assessItemsPantry(
+      [line('chicken', 500, 'g')],
+      [{ ingredient: 'chicken', quantity: '2', unit: 'pcs' }]
+    );
+    expect(incomparable[0]?.inPantry).toBe(true);
+    expect(incomparable[0]?.pantryAmounts).toBeUndefined();
+  });
+
+  it('aggregate attaches the split to generated lines', () => {
+    const out = aggregateGroceryItems(
+      [{ title: 'A', ingredients: [{ name: 'Chicken', quantity: 500, unit: 'g' }] }],
+      { pantry: [{ ingredient: 'chicken', quantity: '200', unit: 'g' }] }
+    ) as Array<IGroceryItem & { pantryAmounts?: unknown }>;
+    expect(out[0]?.inPantry).toBe(false);
+    expect(out[0]?.pantryAmounts).toEqual([
+      { required: 500, pantry: 200, remaining: 300, unit: 'g' },
+    ]);
   });
 });

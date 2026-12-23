@@ -31,7 +31,7 @@ export const listMealPlans = asyncHandler(async (req, res) => {
       .sort({ weekStartDate: -1 })
       .skip(skip)
       .limit(limit)
-      .populate(MEAL_PLAN_POPULATE_PATHS, 'title slug imageUrl prepTime cookTime nutrition'),
+      .populate(MEAL_PLAN_POPULATE_PATHS, 'title slug imageUrl prepTime cookTime nutrition ingredients servings'),
     MealPlan.countDocuments({ user: req.user.sub }),
   ]);
 
@@ -67,6 +67,7 @@ export const createMealPlan = asyncHandler<unknown, unknown, CreateMealPlanInput
     const seededDays: IDayPlan[] = normalizeMealPlanDays(
       days?.map((d) => ({
         day: d.day,
+        portions: d.portions,
         ...Object.fromEntries(MEAL_PLAN_SLOTS.map((slot) => [slot, normalizeSlotIds(d[slot])])),
       })) ?? DAYS_OF_WEEK.map((d) => emptyDayPlan(d))
     );
@@ -117,6 +118,7 @@ export const updateMealPlan = asyncHandler<{ id: string }, unknown, UpdateMealPl
       set.days = normalizeMealPlanDays(
         req.body.days.map((d) => ({
           day: d.day,
+          portions: d.portions,
           ...Object.fromEntries(MEAL_PLAN_SLOTS.map((slot) => [slot, normalizeSlotIds(d[slot])])),
         }))
       );

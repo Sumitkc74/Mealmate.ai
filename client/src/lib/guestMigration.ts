@@ -6,11 +6,12 @@ import { canonicalIngredientName, normalizeUnit } from '@/lib/guestPlan';
 import { isAccountStillCurrent } from '@/lib/accountScope';
 import { profilePrecondition } from '@/hooks/useProfile';
 import { getGuestFavorites, setGuestFavorites } from '@/lib/favorites';
-import type { MealPlan, PantryItem, Recipe, User } from '@/types';
+import type { MealPlan, MealPlanDay, MealPlanPortions, PantryItem, Recipe, User } from '@/types';
 import {
   MAX_ITEMS_PER_SLOT,
   MEAL_SLOTS,
   normalizeMealPlan,
+  normalizeDayPortions,
   normalizeMealPlanDay,
   slotItemId,
   slotItems,
@@ -136,6 +137,33 @@ function slotRecipeIds(
 }
 
 /**
+ * Explicit servings to cook for one guest day, remapped through the
+ * migrated recipe ids (guest ids -> server ids, server ids pass
+ * through, unmigrated ids drop with their slot entry).
+ */
+function dayPortionsPayload(
+  day: MealPlanDay,
+  recipeIdMap: Map<string, string>
+): MealPlanPortions | undefined {
+  if (!day.portions) return undefined;
+  const remapped: MealPlanPortions = {};
+  for (const slot of MEAL_SLOTS) {
+    const entries: Record<string, number> | undefined = day.portions[slot];
+    if (!entries) continue;
+    const kept: Record<string, number> = {};
+    for (const [id, portions] of Object.entries(entries)) {
+      const mapped = isGuestId(id) ? recipeIdMap.get(id) : id;
+      if (mapped) kept[mapped] = portions;
+    }
+    if (Object.keys(kept).length > 0) remapped[slot] = kept;
+  }
+  const slotIds = Object.fromEntries(
+    MEAL_SLOTS.map((slot) => [slot, slotRecipeIds(day[slot], recipeIdMap)])
+  );
+  return normalizeDayPortions(remapped, slotIds);
+}
+
+/**
  * Guest recipe ids slotted into this plan that have no migrated server id
  * (their upload failed, or they are no longer in the guest store). Posting
  * the plan anyway would write `null` into those slots permanently.
@@ -180,6 +208,7 @@ type PlanDaysPayload = Array<{
   dinner: string[];
   drinks: string[];
   snacks: string[];
+  portions?: MealPlanPortions;
 }>;
 
 function existingSlotIds(value: unknown): string[] {
@@ -242,6 +271,13 @@ async function mergePlanIntoExistingWeek(
       drinks: [],
       snacks: existingSlotIds(existingDay?.snacks),
     };
+    // Servings to cook: the account's existing entries stay; guest
+    // entries ride along only for meals actually added by the merge.
+    const mergedPortions: MealPlanPortions = {};
+    for (const slot of MEAL_SLOTS) {
+      const existingEntries = existingDay?.portions?.[slot];
+      if (existingEntries) mergedPortions[slot] = { ...existingEntries };
+    }
     for (const slot of MEAL_SLOTS) {
       for (const guestRecipeId of guestDay?.[slot] ?? []) {
         if (merged[slot].includes(guestRecipeId)) continue;
@@ -252,8 +288,19 @@ async function mergePlanIntoExistingWeek(
           continue;
         }
         merged[slot].push(guestRecipeId);
+        const guestPortions = guestDay?.portions?.[slot]?.[guestRecipeId];
+        if (guestPortions !== undefined) {
+          mergedPortions[slot] = { ...mergedPortions[slot], [guestRecipeId]: guestPortions };
+        }
       }
     }
+    const cleanedPortions = normalizeDayPortions(mergedPortions, {
+      breakfast: merged.breakfast,
+      lunch: merged.lunch,
+      dinner: merged.dinner,
+      snacks: merged.snacks,
+    });
+    if (cleanedPortions) merged.portions = cleanedPortions;
     mergedDays.push(merged);
   }
 
@@ -659,14 +706,18 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
     }
     try {
       if (abortIfSwitched()) return result;
-      const days = normalizeMealPlan(plan).days.map((d) => ({
-        day: d.day,
-        breakfast: slotRecipeIds(d.breakfast, recipeIdMap),
-        lunch: slotRecipeIds(d.lunch, recipeIdMap),
-        dinner: slotRecipeIds(d.dinner, recipeIdMap),
-        drinks: [],
-        snacks: slotRecipeIds(d.snacks, recipeIdMap),
-      }));
+      const days = normalizeMealPlan(plan).days.map((d) => {
+        const portions = dayPortionsPayload(d, recipeIdMap);
+        return {
+          day: d.day,
+          breakfast: slotRecipeIds(d.breakfast, recipeIdMap),
+          lunch: slotRecipeIds(d.lunch, recipeIdMap),
+          dinner: slotRecipeIds(d.dinner, recipeIdMap),
+          drinks: [],
+          snacks: slotRecipeIds(d.snacks, recipeIdMap),
+          ...(portions ? { portions } : {}),
+        };
+      });
       const { data } = await api.post<{ plan: MealPlan }>('/mealplans', {
         weekStartDate: plan.weekStartDate,
         name: plan.name,
@@ -691,14 +742,18 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
         // A plan for this week already exists on the account: merge the
         // guest slots into it rather than failing silently every sign-in.
         try {
-          const days = normalizeMealPlan(plan).days.map((d) => ({
-            day: d.day,
-            breakfast: slotRecipeIds(d.breakfast, recipeIdMap),
-            lunch: slotRecipeIds(d.lunch, recipeIdMap),
-            dinner: slotRecipeIds(d.dinner, recipeIdMap),
-            drinks: [],
-            snacks: slotRecipeIds(d.snacks, recipeIdMap),
-          }));
+          const days = normalizeMealPlan(plan).days.map((d) => {
+            const portions = dayPortionsPayload(d, recipeIdMap);
+            return {
+              day: d.day,
+              breakfast: slotRecipeIds(d.breakfast, recipeIdMap),
+              lunch: slotRecipeIds(d.lunch, recipeIdMap),
+              dinner: slotRecipeIds(d.dinner, recipeIdMap),
+              drinks: [],
+              snacks: slotRecipeIds(d.snacks, recipeIdMap),
+              ...(portions ? { portions } : {}),
+            };
+          });
           mergedId = await mergePlanIntoExistingWeek(plan.weekStartDate, days, warnings, stillCurrent);
         } catch (mergeErr) {
           failures.push(

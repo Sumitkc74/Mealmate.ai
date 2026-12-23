@@ -11,6 +11,7 @@ export function CookieConsentBanner() {
     () => getStoredCookiePreferences() === null
   );
   const [showModal, setShowModal] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [analyticsOptIn, setAnalyticsOptIn] = useState(false);
   const bannerRef = useRef<HTMLElement>(null);
 
@@ -18,7 +19,7 @@ export function CookieConsentBanner() {
   // instead of hiding behind it.
   useEffect(() => {
     const el = bannerRef.current;
-    if (!showBanner || !el) {
+    if (!showBanner || tourOpen || !el) {
       document.documentElement.style.removeProperty('--cookie-banner-height');
       return;
     }
@@ -34,7 +35,7 @@ export function CookieConsentBanner() {
       ro.disconnect();
       document.documentElement.style.removeProperty('--cookie-banner-height');
     };
-  }, [showBanner]);
+  }, [showBanner, tourOpen]);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
 
   useEffect(() => {
@@ -51,7 +52,13 @@ export function CookieConsentBanner() {
     };
 
     window.addEventListener('mealmate:open-cookie-modal', handleReopen);
-    return () => window.removeEventListener('mealmate:open-cookie-modal', handleReopen);
+    const handleTour = (e: Event) =>
+      setTourOpen(Boolean((e as CustomEvent).detail));
+    window.addEventListener('mealmate:tour-open', handleTour);
+    return () => {
+      window.removeEventListener('mealmate:open-cookie-modal', handleReopen);
+      window.removeEventListener('mealmate:tour-open', handleTour);
+    };
   }, []);
 
   function savePreferences(analytics: boolean, marketing: boolean) {
@@ -77,11 +84,11 @@ export function CookieConsentBanner() {
   return (
     <>
       {/* ──────── Cookie Consent Banner (Bottom of Screen) ──────── */}
-      {showBanner && !showModal && (
+      {showBanner && !showModal && !tourOpen && (
         <aside
           ref={bannerRef}
           aria-label="Cookie and Storage Consent"
-          className="fixed bottom-0 inset-x-0 z-50 p-4 md:p-6 bg-canvas/95 backdrop-blur-md border-t border-line shadow-2xl transition-all animate-in fade-in slide-in-from-bottom-4 duration-300"
+          className="fixed bottom-0 inset-x-0 z-40 p-4 md:p-6 bg-canvas/95 backdrop-blur-md border-t border-line shadow-2xl transition-all animate-in fade-in slide-in-from-bottom-4 duration-300"
         >
           <div className="mx-auto max-w-6xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1 max-w-3xl">

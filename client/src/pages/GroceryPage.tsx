@@ -92,7 +92,8 @@ export function GroceryPage() {
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
             Lists are made from your meal plan, with items you already have
-            marked “In pantry”. Check items off as you shop.
+            marked “In pantry”. Quantities cover each recipe&apos;s full
+            servings. Check items off as you shop.
           </p>
         </div>
         {data && data.length > 1 && (

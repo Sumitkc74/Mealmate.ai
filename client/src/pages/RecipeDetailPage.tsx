@@ -6,8 +6,8 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useDeleteRecipe, useRecipe, useRecipeLifecycle, type RecipeLifecycleAction } from '@/hooks/useRecipes';
 import { recipeLifecycleNotice } from '@/lib/recipeLifecycleNotice';
 import { useAuthStore } from '@/stores/authStore';
-import { useGuestStore, isGuestId } from '@/stores/guestStore';
-import { extractErrorMessage, resolveImageUrl } from '@/lib/api';
+import { useGuestStore, isGuestId, newGuestId } from '@/stores/guestStore';
+import { api, extractErrorMessage, resolveImageUrl } from '@/lib/api';
 import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 import { getImageAttribution } from '@/lib/imageAttribution';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -18,12 +18,39 @@ import { KitchenModeModal } from '@/components/recipes/KitchenModeModal';
 import { CookedDeductModal } from '@/components/recipes/CookedDeductModal';
 import { AddIngredientsToPantryModal } from '@/components/recipes/AddIngredientsToPantryModal';
 import { MedicalDisclaimerBanner } from '@/components/ui/MedicalDisclaimerBanner';
+import { scaleRecipe, extractInstructionTimers } from '@/lib/recipeScaler';
 import {
-  formatQuantity,
-  scaleRecipe,
-  extractInstructionTimers,
-} from '@/lib/recipeScaler';
+  formatConvertedQuantity,
+  loadUnitSystem,
+  saveUnitSystem,
+  type UnitSystem,
+} from '@/lib/unitConversion';
+import { loadRecipeNote, saveRecipeNote } from '@/lib/recipeNotes';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import {
+  AddToMealPlanButton,
+  pantryMatchFor,
+  visibleRecipeTags,
+} from '@/components/recipes/RecipeCard';
+import { findAllergyConflict } from '@/lib/allergens';
+import { canonicalIngredientName } from '@/lib/ingredientMatch';
+import { categorizeIngredient } from '@/lib/guestPlan';
+import { useAddGroceryItem } from '@/hooks/useGrocery';
+import type { GroceryList } from '@/types';
+
+/** Common allergens checked on the ingredient list, in display order. */
+const ALLERGEN_CHECKS: Array<[string, string]> = [
+  ['dairy', 'Dairy'],
+  ['eggs', 'Egg'],
+  ['fish', 'Fish'],
+  ['shellfish', 'Shellfish'],
+  ['peanuts', 'Peanuts'],
+  ['tree-nuts', 'Tree nuts'],
+  ['soy', 'Soy'],
+  ['sesame', 'Sesame'],
+  ['gluten', 'Wheat / Gluten'],
+  ['alliums', 'Alliums (garlic, onion)'],
+];
 
 export function RecipeDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -67,6 +94,26 @@ export function RecipeDetailPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [selectedIng, setSelectedIng] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Ingredient checklist ticks (this visit only).
+  const [checkedIngs, setCheckedIngs] = useState<ReadonlySet<number>>(new Set());
+  const [groceryNote, setGroceryNote] = useState<string | null>(null);
+  const [groceryBusy, setGroceryBusy] = useState(false);
+  // Metric/imperial ingredient units, remembered in this browser.
+  const [unitSystem, setUnitSystem] = useState<UnitSystem>(loadUnitSystem);
+  // Personal note for this recipe, saved in this browser only.
+  const [recipeNote, setRecipeNote] = useState('');
+  const addGroceryItem = useAddGroceryItem();
+  const guestPantry = useGuestStore((s) => s.pantry);
+  const guestAllergies = useGuestStore((s) => s.allergies);
+  const guestGroceryLists = useGuestStore((s) => s.groceryLists);
+  const guestAddGroceryList = useGuestStore((s) => s.addGroceryList);
+  const guestAddGroceryItem = useGuestStore((s) => s.addGroceryItem);
+
+  useEffect(() => {
+    setCheckedIngs(new Set());
+    setGroceryNote(null);
+    setRecipeNote(id ? loadRecipeNote(id) : '');
+  }, [id]);
 
   // Dynamic Servings state
   const baseServings = recipe?.servings || 2;
@@ -181,6 +228,135 @@ export function RecipeDetailPage() {
   const canSuggestEdit = !isGuestRecipe && !isAdmin;
   const total = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
   const showImage = Boolean(recipe.imageUrl) && imageOk;
+  const tags = visibleRecipeTags(recipe);
+
+  // Pantry coverage and what is missing (by ingredient name).
+  const pantry = isAuthed ? user?.pantry : guestPantry;
+  const match = pantryMatchFor(recipe, pantry);
+  const missingIngs = match
+    ? displayRecipe.ingredients.filter((ing, i, all) => {
+        const canonical = canonicalIngredientName(ing.name);
+        return (
+          match.missing.some(
+            (m) => canonicalIngredientName(m) === canonical
+          ) &&
+          all.findIndex(
+            (other) => canonicalIngredientName(other.name) === canonical
+          ) === i
+        );
+      })
+    : [];
+
+  // Allergens present in the ingredient list, plus a warning when one
+  // clashes with the viewer's saved allergies.
+  const ingredientNames = (recipe.ingredients ?? []).map((i) => i.name);
+  const detectedAllergens = ALLERGEN_CHECKS.filter(
+    ([group]) => findAllergyConflict(ingredientNames, [group]) !== null
+  ).map(([, label]) => label);
+  const savedAllergies = isAuthed ? (user?.allergies ?? []) : guestAllergies;
+  const allergyConflict =
+    savedAllergies.length > 0
+      ? findAllergyConflict(ingredientNames, savedAllergies)
+      : null;
+
+  /**
+   * Add the missing ingredients to the newest grocery list (items
+   * already on it are skipped). Guests use their local list, created
+   * on the spot if needed; signed-in lists come from the planner, so
+   * with none yet the note points there instead of inventing one.
+   */
+  async function handleAddMissingToGrocery() {
+    if (missingIngs.length === 0 || groceryBusy) return;
+    setGroceryBusy(true);
+    setGroceryNote(null);
+    try {
+      if (!isAuthed) {
+        const target = [...guestGroceryLists].sort(
+          (a, b) =>
+            new Date(b.createdAt || 0).getTime() -
+            new Date(a.createdAt || 0).getTime()
+        )[0];
+        const onList = new Set(
+          (target?.items ?? []).map((it) =>
+            canonicalIngredientName(it.ingredient)
+          )
+        );
+        const toAdd = missingIngs.filter(
+          (ing) => !onList.has(canonicalIngredientName(ing.name))
+        );
+        if (toAdd.length === 0) {
+          setGroceryNote('Those ingredients are already on your grocery list.');
+          return;
+        }
+        const items = toAdd.map((ing) => ({
+          _id: newGuestId(),
+          ingredient: ing.name,
+          quantity:
+            ing.quantity && ing.quantity > 0 ? ing.quantity : undefined,
+          unit: ing.unit || undefined,
+          category: categorizeIngredient(ing.name),
+          checked: false,
+        }));
+        if (target) {
+          for (const item of items) guestAddGroceryItem(target.id, item);
+        } else {
+          const now = new Date().toISOString();
+          guestAddGroceryList({
+            id: newGuestId(),
+            user: 'guest',
+            mealPlan: '',
+            items,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+        setGroceryNote(
+          `Added ${items.length} missing ingredient${items.length === 1 ? '' : 's'} to your grocery list.`
+        );
+        return;
+      }
+      const { data } = await api.get<{ items: GroceryList[] }>('/grocery');
+      const target = [...(data.items ?? [])].sort(
+        (a, b) =>
+          new Date(b.createdAt || 0).getTime() -
+          new Date(a.createdAt || 0).getTime()
+      )[0];
+      if (!target) {
+        setGroceryNote(
+          'You do not have a grocery list yet. Add this recipe to your meal plan, then make a list from the planner.'
+        );
+        return;
+      }
+      const onList = new Set(
+        target.items.map((it) => canonicalIngredientName(it.ingredient))
+      );
+      const toAdd = missingIngs.filter(
+        (ing) => !onList.has(canonicalIngredientName(ing.name))
+      );
+      if (toAdd.length === 0) {
+        setGroceryNote('Those ingredients are already on your grocery list.');
+        return;
+      }
+      for (const ing of toAdd) {
+        await addGroceryItem.mutateAsync({
+          listId: target.id,
+          ingredient: ing.name,
+          quantity:
+            ing.quantity && ing.quantity > 0 ? ing.quantity : undefined,
+          unit: ing.unit || undefined,
+        });
+      }
+      setGroceryNote(
+        `Added ${toAdd.length} missing ingredient${toAdd.length === 1 ? '' : 's'} to your grocery list.`
+      );
+    } catch (err) {
+      setGroceryNote(
+        extractErrorMessage(err, 'Could not update your grocery list.')
+      );
+    } finally {
+      setGroceryBusy(false);
+    }
+  }
 
   // Guests can browse and cook along, but recording a cook needs an account.
   function handleCookedClick() {
@@ -225,7 +401,7 @@ export function RecipeDetailPage() {
   }
 
   return (
-    <article className="-mt-3 space-y-6 sm:-mt-5">
+    <article className="-mt-3 space-y-6 sm:-mt-5 print:mt-0 print:space-y-4">
       {confirmingDelete && (
         <ConfirmDialog
           title="Delete recipe?"
@@ -241,7 +417,7 @@ export function RecipeDetailPage() {
       )}
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-lg bg-emerald-950 text-white px-5 py-3 shadow-lg border border-emerald-800 animate-slideUp">
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-lg bg-emerald-950 text-white px-5 py-3 shadow-lg border border-emerald-800 animate-slideUp print:hidden">
           <span className="text-sm font-medium">{toastMessage}</span>
           <button
             type="button"
@@ -255,7 +431,7 @@ export function RecipeDetailPage() {
 
       {/* Floating Active Timer Widget */}
       {activeTimer && (
-        <div className="sticky top-4 z-40 flex items-center justify-between rounded-lg bg-stone-900 text-white px-5 py-3 shadow-lg border border-stone-800">
+        <div className="sticky top-4 z-40 flex items-center justify-between rounded-lg bg-stone-900 text-white px-5 py-3 shadow-lg border border-stone-800 print:hidden">
           <div className="flex items-center gap-3">
             <div>
               <div className="text-xs text-stone-400">{activeTimer.label}</div>
@@ -301,7 +477,7 @@ export function RecipeDetailPage() {
         </div>
       )}
 
-      <div>
+      <div className="print:hidden">
         <Link to="/recipes" className="text-sm text-terracotta hover:underline font-medium">
           ← All recipes
         </Link>
@@ -334,14 +510,15 @@ export function RecipeDetailPage() {
             )}
           </div>
           {recipe.description && <p className="mt-2 text-sm text-text-muted leading-relaxed">{recipe.description}</p>}
-          <p className="mt-2 text-xs text-text-muted">
+          <p className="mt-2 text-xs text-text-muted print:hidden">
             Cooked this? Use “Mark as cooked” to save it to your history and
             remove the used ingredients from your pantry if they're there.
           </p>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <AddToMealPlanButton recipe={recipe} />
           <FavoriteButton recipeId={recipe.id} recipeTitle={recipe.title} />
           <Button
             type="button"
@@ -369,6 +546,15 @@ export function RecipeDetailPage() {
             className="flex items-center gap-1.5 bg-ink hover:bg-terracotta text-canvas font-medium"
           >
             <span>Kitchen Mode</span>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => window.print()}
+            className="flex items-center gap-1.5"
+            title="Print this recipe"
+          >
+            <span>Print</span>
           </Button>
 
           {canEditDirectly && (
@@ -452,7 +638,7 @@ export function RecipeDetailPage() {
             fetchPriority="high"
             decoding="async"
             referrerPolicy="no-referrer"
-            className="h-[360px] w-full object-cover"
+            className="h-[360px] w-full object-cover print:h-48"
             onError={() => setImageOk(false)}
           />
         ) : (
@@ -466,7 +652,7 @@ export function RecipeDetailPage() {
           const attribution = getImageAttribution(recipe.imageUrl, recipe.imageSource, recipe.imageCredit);
           if (!attribution) return null;
           return (
-            <p className="text-[11px] text-text-muted">
+            <p className="text-[11px] text-text-muted print:hidden">
               {attribution.href ? (
                 <a
                   href={attribution.href}
@@ -494,9 +680,9 @@ export function RecipeDetailPage() {
         )}
       </div>
 
-      {recipe.tags && recipe.tags.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {recipe.tags.map((t) => (
+      {tags.length > 0 && (
+        <div className="flex flex-wrap gap-2 print:hidden">
+          {tags.map((t) => (
             <Link
               key={t}
               to={`/recipes?tag=${encodeURIComponent(t)}`}
@@ -509,9 +695,28 @@ export function RecipeDetailPage() {
         </div>
       )}
 
+      {allergyConflict && (
+        <Alert variant="warning">
+          This recipe contains {allergyConflict.ingredient}, which conflicts
+          with your saved {allergyConflict.allergy} allergy.
+        </Alert>
+      )}
+      <p className="text-xs text-text-muted">
+        {detectedAllergens.length > 0 ? (
+          <>
+            <span className="font-semibold text-text">Contains:</span>{' '}
+            {detectedAllergens.join(', ')}.{' '}
+          </>
+        ) : (
+          <>No common allergens detected in the ingredient list. </>
+        )}
+        Checked from the ingredients above — always read labels if you have
+        an allergy.
+      </p>
+
       {/* Previous Cooking History & Notes */}
       {recipeCookingHistory.length > 0 && (
-        <section className="rounded-lg border border-line bg-card p-4">
+        <section className="rounded-lg border border-line bg-card p-4 print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-text">
@@ -599,11 +804,13 @@ export function RecipeDetailPage() {
         </section>
       )}
 
-      <MedicalDisclaimerBanner compact />
+      <div className="print:hidden">
+        <MedicalDisclaimerBanner compact />
+      </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[2fr,3fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[2fr,3fr] print:block">
         {/* Ingredients section with Dynamic Servings Stepper */}
-        <section className="rounded-lg border border-line bg-card p-6">
+        <section className="rounded-lg border border-line bg-card p-6 print:mb-6 print:border-0 print:p-0">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
             <div>
               <h2 className="text-lg font-semibold text-text">Ingredients</h2>
@@ -612,8 +819,35 @@ export function RecipeDetailPage() {
               </p>
             </div>
 
+            <div className="flex items-center gap-2 print:hidden">
+              <div
+                className="inline-flex items-center rounded border border-line bg-canvas p-0.5"
+                role="group"
+                aria-label="Ingredient units"
+              >
+                {(['metric', 'imperial'] as const).map((system) => (
+                  <button
+                    key={system}
+                    type="button"
+                    aria-pressed={unitSystem === system}
+                    onClick={() => {
+                      setUnitSystem(system);
+                      saveUnitSystem(system);
+                    }}
+                    className={
+                      unitSystem === system
+                        ? 'h-7 rounded bg-card px-2.5 text-xs font-semibold capitalize text-text'
+                        : 'h-7 rounded px-2.5 text-xs font-medium capitalize text-text-muted hover:text-text'
+                    }
+                  >
+                    {system}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Servings Stepper Controls */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 print:hidden">
               <div className="inline-flex items-center rounded border border-line bg-canvas p-0.5">
                 <button
                   type="button"
@@ -649,7 +883,7 @@ export function RecipeDetailPage() {
             </div>
           </div>
 
-          <div className="mt-2 flex justify-end">
+          <div className="mt-2 flex justify-end print:hidden">
             <button
               type="button"
               onClick={() => handleSwapsClick('')}
@@ -659,6 +893,9 @@ export function RecipeDetailPage() {
             </button>
           </div>
 
+          <p className="mt-2 text-xs text-text-muted print:hidden">
+            Tick ingredients off as you get them ready.
+          </p>
           <ul className="mt-3 space-y-2 text-sm">
             {displayRecipe.ingredients.map((ing, i) => (
               <li
@@ -666,33 +903,95 @@ export function RecipeDetailPage() {
                 className="flex items-center justify-between gap-2 border-b border-line py-1.5"
               >
                 <div className="flex items-center gap-2">
-                  <span className="text-text">{ing.name}</span>
+                  <input
+                    type="checkbox"
+                    checked={checkedIngs.has(i)}
+                    onChange={() =>
+                      setCheckedIngs((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(i)) next.delete(i);
+                        else next.add(i);
+                        return next;
+                      })
+                    }
+                    aria-label={`Mark ${ing.name} as ready`}
+                    className="h-4 w-4 shrink-0 rounded border-line-strong text-brand-600 focus:ring-brand-500 cursor-pointer print:hidden"
+                  />
+                  <span
+                    className={
+                      checkedIngs.has(i)
+                        ? 'text-text-muted line-through'
+                        : 'text-text'
+                    }
+                  >
+                    {ing.name}
+                  </span>
                   <button
                     type="button"
                     onClick={() => handleSwapsClick(ing.name)}
                     title={`Find substitutions for ${ing.name}`}
-                    className="text-[11px] text-text-muted hover:text-terracotta hover:underline font-mono"
+                    className="text-[11px] text-text-muted hover:text-terracotta hover:underline font-mono print:hidden"
                   >
                     swap?
                   </button>
                 </div>
                 <span className="font-mono text-xs text-text-muted">
-                  {formatQuantity(ing.quantity)}
-                  {ing.unit ? ` ${ing.unit}` : ''}
+                  {formatConvertedQuantity(ing.quantity, ing.unit, unitSystem)}
                 </span>
               </li>
             ))}
           </ul>
+
+          <div className="mt-4 border-t border-line pt-3 print:hidden">
+            {!match ? (
+              <p className="text-xs text-text-muted">
+                Add what you have on the{' '}
+                <Link to="/pantry" className="font-medium text-terracotta hover:underline">
+                  Pantry page
+                </Link>{' '}
+                to see which ingredients you are missing.
+              </p>
+            ) : missingIngs.length === 0 ? (
+              <p className="text-xs text-text-muted">
+                Pantry match {match.percent}% — you have every ingredient.
+              </p>
+            ) : (
+              <>
+                <p className="text-xs text-text-muted">
+                  Pantry match {match.percent}% · Missing:{' '}
+                  {missingIngs.map((ing) => ing.name).join(', ')}
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="mt-2"
+                  loading={groceryBusy}
+                  onClick={() => void handleAddMissingToGrocery()}
+                >
+                  Add missing to grocery list ({missingIngs.length})
+                </Button>
+              </>
+            )}
+            {groceryNote && (
+              <p className="mt-2 text-xs text-text" role="status">
+                {groceryNote}{' '}
+                <Link to="/grocery" className="font-medium text-terracotta hover:underline">
+                  View grocery list
+                </Link>
+              </p>
+            )}
+          </div>
         </section>
 
         {/* Instructions with Smart Timers */}
-        <section className="rounded-lg border border-line bg-card p-6">
+        <section className="rounded-lg border border-line bg-card p-6 print:border-0 print:p-0">
           <div className="flex items-center justify-between border-b border-line pb-3">
             <h2 className="text-lg font-semibold text-text">Instructions</h2>
             <button
               type="button"
               onClick={() => setKitchenModeOpen(true)}
-              className="text-xs font-semibold text-terracotta hover:underline"
+              className="text-xs font-semibold text-terracotta hover:underline print:hidden"
             >
               Hands-Free Mode
             </button>
@@ -710,7 +1009,7 @@ export function RecipeDetailPage() {
                   <div className="flex-1 space-y-1.5">
                     <p className="leading-relaxed text-gray-700">{step}</p>
                     {detectedTimers.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      <div className="flex flex-wrap gap-1.5 pt-0.5 print:hidden">
                         {detectedTimers.map((timer, tIdx) => (
                           <button
                             key={tIdx}
@@ -740,12 +1039,40 @@ export function RecipeDetailPage() {
       </div>
 
 
+      <section className="rounded-lg border border-line bg-card p-6 print:border-0 print:p-0">
+        <h2 className="text-lg font-semibold text-text">Your notes</h2>
+        <p className="mt-1 text-xs text-text-muted print:hidden">
+          Saved in this browser only, just for this recipe.
+        </p>
+        <label className="sr-only" htmlFor="recipe-note">
+          Your notes for this recipe
+        </label>
+        <textarea
+          id="recipe-note"
+          value={recipeNote}
+          onChange={(e) => {
+            setRecipeNote(e.target.value);
+            if (id) saveRecipeNote(id, e.target.value);
+          }}
+          rows={3}
+          placeholder="e.g. Less salt next time, kids loved it…"
+          className="mt-3 w-full rounded-xl border border-line-strong bg-card px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-ink-mute focus:border-brand-500 focus:ring-2 focus:ring-brand-200 sm:text-sm print:hidden"
+        />
+        {recipeNote.trim() && (
+          <p className="mt-2 hidden whitespace-pre-wrap text-sm text-text print:block">
+            {recipeNote}
+          </p>
+        )}
+      </section>
+
       {/* Similar recipes is AI recommender scope, and guest recipes have no
           server slug, so it is hidden for guest recipes. */}
       {!isGuestRecipe && recipe.slug ? (
-        <SimilarRecipes slug={recipe.slug} currentRecipe={recipe} />
+        <div className="print:hidden">
+          <SimilarRecipes slug={recipe.slug} currentRecipe={recipe} />
+        </div>
       ) : (
-        <section className="rounded-lg border border-line bg-card p-6">
+        <section className="rounded-lg border border-line bg-card p-6 print:hidden">
           <h2 className="text-lg font-semibold text-text">Similar recipes</h2>
           <p className="mt-1 text-sm text-text-muted">
             AI suggestions need an account — sign in to see similar recipes.

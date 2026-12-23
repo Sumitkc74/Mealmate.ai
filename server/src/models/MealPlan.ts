@@ -26,6 +26,21 @@ export const MAX_RECIPES_PER_SLOT = 6;
 /** Populate path covering every slot box. */
 export const MEAL_PLAN_POPULATE_PATHS = MEAL_PLAN_SLOTS.map((s) => `days.${s}`).join(' ');
 
+/**
+ * Portions per planned meal: how many servings to COOK of a planned
+ * recipe, stored sparsely as day.portions[slot][recipeId] (only
+ * explicit choices are stored). A missing entry means the default —
+ * the recipe's own `servings` — so plans written before portions
+ * existed behave exactly as before for groceries (full recipe
+ * quantities, scale portions/servings = 1). Nutrition is per serving
+ * on the recipe, so a planned meal contributes per-serving nutrition
+ * × portions: the household total for the servings cooked, not a
+ * per-person figure. Explicit portions are whole servings, 1–8.
+ */
+export const MIN_PORTIONS = 1;
+export const MAX_PORTIONS = 8;
+export type DayPortions = Partial<Record<MealPlanSlot, Record<string, number>>>;
+
 export interface IDayPlan {
   day: DayOfWeek;
   breakfast: Types.ObjectId[];
@@ -33,11 +48,13 @@ export interface IDayPlan {
   dinner: Types.ObjectId[];
   drinks: Types.ObjectId[];
   snacks: Types.ObjectId[];
+  portions?: DayPortions;
 }
 
 /** A day as older callers / backups may still present it. */
 export type IDayPlanInput = {
   day: DayOfWeek;
+  portions?: DayPortions | null;
 } & Partial<
   Record<MealPlanSlot, Types.ObjectId | Types.ObjectId[] | string | string[] | null | undefined>
 >;
@@ -79,6 +96,62 @@ export function emptyDayPlan(day: DayOfWeek): IDayPlan {
   return { day, breakfast: [], lunch: [], dinner: [], drinks: [], snacks: [] };
 }
 
+/** True for a storable explicit portions value (whole servings, 1–8). */
+export function isValidPortions(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= MIN_PORTIONS &&
+    value <= MAX_PORTIONS
+  );
+}
+
+/**
+ * Servings to cook for one planned recipe: the explicit portions when
+ * set, else the recipe's own servings (the pre-portions default).
+ */
+export function effectivePortions(
+  explicit: number | undefined,
+  recipeServings: number | undefined
+): number {
+  if (isValidPortions(explicit)) return explicit;
+  return recipeServings && recipeServings > 0 ? recipeServings : 1;
+}
+
+/**
+ * Clean a raw portions map against the recipes actually in each box:
+ * unknown slots, invalid values, and entries for recipes no longer in
+ * the box are dropped. Returns undefined when nothing explicit
+ * remains, so default-only days store no portions field at all.
+ * `slotIds` maps each slot to the recipe ids present in it.
+ */
+export function normalizeDayPortions(
+  raw: unknown,
+  slotIds: Partial<Record<MealPlanSlot, Iterable<string>>>
+): DayPortions | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: DayPortions = {};
+  for (const slot of MEAL_PLAN_SLOTS) {
+    const entries = (raw as Record<string, unknown>)[slot];
+    if (!entries || typeof entries !== 'object' || Array.isArray(entries)) continue;
+    const present = new Set(slotIds[slot] ?? []);
+    const kept: Record<string, number> = {};
+    for (const [recipeId, value] of Object.entries(entries as Record<string, unknown>)) {
+      if (present.has(recipeId) && isValidPortions(value)) kept[recipeId] = value;
+    }
+    if (Object.keys(kept).length > 0) out[slot] = kept;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Prune a day's stored portions to the recipes still in its boxes. */
+export function pruneDayPortions(day: IDayPlan): void {
+  const slotIds = Object.fromEntries(
+    MEAL_PLAN_SLOTS.map((slot) => [slot, normalizeSlotIds(day[slot]).map(String)])
+  ) as Record<MealPlanSlot, string[]>;
+  day.portions = normalizeDayPortions(day.portions, slotIds);
+}
+
 function slotField() {
   return {
     type: [{ type: Schema.Types.ObjectId, ref: 'Recipe' }],
@@ -116,6 +189,32 @@ const DayPlanSchema = new Schema<IDayPlan>(
     dinner: slotField(),
     drinks: slotField(),
     snacks: slotField(),
+    // Sparse explicit servings-to-cook per planned recipe (see
+    // DayPortions). Mixed so the plain nested-object shape round-trips
+    // through JSON/backups unchanged; the validator pins the shape.
+    // Missing = default (recipe.servings) for every planned meal.
+    portions: {
+      type: Schema.Types.Mixed,
+      default: undefined,
+      validate: {
+        validator: (value: unknown) => {
+          if (value === undefined || value === null) return true;
+          if (typeof value !== 'object' || Array.isArray(value)) return false;
+          return Object.entries(value as Record<string, unknown>).every(
+            ([slot, entries]) =>
+              (MEAL_PLAN_SLOTS as readonly string[]).includes(slot) &&
+              entries !== null &&
+              typeof entries === 'object' &&
+              !Array.isArray(entries) &&
+              Object.entries(entries as Record<string, unknown>).every(
+                ([recipeId, portions]) =>
+                  /^[a-fA-F0-9]{24}$/.test(recipeId) && isValidPortions(portions)
+              )
+          );
+        },
+        message: `Portions must map slot -> recipeId -> whole servings (${MIN_PORTIONS}–${MAX_PORTIONS})`,
+      },
+    },
   },
   { _id: false }
 );
@@ -158,21 +257,57 @@ const MealPlanSchema = new Schema<IMealPlan, MealPlanModel>(
             // box into dinner (deduped), overflow to lunch, then
             // breakfast, then snacks. Storage keeps the field for
             // old backups; reads always present drinks merged.
-            const itemId = (item: unknown): string =>
-              item && typeof item === 'object' && '_id' in (item as Record<string, unknown>)
-                ? String((item as Record<string, unknown>)._id)
-                : String(item);
+            const itemId = (item: unknown): string => {
+              if (item && typeof item === 'object') {
+                // Populated recipes serialize with `id` (their own
+                // toJSON transform renames _id); unpopulated are ids.
+                const rec = item as Record<string, unknown>;
+                if (rec._id !== undefined) return String(rec._id);
+                if (rec.id !== undefined) return String(rec.id);
+              }
+              return String(item);
+            };
+            // Portions follow a drinks item into the box it lands in;
+            // if the recipe already sits in a box, that box's explicit
+            // portions win, else the drinks entry is adopted there.
+            const rawPortions =
+              day.portions && typeof day.portions === 'object'
+                ? (day.portions as Record<string, Record<string, number> | undefined>)
+                : {};
+            const portions: DayPortions = {};
+            for (const slot of MEAL_PLAN_SLOTS) {
+              if (rawPortions[slot]) portions[slot] = { ...rawPortions[slot] };
+            }
             for (const item of day.drinks as unknown[]) {
+              const id = itemId(item);
               for (const slot of ['dinner', 'lunch', 'breakfast', 'snacks'] as const) {
                 const items = day[slot] as unknown[];
-                if (items.some((i) => itemId(i) === itemId(item))) break;
+                if (items.some((i) => itemId(i) === id)) {
+                  if (portions.drinks?.[id] !== undefined && portions[slot]?.[id] === undefined) {
+                    portions[slot] = { ...portions[slot], [id]: portions.drinks[id]! };
+                  }
+                  break;
+                }
                 if (items.length < MAX_RECIPES_PER_SLOT) {
                   items.push(item);
+                  if (portions.drinks?.[id] !== undefined) {
+                    portions[slot] = { ...portions[slot], [id]: portions.drinks[id]! };
+                  }
                   break;
                 }
               }
             }
             day.drinks = [];
+            // Prune to recipes still present; omit when all default.
+            const slotIds = Object.fromEntries(
+              MEAL_PLAN_SLOTS.map((slot) => [
+                slot,
+                (day[slot] as unknown[]).map((item) => itemId(item)),
+              ])
+            ) as Record<MealPlanSlot, string[]>;
+            const cleaned = normalizeDayPortions(portions, slotIds);
+            if (cleaned) day.portions = cleaned;
+            else delete day.portions;
           }
         }
         return ret;
@@ -213,19 +348,41 @@ export function normalizeMealPlanDays(days: IDayPlanInput[]): IDayPlan[] {
         throw AppError.badRequest(`A meal slot can hold at most ${MAX_RECIPES_PER_SLOT} recipes`);
       }
     }
+    // Portions union-merge with the boxes; a later duplicate day
+    // entry's explicit value wins for the same recipe. Entries for
+    // recipes that end up absent are pruned below.
+    if (d.portions) {
+      prior.portions = prior.portions ?? {};
+      for (const slot of MEAL_PLAN_SLOTS) {
+        const entries = d.portions[slot];
+        if (!entries) continue;
+        prior.portions[slot] = { ...prior.portions[slot], ...entries };
+      }
+    }
   }
-  // Merge legacy drinks into dinner (overflow lunch/breakfast/snacks).
+  // Merge legacy drinks into dinner (overflow lunch/breakfast/snacks),
+  // carrying each item's explicit portions into the box it lands in.
   for (const day of byDay.values()) {
     for (const id of day.drinks) {
+      const key = String(id);
       for (const slot of ['dinner', 'lunch', 'breakfast', 'snacks'] as const) {
-        if (day[slot].some((x) => String(x) === String(id))) break;
+        if (day[slot].some((x) => String(x) === key)) {
+          if (day.portions?.drinks?.[key] !== undefined && day.portions[slot]?.[key] === undefined) {
+            day.portions[slot] = { ...day.portions[slot], [key]: day.portions.drinks[key]! };
+          }
+          break;
+        }
         if (day[slot].length < MAX_RECIPES_PER_SLOT) {
           day[slot].push(id);
+          if (day.portions?.drinks?.[key] !== undefined) {
+            day.portions[slot] = { ...day.portions[slot], [key]: day.portions.drinks[key]! };
+          }
           break;
         }
       }
     }
     day.drinks = [];
+    pruneDayPortions(day);
   }
   return [...byDay.values()];
 }
@@ -296,6 +453,9 @@ export async function assignMealPlanSlot(input: {
         }
       }
       dayPlan[slot] = box;
+      // A removed recipe's explicit portions go with it, so re-adding
+      // the recipe later starts from the default again.
+      pruneDayPortions(dayPlan);
       // Always bump __v (even a no-op add/remove), matching the
       // legacy assign path's version semantics.
       plan.markModified('days');
@@ -318,9 +478,26 @@ export async function assignMealPlanSlot(input: {
     throw AppError.badRequest(`A meal slot can hold at most ${MAX_RECIPES_PER_SLOT} recipes`);
   }
   for (let attempt = 0; attempt < 5; attempt += 1) {
+    // Portions of recipes this set/clear removes are unset key by key
+    // (not a whole-map $set), so a concurrent portions edit in another
+    // box of the same day is not clobbered.
+    const current = await MealPlan.findOne(
+      { _id: planId, user: userId },
+      { days: 1 }
+    ).lean();
+    const currentDay = current?.days.find((d) => d.day === day);
+    const nextIds = new Set(nextBox.map(String));
+    const unset: Record<string, ''> = {};
+    for (const recipeId of Object.keys(currentDay?.portions?.[slot] ?? {})) {
+      if (!nextIds.has(recipeId)) unset[`days.$.portions.${slot}.${recipeId}`] = '';
+    }
     const positional = await MealPlan.findOneAndUpdate(
       { _id: planId, user: userId, 'days.day': day },
-      { $set: { [`days.$.${slot}`]: nextBox }, $inc: { __v: 1 } },
+      {
+        $set: { [`days.$.${slot}`]: nextBox },
+        ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}),
+        $inc: { __v: 1 },
+      },
       { new: true }
     );
     if (positional) return positional;

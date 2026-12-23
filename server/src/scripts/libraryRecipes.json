@@ -1,0 +1,1015 @@
+[
+  {
+    "slug": "ethiopian-shiro-wat",
+    "title": "Ethiopian Shiro Wat",
+    "description": "A silky Ethiopian chickpea-flour stew simmered with berbere spice and onion, served scooped up with injera flatbread.",
+    "ingredients": [
+      {
+        "name": "chickpea flour (shiro powder)",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, finely chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "fresh ginger, grated",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "berbere spice blend",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "tomato paste",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "water",
+        "quantity": 900,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "injera flatbread, for serving",
+        "quantity": 4,
+        "unit": "pcs"
+      }
+    ],
+    "instructions": [
+      "Heat the oil in a heavy pot over medium heat and cook the onion with a pinch of salt for 8-10 minutes until soft and golden.",
+      "Stir in the garlic, ginger, berbere and tomato paste and cook for 2 minutes until fragrant and darkened.",
+      "Pour in the water, bring to a gentle boil, then reduce to a low simmer.",
+      "Whisk the chickpea flour with a ladle of the hot liquid to a smooth paste, then whisk it back into the pot a little at a time to avoid lumps.",
+      "Simmer on low for 20-25 minutes, stirring often, until thick, glossy and no longer raw-tasting. Add splashes of water if it gets too thick.",
+      "Season with salt and serve hot over injera, with extra injera on the side for scooping."
+    ],
+    "cuisine": "ethiopian",
+    "tags": [
+      "vegan",
+      "stew",
+      "spicy",
+      "gluten-free",
+      "dinner"
+    ],
+    "prepTime": 10,
+    "cookTime": 35,
+    "servings": 4,
+    "nutrition": {
+      "calories": 320,
+      "protein": 13,
+      "carbs": 38,
+      "fat": 13,
+      "fiber": 9,
+      "sugar": 6,
+      "sodium": 620
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Taita_and_shiro.jpg/960px-Taita_and_shiro.jpg",
+    "imageCredit": {
+      "title": "Taita and shiro.jpg",
+      "creator": "Temesgen Woldezion; edited by Merhawie Woldezion",
+      "license": "CC BY-SA 2.5",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Taita_and_shiro.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "peruvian-lomo-saltado",
+    "title": "Peruvian Lomo Saltado",
+    "description": "Peruvian-Chinese stir-fried beef with red onion, tomato and soy sauce, tossed with crispy fries and served over rice.",
+    "ingredients": [
+      {
+        "name": "beef sirloin, cut into strips",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "red onion, cut into thick wedges",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "tomatoes, cut into wedges",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "frozen french fries",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "cooked white rice, for serving",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "soy sauce",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "red wine vinegar",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "fresh cilantro, chopped",
+        "quantity": 0.25,
+        "unit": "cup"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Season the beef strips with salt, pepper and cumin and let them sit while you prep the vegetables.",
+      "Cook the fries until crisp according to the package directions and keep warm.",
+      "Heat the oil in a large wok or skillet over high heat until smoking. Sear the beef in batches for 1-2 minutes per side so it browns instead of steaming, then set aside.",
+      "In the same pan, stir-fry the onion wedges for 2 minutes until softened at the edges but still crisp.",
+      "Add the garlic and tomatoes and cook for 1-2 minutes until the tomatoes just start to release their juices.",
+      "Return the beef to the pan, pour in the soy sauce and vinegar, and toss everything over high heat for 1 minute.",
+      "Fold in the fries and cilantro, taste for salt, and serve immediately over white rice."
+    ],
+    "cuisine": "peruvian",
+    "tags": [
+      "beef",
+      "stir-fry",
+      "dinner",
+      "gluten-free-option"
+    ],
+    "prepTime": 20,
+    "cookTime": 20,
+    "servings": 4,
+    "nutrition": {
+      "calories": 720,
+      "protein": 42,
+      "carbs": 68,
+      "fat": 29,
+      "fiber": 6,
+      "sugar": 7,
+      "sodium": 980
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Lomo_Saltado_-_Lima%2C_Peru_Miraflores_%28Tiendecita_Blanca%29.jpg/960px-Lomo_Saltado_-_Lima%2C_Peru_Miraflores_%28Tiendecita_Blanca%29.jpg",
+    "imageCredit": {
+      "title": "Lomo Saltado - Lima, Peru Miraflores (Tiendecita Blanca).jpg",
+      "creator": "Chasqui (Luis Tamayo)",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lomo_Saltado_-_Lima,_Peru_Miraflores_(Tiendecita_Blanca).jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "filipino-adobo",
+    "title": "Filipino Adobo",
+    "description": "Chicken and pork braised Filipino-style in soy sauce, vinegar, garlic and bay leaves until glossy and tender.",
+    "ingredients": [
+      {
+        "name": "bone-in chicken thighs",
+        "quantity": 700,
+        "unit": "g"
+      },
+      {
+        "name": "pork belly, cut into chunks",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "soy sauce",
+        "quantity": 120,
+        "unit": "ml"
+      },
+      {
+        "name": "cane vinegar or white vinegar",
+        "quantity": 120,
+        "unit": "ml"
+      },
+      {
+        "name": "garlic, crushed",
+        "quantity": 8,
+        "unit": "cloves"
+      },
+      {
+        "name": "bay leaves",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "whole black peppercorns",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "brown sugar",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "water",
+        "quantity": 240,
+        "unit": "ml"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "cooked white rice, for serving",
+        "quantity": 600,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Combine the chicken, pork, soy sauce, half the garlic and the peppercorns in a bowl and marinate for at least 30 minutes.",
+      "Heat the oil in a heavy pot over medium-high heat. Lift the meat from the marinade and brown it in batches, then set aside.",
+      "Saute the remaining garlic in the same pot for 30 seconds until fragrant.",
+      "Return the meat, pour in the marinade, vinegar, water, bay leaves and sugar. Do not stir yet; bring to a boil so the vinegar cooks off its sharpness.",
+      "Cover, lower the heat and simmer for 35-40 minutes until the chicken and pork are tender.",
+      "Uncover and simmer 8-10 minutes more until the sauce reduces to a glossy coating. Taste and balance salt, sour and sweet.",
+      "Serve hot over steamed white rice with plenty of sauce."
+    ],
+    "cuisine": "filipino",
+    "tags": [
+      "braised",
+      "chicken",
+      "pork",
+      "dinner",
+      "one-pot"
+    ],
+    "prepTime": 15,
+    "cookTime": 50,
+    "servings": 4,
+    "nutrition": {
+      "calories": 680,
+      "protein": 48,
+      "carbs": 38,
+      "fat": 36,
+      "fiber": 2,
+      "sugar": 6,
+      "sodium": 1420
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/Adobo_DSCF4391.jpg/960px-Adobo_DSCF4391.jpg",
+    "imageCredit": {
+      "title": "Adobo DSCF4391.jpg",
+      "creator": "Joy D. Ganaden",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Adobo_DSCF4391.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "brazilian-feijoada",
+    "title": "Brazilian Feijoada",
+    "description": "Brazil's black bean and smoked meat stew, slowly simmered and served with rice, orange slices and garlicky greens.",
+    "ingredients": [
+      {
+        "name": "dried black beans, soaked overnight",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "smoked sausage (linguica or kielbasa), sliced",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "pork shoulder, cut into chunks",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "bacon, diced",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 6,
+        "unit": "cloves"
+      },
+      {
+        "name": "bay leaves",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "water",
+        "quantity": 2000,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "cooked white rice, for serving",
+        "quantity": 900,
+        "unit": "g"
+      },
+      {
+        "name": "oranges, sliced, for serving",
+        "quantity": 2,
+        "unit": "pcs"
+      }
+    ],
+    "instructions": [
+      "Drain the soaked beans and add them to a large pot with the water and bay leaves. Bring to a boil, then simmer for 45 minutes.",
+      "Meanwhile, brown the bacon in a skillet, then sear the pork chunks and sausage in the rendered fat until coloured on all sides.",
+      "Soften the onion in the same skillet for 5 minutes, add the garlic and cumin, and cook 1 minute more.",
+      "Add the meats, onion mixture and all the pan juices to the beans. Simmer gently for 60-75 minutes, stirring now and then, until the beans and pork are tender.",
+      "Mash a ladle of beans against the side of the pot and stir back in to thicken the stew. Season with salt and pepper.",
+      "Rest 10 minutes and serve over white rice with orange slices on the side."
+    ],
+    "cuisine": "brazilian",
+    "tags": [
+      "stew",
+      "beans",
+      "pork",
+      "one-pot",
+      "dinner"
+    ],
+    "prepTime": 20,
+    "cookTime": 120,
+    "servings": 6,
+    "nutrition": {
+      "calories": 760,
+      "protein": 44,
+      "carbs": 72,
+      "fat": 32,
+      "fiber": 15,
+      "sugar": 5,
+      "sodium": 1180
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Brazilian_food_Feijoada_2.jpg/960px-Brazilian_food_Feijoada_2.jpg",
+    "imageCredit": {
+      "title": "Brazilian food Feijoada 2.jpg",
+      "creator": "Wilfredo Rodríguez (Wilfredor)",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Brazilian_food_Feijoada_2.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "turkish-imam-bayildi",
+    "title": "Turkish Imam Bayildi",
+    "description": "Turkish eggplants stuffed with a slow-cooked tomato, onion and pepper filling, baked in olive oil until meltingly soft.",
+    "ingredients": [
+      {
+        "name": "medium eggplants",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "yellow onions, thinly sliced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "tomatoes, diced",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "green bell pepper, diced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, sliced",
+        "quantity": 6,
+        "unit": "cloves"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 120,
+        "unit": "ml"
+      },
+      {
+        "name": "sugar",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "fresh parsley, chopped",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 1,
+        "unit": "tbsp"
+      }
+    ],
+    "instructions": [
+      "Peel the eggplants in lengthwise stripes, slit each one open along its length without cutting through, salt generously and leave for 20 minutes. Rinse and pat dry.",
+      "Brush the eggplants with half the olive oil and roast at 200C (400F) for 25 minutes until soft and collapsing.",
+      "Meanwhile, cook the onions slowly in the remaining olive oil for 15 minutes until sweet and golden.",
+      "Add the pepper, garlic, tomatoes, sugar, salt and pepper and simmer for 10-12 minutes until thick. Stir in the parsley and lemon juice.",
+      "Open each eggplant and spoon the filling generously into the slit. Arrange snugly in a baking dish with any pan juices.",
+      "Bake at 180C (350F) for 25-30 minutes until the eggplants are completely tender.",
+      "Serve warm or at room temperature, spooning the olive-oil sauce over the top, with rice or crusty bread."
+    ],
+    "cuisine": "turkish",
+    "tags": [
+      "vegan",
+      "eggplant",
+      "baked",
+      "mediterranean",
+      "dinner"
+    ],
+    "prepTime": 25,
+    "cookTime": 60,
+    "servings": 4,
+    "nutrition": {
+      "calories": 340,
+      "protein": 5,
+      "carbs": 26,
+      "fat": 25,
+      "fiber": 9,
+      "sugar": 14,
+      "sodium": 720
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/%C4%B0mam_bay%C4%B1ld%C4%B1_AvL.JPG/960px-%C4%B0mam_bay%C4%B1ld%C4%B1_AvL.JPG",
+    "imageCredit": {
+      "title": "İmam bayıldı AvL.JPG",
+      "creator": "AlexanderVanLoon",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:%C4%B0mam_bay%C4%B1ld%C4%B1_AvL.JPG"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "vietnamese-goi-cuon",
+    "title": "Vietnamese Goi Cuon Spring Rolls",
+    "description": "Fresh Vietnamese rice-paper rolls with shrimp, pork, herbs and vermicelli, served with a peanut dipping sauce.",
+    "ingredients": [
+      {
+        "name": "rice paper wrappers",
+        "quantity": 12,
+        "unit": "pcs"
+      },
+      {
+        "name": "cooked shrimp, halved lengthwise",
+        "quantity": 24,
+        "unit": "pcs"
+      },
+      {
+        "name": "pork belly or loin, boiled and thinly sliced",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "rice vermicelli noodles",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "name": "butter lettuce leaves",
+        "quantity": 12,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh mint leaves",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "fresh cilantro",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "cucumber, cut into matchsticks",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "peanut butter",
+        "quantity": 4,
+        "unit": "tbsp"
+      },
+      {
+        "name": "hoisin sauce",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "warm water",
+        "quantity": 80,
+        "unit": "ml"
+      },
+      {
+        "name": "lime juice",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "chili sauce",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Soak the vermicelli in hot water for 5 minutes until tender, then drain and rinse cold.",
+      "Whisk the peanut butter, hoisin, warm water, lime juice and chili sauce into a smooth dipping sauce.",
+      "Fill a wide shallow dish with warm water. Dip one rice paper wrapper for 3-5 seconds until just pliable and lay it flat.",
+      "Place 2 shrimp halves pink-side down near the bottom edge, then layer lettuce, herbs, cucumber, pork and a small bundle of vermicelli.",
+      "Fold the bottom edge up over the filling, fold in the sides, and roll tightly away from you. Repeat with the remaining wrappers.",
+      "Serve immediately with the peanut dipping sauce."
+    ],
+    "cuisine": "vietnamese",
+    "tags": [
+      "fresh",
+      "shrimp",
+      "appetizer",
+      "gluten-free",
+      "no-cook-sauce"
+    ],
+    "prepTime": 35,
+    "cookTime": 15,
+    "servings": 4,
+    "nutrition": {
+      "calories": 390,
+      "protein": 26,
+      "carbs": 42,
+      "fat": 13,
+      "fiber": 4,
+      "sugar": 8,
+      "sodium": 760
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Homemade_spring_rolls_%287010969349%29.jpg/960px-Homemade_spring_rolls_%287010969349%29.jpg",
+    "imageCredit": {
+      "title": "Homemade spring rolls (7010969349).jpg",
+      "creator": "pelican from Tokyo, Japan",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Homemade_spring_rolls_(7010969349).jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "spanish-paella-valenciana",
+    "title": "Spanish Paella Valenciana",
+    "description": "Valencian paella with chicken, green beans and lima beans, cooked undisturbed so a crisp socarrat forms on the bottom.",
+    "ingredients": [
+      {
+        "name": "bone-in chicken thighs, cut into chunks",
+        "quantity": 900,
+        "unit": "g"
+      },
+      {
+        "name": "short-grain paella rice (bomba or arborio)",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "flat green beans, trimmed and halved",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "lima beans (fresh or frozen)",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "ripe tomato, grated",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 60,
+        "unit": "ml"
+      },
+      {
+        "name": "sweet smoked paprika",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "saffron threads",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "chicken stock",
+        "quantity": 1200,
+        "unit": "ml"
+      },
+      {
+        "name": "fresh rosemary sprigs",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "lemon wedges, for serving",
+        "quantity": 1,
+        "unit": "pcs"
+      }
+    ],
+    "instructions": [
+      "Heat the olive oil in a wide paella pan or large skillet over medium-high heat. Season and brown the chicken well on all sides, about 10 minutes.",
+      "Add the green beans and lima beans and cook for 3-4 minutes, stirring in the chicken fat.",
+      "Stir in the grated tomato and paprika and cook until the tomato darkens and the oil separates, about 3 minutes.",
+      "Pour in the stock, add the saffron and rosemary, season with salt, and simmer for 10 minutes to build the broth. Taste it; it should be well seasoned.",
+      "Sprinkle the rice evenly over the pan and shake gently to level it. Do not stir again.",
+      "Cook at a lively simmer for 10 minutes, then lower the heat and cook 8-10 minutes more until the rice is tender and the liquid is absorbed.",
+      "Raise the heat for 1-2 minutes to toast the bottom into a socarrat, then rest off the heat for 5-10 minutes. Serve with lemon wedges."
+    ],
+    "cuisine": "spanish",
+    "tags": [
+      "rice",
+      "chicken",
+      "one-pan",
+      "gluten-free",
+      "dinner"
+    ],
+    "prepTime": 20,
+    "cookTime": 45,
+    "servings": 6,
+    "nutrition": {
+      "calories": 640,
+      "protein": 38,
+      "carbs": 66,
+      "fat": 22,
+      "fiber": 6,
+      "sugar": 4,
+      "sodium": 890
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/01_Paella_Valenciana_original.jpg/960px-01_Paella_Valenciana_original.jpg",
+    "imageCredit": {
+      "title": "01 Paella Valenciana original.jpg",
+      "creator": "Jan Harenburg",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:01_Paella_Valenciana_original.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "polish-potato-cheese-pierogi",
+    "title": "Polish Potato and Cheese Pierogi",
+    "description": "Handmade Polish dumplings filled with potato and farmer cheese, boiled then tossed in butter with sweet onions.",
+    "ingredients": [
+      {
+        "name": "all-purpose flour",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "warm water",
+        "quantity": 200,
+        "unit": "ml"
+      },
+      {
+        "name": "egg",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "potatoes, peeled and cubed",
+        "quantity": 700,
+        "unit": "g"
+      },
+      {
+        "name": "farmer cheese or ricotta, drained",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, finely diced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "butter",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "sour cream, for serving",
+        "quantity": 120,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Mix the flour and salt, add the egg and warm water, and knead for 8 minutes into a smooth, elastic dough. Cover and rest for 30 minutes.",
+      "Boil the potatoes in salted water until tender, drain well and mash dry. Let cool slightly.",
+      "Cook half the onion in a spoonful of butter until golden and stir it into the potatoes with the cheese, salt and pepper.",
+      "Roll the dough thin on a floured surface and cut 8 cm (3 inch) rounds. Place a teaspoon of filling on each, fold over and pinch the edges firmly to seal.",
+      "Boil the pierogi in batches in well-salted water; once they float, cook 2 minutes more, then lift out with a slotted spoon.",
+      "Melt the remaining butter, cook the rest of the onion until sweet and golden, and toss the pierogi through it. Serve hot with sour cream."
+    ],
+    "cuisine": "polish",
+    "tags": [
+      "dumplings",
+      "vegetarian",
+      "comfort-food",
+      "dinner"
+    ],
+    "prepTime": 60,
+    "cookTime": 25,
+    "servings": 4,
+    "nutrition": {
+      "calories": 620,
+      "protein": 18,
+      "carbs": 88,
+      "fat": 21,
+      "fiber": 7,
+      "sugar": 5,
+      "sodium": 840
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Pierogi_z_mas%C5%82em_-_2023.03.31.jpg/960px-Pierogi_z_mas%C5%82em_-_2023.03.31.jpg",
+    "imageCredit": {
+      "title": "Pierogi z masłem - 2023.03.31.jpg",
+      "creator": "Aw58",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pierogi_z_mas%C5%82em_-_2023.03.31.jpg"
+    },
+    "difficulty": "hard"
+  },
+  {
+    "slug": "nigerian-jollof-rice",
+    "title": "Nigerian Jollof Rice",
+    "description": "Smoky West African party jollof: rice steamed in a blended tomato and pepper base with thyme and bay.",
+    "ingredients": [
+      {
+        "name": "long-grain parboiled rice, rinsed",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "red bell peppers, roughly chopped",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "scotch bonnet pepper",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "tomato paste",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 80,
+        "unit": "ml"
+      },
+      {
+        "name": "chicken or vegetable stock",
+        "quantity": 700,
+        "unit": "ml"
+      },
+      {
+        "name": "dried thyme",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "curry powder",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "bay leaves",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Blend the canned tomatoes, bell peppers, half the onion and the scotch bonnet into a smooth puree.",
+      "Heat the oil in a heavy pot and fry the remaining onion for 4 minutes. Stir in the tomato paste and fry for 3 minutes until dark red.",
+      "Pour in the blended puree and cook, stirring often, for 15-20 minutes until reduced, thick and the oil rises to the top.",
+      "Add the stock, thyme, curry powder, bay leaves and salt, and bring to a boil.",
+      "Stir in the rinsed rice, cover tightly with foil and a lid, and steam on the lowest heat for 25-30 minutes without stirring.",
+      "Rest off the heat for 10 minutes, then fluff with a fork, scraping up the smoky bottom layer. Serve with grilled chicken or fried plantain."
+    ],
+    "cuisine": "nigerian",
+    "tags": [
+      "rice",
+      "one-pot",
+      "spicy",
+      "gluten-free",
+      "dinner"
+    ],
+    "prepTime": 20,
+    "cookTime": 50,
+    "servings": 6,
+    "nutrition": {
+      "calories": 540,
+      "protein": 9,
+      "carbs": 92,
+      "fat": 14,
+      "fiber": 5,
+      "sugar": 8,
+      "sodium": 780
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0a/Jollof_Rice_with_Stew.jpg/960px-Jollof_Rice_with_Stew.jpg",
+    "imageCredit": {
+      "title": "Jollof Rice with Stew.jpg",
+      "creator": "Noahalorwu",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Jollof_Rice_with_Stew.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "georgian-cheese-khachapuri",
+    "title": "Georgian Cheese Khachapuri",
+    "description": "Georgian cheese-filled bread: a soft yeasted round sealed around a molten sulguni and feta filling, baked until golden.",
+    "ingredients": [
+      {
+        "name": "all-purpose flour",
+        "quantity": 450,
+        "unit": "g"
+      },
+      {
+        "name": "warm milk",
+        "quantity": 250,
+        "unit": "ml"
+      },
+      {
+        "name": "instant yeast",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "sugar",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "butter, melted",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "name": "egg",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "sulguni or low-moisture mozzarella, grated",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "feta cheese, crumbled",
+        "quantity": 150,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Whisk the warm milk, yeast and sugar and leave for 5 minutes until foamy.",
+      "Mix in the flour, salt, egg and half the butter, then knead for 8 minutes into a soft dough. Cover and rise for 1 hour until doubled.",
+      "Combine the grated sulguni or mozzarella with the feta.",
+      "Roll the dough into a large round on a floured surface. Pile the cheese in the centre, gather the edges up and pinch them together to seal the cheese inside.",
+      "Flip the parcel seam-side down and gently roll or pat it into a flat round about 2 cm thick, keeping the cheese sealed in.",
+      "Bake at 220C (425F) for 15-18 minutes until puffed and golden.",
+      "Brush with the remaining melted butter, cut into wedges and serve hot while the cheese pulls."
+    ],
+    "cuisine": "georgian",
+    "tags": [
+      "bread",
+      "cheese",
+      "vegetarian",
+      "baked",
+      "comfort-food"
+    ],
+    "prepTime": 30,
+    "cookTime": 20,
+    "servings": 4,
+    "nutrition": {
+      "calories": 680,
+      "protein": 28,
+      "carbs": 72,
+      "fat": 30,
+      "fiber": 3,
+      "sugar": 5,
+      "sodium": 1120
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Old_Tbilisi%2C_Georgian_khachapuri%2C_Georgia.jpg/960px-Old_Tbilisi%2C_Georgian_khachapuri%2C_Georgia.jpg",
+    "imageCredit": {
+      "title": "Old Tbilisi, Georgian khachapuri, Georgia.jpg",
+      "creator": "Vyacheslav Argenberg",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Old_Tbilisi,_Georgian_khachapuri,_Georgia.jpg"
+    },
+    "difficulty": "medium"
+  }
+]

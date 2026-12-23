@@ -161,6 +161,42 @@ describe('RecipesPage', () => {
     expect(lastCall?.[1]?.params?.favoritesOnly).toBe(true);
   });
 
+  it('shows pantry match on cards and filters to cookable now', async () => {
+    const current = useAuthStore.getState().user!;
+    useAuthStore.setState({
+      user: { ...current, pantry: [{ ingredient: 'salt' }] },
+    });
+    mockedGet.mockResolvedValue({
+      data: {
+        success: true,
+        page: 1,
+        limit: 100,
+        total: 2,
+        pages: 1,
+        items: [
+          makeRecipe('a', { title: 'Salt Soup', ingredients: [{ name: 'salt' }] }),
+          makeRecipe('b', {
+            title: 'Beef Stew',
+            ingredients: [{ name: 'beef' }, { name: 'salt' }],
+          }),
+        ],
+      },
+    });
+    renderPage();
+    const user = userEvent.setup();
+    expect(await screen.findByText('Salt Soup')).toBeInTheDocument();
+    expect(screen.getByText('Beef Stew')).toBeInTheDocument();
+    expect(screen.getByText(/pantry match 100%/i)).toBeInTheDocument();
+    expect(screen.getByText(/pantry match 50%/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^cookable now$/i }));
+    expect(screen.getByText('Salt Soup')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText('Beef Stew')).not.toBeInTheDocument()
+    );
+    expect(screen.getByText('1 recipe')).toBeInTheDocument();
+  });
+
 });
 
 describe('RecipesPage guest browsing', () => {
@@ -277,5 +313,104 @@ describe('RecipesPage guest browsing', () => {
     expect(screen.queryByText('Waffles')).not.toBeInTheDocument();
     expect(screen.getByText('1 recipe')).toBeInTheDocument();
     expect(screen.queryByText(/page 1 of/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('RecipesPage client filters', () => {
+  const items = [
+    makeRecipe('a', {
+      title: 'Quick Salad',
+      cuisine: 'Italian',
+      tags: ['lunch', 'vegan'],
+      prepTime: 5,
+      cookTime: 5,
+      ingredients: [{ name: 'lettuce' }],
+    }),
+    makeRecipe('b', {
+      title: 'Slow Peanut Stew',
+      cuisine: 'Asian',
+      tags: ['dinner'],
+      prepTime: 20,
+      cookTime: 60,
+      ingredients: [{ name: 'peanut butter' }, { name: 'beef' }],
+    }),
+  ];
+
+  beforeEach(() => {
+    mockedGet.mockReset();
+    mockedPost.mockReset();
+    mockedPost.mockResolvedValue({ data: { success: true, count: 0, results: [] } });
+    localStorage.clear();
+    useAuthStore.setState({
+      user: {
+        id: 'u1',
+        name: 'Test',
+        email: 't@x.com',
+        role: 'user',
+        pantry: [],
+        dietaryPreferences: [],
+        allergies: [],
+      },
+    });
+    mockedGet.mockResolvedValue({
+      data: { success: true, page: 1, limit: 100, total: 2, pages: 1, items },
+    });
+  });
+
+  it('filters by cooking time, meal type and dietary over loaded recipes', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    expect(await screen.findByText('Slow Peanut Stew')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^filters/i }));
+
+    await user.selectOptions(screen.getByLabelText(/cooking time/i), '15');
+    expect(screen.getByText('Quick Salad')).toBeInTheDocument();
+    expect(screen.queryByText('Slow Peanut Stew')).not.toBeInTheDocument();
+    expect(screen.getByText('1 recipe')).toBeInTheDocument();
+    // Wide fetch so the client filter sees more than one page.
+    const last = mockedGet.mock.calls[mockedGet.mock.calls.length - 1];
+    expect(last?.[1]?.params?.limit).toBe(100);
+
+    await user.selectOptions(screen.getByLabelText(/cooking time/i), '');
+    await user.selectOptions(screen.getByLabelText(/meal type/i), 'dinner');
+    expect(await screen.findByText('Slow Peanut Stew')).toBeInTheDocument();
+    expect(screen.queryByText('Quick Salad')).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(/meal type/i), '');
+    await user.selectOptions(screen.getByLabelText(/dietary/i), 'vegetarian');
+    expect(await screen.findByText('Quick Salad')).toBeInTheDocument();
+    expect(screen.queryByText('Slow Peanut Stew')).not.toBeInTheDocument();
+  });
+
+  it('hides recipes with saved allergies and offers cuisine/tag dropdowns', async () => {
+    const current = useAuthStore.getState().user!;
+    useAuthStore.setState({ user: { ...current, allergies: ['peanuts'] } });
+    renderPage();
+    const user = userEvent.setup();
+    expect(await screen.findByText('Slow Peanut Stew')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /safe for my allergies/i }));
+    expect(screen.getByText('Quick Salad')).toBeInTheDocument();
+    expect(screen.queryByText('Slow Peanut Stew')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^filters/i }));
+    const cuisineInput = screen.getByLabelText(/cuisine/i);
+    expect(cuisineInput).toHaveAttribute('list', 'cuisine-options');
+    const cuisineOptions = document.querySelectorAll('#cuisine-options option');
+    expect([...cuisineOptions].map((o) => o.getAttribute('value'))).toEqual([
+      'Asian',
+      'Italian',
+    ]);
+    const tagOptions = document.querySelectorAll('#tag-options option');
+    expect([...tagOptions].map((o) => o.getAttribute('value'))).toContain('vegan');
+  });
+
+  it('explains when no allergies are saved yet', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    expect(await screen.findByText('Quick Salad')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /safe for my allergies/i }));
+    expect(screen.getByText(/no allergies saved yet/i)).toBeInTheDocument();
+    expect(screen.getByText('Slow Peanut Stew')).toBeInTheDocument();
   });
 });

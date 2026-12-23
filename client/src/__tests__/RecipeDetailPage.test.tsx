@@ -18,6 +18,7 @@ vi.mock('@/lib/api', async () => {
 
 const mockedGet = api.get as unknown as ReturnType<typeof vi.fn>;
 const mockedPatch = api.patch as unknown as ReturnType<typeof vi.fn>;
+const mockedPost = api.post as unknown as ReturnType<typeof vi.fn>;
 
 const mockRecipe = {
   id: 'r1',
@@ -514,5 +515,153 @@ describe('RecipeDetailPage image attribution', () => {
     renderPage();
     await screen.findByRole('img', { name: 'Garlic Butter Pasta' });
     expect(screen.queryByText(/Wikimedia|Pollinations|cached by MealMate/)).not.toBeInTheDocument();
+  });
+
+});
+
+describe('RecipeDetailPage pantry, allergens and checklist', () => {
+  it('hides a tag that repeats the cuisine and shows detected allergens', async () => {
+    mockedGet.mockReset();
+    mockedGet.mockResolvedValue({
+      data: { recipe: { ...mockRecipe, tags: ['Italian', 'quick'] } },
+    });
+    renderPage();
+    expect(await screen.findByText('#quick')).toBeInTheDocument();
+    expect(screen.queryByText('#Italian')).not.toBeInTheDocument();
+    // Butter -> dairy, pasta -> wheat/gluten, garlic -> alliums.
+    expect(screen.getByText(/contains:/i)).toBeInTheDocument();
+    expect(screen.getByText(/dairy, wheat \/ gluten, alliums/i)).toBeInTheDocument();
+  });
+
+  it('offers add to meal plan and an ingredient checklist', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    expect(
+      await screen.findByRole('button', {
+        name: /add garlic butter pasta to meal plan/i,
+      })
+    ).toBeInTheDocument();
+    const tick = screen.getByRole('checkbox', { name: /mark pasta as ready/i });
+    expect(tick).not.toBeChecked();
+    await user.click(tick);
+    expect(tick).toBeChecked();
+  });
+
+  it('adds missing ingredients to the newest grocery list', async () => {
+    // Signed-in pantry has garlic + butter; pasta is missing.
+    useAuthStore.setState({
+      user: {
+        id: 'u1',
+        name: 'Chef Tester',
+        email: 'tester@example.com',
+        role: 'user',
+        pantry: [
+          { ingredient: 'garlic cloves', quantity: '10', unit: 'pcs' },
+          { ingredient: 'butter', quantity: '200', unit: 'g' },
+        ],
+        cookingHistory: [],
+        dietaryPreferences: [],
+        allergies: [],
+      },
+    });
+    mockedGet.mockReset();
+    mockedGet.mockImplementation((url: string) =>
+      url === '/grocery'
+        ? Promise.resolve({
+            data: {
+              items: [
+                {
+                  id: 'g1',
+                  user: 'u1',
+                  mealPlan: 'p1',
+                  items: [],
+                  createdAt: '2026-12-20T00:00:00.000Z',
+                },
+              ],
+            },
+          })
+        : Promise.resolve({ data: { recipe: mockRecipe } })
+    );
+    mockedPost.mockReset();
+    mockedPost.mockResolvedValue({
+      data: { list: { id: 'g1', user: 'u1', mealPlan: 'p1', items: [] } },
+    });
+    renderPage();
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', {
+      name: /add missing to grocery list \(1\)/i,
+    });
+    expect(screen.getByText(/missing: pasta/i)).toBeInTheDocument();
+    await user.click(button);
+    expect(
+      await screen.findByText(/added 1 missing ingredient to your grocery list/i)
+    ).toBeInTheDocument();
+    expect(mockedPost).toHaveBeenCalledWith('/grocery/g1/items', {
+      ingredient: 'Pasta',
+      quantity: 200,
+      unit: 'g',
+    });
+  });
+});
+
+describe('RecipeDetailPage units, print and notes', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockedGet.mockReset();
+    mockedGet.mockResolvedValue({ data: { recipe: mockRecipe } });
+    useAuthStore.setState({
+      user: {
+        id: 'u1',
+        name: 'Chef Tester',
+        email: 'tester@example.com',
+        role: 'user',
+        pantry: [],
+        cookingHistory: [],
+        dietaryPreferences: [],
+        allergies: [],
+      },
+    });
+  });
+
+  it('toggles ingredient units between metric and imperial and remembers it', async () => {
+    renderPage();
+    const user = userEvent.setup();
+    expect(await screen.findByText('200 g')).toBeInTheDocument();
+    expect(screen.getByText('50 g')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^imperial$/i }));
+    expect(screen.getByText('7.1 oz')).toBeInTheDocument();
+    expect(screen.getByText('1 3/4 oz')).toBeInTheDocument();
+    // Counts stay as written.
+    expect(screen.getByText('4 pcs')).toBeInTheDocument();
+    expect(localStorage.getItem('mealmate.unitSystem')).toBe('imperial');
+
+    await user.click(screen.getByRole('button', { name: /^metric$/i }));
+    expect(screen.getByText('200 g')).toBeInTheDocument();
+  });
+
+  it('prints from the Print button', async () => {
+    const printSpy = vi.fn();
+    window.print = printSpy;
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^print$/i }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves a personal note per recipe in this browser', async () => {
+    const { unmount } = renderPage();
+    const user = userEvent.setup();
+    const box = await screen.findByLabelText(/your notes for this recipe/i);
+    await user.type(box, 'Extra garlic next time');
+    expect(JSON.parse(localStorage.getItem('mealmate.recipeNotes') ?? '{}')).toEqual({
+      r1: 'Extra garlic next time',
+    });
+    unmount();
+
+    renderPage();
+    expect(await screen.findByLabelText(/your notes for this recipe/i)).toHaveValue(
+      'Extra garlic next time'
+    );
   });
 });

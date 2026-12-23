@@ -128,6 +128,16 @@ export type DayName =
   | 'Sunday';
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'drinks' | 'snacks';
 
+/**
+ * Explicit servings to cook per planned recipe:
+ * portions[slot][recipeId] = whole servings (1–8). Sparse — a missing
+ * entry means the default, the recipe's own `servings`, so older
+ * plans behave as before. Groceries scale quantities by
+ * portions/servings; nutrition (per serving on the recipe) counts
+ * per-serving × portions, the household total for servings cooked.
+ */
+export type MealPlanPortions = Partial<Record<Slot, Record<string, number>>>;
+
 export interface MealPlanDay {
   day: DayName;
   /** Every box holds several recipes (up to 6). Legacy single/null
@@ -138,6 +148,7 @@ export interface MealPlanDay {
   dinner: Array<Recipe | string>;
   drinks: Array<Recipe | string>;
   snacks: Array<Recipe | string>;
+  portions?: MealPlanPortions;
 }
 
 export interface MealPlan {
@@ -215,6 +226,8 @@ export interface WeeklyNutrition {
   average: Required<Nutrition>;
   plannedDays?: number;
   mealsPlanned?: number;
+  /** Total servings to cook across planned meals (portions summed). */
+  servingsPlanned?: number;
   mealsMissingNutrition?: number;
   complete?: boolean;
 }

@@ -17,6 +17,7 @@ vi.mock('@/components/recipes/SuggestedRecipes', () => ({
 }));
 
 const mockedPatch = api.patch as unknown as ReturnType<typeof vi.fn>;
+const mockedGet = api.get as unknown as ReturnType<typeof vi.fn>;
 
 function renderHome() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -119,5 +120,27 @@ describe('HomePage pantry preview', () => {
       screen.getByRole('button', { name: /use these ingredients in my pantry/i })
     ).toHaveFocus();
     expect(useGuestStore.getState().pantry.map((i) => i.ingredient)).toEqual(['Garlic']);
+  });
+
+  it('hero collage uses library recipe images and AI features come before the demo', async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        success: true, page: 1, limit: 8, total: 2, pages: 1,
+        items: [
+          { id: 'r1', title: 'Tomato Pasta', imageUrl: 'https://example.com/pasta.jpg', ingredients: [] },
+          { id: 'r2', title: 'No Photo Soup', ingredients: [] },
+          { id: 'r3', title: 'Spinach Pie', imageUrl: 'https://example.com/pie.jpg', ingredients: [] },
+        ],
+      },
+    });
+    renderHome();
+    const collageLink = await screen.findByRole('link', { name: /tomato pasta/i });
+    expect(collageLink).toHaveAttribute('href', '/recipes/r1');
+    expect(screen.getByRole('img', { name: /spinach pie/i })).toHaveAttribute('src', 'https://example.com/pie.jpg');
+    expect(screen.queryByRole('link', { name: /no photo soup/i })).not.toBeInTheDocument();
+    const ai = screen.getByRole('heading', { name: /let ai do the planning legwork/i });
+    const demo = screen.getByText(/sample — try it/i);
+    expect(ai.compareDocumentPosition(demo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('link', { name: /fill my week for me/i })).toHaveAttribute('href', '/planner');
   });
 });

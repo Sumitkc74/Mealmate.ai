@@ -1,5 +1,10 @@
 import { useState, useMemo, type FormEvent } from 'react';
-import type { PantryItem } from '@/types';
+import { Link } from 'react-router-dom';
+import type { PantryItem, Recipe } from '@/types';
+import { categorizeIngredient } from '@/lib/guestPlan';
+import { ingredientsMatch } from '@/lib/ingredientMatch';
+import { resolveImageUrl } from '@/lib/api';
+import { wikimediaThumbUrl } from '@/lib/imageSrcset';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import {
@@ -7,8 +12,12 @@ import {
   SHELF_LIFE_ESTIMATES,
   SHELF_LIFE_PRESETS,
   getCategoryMeta,
-  getFreshnessStatus,
 } from './pantryMeta';
+import {
+  expiryStatus,
+  findPantryDuplicate,
+  knownIngredientNames,
+} from '@/lib/pantryItems';
 
 const COMMON_STAPLES = [
   { ingredient: 'olive oil', category: 'pantry', quantity: '1', unit: 'btl' },
@@ -23,20 +32,126 @@ const COMMON_STAPLES = [
   { ingredient: 'soy sauce', category: 'pantry' },
 ];
 
+
+const BULK_UNITS: Record<string, string> = {
+  g:'g', gram:'g', grams:'g', gm:'g', kg:'kg', kilogram:'kg', kilograms:'kg',
+  mg:'mg', ml:'ml', milliliter:'ml', milliliters:'ml', millilitre:'ml', millilitres:'ml',
+  l:'l', liter:'l', liters:'l', litre:'l', litres:'l', cup:'cup', cups:'cup',
+  tbsp:'tbsp', tablespoon:'tbsp', tablespoons:'tbsp', tsp:'tsp', teaspoon:'tsp', teaspoons:'tsp',
+  oz:'oz', ounce:'oz', ounces:'oz', lb:'lb', lbs:'lb', pound:'lb', pounds:'lb',
+  pc:'pcs', pcs:'pcs', piece:'pcs', pieces:'pcs', can:'can', cans:'can',
+  bottle:'bottle', bottles:'bottle', btl:'bottle', bag:'bag', bags:'bag',
+  box:'box', boxes:'box', pack:'pack', packs:'pack', packet:'pack', packets:'pack',
+  bunch:'bunch', bunches:'bunch', head:'head', heads:'head', clove:'clove', cloves:'clove',
+  stalk:'stalk', stalks:'stalk', slice:'slice', slices:'slice', loaf:'loaf', loaves:'loaf',
+  jar:'jar', jars:'jar', carton:'carton', cartons:'carton', block:'block', blocks:'block',
+  dozen:'dozen',
+};
+const WORD_NUMBERS: Record<string, number> = {
+  a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8,
+  nine:9, ten:10, eleven:11, twelve:12, half:0.5,
+};
+const QTY_RE = String.raw`(\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|\d+(?:\.\d+)?|[½¼¾⅓⅔⅛⅜⅝⅞])`;
+const FRACTIONS: Record<string, number> = {'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3,'⅛':.125,'⅜':.375,'⅝':.625,'⅞':.875};
+
+function qtyValue(raw: string): number {
+  const t = raw.trim();
+  if (FRACTIONS[t] !== undefined) return FRACTIONS[t]!;
+  const mixed = t.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+  if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+  const frac = t.match(/^(\d+)\s*\/\s*(\d+)$/);
+  if (frac) return Number(frac[1]) / Number(frac[2]);
+  return Number(t);
+}
+function fmtQty(n: number): string { return String(Math.round(n * 100) / 100); }
+
+function bulkCategory(name: string): string {
+  if (/\beggs?\b/.test(name)) return 'dairy';
+  const cat = categorizeIngredient(name);
+  if (cat === 'spices' || cat === 'snacks' || cat === 'beverages') return 'pantry';
+  return cat;
+}
+
+/**
+ * Parse pasted lines into pantry items, one item per line. Handles
+ * "2 kg rice", "500g pasta", "1/2 cup milk", "eggs x12", "milk 1 l",
+ * "three tomatoes" and plain names. Unparseable lines are skipped.
+ */
+export function parseBulkPantryLines(text: string): PantryItem[] {
+  const now = new Date().toISOString();
+  const items: PantryItem[] = [];
+  for (const rawLine of text.split(/[\n;]+/)) {
+    let line = rawLine.trim().replace(/^[-*•·]\s*/, '').replace(/^\[\s?[x ]?\]\s*/i, '').replace(/^\d+[.)]\s*/, '').trim();
+    if (!line) continue;
+    let quantity: string | undefined;
+    let unit: string | undefined;
+    let name = '';
+
+    // Trailing parenthetical amount: "milk (1 l)"
+    const paren = line.match(new RegExp(String.raw`^(.*?)\s*\(\s*${QTY_RE}\s*([a-zA-Z]+)?\s*\)$`));
+    if (paren) {
+      name = paren[1]!; quantity = fmtQty(qtyValue(paren[2]!));
+      unit = paren[3] ? BULK_UNITS[paren[3].toLowerCase()] : undefined;
+    }
+    // Leading amount: "2 kg rice", "500g pasta", "3 tomatoes", "a dozen eggs"
+    if (!name) {
+      const lead = line.match(new RegExp(String.raw`^${QTY_RE}\s*([a-zA-Z]+)?\s+(?:of\s+)?(.+)$`));
+      const wordLead = line.match(/^(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half)\s+(?:([a-zA-Z]+)\s+(?:of\s+)?)?(.+)$/i);
+      if (lead && (!lead[2] || BULK_UNITS[lead[2].toLowerCase()])) {
+        quantity = fmtQty(qtyValue(lead[1]!));
+        unit = lead[2] ? BULK_UNITS[lead[2].toLowerCase()] : undefined;
+        name = lead[3]!;
+      } else if (wordLead && (!wordLead[2] || BULK_UNITS[wordLead[2].toLowerCase()])) {
+        quantity = fmtQty(WORD_NUMBERS[wordLead[1]!.toLowerCase()]!);
+        unit = wordLead[2] ? BULK_UNITS[wordLead[2].toLowerCase()] : undefined;
+        name = wordLead[3]!;
+      }
+    }
+    // Trailing amount: "rice 2 kg", "eggs x12", "milk - 1 l", "eggs 12"
+    if (!name) {
+      const trail = line.match(new RegExp(String.raw`^(.+?)[\s\-–—:]+(?:x\s*)?${QTY_RE}\s*([a-zA-Z]+)?$`, 'i'));
+      if (trail && (!trail[3] || BULK_UNITS[trail[3].toLowerCase()])) {
+        name = trail[1]!; quantity = fmtQty(qtyValue(trail[2]!));
+        unit = trail[3] ? BULK_UNITS[trail[3].toLowerCase()] : undefined;
+      }
+    }
+    if (!name) name = line;
+    if (unit === 'dozen') { quantity = fmtQty(Number(quantity ?? 1) * 12); unit = 'pcs'; }
+    name = name.replace(/\s+/g, ' ').replace(/[,.:]+$/, '').trim().toLowerCase();
+    if (!name || /^\d+$/.test(name)) continue;
+    const category = bulkCategory(name);
+    const days = SHELF_LIFE_ESTIMATES[category] ?? 14;
+    items.push({
+      ingredient: name, quantity, unit, category, addedAt: now,
+      expiresAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+    });
+  }
+  return items;
+}
+
 interface Props {
   items: PantryItem[];
   onAdd: (item: PantryItem) => Promise<void> | void;
+  /** Add several items in one save (bulk paste). Falls back to onAdd each. */
+  onAddMany?: (items: PantryItem[]) => Promise<void> | void;
+  /** Recipe library, for recipes using expiring ingredients. */
+  recipes?: Recipe[];
   onRemove: (index: number) => Promise<void> | void;
   onClearAll?: () => Promise<void> | void;
   isUpdating?: boolean;
+  /** Extra known ingredient names (e.g. from the recipe library). */
+  knownNames?: string[];
 }
 
 export function PantryInventorySection({
   items,
   onAdd,
+  onAddMany,
+  recipes = [],
   onRemove,
   onClearAll,
   isUpdating = false,
+  knownNames = [],
 }: Props) {
   const [draft, setDraft] = useState({
     ingredient: '',
@@ -50,13 +165,17 @@ export function PantryInventorySection({
   const [showOnlyExpiring, setShowOnlyExpiring] = useState(false);
   const [viewMode, setViewMode] = useState<'grouped' | 'list'>('grouped');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const bulkItems = useMemo(() => parseBulkPantryLines(bulkText), [bulkText]);
 
   // Compute summary stats & list of expiring/expired items
   const { stats, expiringItems } = useMemo(() => {
     let expiringCount = 0;
     const expiringList: PantryItem[] = [];
     for (const item of items) {
-      const { status } = getFreshnessStatus(item.expiresAt);
+      const { status } = expiryStatus(item.expiresAt);
       if (status === 'expiring' || status === 'expired') {
         expiringCount++;
         expiringList.push(item);
@@ -71,6 +190,38 @@ export function PantryInventorySection({
     };
   }, [items]);
 
+  // Recipes that use ingredients expiring within 7 days (not expired).
+  const expiringRecipes = useMemo(() => {
+    const soon = items.filter((i) => expiryStatus(i.expiresAt).status === 'expiring');
+    if (soon.length === 0 || recipes.length === 0) return [];
+    return recipes
+      .map((recipe) => {
+        const uses = soon.filter((item) =>
+          (recipe.ingredients ?? []).some((ing) => ingredientsMatch(ing.name, item.ingredient))
+        );
+        const soonest = Math.min(
+          ...uses.map((u) => expiryStatus(u.expiresAt).daysLeft ?? 99)
+        );
+        return { recipe, uses, soonest };
+      })
+      .filter((r) => r.uses.length > 0)
+      .sort((a, b) => b.uses.length - a.uses.length || a.soonest - b.soonest)
+      .slice(0, 4);
+  }, [items, recipes]);
+
+  async function handleBulkAdd() {
+    if (bulkItems.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      if (onAddMany) await onAddMany(bulkItems);
+      else for (const item of bulkItems) await onAdd(item);
+      setBulkText('');
+      setBulkOpen(false);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   // Current effective shelf life days for draft
   const effectiveShelfLifeDays =
     selectedPresetDays ?? (SHELF_LIFE_ESTIMATES[draft.category] ?? 14);
@@ -81,7 +232,7 @@ export function PantryInventorySection({
       .map((item, originalIndex) => ({ item, originalIndex }))
       .filter(({ item }) => {
         if (showOnlyExpiring) {
-          const { status } = getFreshnessStatus(item.expiresAt);
+          const { status } = expiryStatus(item.expiresAt);
           if (status !== 'expiring' && status !== 'expired') return false;
         }
 
@@ -116,6 +267,19 @@ export function PantryInventorySection({
     }
     return groups;
   }, [filteredItems]);
+
+  // Suggestions only while typing, capped — a full datalist in the DOM
+  // is heavy and duplicates item names elsewhere on the page.
+  const ingredientSuggestions = useMemo(() => {
+    const q = draft.ingredient.trim().toLowerCase();
+    if (!q) return [];
+    return knownIngredientNames(items, knownNames)
+      .filter((name) => name.includes(q))
+      .slice(0, 50);
+  }, [items, knownNames, draft.ingredient]);
+  const draftDuplicate = draft.ingredient.trim()
+    ? findPantryDuplicate(items, { ingredient: draft.ingredient, unit: draft.unit })
+    : undefined;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -330,6 +494,7 @@ export function PantryInventorySection({
         <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Input
             aria-label="Ingredient name"
+            list="pantry-ingredient-suggestions"
             placeholder="Ingredient name (e.g. olive oil)..."
             value={draft.ingredient}
             onChange={(e) => setDraft((d) => ({ ...d, ingredient: e.target.value }))}
@@ -373,6 +538,20 @@ export function PantryInventorySection({
             + Add
           </Button>
         </form>
+        <datalist id="pantry-ingredient-suggestions">
+          {ingredientSuggestions.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+        {draftDuplicate && (
+          <p className="mt-2 text-[11px] text-text-muted" role="status">
+            Already in your pantry
+            {draftDuplicate.quantity
+              ? ` (${draftDuplicate.quantity}${draftDuplicate.unit ? ` ${draftDuplicate.unit}` : ''})`
+              : ''}
+            . Adding the same unit adds the quantities together.
+          </p>
+        )}
 
         {/* Shelf-Life Presets */}
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs border-t border-line/50 pt-2">
@@ -420,6 +599,107 @@ export function PantryInventorySection({
         </div>
       </div>
 
+
+      {/* ─── Bulk entry: paste one item per line ─── */}
+      <div className="mt-3">
+        <button
+          type="button"
+          aria-expanded={bulkOpen}
+          onClick={() => setBulkOpen((v) => !v)}
+          className="text-xs font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded"
+        >
+          {bulkOpen ? 'Hide bulk add' : 'Add many at once'}
+        </button>
+        {bulkOpen && (
+          <div className="mt-2 rounded border border-line bg-canvas p-3.5">
+            <p className="text-xs text-text-muted">
+              Paste one item per line, like “2 kg rice” or “eggs x12”. Check the preview, then add them all.
+            </p>
+            <textarea
+              aria-label="Paste pantry items, one per line"
+              rows={5}
+              value={bulkText}
+              onChange={(e) => setBulkText(e.target.value)}
+              placeholder={'2 kg rice\n500g pasta\neggs x12\nmilk 1 l\nspinach'}
+              className="mt-2 min-h-24 w-full rounded border border-line bg-card px-3.5 py-2.5 text-base sm:text-sm text-text placeholder:text-text-muted focus:border-terracotta focus:outline-none"
+            />
+            {bulkText.trim() && (
+              bulkItems.length > 0 ? (
+                <ul aria-label="Bulk add preview" className="mt-2 flex flex-wrap gap-1.5">
+                  {bulkItems.map((item, i) => (
+                    <li key={`${item.ingredient}-${i}`} className="rounded-full border border-line bg-card px-2.5 py-1 text-[11px] text-ink">
+                      <span className="capitalize">{item.ingredient}</span>
+                      {item.quantity && (
+                        <span className="text-ink-mute"> · {item.quantity}{item.unit ? ` ${item.unit}` : ''}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-xs text-text-muted" role="status">
+                  Nothing readable yet. Put one item on each line.
+                </p>
+              )
+            )}
+            <div className="mt-3 flex items-center gap-2">
+              <Button
+                type="button"
+                loading={bulkBusy || isUpdating}
+                disabled={bulkItems.length === 0}
+                onClick={() => void handleBulkAdd()}
+                className="h-9 px-4 text-xs shrink-0 bg-ink hover:bg-terracotta text-canvas"
+              >
+                Add {bulkItems.length} {bulkItems.length === 1 ? 'item' : 'items'}
+              </Button>
+              <button
+                type="button"
+                onClick={() => { setBulkText(''); setBulkOpen(false); }}
+                className="text-xs text-text-muted hover:text-text px-1"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ─── Recipes using expiring ingredients ─── */}
+      {expiringRecipes.length > 0 && (
+        <section aria-labelledby="use-it-up-heading" className="mt-5 rounded border border-line bg-canvas p-3.5">
+          <h3 id="use-it-up-heading" className="font-serif text-sm font-semibold text-text">
+            Use it up before it expires
+          </h3>
+          <p className="mt-0.5 text-xs text-text-muted">
+            These recipes use ingredients that expire within a week.
+          </p>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {expiringRecipes.map(({ recipe, uses }) => {
+              const img = recipe.imageUrl
+                ? (wikimediaThumbUrl(recipe.imageUrl, 250) ?? resolveImageUrl(recipe.imageUrl))
+                : undefined;
+              return (
+                <li key={recipe.id}>
+                  <Link
+                    to={`/recipes/${recipe.id}`}
+                    className="flex items-center gap-3 rounded border border-line bg-card p-2.5 transition hover:border-brand-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  >
+                    {img && (
+                      <img src={img} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded object-cover" />
+                    )}
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-ink">{recipe.title}</span>
+                      <span className="block text-[11px] text-text-muted">
+                        Uses {uses.map((u) => `${u.ingredient} (${expiryStatus(u.expiresAt).label.toLowerCase()})`).join(', ')}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {/* ─── Items Display: Clean Interactive Chips Grouped by Category ─── */}
       <div className="mt-5">
         {items.length === 0 ? (
@@ -464,7 +744,7 @@ export function PantryInventorySection({
                 {/* Interactive Chips Container */}
                 <div className="flex flex-wrap gap-2">
                   {list.map(({ item, originalIndex }) => {
-                    const freshness = getFreshnessStatus(item.expiresAt);
+                    const freshness = expiryStatus(item.expiresAt);
 
                     return (
                       <span
@@ -541,10 +821,19 @@ export function PantryInventorySection({
               <tbody className="divide-y divide-line/40">
                 {filteredItems.map(({ item, originalIndex }) => {
                   const meta = getCategoryMeta(item.category);
-                  const freshness = getFreshnessStatus(item.expiresAt);
+                  const freshness = expiryStatus(item.expiresAt);
 
                   return (
-                    <tr key={`${item.ingredient}-${originalIndex}`} className="hover:bg-canvas/30 transition">
+                    <tr
+                      key={`${item.ingredient}-${originalIndex}`}
+                      className={
+                        freshness.status === 'expired'
+                          ? 'bg-red-50/90 hover:bg-red-50 transition'
+                          : freshness.status === 'expiring'
+                            ? 'bg-amber-50/90 hover:bg-amber-50 transition'
+                            : 'hover:bg-canvas/30 transition'
+                      }
+                    >
                       <td className="px-4 py-2 font-medium text-text capitalize">
                         {item.ingredient}
                       </td>
