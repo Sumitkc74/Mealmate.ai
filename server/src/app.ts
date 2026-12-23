@@ -88,6 +88,10 @@ export function createApp(): Express {
       max: env.RATE_LIMIT_MAX,
       standardHeaders: true,
       legacyHeaders: false,
+      // Read-only browsing must not 429: behind the Vercel rewrite many
+      // visitors can share a proxy IP, and one recipes page load makes
+      // several GETs. Writes/AI/auth keep their own stricter limiters.
+      skip: (req) => req.method === 'GET',
     })
   );
 
