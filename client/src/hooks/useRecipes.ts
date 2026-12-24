@@ -97,6 +97,37 @@ export function useAllRecipes(
   });
 }
 
+
+export interface SemanticSearchResponse {
+  success: true;
+  mode: 'meaning' | 'keyword-fallback';
+  query: string;
+  count: number;
+  note?: string;
+  items: Array<Recipe & { searchScore?: number; searchReason?: string }>;
+}
+
+/**
+ * "Search by meaning": the server ranks library recipes with the AI
+ * service's TF-IDF + LSA index (no LLM, guests allowed) and falls back
+ * to keyword matches when that service is down — `mode` says which.
+ */
+export function useSemanticSearch(query: string, allergies: string[], enabled: boolean) {
+  return useQuery({
+    queryKey: ['recipes', 'meaning-search', query, allergies],
+    enabled: enabled && query.trim().length > 0,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<SemanticSearchResponse> => {
+      const { data } = await api.post<SemanticSearchResponse>('/ai/recipes/search', {
+        query: query.trim(),
+        top_k: 48,
+        allergies,
+      });
+      return { ...data, items: data.items.map(normalize) };
+    },
+  });
+}
+
 export function useRecipe(id: string | undefined) {
   return useQuery({
     queryKey: ['recipe', id],

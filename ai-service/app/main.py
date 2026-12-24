@@ -69,6 +69,8 @@ from .schemas import (
     RecipeFootprintResponse,
     RecommendRequest,
     RecommendResponse,
+    SemanticSearchRequest,
+    SemanticSearchResponse,
     SimilarRequest,
     SimilarResponse,
     SubstituteItem,
@@ -183,6 +185,7 @@ def create_app() -> FastAPI:
             "features": {
                 "recommend": True,
                 "similar": True,
+                "semantic_search": True,
                 "plan_week": True,
                 "chat": True,
                 "pantry_parse": True,
@@ -240,6 +243,42 @@ def create_app() -> FastAPI:
         return RecommendResponse(
             strategy=payload.strategy,
             count=len(results),
+            results=results,
+        )
+
+    @app.post("/search", response_model=SemanticSearchResponse, tags=["recommender"])
+    def semantic_search(
+        payload: SemanticSearchRequest,
+        rec: Annotated[RecommenderService, Depends(get_recommender)],
+    ) -> SemanticSearchResponse:
+        allowed_ids = None
+        db_recipes = payload.recipes
+        if db_recipes:
+            try:
+                rec_recipes = [
+                    Recipe(
+                        recipe_id=r.id,
+                        title=r.title,
+                        ingredients=tuple(r.ingredients),
+                        tags=tuple(r.tags),
+                        cuisine=r.cuisine,
+                    )
+                    for r in db_recipes
+                ]
+                rec.upsert_recipes(rec_recipes)
+                allowed_ids = {r.id for r in db_recipes}
+            except Exception as e:
+                logger.warning("recommender_sync_failed", error=str(e))
+
+        results = rec.search(
+            query=payload.query,
+            top_k=payload.top_k,
+            allergies=payload.allergies,
+            allowed_recipe_ids=allowed_ids,
+        )
+        return SemanticSearchResponse(
+            count=len(results),
+            query=payload.query,
             results=results,
         )
 

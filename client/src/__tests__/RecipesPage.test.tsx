@@ -459,4 +459,62 @@ describe('RecipesPage full-library filtering', () => {
       .map((c) => c[1]?.params?.page);
     expect(pagesFetched).toContain(2);
   });
+
+  it('search by meaning posts the description and shows ranked results', async () => {
+    mockedGet.mockResolvedValue({
+      data: { success: true, page: 1, limit: 12, total: 1, pages: 1, items: [makeRecipe('a', { title: 'Pancakes' })] },
+    });
+    mockedPost.mockImplementation((url: string) => {
+      if (url === '/ai/recipes/search') {
+        return Promise.resolve({
+          data: {
+            success: true,
+            mode: 'meaning',
+            query: 'spicy noodle soup',
+            count: 1,
+            items: [makeRecipe('s', { title: 'Spicy Noodle Soup', searchScore: 0.82 })],
+          },
+        });
+      }
+      return Promise.resolve({ data: { success: true, count: 0, results: [] } });
+    });
+    renderPage();
+    const user = userEvent.setup();
+    expect(await screen.findByText('Pancakes')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /search by meaning/i }));
+    expect(screen.getByText(/match the meaning, not/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/search recipes/i), 'spicy noodle soup');
+    expect(await screen.findByText('Spicy Noodle Soup')).toBeInTheDocument();
+    expect(mockedPost).toHaveBeenCalledWith(
+      '/ai/recipes/search',
+      expect.objectContaining({ query: 'spicy noodle soup' })
+    );
+  });
+
+  it('shows a plain note when meaning search falls back to keywords', async () => {
+    mockedGet.mockResolvedValue({
+      data: { success: true, page: 1, limit: 12, total: 0, pages: 1, items: [] },
+    });
+    mockedPost.mockImplementation((url: string) => {
+      if (url === '/ai/recipes/search') {
+        return Promise.resolve({
+          data: {
+            success: true,
+            mode: 'keyword-fallback',
+            query: 'soup',
+            count: 1,
+            note: 'Meaning search is unavailable right now, so these are keyword matches.',
+            items: [makeRecipe('s', { title: 'Tomato Soup' })],
+          },
+        });
+      }
+      return Promise.resolve({ data: { success: true, count: 0, results: [] } });
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /search by meaning/i }));
+    await user.type(screen.getByLabelText(/search recipes/i), 'soup');
+    expect(await screen.findByText('Tomato Soup')).toBeInTheDocument();
+    expect(screen.getByText(/these are keyword/i)).toBeInTheDocument();
+  });
 });

@@ -61,6 +61,24 @@ HYBRID_WEIGHTS: dict[str, float] = {
     "collab": 0.15,
 }
 
+# Semantic search blends the two text signals equally. Unlike recommend()
+# it uses the *raw* cosines (LSA clipped at 0), not per-query min-max
+# normalisation: min-max would stretch even an unrelated query's best
+# match to 1.0, so no absolute threshold could tell "no good match"
+# apart from "good match". Raw cosines keep scores comparable across
+# queries, which is what SEARCH_MIN_SCORE relies on.
+SEARCH_WEIGHTS: dict[str, float] = {
+    "tfidf": 0.5,
+    "lsa": 0.5,
+}
+# Below this blended score a recipe is not a believable match for the
+# query, so search returns fewer (or no) results instead of padding the
+# list with unrelated recipes. Calibrated on the bundled corpus: real
+# matches score ~0.12+, while the unrelated tail sits at ~0.05-0.07
+# (the LSA signal has a small positive floor for any in-vocabulary
+# query) and a query with no vocabulary overlap scores exactly 0.
+SEARCH_MIN_SCORE: float = 0.07
+
 
 # Plant-based milks are NOT dairy milk: a saved "dairy" (or "milk")
 # allergy must not block a recipe whose only "milk" is a plant milk
@@ -384,6 +402,105 @@ class RecommenderService:
                         matched_ingredients=matched_pantry,
                         reason=reason,
                         signals=signals,
+                    )
+                )
+            return results
+
+    def search(
+        self,
+        query: str,
+        top_k: int = 10,
+        allergies: list[str] | None = None,
+        allowed_recipe_ids: set[str] | None = None,
+    ) -> list[RecommendedRecipe]:
+        """Free-text semantic search over the recipe corpus.
+
+        The query is scored against every recipe document (title,
+        ingredients, tags, cuisine) with an equal blend of the raw
+        TF-IDF cosine (exact-word match) and the raw LSA cosine clipped
+        at 0 (meaning-level match, so related wording can surface a
+        recipe even without shared words). See SEARCH_WEIGHTS for why
+        raw cosines are used here instead of recommend()'s min-max
+        normalisation.
+
+        Allergies are a hard filter, exactly as in recommend(): group
+        terms are expanded (e.g. "dairy" -> milk, butter, cheese, ...)
+        and a bare "milk" never matches a plant milk. Results scoring
+        at or below SEARCH_MIN_SCORE are dropped, so an unrelated query
+        returns few or no recipes rather than the least-bad matches.
+        An empty (or punctuation-only) query returns [].
+        """
+        cleaned = _normalize(query)
+        if not cleaned or top_k <= 0:
+            return []
+        with self._lock.read():
+            if not self._loaded or self._vectorizer is None or self._matrix is None:
+                raise RuntimeError("Recommender is not loaded. Call load() first.")
+
+            record_recommender_call("search")
+            tfidf_raw = self._signal_tfidf(cleaned)
+            lsa_raw = np.clip(self._signal_lsa(cleaned), 0.0, None)
+            blended = (
+                SEARCH_WEIGHTS["tfidf"] * tfidf_raw
+                + SEARCH_WEIGHTS["lsa"] * lsa_raw
+            )
+
+            norm_allergies = set(
+                _normalize_list(get_knowledge_graph().expand_allergens(allergies or []))
+            )
+            query_terms = set(cleaned.split())
+
+            scored: list[tuple[float, Recipe, list[str], int]] = []
+            for idx, base_score in enumerate(blended):
+                score = float(base_score)
+                if score <= SEARCH_MIN_SCORE:
+                    continue
+                recipe = self._recipes[idx]
+                if allowed_recipe_ids is not None and recipe.recipe_id not in allowed_recipe_ids:
+                    continue
+
+                ing_set = {_normalize(i) for i in recipe.ingredients}
+                if norm_allergies and any(
+                    _term_matches_ingredient(allerg, ing)
+                    for allerg in norm_allergies
+                    for ing in ing_set
+                ):
+                    continue
+
+                matched = sorted(
+                    ing for ing in ing_set if query_terms & set(ing.split())
+                )
+                scored.append((score, recipe, matched, idx))
+
+            scored.sort(key=lambda t: (-t[0], t[1].recipe_id))
+
+            results: list[RecommendedRecipe] = []
+            for score, recipe, matched, idx in scored[:top_k]:
+                if matched:
+                    shown = ", ".join(matched[:3])
+                    more = "…" if len(matched) > 3 else ""
+                    reason = f"Matches your search; uses {shown}{more}"
+                else:
+                    reason = "Matches your search"
+                results.append(
+                    RecommendedRecipe(
+                        recipe_id=recipe.recipe_id,
+                        title=recipe.title,
+                        score=round(score, 4),
+                        matched_ingredients=matched,
+                        reason=reason,
+                        signals=[
+                            SignalContribution(
+                                name="tfidf",
+                                score=round(float(tfidf_raw[idx]), 4),
+                                weight=SEARCH_WEIGHTS["tfidf"],
+                            ),
+                            SignalContribution(
+                                name="lsa",
+                                score=round(float(lsa_raw[idx]), 4),
+                                weight=SEARCH_WEIGHTS["lsa"],
+                            ),
+                        ],
                     )
                 )
             return results

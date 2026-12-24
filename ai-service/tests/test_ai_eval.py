@@ -1,0 +1,88 @@
+"""Tests for the labeled AI evaluation harness (eval/run_ai_eval.py)."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+_EVAL_PATH = Path(__file__).resolve().parent.parent / "eval" / "run_ai_eval.py"
+_spec = importlib.util.spec_from_file_location("run_ai_eval", _EVAL_PATH)
+assert _spec is not None and _spec.loader is not None
+run_ai_eval = importlib.util.module_from_spec(_spec)
+sys.modules["run_ai_eval"] = run_ai_eval
+_spec.loader.exec_module(run_ai_eval)
+
+
+def test_dataset_ids_exist_in_corpus():
+    dataset = run_ai_eval.load_dataset()
+    problems = run_ai_eval.validate_dataset(dataset, run_ai_eval.corpus_recipe_ids())
+    assert problems == []
+    assert len(dataset["search_queries"]) >= 20
+    assert len(dataset["recommendation_cases"]) >= 10
+    assert len(dataset["similar_cases"]) >= 10
+    for case in dataset["search_queries"]:
+        assert 1 <= len(case["expected_recipe_ids"]) <= 4
+
+
+def test_precision_and_recall_on_toy_ranking():
+    ranked = ["a", "x", "b", "y", "z", "c"]
+    expected = {"a", "b", "c", "d"}
+    assert run_ai_eval.precision_at_k(ranked, expected, 5) == pytest.approx(2 / 5)
+    assert run_ai_eval.precision_at_k(ranked, expected, 10) == pytest.approx(3 / 10)
+    assert run_ai_eval.recall_at_k(ranked, expected, 5) == pytest.approx(2 / 4)
+    assert run_ai_eval.recall_at_k(ranked, expected, 10) == pytest.approx(3 / 4)
+    # Fewer results than k still divides by k.
+    assert run_ai_eval.precision_at_k(["a"], expected, 5) == pytest.approx(1 / 5)
+    assert run_ai_eval.precision_at_k([], expected, 5) == 0.0
+    assert run_ai_eval.recall_at_k(ranked, set(), 5) == 0.0
+
+
+def test_reciprocal_rank_and_hit_on_toy_ranking():
+    expected = {"b", "c"}
+    assert run_ai_eval.reciprocal_rank(["b", "x"], expected) == 1.0
+    assert run_ai_eval.reciprocal_rank(["x", "y", "c"], expected) == pytest.approx(1 / 3)
+    assert run_ai_eval.reciprocal_rank(["x", "y"], expected) == 0.0
+    assert run_ai_eval.hit_at_k(["x", "y", "z", "w", "b"], expected, 5) == 1.0
+    assert run_ai_eval.hit_at_k(["x", "y", "z", "w", "v", "b"], expected, 5) == 0.0
+
+
+def test_percentile_nearest_rank():
+    values = [float(i) for i in range(1, 21)]  # 1..20
+    assert run_ai_eval.percentile(values, 50) == 10.0
+    assert run_ai_eval.percentile(values, 95) == 19.0
+    assert run_ai_eval.percentile(values, 100) == 20.0
+    assert run_ai_eval.percentile([], 95) == 0.0
+
+
+def test_evaluate_returns_sane_ranges_on_subset():
+    results = run_ai_eval.evaluate(max_cases=3)
+    assert results["corpus_size"] > 0
+    for name in ("recommend", "similar"):
+        task = results["tasks"][name]
+        assert task["status"] == "measured"
+        assert task["cases"] == 3
+        for key in ("precision_at_5", "precision_at_10", "recall_at_10", "mrr", "hit_at_5"):
+            assert 0.0 <= task[key] <= 1.0
+        assert task["median_latency_ms"] >= 0.0
+        assert task["p95_latency_ms"] >= task["median_latency_ms"]
+        assert len(task["per_case"]) == 3
+    search = results["tasks"]["search"]
+    if search["status"] == "pending":
+        # search() not landed yet: metrics must be null, never fabricated.
+        assert search["precision_at_5"] is None
+        assert search["mrr"] is None
+    else:
+        assert search["cases"] == 3
+        assert 0.0 <= search["precision_at_5"] <= 1.0
+        assert 0.0 <= search["mrr"] <= 1.0
+
+
+def test_report_renders_methodology_and_limitations():
+    results = run_ai_eval.evaluate(max_cases=2)
+    report = run_ai_eval.render_report(results)
+    assert "## Methodology" in report
+    assert "## Limitations" in report
+    assert "Author-labeled" in report

@@ -12,7 +12,7 @@ const stack = [
   },
   {
     title: 'Artificial intelligence (AI) service',
-    line: 'A separate Python service built with FastAPI. Recipe recommendations blend term frequency–inverse document frequency (TF-IDF), latent semantic analysis (LSA, from scikit-learn), and collaborative signals, and retrieval uses a scikit-learn LSA embedder. Google Gemini powers the cooking assistant, AI meal-plan generation, recipe verification, and pantry photo scanning, with local heuristic fallbacks when it is unavailable.',
+    line: 'A separate Python service built with FastAPI. Recipe recommendations blend term frequency–inverse document frequency (TF-IDF), latent semantic analysis (LSA, from scikit-learn), and collaborative signals, and retrieval uses a scikit-learn LSA embedder, and "Search by meaning" ranks recipes with that same index — no large language model (LLM) call, so guests can use it too. Google Gemini powers the cooking assistant, AI meal-plan generation, recipe verification, and pantry photo scanning, with local heuristic fallbacks when it is unavailable.',
   },
   {
     title: 'Database and hosting',
@@ -211,6 +211,24 @@ export function AboutPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="font-serif text-2xl font-semibold text-ink">
+          How the AI is measured
+        </h2>
+        <p className="text-sm text-ink-soft leading-relaxed">
+          The search, recommendation, and similar-recipe features are scored
+          against a labeled test set (20 search descriptions, 10 pantry
+          cases, and 10 similar-recipe cases over the 64-recipe test
+          collection), and the check reruns in continuous integration (CI)
+          on every push. In the latest measured run, meaning search put a
+          right answer in the top five for 95% of descriptions (mean
+          reciprocal rank 0.86), recommendations for 100% of pantry cases
+          (1.00), and similar recipes for 90% of seeds (0.80). These are
+          small, hand-labeled test numbers, not live user results — the full
+          method and limits are published with the code.
+        </p>
       </section>
 
       <section className="space-y-4">

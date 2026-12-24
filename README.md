@@ -313,6 +313,18 @@ The server suite covers auth, recipes CRUD + search/filter, meal plans (with rea
 
 On the bundled seed corpus the lexical signal saturates Recall, so TF-IDF and the hybrid are tied; the LSA signal trails by < 1 NDCG point. The collaborative-filtering channel is cold-start by construction (no real user interactions in the seed data) — it earns its keep once `POST /interactions/record` is fed from production telemetry. Methodology and rerun instructions are in [`ai-service/eval/README.md`](ai-service/eval/README.md).
 
+### 🔎 Semantic search + labeled AI evaluation
+
+"Search by meaning" on the Recipes page ranks the library with the same TF-IDF + LSA index (no LLM call, guests included, keyword fallback if the AI service is down). `ai-service/eval/run_ai_eval.py` scores search, hybrid recommendation, and similar-recipe lookup against a labeled dataset (`ai-service/eval/datasets/ai_eval_dataset.json`: 20 search queries, 10 recommendation cases, 10 similar cases over the 64-recipe bundled corpus; labels written from corpus contents, so defensible-but-unlabeled recipes count against precision). Measured locally:
+
+| Task | Cases | Precision@5 | Recall@10 | MRR | Hit@5 | Median latency |
+|---|---:|---:|---:|---:|---:|---:|
+| Semantic search | 20 | 0.32 | 0.89 | 0.86 | 0.95 | ~2.1 ms |
+| Recommend (hybrid) | 10 | 0.48 | 0.94 | 1.00 | 1.00 | ~2.9 ms |
+| Similar (TF-IDF) | 10 | 0.38 | 0.61 | 0.80 | 0.90 | ~0.8 ms |
+
+Full methodology, per-case detail, and limitations are in `ai-service/eval/reports/ai_eval_report.md`; CI reruns the evaluation on every push and uploads the reports.
+
 ---
 
 ## AI-assisted development

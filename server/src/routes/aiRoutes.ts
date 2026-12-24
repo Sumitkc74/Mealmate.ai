@@ -18,6 +18,7 @@ import {
   computeRecipeFootprints,
   getRecommendations,
   getSimilarRecipes,
+  searchRecipesByMeaning,
   listExperiments,
   agentChat,
   parsePantryImage,
@@ -29,6 +30,7 @@ import {
   type RecommendStrategy,
 } from '../services/aiClient';
 import { applyChatActions } from '../services/chatActions';
+import { publicRecipe } from '../controllers/recipeController';
 import { findAllergyConflict, mergeAllergies } from '../utils/allergens';
 import { logger } from '../config/logger';
 import { aiCostLimiter } from '../middleware/aiCostLimiter';
@@ -588,6 +590,125 @@ router.post(
         return;
       }
       throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+    }
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Semantic ("search by meaning") recipe search
+// ---------------------------------------------------------------------------
+
+const semanticSearchSchema = z.object({
+  query: z.string().trim().min(1).max(200),
+  top_k: z.number().int().min(1).max(50).default(24),
+  // Guests send their local allergies; signed-in callers may omit them
+  // and their profile allergies are used.
+  allergies: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+});
+
+type SearchableRecipe = {
+  _id: unknown;
+  slug?: string;
+  title: string;
+  description?: string;
+  cuisine?: string;
+  tags?: string[];
+  ingredients?: Array<string | { name: string }>;
+  [key: string]: unknown;
+};
+
+function ingredientNames(recipe: SearchableRecipe): string[] {
+  return (recipe.ingredients ?? []).map((i) => (typeof i === 'string' ? i : i.name));
+}
+
+/**
+ * Plain keyword ranking, used only when the AI service is unreachable
+ * so meaning search degrades to ordinary search instead of failing.
+ */
+function keywordRank(recipes: SearchableRecipe[], query: string, topK: number) {
+  const tokens = query.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+  if (tokens.length === 0) return [];
+  const scored = recipes.map((recipe) => {
+    const title = recipe.title.toLowerCase();
+    const tagsCuisine = `${recipe.cuisine ?? ''} ${(recipe.tags ?? []).join(' ')}`.toLowerCase();
+    const ingredients = ingredientNames(recipe).join(' ').toLowerCase();
+    const description = (recipe.description ?? '').toLowerCase();
+    let score = 0;
+    for (const token of tokens) {
+      if (title.includes(token)) score += 3;
+      if (tagsCuisine.includes(token)) score += 2;
+      if (ingredients.includes(token)) score += 1;
+      if (description.includes(token)) score += 1;
+    }
+    return { recipe, score };
+  });
+  return scored
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.recipe.title.localeCompare(b.recipe.title))
+    .slice(0, topK);
+}
+
+// Read-only and LLM-free (TF-IDF + LSA in the AI service), so guests
+// can use it and it does not spend the AI cost budget.
+router.post(
+  '/recipes/search',
+  optionalProtect,
+  validate({ body: semanticSearchSchema }),
+  asyncHandler(async (req, res) => {
+    const { query, top_k, allergies: bodyAllergies } = req.body as z.infer<
+      typeof semanticSearchSchema
+    >;
+    const allergies = await resolveAllergies(req, bodyAllergies);
+    const isAdmin = req.user?.role === 'admin';
+
+    const visible = (await Recipe.find({ ...RECIPE_VISIBLE_FILTER }).lean()) as unknown as SearchableRecipe[];
+    const screened =
+      allergies.length === 0
+        ? visible
+        : visible.filter((r) => !findAllergyConflict(ingredientNames(r), allergies));
+    const byKey = new Map<string, SearchableRecipe>();
+    for (const recipe of screened) {
+      if (recipe.slug) byKey.set(recipe.slug, recipe);
+      byKey.set(String(recipe._id), recipe);
+    }
+    const toItem = (recipe: SearchableRecipe, score: number, reason: string) => ({
+      ...publicRecipe(recipe as Record<string, unknown>, isAdmin),
+      searchScore: score,
+      searchReason: reason,
+    });
+
+    try {
+      const result = await searchRecipesByMeaning({
+        query,
+        top_k,
+        allergies,
+        recipes: screened.map((r) => ({
+          id: r.slug || String(r._id),
+          title: r.title,
+          cuisine: r.cuisine ?? '',
+          ingredients: ingredientNames(r),
+          tags: r.tags ?? [],
+        })),
+      });
+      const items = result.results
+        .map((hit) => {
+          const recipe = byKey.get(hit.recipe_id);
+          return recipe ? toItem(recipe, hit.score, hit.reason) : null;
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null);
+      res.json({ success: true, mode: 'meaning', query, count: items.length, items });
+    } catch {
+      const items = keywordRank(screened, query, top_k).map(({ recipe, score }) =>
+        toItem(recipe, score, 'Matches your words')
+      );
+      res.json({
+        success: true,
+        mode: 'keyword-fallback',
+        query,
+        count: items.length,
+        items,
+        note: 'Meaning search is unavailable right now, so these are keyword matches.',
+      });
     }
   })
 );

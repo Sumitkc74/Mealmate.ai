@@ -10,6 +10,7 @@ import request from 'supertest';
 jest.mock('../services/aiClient', () => ({
   getRecommendations: jest.fn(),
   getSimilarRecipes: jest.fn(),
+  searchRecipesByMeaning: jest.fn(),
   generateWeekPlan: jest.fn(),
   getAssistantReply: jest.fn(),
   parsePantryText: jest.fn(),
@@ -43,6 +44,7 @@ import {
   computeRecipeFootprints,
   getRecommendations,
   getSimilarRecipes,
+  searchRecipesByMeaning,
   parsePantryText,
   ragQuery,
   agentChat,
@@ -50,6 +52,7 @@ import {
 
 const mockedRecommend = getRecommendations as jest.MockedFunction<typeof getRecommendations>;
 const mockedSimilar = getSimilarRecipes as jest.MockedFunction<typeof getSimilarRecipes>;
+const mockedSearch = searchRecipesByMeaning as jest.MockedFunction<typeof searchRecipesByMeaning>;
 const mockedWeek = generateWeekPlan as jest.MockedFunction<typeof generateWeekPlan>;
 const mockedChat = getAssistantReply as jest.MockedFunction<typeof getAssistantReply>;
 const mockedParse = parsePantryText as jest.MockedFunction<typeof parsePantryText>;
@@ -376,6 +379,105 @@ describe('AI routes', () => {
       expect(mockedRecommend).toHaveBeenCalledWith(
         expect.objectContaining({ dietary_preferences: ['vegan'] })
       );
+    });
+  });
+
+
+  describe('POST /api/ai/recipes/search (search by meaning)', () => {
+    async function seedTwo() {
+      await Recipe.create([
+        {
+          title: 'Spicy Noodle Soup',
+          slug: 'spicy-noodle-soup',
+          ingredients: [{ name: 'noodles' }, { name: 'chili' }],
+          instructions: ['cook'],
+          prepTime: 5,
+          cookTime: 10,
+          servings: 2,
+          difficulty: 'easy',
+          tags: ['soup', 'spicy'],
+        },
+        {
+          title: 'Peanut Noodles',
+          slug: 'peanut-noodles',
+          ingredients: [{ name: 'noodles' }, { name: 'peanut' }],
+          instructions: ['cook'],
+          prepTime: 5,
+          cookTime: 10,
+          servings: 2,
+          difficulty: 'easy',
+          tags: ['noodles'],
+        },
+      ]);
+    }
+
+    it('serves guests and returns ranked library recipes with scores', async () => {
+      await seedTwo();
+      mockedSearch.mockResolvedValueOnce({
+        success: true,
+        count: 1,
+        query: 'hot soup with noodles',
+        results: [
+          {
+            recipe_id: 'spicy-noodle-soup',
+            title: 'Spicy Noodle Soup',
+            score: 0.82,
+            matched_ingredients: ['noodles'],
+            reason: 'Matches the meaning of your search',
+          },
+        ],
+      });
+
+      const res = await request(app)
+        .post('/api/ai/recipes/search')
+        .send({ query: 'hot soup with noodles' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.mode).toBe('meaning');
+      expect(res.body.count).toBe(1);
+      expect(res.body.items[0].title).toBe('Spicy Noodle Soup');
+      expect(res.body.items[0].searchScore).toBe(0.82);
+      // The AI service only ever sees library recipes.
+      const sent = mockedSearch.mock.calls[0]?.[0];
+      expect(sent?.recipes).toHaveLength(2);
+    });
+
+    it('screens out recipes that conflict with guest allergies', async () => {
+      await seedTwo();
+      mockedSearch.mockResolvedValueOnce({
+        success: true,
+        count: 0,
+        query: 'noodles',
+        results: [],
+      });
+
+      const res = await request(app)
+        .post('/api/ai/recipes/search')
+        .send({ query: 'noodles', allergies: ['peanut'] });
+
+      expect(res.status).toBe(200);
+      const sent = mockedSearch.mock.calls[0]?.[0];
+      const sentIds = (sent?.recipes as Array<{ id: string }>).map((r) => r.id);
+      expect(sentIds).toEqual(['spicy-noodle-soup']);
+    });
+
+    it('falls back to keyword matches when the AI service is down', async () => {
+      await seedTwo();
+      mockedSearch.mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
+
+      const res = await request(app)
+        .post('/api/ai/recipes/search')
+        .send({ query: 'spicy soup' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.mode).toBe('keyword-fallback');
+      expect(res.body.items[0].title).toBe('Spicy Noodle Soup');
+      expect(res.body.note).toMatch(/keyword matches/);
+    });
+
+    it('rejects an empty query with a plain message', async () => {
+      const res = await request(app).post('/api/ai/recipes/search').send({ query: '  ' });
+      expect(res.status).toBe(400);
     });
   });
 

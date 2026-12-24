@@ -18,7 +18,7 @@ const AddRecipeModal = lazy(() =>
     default: m.AddRecipeModal,
   }))
 );
-import { useAllRecipes, useRecipes, type ListRecipesParams } from '@/hooks/useRecipes';
+import { useAllRecipes, useRecipes, useSemanticSearch, type ListRecipesParams } from '@/hooks/useRecipes';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
@@ -81,6 +81,11 @@ export function RecipesPage() {
   }, [debouncedSearch]);
 
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  // "Search by meaning" ranks by what the words mean, not exact
+  // matches. It only changes how the search box is answered; the
+  // filters below still apply on top of the ranked results.
+  const [searchByMeaning, setSearchByMeaning] = useState(false);
+  const meaningActive = searchByMeaning && debouncedSearch.trim().length > 0;
   const [cookableOnly, setCookableOnly] = useState(false);
   const [allergenFreeOnly, setAllergenFreeOnly] = useState(false);
   const isAuthedForFavorites = useAuthStore((s) => Boolean(s.user));
@@ -113,10 +118,10 @@ export function RecipesPage() {
   // checked here, so load every matching recipe (all pages) and
   // filter before paginating below — never just the loaded page.
   const guestFavoritesOnly = favoritesOnly && !isAuthedForFavorites;
-  const clientFiltered = guestFavoritesOnly || cookableOnly || hasClientFilters;
+  const clientFiltered = guestFavoritesOnly || cookableOnly || hasClientFilters || meaningActive;
 
   const serverParams = {
-    q: debouncedSearch || undefined,
+    q: meaningActive ? undefined : debouncedSearch || undefined,
     cuisine: cuisine || undefined,
     tag: tag || undefined,
     difficulty: difficulty || undefined,
@@ -128,20 +133,37 @@ export function RecipesPage() {
   const params: ListRecipesParams = { ...serverParams, page, limit: 12 };
 
   const paged = useRecipes(params, !clientFiltered);
-  const fullLibrary = useAllRecipes(serverParams, clientFiltered);
-  const data = clientFiltered
-    ? fullLibrary.data
-      ? {
-          items: fullLibrary.data.items,
-          total: fullLibrary.data.total,
-          pages: 1,
-        }
+  const fullLibrary = useAllRecipes(serverParams, clientFiltered && !meaningActive);
+  const meaningSearch = useSemanticSearch(debouncedSearch, savedAllergies, meaningActive);
+  const data = meaningActive
+    ? meaningSearch.data
+      ? { items: meaningSearch.data.items, total: meaningSearch.data.count, pages: 1 }
       : undefined
-    : paged.data;
-  const isLoading = clientFiltered ? fullLibrary.isLoading : paged.isLoading;
-  const isError = clientFiltered ? fullLibrary.isError : paged.isError;
-  const error = clientFiltered ? fullLibrary.error : paged.error;
-  const isFetching = clientFiltered ? fullLibrary.isFetching : paged.isFetching;
+    : clientFiltered
+      ? fullLibrary.data
+        ? {
+            items: fullLibrary.data.items,
+            total: fullLibrary.data.total,
+            pages: 1,
+          }
+        : undefined
+      : paged.data;
+  const isLoading = meaningActive
+    ? meaningSearch.isLoading
+    : clientFiltered
+      ? fullLibrary.isLoading
+      : paged.isLoading;
+  const isError = meaningActive
+    ? meaningSearch.isError
+    : clientFiltered
+      ? fullLibrary.isError
+      : paged.isError;
+  const error = meaningActive ? meaningSearch.error : clientFiltered ? fullLibrary.error : paged.error;
+  const isFetching = meaningActive
+    ? meaningSearch.isFetching
+    : clientFiltered
+      ? fullLibrary.isFetching
+      : paged.isFetching;
 
   function updateParam(key: string, value: string | null) {
     const next = new URLSearchParams(searchParams);
@@ -153,6 +175,7 @@ export function RecipesPage() {
 
   function clearFilters() {
     setSearch('');
+    setSearchByMeaning(false);
     setCookableOnly(false);
     setAllergenFreeOnly(false);
     setSearchParams({}, { replace: true });
@@ -341,12 +364,25 @@ export function RecipesPage() {
           <div className="flex-1">
             <Input
               label="Search"
-              placeholder="Pasta, chicken, vegan…"
+              placeholder={searchByMeaning ? 'Spicy noodle soup, light summer salad…' : 'Pasta, chicken, vegan…'}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label="Search recipes"
             />
           </div>
+          <Button
+            type="button"
+            variant={searchByMeaning ? 'primary' : 'secondary'}
+            aria-pressed={searchByMeaning}
+            title="Match what your words mean, not just exact words"
+            onClick={() => {
+              setSearchByMeaning((on) => !on);
+              updateParam('page', '1');
+            }}
+            className="flex items-center gap-1.5"
+          >
+            Search by meaning
+          </Button>
           <Button
             type="button"
             variant={favoritesOnly ? 'primary' : 'secondary'}
@@ -415,6 +451,18 @@ export function RecipesPage() {
             </Button>
           )}
         </div>
+        {searchByMeaning && (
+          <p className="mt-3 text-xs text-ink-mute">
+            Describe the dish in your own words. We match the meaning, not
+            just exact words.
+          </p>
+        )}
+        {meaningActive && meaningSearch.data?.mode === 'keyword-fallback' && (
+          <p className="mt-3 text-xs text-ink-mute" role="status">
+            Meaning search is unavailable right now, so these are keyword
+            matches.
+          </p>
+        )}
         {!isAuthed && (
           <p className="mt-3 text-xs text-ink-mute">
             Favorites are saved in this browser only. Sign in to keep them everywhere.
@@ -627,7 +675,9 @@ export function RecipesPage() {
       ) : visibleGuestRecipes.length > 0 ? null : (
         <EmptyState
           title={
-            hasClientFilters
+            meaningActive
+              ? 'No recipes match that description'
+              : hasClientFilters
               ? 'No recipes match these filters'
               : cookableOnly
               ? 'Nothing cookable yet'
@@ -636,7 +686,9 @@ export function RecipesPage() {
                 : 'No recipes yet'
           }
           description={
-            hasClientFilters
+            meaningActive
+              ? 'Try different words, or turn off Search by meaning.'
+              : hasClientFilters
               ? 'Try a longer cooking time, or clear a filter to see more recipes.'
               : cookableOnly
               ? 'No recipe here has every ingredient in your pantry. Add more pantry items, or clear this filter.'

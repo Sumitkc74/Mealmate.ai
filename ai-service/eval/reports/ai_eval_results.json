@@ -1,0 +1,960 @@
+{
+  "corpus_size": 64,
+  "dataset": "eval/datasets/ai_eval_dataset.json",
+  "tasks": {
+    "search": {
+      "status": "measured",
+      "cases": 20,
+      "top_k": 10,
+      "precision_at_5": 0.32,
+      "precision_at_10": 0.19,
+      "recall_at_10": 0.8875,
+      "mrr": 0.8579,
+      "hit_at_5": 0.95,
+      "median_latency_ms": 2.141,
+      "p95_latency_ms": 61.979,
+      "per_case": [
+        {
+          "id": "search-01",
+          "expected_recipe_ids": [
+            "beef-pho",
+            "ramen"
+          ],
+          "returned_recipe_ids": [
+            "chicken-noodle-soup",
+            "sushi-bowl",
+            "tomato-soup",
+            "pumpkin-soup",
+            "miso-soup",
+            "lentil-soup",
+            "minestrone",
+            "ramen",
+            "beef-pho"
+          ],
+          "precision_at_5": 0.0,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 0.125,
+          "hit_at_5": 0.0
+        },
+        {
+          "id": "search-02",
+          "expected_recipe_ids": [
+            "carbonara",
+            "gnocchi-sage",
+            "mac-and-cheese"
+          ],
+          "returned_recipe_ids": [
+            "pesto-pasta",
+            "minestrone",
+            "tomato-pasta",
+            "margherita-pizza",
+            "carbonara",
+            "gnocchi-sage",
+            "caprese-salad",
+            "veggie-lasagna",
+            "mushroom-risotto",
+            "shrimp-scampi"
+          ],
+          "precision_at_5": 0.2,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.6667,
+          "reciprocal_rank": 0.2,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-03",
+          "expected_recipe_ids": [
+            "chickpea-curry"
+          ],
+          "returned_recipe_ids": [
+            "chickpea-curry",
+            "thai-green-curry",
+            "chia-pudding",
+            "chocolate-oatmeal",
+            "french-toast",
+            "mac-and-cheese",
+            "pancakes",
+            "spinach-feta-quiche"
+          ],
+          "precision_at_5": 0.2,
+          "precision_at_10": 0.1,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-04",
+          "expected_recipe_ids": [
+            "greek-salad",
+            "quinoa-bowl",
+            "tabbouleh"
+          ],
+          "returned_recipe_ids": [
+            "quinoa-bowl",
+            "greek-salad",
+            "lentil-soup",
+            "roasted-veg",
+            "egg-salad-sandwich",
+            "caprese-salad",
+            "tabbouleh",
+            "cobb-salad",
+            "thai-papaya-salad",
+            "chicken-caesar"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.3,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-05",
+          "expected_recipe_ids": [
+            "bbq-chicken-wrap",
+            "butter-chicken",
+            "chicken-stir-fry",
+            "thai-green-curry"
+          ],
+          "returned_recipe_ids": [
+            "chicken-stir-fry",
+            "chicken-noodle-soup",
+            "butter-chicken",
+            "bbq-chicken-wrap",
+            "chicken-caesar",
+            "cobb-salad",
+            "thai-green-curry",
+            "carbonara",
+            "stuffed-peppers",
+            "beef-bourguignon"
+          ],
+          "precision_at_5": 0.6,
+          "precision_at_10": 0.4,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-06",
+          "expected_recipe_ids": [
+            "banana-bread",
+            "chocolate-oatmeal",
+            "smoothie-bowl"
+          ],
+          "returned_recipe_ids": [
+            "chocolate-oatmeal",
+            "smoothie-bowl",
+            "banana-bread",
+            "buddha-bowl",
+            "roasted-veg",
+            "avocado-toast",
+            "veggie-omelette",
+            "french-toast",
+            "chia-pudding",
+            "shakshuka"
+          ],
+          "precision_at_5": 0.6,
+          "precision_at_10": 0.3,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-07",
+          "expected_recipe_ids": [
+            "salmon-bowl",
+            "sushi-bowl"
+          ],
+          "returned_recipe_ids": [
+            "sushi-bowl",
+            "veggie-sushi-roll",
+            "salmon-bowl",
+            "pad-thai",
+            "beef-pho",
+            "thai-green-curry",
+            "fish-tacos",
+            "thai-papaya-salad",
+            "ramen",
+            "miso-soup"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-08",
+          "expected_recipe_ids": [
+            "minestrone",
+            "tomato-soup"
+          ],
+          "returned_recipe_ids": [
+            "tomato-soup",
+            "lentil-soup",
+            "pumpkin-soup",
+            "minestrone",
+            "miso-soup",
+            "tomato-pasta",
+            "chicken-noodle-soup",
+            "margherita-pizza",
+            "ratatouille",
+            "ramen"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-09",
+          "expected_recipe_ids": [
+            "beef-tacos",
+            "fish-tacos"
+          ],
+          "returned_recipe_ids": [
+            "beef-tacos",
+            "fish-tacos",
+            "ceviche",
+            "huevos-rancheros",
+            "veggie-chili"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-10",
+          "expected_recipe_ids": [
+            "huevos-rancheros",
+            "shakshuka",
+            "spinach-feta-quiche",
+            "veggie-omelette"
+          ],
+          "returned_recipe_ids": [
+            "french-toast",
+            "pancakes",
+            "spinach-feta-quiche",
+            "egg-salad-sandwich",
+            "egg-fried-rice",
+            "carbonara",
+            "cobb-salad",
+            "kimchi-fried-rice",
+            "korean-bibimbap",
+            "chicken-noodle-soup"
+          ],
+          "precision_at_5": 0.2,
+          "precision_at_10": 0.1,
+          "recall_at_10": 0.25,
+          "reciprocal_rank": 0.3333,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-11",
+          "expected_recipe_ids": [
+            "dal-tadka",
+            "lentil-soup"
+          ],
+          "returned_recipe_ids": [
+            "dal-tadka",
+            "chickpea-curry",
+            "butter-chicken",
+            "lentil-soup"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-12",
+          "expected_recipe_ids": [
+            "pad-thai",
+            "shrimp-scampi"
+          ],
+          "returned_recipe_ids": [
+            "pad-thai",
+            "shrimp-scampi",
+            "ceviche",
+            "veggie-lasagna",
+            "chicken-noodle-soup",
+            "ramen",
+            "beef-pho",
+            "tomato-soup"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-13",
+          "expected_recipe_ids": [
+            "falafel-wrap",
+            "veggie-burger"
+          ],
+          "returned_recipe_ids": [
+            "veggie-burger",
+            "pad-thai",
+            "beef-pho"
+          ],
+          "precision_at_5": 0.2,
+          "precision_at_10": 0.1,
+          "recall_at_10": 0.5,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-14",
+          "expected_recipe_ids": [
+            "chicken-caesar",
+            "cobb-salad"
+          ],
+          "returned_recipe_ids": [
+            "chicken-caesar",
+            "thai-green-curry",
+            "thai-papaya-salad",
+            "cobb-salad",
+            "chicken-noodle-soup",
+            "chicken-stir-fry",
+            "bbq-chicken-wrap",
+            "butter-chicken",
+            "egg-salad-sandwich",
+            "caprese-salad"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-15",
+          "expected_recipe_ids": [
+            "mushroom-risotto"
+          ],
+          "returned_recipe_ids": [
+            "mushroom-risotto",
+            "korean-bibimbap",
+            "veggie-omelette",
+            "beef-bourguignon",
+            "margherita-pizza",
+            "tomato-pasta",
+            "carbonara",
+            "gnocchi-sage",
+            "caprese-salad",
+            "veggie-lasagna"
+          ],
+          "precision_at_5": 0.2,
+          "precision_at_10": 0.1,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-16",
+          "expected_recipe_ids": [
+            "kimchi-fried-rice",
+            "korean-bibimbap"
+          ],
+          "returned_recipe_ids": [
+            "korean-bibimbap",
+            "kimchi-fried-rice",
+            "sushi-bowl",
+            "veggie-sushi-roll",
+            "egg-fried-rice",
+            "chicken-stir-fry",
+            "dal-tadka",
+            "stuffed-peppers",
+            "salmon-bowl",
+            "mushroom-risotto"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-17",
+          "expected_recipe_ids": [
+            "avocado-toast"
+          ],
+          "returned_recipe_ids": [
+            "avocado-toast",
+            "french-toast",
+            "huevos-rancheros",
+            "ceviche",
+            "veggie-sushi-roll",
+            "cobb-salad",
+            "sushi-bowl",
+            "buddha-bowl",
+            "salmon-bowl"
+          ],
+          "precision_at_5": 0.2,
+          "precision_at_10": 0.1,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-18",
+          "expected_recipe_ids": [
+            "buddha-bowl",
+            "falafel-wrap",
+            "quinoa-bowl"
+          ],
+          "returned_recipe_ids": [
+            "falafel-wrap",
+            "bbq-chicken-wrap",
+            "chickpea-curry",
+            "egg-salad-sandwich",
+            "caprese-salad",
+            "tuna-melt",
+            "ceviche",
+            "veggie-sushi-roll",
+            "tabbouleh",
+            "cobb-salad"
+          ],
+          "precision_at_5": 0.2,
+          "precision_at_10": 0.1,
+          "recall_at_10": 0.3333,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-19",
+          "expected_recipe_ids": [
+            "mac-and-cheese",
+            "veggie-lasagna"
+          ],
+          "returned_recipe_ids": [
+            "pesto-pasta",
+            "mac-and-cheese",
+            "minestrone",
+            "tomato-pasta",
+            "tomato-soup",
+            "pumpkin-soup",
+            "veggie-lasagna",
+            "beef-bourguignon",
+            "chicken-noodle-soup",
+            "butter-chicken"
+          ],
+          "precision_at_5": 0.2,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 0.5,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "search-20",
+          "expected_recipe_ids": [
+            "salmon-bowl",
+            "salmon-en-papillote"
+          ],
+          "returned_recipe_ids": [
+            "salmon-en-papillote",
+            "salmon-bowl",
+            "gnocchi-sage",
+            "pesto-pasta",
+            "lamb-kebab",
+            "shrimp-scampi",
+            "avocado-toast",
+            "tabbouleh",
+            "buddha-bowl",
+            "quinoa-bowl"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        }
+      ]
+    },
+    "recommend": {
+      "status": "measured",
+      "cases": 10,
+      "top_k": 10,
+      "precision_at_5": 0.48,
+      "precision_at_10": 0.28,
+      "recall_at_10": 0.9417,
+      "mrr": 1.0,
+      "hit_at_5": 1.0,
+      "median_latency_ms": 2.916,
+      "p95_latency_ms": 3.07,
+      "per_case": [
+        {
+          "id": "rec-01",
+          "expected_recipe_ids": [
+            "butter-chicken",
+            "chicken-stir-fry",
+            "thai-green-curry"
+          ],
+          "returned_recipe_ids": [
+            "chicken-stir-fry",
+            "ramen",
+            "salmon-bowl",
+            "bbq-chicken-wrap",
+            "tofu-stir-fry",
+            "thai-green-curry",
+            "chicken-noodle-soup",
+            "cobb-salad",
+            "chicken-caesar",
+            "sushi-bowl"
+          ],
+          "precision_at_5": 0.2,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.6667,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "rec-02",
+          "expected_recipe_ids": [
+            "caprese-salad",
+            "margherita-pizza",
+            "tomato-pasta",
+            "veggie-lasagna"
+          ],
+          "returned_recipe_ids": [
+            "tomato-pasta",
+            "margherita-pizza",
+            "caprese-salad",
+            "tomato-soup",
+            "pesto-pasta",
+            "veggie-lasagna",
+            "quinoa-bowl",
+            "greek-salad",
+            "ratatouille",
+            "tabbouleh"
+          ],
+          "precision_at_5": 0.6,
+          "precision_at_10": 0.4,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "rec-03",
+          "expected_recipe_ids": [
+            "buddha-bowl",
+            "chickpea-curry",
+            "falafel-wrap",
+            "quinoa-bowl"
+          ],
+          "returned_recipe_ids": [
+            "chickpea-curry",
+            "ratatouille",
+            "tomato-soup",
+            "veggie-lasagna",
+            "falafel-wrap",
+            "stuffed-peppers",
+            "buddha-bowl",
+            "veggie-chili",
+            "ceviche",
+            "veggie-burger"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.3,
+          "recall_at_10": 0.75,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "rec-04",
+          "expected_recipe_ids": [
+            "shakshuka",
+            "spinach-feta-quiche",
+            "veggie-omelette"
+          ],
+          "returned_recipe_ids": [
+            "veggie-omelette",
+            "shakshuka",
+            "spinach-feta-quiche",
+            "huevos-rancheros",
+            "veggie-lasagna",
+            "mac-and-cheese",
+            "french-toast",
+            "chocolate-oatmeal",
+            "pancakes",
+            "smoothie-bowl"
+          ],
+          "precision_at_5": 0.6,
+          "precision_at_10": 0.3,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "rec-05",
+          "expected_recipe_ids": [
+            "egg-fried-rice",
+            "kimchi-fried-rice",
+            "ramen"
+          ],
+          "returned_recipe_ids": [
+            "egg-fried-rice",
+            "kimchi-fried-rice",
+            "ramen",
+            "chicken-stir-fry",
+            "veggie-sushi-roll",
+            "sushi-bowl",
+            "salmon-bowl",
+            "miso-soup",
+            "tofu-stir-fry",
+            "egg-salad-sandwich"
+          ],
+          "precision_at_5": 0.6,
+          "precision_at_10": 0.3,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "rec-06",
+          "expected_recipe_ids": [
+            "salmon-bowl",
+            "sushi-bowl",
+            "veggie-sushi-roll"
+          ],
+          "returned_recipe_ids": [
+            "salmon-bowl",
+            "sushi-bowl",
+            "veggie-sushi-roll",
+            "salmon-en-papillote",
+            "egg-fried-rice",
+            "kimchi-fried-rice",
+            "chicken-stir-fry",
+            "tofu-stir-fry",
+            "pad-thai",
+            "ceviche"
+          ],
+          "precision_at_5": 0.6,
+          "precision_at_10": 0.3,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "rec-07",
+          "expected_recipe_ids": [
+            "veggie-burger",
+            "veggie-chili"
+          ],
+          "returned_recipe_ids": [
+            "veggie-chili",
+            "huevos-rancheros",
+            "veggie-burger",
+            "lentil-soup",
+            "falafel-wrap",
+            "ratatouille",
+            "tabbouleh",
+            "chickpea-curry",
+            "buddha-bowl",
+            "minestrone"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "rec-08",
+          "expected_recipe_ids": [
+            "dal-tadka",
+            "lentil-soup"
+          ],
+          "returned_recipe_ids": [
+            "lentil-soup",
+            "dal-tadka",
+            "veggie-burger",
+            "veggie-chili",
+            "falafel-wrap",
+            "chickpea-curry",
+            "minestrone",
+            "roasted-veg",
+            "tabbouleh",
+            "quinoa-bowl"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "rec-09",
+          "expected_recipe_ids": [
+            "ceviche",
+            "shrimp-scampi"
+          ],
+          "returned_recipe_ids": [
+            "shrimp-scampi",
+            "gnocchi-sage",
+            "ceviche",
+            "chicken-caesar",
+            "pad-thai",
+            "salmon-en-papillote",
+            "butter-chicken",
+            "mushroom-risotto",
+            "pesto-pasta",
+            "lamb-kebab"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "rec-10",
+          "expected_recipe_ids": [
+            "banana-bread",
+            "chocolate-oatmeal",
+            "pancakes",
+            "smoothie-bowl"
+          ],
+          "returned_recipe_ids": [
+            "chocolate-oatmeal",
+            "smoothie-bowl",
+            "chia-pudding",
+            "french-toast",
+            "pancakes",
+            "spinach-feta-quiche",
+            "banana-bread",
+            "veggie-burger",
+            "avocado-toast",
+            "veggie-omelette"
+          ],
+          "precision_at_5": 0.6,
+          "precision_at_10": 0.4,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        }
+      ]
+    },
+    "similar": {
+      "status": "measured",
+      "cases": 10,
+      "top_k": 5,
+      "precision_at_5": 0.38,
+      "precision_at_10": 0.19,
+      "recall_at_10": 0.6083,
+      "mrr": 0.8,
+      "hit_at_5": 0.9,
+      "median_latency_ms": 0.772,
+      "p95_latency_ms": 0.834,
+      "per_case": [
+        {
+          "id": "sim-01",
+          "expected_recipe_ids": [
+            "caprese-salad",
+            "margherita-pizza",
+            "pesto-pasta",
+            "veggie-lasagna"
+          ],
+          "returned_recipe_ids": [
+            "caprese-salad",
+            "pesto-pasta",
+            "tomato-soup",
+            "margherita-pizza",
+            "carbonara"
+          ],
+          "precision_at_5": 0.6,
+          "precision_at_10": 0.3,
+          "recall_at_10": 0.75,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "sim-02",
+          "expected_recipe_ids": [
+            "egg-fried-rice",
+            "thai-green-curry",
+            "tofu-stir-fry"
+          ],
+          "returned_recipe_ids": [
+            "tofu-stir-fry",
+            "egg-fried-rice",
+            "kimchi-fried-rice",
+            "salmon-bowl",
+            "korean-bibimbap"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.6667,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "sim-03",
+          "expected_recipe_ids": [
+            "caprese-salad",
+            "quinoa-bowl",
+            "tabbouleh"
+          ],
+          "returned_recipe_ids": [
+            "quinoa-bowl",
+            "caprese-salad",
+            "bbq-chicken-wrap",
+            "shakshuka",
+            "spinach-feta-quiche"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.6667,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "sim-04",
+          "expected_recipe_ids": [
+            "fish-tacos",
+            "huevos-rancheros",
+            "veggie-chili"
+          ],
+          "returned_recipe_ids": [
+            "huevos-rancheros",
+            "veggie-burger",
+            "cobb-salad",
+            "stuffed-peppers",
+            "beef-bourguignon"
+          ],
+          "precision_at_5": 0.2,
+          "precision_at_10": 0.1,
+          "recall_at_10": 0.3333,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "sim-05",
+          "expected_recipe_ids": [
+            "beef-pho",
+            "chicken-noodle-soup",
+            "miso-soup"
+          ],
+          "returned_recipe_ids": [
+            "miso-soup",
+            "egg-fried-rice",
+            "chicken-stir-fry",
+            "kimchi-fried-rice",
+            "salmon-bowl"
+          ],
+          "precision_at_5": 0.2,
+          "precision_at_10": 0.1,
+          "recall_at_10": 0.3333,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "sim-06",
+          "expected_recipe_ids": [
+            "banana-bread",
+            "chocolate-oatmeal",
+            "french-toast"
+          ],
+          "returned_recipe_ids": [
+            "french-toast",
+            "banana-bread",
+            "mac-and-cheese",
+            "chocolate-oatmeal",
+            "chickpea-curry"
+          ],
+          "precision_at_5": 0.6,
+          "precision_at_10": 0.3,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "sim-07",
+          "expected_recipe_ids": [
+            "salmon-en-papillote",
+            "sushi-bowl",
+            "veggie-sushi-roll"
+          ],
+          "returned_recipe_ids": [
+            "egg-fried-rice",
+            "sushi-bowl",
+            "chicken-stir-fry",
+            "tofu-stir-fry",
+            "veggie-sushi-roll"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.6667,
+          "reciprocal_rank": 0.5,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "sim-08",
+          "expected_recipe_ids": [
+            "butter-chicken",
+            "dal-tadka",
+            "thai-green-curry"
+          ],
+          "returned_recipe_ids": [
+            "dal-tadka",
+            "thai-green-curry",
+            "butter-chicken",
+            "stuffed-peppers",
+            "tomato-soup"
+          ],
+          "precision_at_5": 0.6,
+          "precision_at_10": 0.3,
+          "recall_at_10": 1.0,
+          "reciprocal_rank": 1.0,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "sim-09",
+          "expected_recipe_ids": [
+            "huevos-rancheros",
+            "shakshuka",
+            "spinach-feta-quiche"
+          ],
+          "returned_recipe_ids": [
+            "mushroom-risotto",
+            "shakshuka",
+            "spinach-feta-quiche",
+            "korean-bibimbap",
+            "cobb-salad"
+          ],
+          "precision_at_5": 0.4,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.6667,
+          "reciprocal_rank": 0.5,
+          "hit_at_5": 1.0
+        },
+        {
+          "id": "sim-10",
+          "expected_recipe_ids": [
+            "carbonara",
+            "gnocchi-sage",
+            "veggie-lasagna"
+          ],
+          "returned_recipe_ids": [
+            "tuna-melt",
+            "bbq-chicken-wrap",
+            "pancakes",
+            "spinach-feta-quiche",
+            "banana-bread"
+          ],
+          "precision_at_5": 0.0,
+          "precision_at_10": 0.0,
+          "recall_at_10": 0.0,
+          "reciprocal_rank": 0.0,
+          "hit_at_5": 0.0
+        }
+      ]
+    }
+  }
+}

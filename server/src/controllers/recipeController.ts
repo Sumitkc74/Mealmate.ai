@@ -53,7 +53,7 @@ import type {
  * users. Admins keep the full document (review queue work). The
  * creator's own create response is not a public view and is unchanged.
  */
-function publicRecipe<T extends Record<string, unknown>>(recipe: T, isAdmin: boolean): T {
+export function publicRecipe<T extends Record<string, unknown>>(recipe: T, isAdmin: boolean): T {
   if (isAdmin) return recipe;
   const rest: Record<string, unknown> = { ...recipe };
   delete rest.createdBy;

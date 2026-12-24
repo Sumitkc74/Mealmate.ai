@@ -111,6 +111,36 @@ class SimilarResponse(BaseModel):
     results: list[RecommendedRecipe]
 
 
+class SemanticSearchRequest(BaseModel):
+    """Free-text recipe search, e.g. "spicy noodle soup" or "creamy pasta".
+
+    Ranking blends the lexical TF-IDF signal with the semantic LSA signal
+    over the same corpus the recommender uses, so wording that shares
+    meaning (not just exact words) with a recipe can still surface it.
+    """
+
+    query: str = Field(..., min_length=1, max_length=200)
+    top_k: int = Field(default=10, ge=1, le=50)
+    allergies: list[str] = Field(
+        default_factory=list,
+        description="Recipes containing any allergen substring will be excluded.",
+    )
+    recipes: list[RecommendRecipeInput] | None = Field(
+        default=None,
+        description=(
+            "Caller-supplied database recipes. When present they are upserted "
+            "into the corpus and results are constrained to these ids."
+        ),
+    )
+
+
+class SemanticSearchResponse(BaseModel):
+    success: bool = True
+    count: int
+    query: str
+    results: list[RecommendedRecipe]
+
+
 class MealPlanRequest(BaseModel):
     ingredients: list[str] = Field(default_factory=list)
     dietary_preferences: list[str] = Field(default_factory=list)

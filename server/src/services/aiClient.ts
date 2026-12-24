@@ -94,6 +94,29 @@ export async function getSimilarRecipes(
   }
 }
 
+export interface SemanticSearchResponse {
+  success: boolean;
+  count: number;
+  query: string;
+  results: RecommendedRecipe[];
+}
+
+/** Meaning-based recipe search (TF-IDF + LSA in the AI service, no LLM). */
+export async function searchRecipesByMeaning(payload: {
+  query: string;
+  top_k?: number;
+  allergies?: string[];
+  recipes?: unknown[];
+}): Promise<SemanticSearchResponse> {
+  try {
+    const { data } = await getClient().post<SemanticSearchResponse>('/search', payload);
+    return data;
+  } catch (err) {
+    logger.error({ err }, 'AI service semantic search call failed');
+    throw err;
+  }
+}
+
 export interface MealPlanSlot {
   slot: string;
   recipe_id: string;
