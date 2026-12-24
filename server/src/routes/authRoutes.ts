@@ -45,7 +45,7 @@ export const authLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skip: skipAdminRateLimit,
-  message: { success: false, message: 'Too many auth attempts, please try again later' },
+  message: { success: false, message: 'Too many tries. Please wait a few minutes and try again.' },
 });
 
 router.post('/register', authLimiter, validate({ body: registerSchema }), register);

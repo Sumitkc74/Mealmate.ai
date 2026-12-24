@@ -25,9 +25,9 @@ function validate(
   const errors: FieldErrors = {};
   if (name.trim().length < 2) errors.name = 'Please enter your full name (at least 2 characters)';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Please enter a valid email address (e.g. name@domain.com)';
-  if (password.length < 8) errors.password = 'Password must be at least 8 characters long for security';
+  if (password.length < 8) errors.password = 'Password must be at least 8 characters long.';
   if (!termsAccepted) errors.terms = 'You must confirm you are at least 13 and agree to the Terms of Service & Privacy Policy';
-  if (!dietaryConsent) errors.consent = 'Explicit consent is required for MealMate to process dietary and allergy health safety data';
+  if (!dietaryConsent) errors.consent = 'Please agree so MealMate can use your diet and allergy information.';
   return errors;
 }
 
@@ -100,7 +100,7 @@ export function RegisterPage() {
           Start eating <span className="italic text-brand-700">thoughtfully</span>
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          Plan meals, track pantry, and let the assistant draft your week.
+          Plan meals, track your pantry, and let the assistant plan your week.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4" noValidate>
@@ -174,7 +174,7 @@ export function RegisterPage() {
                   className="mt-0.5 h-4 w-4 rounded border-line-strong text-brand-600 focus:ring-brand-500"
                 />
                 <span className="text-ink">
-                  I give explicit consent for MealMate to process my <strong className="font-semibold">food allergy &amp; dietary preferences</strong> for recipe safety filtering and nutrition approximations (GDPR Art. 9). <span className="text-red-600">*</span>
+                  I give explicit consent for MealMate to process my <strong className="font-semibold">food allergy &amp; dietary preferences</strong> to hide recipes containing my allergens and for nutrition approximations (GDPR Art. 9). <span className="text-red-600">*</span>
                 </span>
               </label>
               {errors.consent && <p className="text-[11px] text-red-600 pl-6">{errors.consent}</p>}
@@ -190,7 +190,7 @@ export function RegisterPage() {
                   className="mt-0.5 h-4 w-4 rounded border-line-strong text-brand-600 focus:ring-brand-500"
                 />
                 <span>
-                  (Optional) Send me occasional culinary inspiration, seasonal menus, and product updates.
+                  (Optional) Send me recipe ideas and product updates now and then.
                 </span>
               </label>
             </div>

@@ -55,6 +55,7 @@ export const ALLERGEN_HIERARCHY: Record<string, readonly string[]> = {
   ],
   shellfish: [
     'shrimp', 'prawn', 'crab', 'lobster', 'clam', 'mussel', 'oyster', 'scallop', 'squid',
+    'calamari',
   ],
   sesame: ['sesame', 'tahini', 'sesame oil', 'sesame seed'],
   alliums: [
@@ -173,4 +174,14 @@ export function findAllergyConflict(
     }
   }
   return null;
+}
+
+/**
+ * The one plain warning used wherever a recipe is checked against
+ * saved allergies (manual form, AI draft, import preview, recipe
+ * page). It never claims a recipe is free of an allergen: the check
+ * only reads the ingredient names it was given.
+ */
+export function allergyConflictMessage(conflict: AllergyConflict): string {
+  return `This contains ${conflict.ingredient}, which conflicts with your saved ${conflict.allergy} allergy. Check every ingredient and label yourself before cooking.`;
 }

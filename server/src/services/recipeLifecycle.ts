@@ -71,10 +71,10 @@ export async function notifyRecipeLifecycle(args: {
   const deleteAt = recipe.deletionScheduledAt ?? null;
   const message =
     type === 'recipe-archived'
-      ? `"${recipe.title}" was archived. It is hidden from the library, but your favorites and plans still work.`
+      ? `"${recipe.title}" was archived. It no longer shows in the recipe library, but it still works in your favorites and meal plans.`
       : type === 'recipe-deletion-scheduled'
-        ? `"${recipe.title}" will be deleted on ${deleteAt ? formatDate(deleteAt) : 'the scheduled date'}. It is hidden from the library until then.`
-        : `Deletion of "${recipe.title}" was cancelled. The recipe is back as it was.`;
+        ? `"${recipe.title}" will be deleted on ${deleteAt ? formatDate(deleteAt) : 'the scheduled date'} and removed from your favorites and meal plans. Until then it no longer shows in the recipe library.`
+        : `"${recipe.title}" will not be deleted after all. The recipe is back as it was.`;
   const recipients = await affectedRecipeUsers(recipe._id, actorId);
   if (recipients.length === 0) return 0;
   await UserNotice.insertMany(

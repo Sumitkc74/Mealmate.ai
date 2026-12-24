@@ -479,7 +479,7 @@ export function collectPlanOccurrences(
 
 /**
  * First allergy conflict for one recipe against the guest's saved
- * allergies, or `null` when the recipe is safe. Uses the same matcher as
+ * allergies, or `null` when no conflict is found. Uses the same matcher as
  * the signed-in check (`lib/allergens`): group expansion, whole-word
  * matching, and the plant-milk exclusion, so a 'dairy' allergy flags
  * milk/butter but not coconut milk, while a 'soy' allergy still catches
@@ -499,10 +499,10 @@ export function findGuestRecipeAllergyConflict(
  * Exclude every recipe that conflicts with the guest's saved allergies.
  * Guests build their plan by hand (no AI week generation), so this is
  * the hard-exclusion filter for a candidate recipe list: conflicting
- * recipes never reach the plan, safe recipes pass through unchanged.
+ * recipes never reach the plan; the rest pass through unchanged.
  * With no allergies saved, the list is returned as-is.
  */
-export function filterSafeGuestRecipes(recipes: Recipe[], allergies: string[]): Recipe[] {
+export function filterAllergyConflictRecipes(recipes: Recipe[], allergies: string[]): Recipe[] {
   if (!allergies?.length) return recipes;
   return recipes.filter((r) => findGuestRecipeAllergyConflict(r, allergies) === null);
 }
@@ -797,6 +797,7 @@ const EMPTY_NUTRITION: Required<Nutrition> = {
  * default the recipe's servings) — the household total cooked.
  */
 export function computeGuestWeeklyNutrition(plan: MealPlan): WeeklyNutrition {
+  const missingMeals: NonNullable<WeeklyNutrition['missingMeals']> = [];
   const days = DAYS_OF_WEEK.map((day) => {
     const dayDoc = normalizeMealPlan(plan).days.find((d) => d.day === day);
     const total: Required<Nutrition> = { ...EMPTY_NUTRITION };
@@ -805,6 +806,19 @@ export function computeGuestWeeklyNutrition(plan: MealPlan): WeeklyNutrition {
         for (const value of slotItems(dayDoc[slot])) {
           const r = recipeFromSlot(value);
           const n = r?.nutrition;
+          const missingFields = (
+            ['calories', 'protein', 'carbs', 'fat'] as const
+          ).filter(
+            (field) => typeof n?.[field] !== 'number' || !Number.isFinite(n[field])
+          );
+          if (missingFields.length > 0) {
+            missingMeals.push({
+              title: r?.title?.trim() || 'Unnamed planned meal',
+              day,
+              slot,
+              missingFields,
+            });
+          }
           if (!n) continue;
           const servings = effectivePortions(dayDoc, slot, value);
           total.calories += (n.calories ?? 0) * servings;
@@ -839,5 +853,21 @@ export function computeGuestWeeklyNutrition(plan: MealPlan): WeeklyNutrition {
     sugar: total.sugar / 7,
     sodium: total.sodium / 7,
   };
-  return { days, total, average };
+  return {
+    days,
+    total,
+    average,
+    mealsMissingNutrition: missingMeals.length,
+    missingMeals,
+    complete: missingMeals.length === 0,
+    units: {
+      calories: 'kcal',
+      protein: 'g',
+      carbs: 'g',
+      fat: 'g',
+      fiber: 'g',
+      sugar: 'g',
+      sodium: 'mg',
+    },
+  };
 }

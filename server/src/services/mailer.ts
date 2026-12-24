@@ -83,6 +83,15 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/** Plain-English reason a checked link/image is broken (no status codes). */
+function describeLinkStatus(status: number | 'error'): string {
+  if (status === 'error') return 'failed to load';
+  if (status === 404 || status === 410) return 'page or image not found';
+  if (status === 401 || status === 403) return 'access was refused';
+  if (status >= 500) return 'the other site had a problem';
+  return 'the link did not work';
+}
+
 function formatDate(d: Date): string {
   return d.toLocaleDateString('en-US', {
     year: 'numeric',
@@ -146,11 +155,11 @@ export async function sendDeletionScheduledToAdmin(
     text:
       `${accountEmail} scheduled their MealMate account for deletion.\n\n` +
       `It will be permanently deleted on ${formatDate(deleteAt)}. ${recipesLine}\n\n` +
-      `The owner can cancel it by signing in before then and choosing Recover my account (signing in alone does not cancel it); you can also cancel it from the deletion-requests list in the app.`,
+      `The owner can cancel it by signing in before then and choosing Recover my account (signing in alone does not cancel it); you can also cancel it from the admin deletion requests page in the app.`,
     html:
       `<p>${escapeHtml(accountEmail)} scheduled their MealMate account for deletion.</p>` +
       `<p>It will be permanently deleted on ${formatDate(deleteAt)}. ${recipesLine}</p>` +
-      `<p>The owner can cancel it by signing in before then and choosing Recover my account (signing in alone does not cancel it); you can also cancel it from the deletion-requests list in the app.</p>`,
+      `<p>The owner can cancel it by signing in before then and choosing Recover my account (signing in alone does not cancel it); you can also cancel it from the admin deletion requests page in the app.</p>`,
   });
   logger.info({ to, accountEmail }, 'account deletion scheduled email sent to admin');
 }
@@ -213,10 +222,7 @@ export async function sendLinkCheckAlert(
   broken: LinkCheckBreakage[]
 ): Promise<void> {
   const lines = broken
-    .map(
-      (item) =>
-        `  - ${item.label}: ${item.url} (${item.status === 'error' ? 'failed to load' : `HTTP ${item.status}`})`
-    )
+    .map((item) => `  - ${item.label}: ${item.url} (${describeLinkStatus(item.status)})`)
     .join('\n');
   const reviewUrl = `${frontendBaseUrl()}/admin/link-health`;
   await sendEmail({
@@ -231,7 +237,7 @@ export async function sendLinkCheckAlert(
       `<ul>${broken
         .map(
           (item) =>
-            `<li>${escapeHtml(item.label)}: <a href="${escapeHtml(item.url)}">${escapeHtml(item.url)}</a> (${item.status === 'error' ? 'failed to load' : `HTTP ${item.status}`})</li>`
+            `<li>${escapeHtml(item.label)}: <a href="${escapeHtml(item.url)}">${escapeHtml(item.url)}</a> (${describeLinkStatus(item.status)})</li>`
         )
         .join('')}</ul>` +
       `<p><a href="${escapeHtml(reviewUrl)}">See the full report on the link-health page</a>.</p>` +
@@ -246,12 +252,11 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
     to,
     subject: 'Reset your MealMate password',
     text:
-      `You asked to reset your MealMate password.\n\n` +
-      `Reset it here (the link works for 1 hour):\n${resetUrl}\n\n` +
+      `Use this link to reset your MealMate password. It works for 1 hour:\n${resetUrl}\n\n` +
       `If you did not ask for this, you can ignore this email — your password will not change.`,
     html:
-      `<p>You asked to reset your MealMate password.</p>` +
-      `<p><a href="${escapeHtml(resetUrl)}">Reset your password</a> (the link works for 1 hour).</p>` +
+      `<p>Use this link to reset your MealMate password. It works for 1 hour:</p>` +
+      `<p><a href="${escapeHtml(resetUrl)}">Reset your password</a></p>` +
       `<p>If you did not ask for this, you can ignore this email — your password will not change.</p>`,
   });
   logger.info({ to }, 'password reset email sent');
@@ -266,10 +271,10 @@ export async function sendRecipeNoticeEmail(
   await sendEmail({
     to,
     subject: `MealMate recipe update: ${recipeTitle}`,
-    text: `${message}\n\nOpen MealMate to see your favorites and planner:\n${frontendBaseUrl()}/recipes`,
+    text: `${message}\n\nOpen MealMate to see your recipes:\n${frontendBaseUrl()}/recipes`,
     html:
       `<p>${escapeHtml(message)}</p>` +
-      `<p><a href="${escapeHtml(`${frontendBaseUrl()}/recipes`)}">Open MealMate</a> to see your favorites and planner.</p>`,
+      `<p><a href="${escapeHtml(`${frontendBaseUrl()}/recipes`)}">Open MealMate</a> to see your recipes.</p>`,
   });
   logger.info({ to }, 'recipe notice email sent');
 }

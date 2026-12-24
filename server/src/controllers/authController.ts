@@ -67,7 +67,7 @@ async function requirePasswordConfirmation(userId: string, presented: unknown): 
   if (!user) throw AppError.notFound('User not found');
 
   const ok = await user.comparePassword(presented);
-  if (!ok) throw AppError.unauthorized('Password confirmation failed');
+  if (!ok) throw AppError.unauthorized('That password is not correct. Please try again.');
 }
 
 export const register = asyncHandler<unknown, unknown, RegisterInput>(async (req, res) => {
@@ -498,7 +498,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
         (expectedUpdatedAt !== undefined &&
           current.updatedAt.getTime() !== expectedUpdatedAt.getTime())
       ) {
-        throw AppError.conflict('Your profile changed since it was loaded. Reload and retry.');
+        throw AppError.conflict('Your profile changed since it was loaded. Reload the page and try again.');
       }
       const plainPantry = (items: unknown): PantryItem[] =>
         ((items ?? []) as Array<Record<string, unknown>>).map((item) => {
@@ -650,12 +650,12 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
         return;
       }
       if (hasPrecondition) {
-        throw AppError.conflict('Your profile changed since it was loaded. Reload and retry.');
+        throw AppError.conflict('Your profile changed since it was loaded. Reload the page and try again.');
       }
       // CAS lost to a concurrent profile write: loop re-reads and
       // three-way merges against the winner.
     }
-    throw AppError.conflict('Your profile changed concurrently. Reload and retry.');
+    throw AppError.conflict('Your profile changed while you were saving. Reload the page and try again.');
   }
 );
 

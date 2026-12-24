@@ -118,7 +118,7 @@ describe('aiCostLimiter admin exemption (audit item #6)', () => {
     }
     const limited = await verifyAs(token, ip);
     expect(limited.status).toBe(429);
-    expect(limited.body.message).toMatch(/AI generation quota/);
+    expect(limited.body.message).toMatch(/AI limit/);
   }, 60_000);
 
   it('keys the limit per account: another account on the same IP is unaffected', async () => {

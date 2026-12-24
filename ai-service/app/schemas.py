@@ -404,6 +404,12 @@ class IngredientFootprintOut(BaseModel):
     category: str
     co2_kg: float
     cost_usd: float
+    #: Mass counted after portions/servings scaling, and whether it came
+    #: from the recipe's own quantity or an assumed fallback amount.
+    mass_kg: float = 0.1
+    amount_source: Literal[
+        "recipe_quantity", "assumed_piece_weight", "assumed_100g"
+    ] = "assumed_100g"
 
 
 class RecipeFootprintResponse(BaseModel):
@@ -415,15 +421,42 @@ class RecipeFootprintResponse(BaseModel):
     eco_score: float
     categories: list[str]
     breakdown: list[IngredientFootprintOut]
+    #: Servings the recipe makes / servings being cooked (portions), and
+    #: how many ingredients used an assumed amount instead of the
+    #: recipe's quantity, so the UI can label the fallback share.
+    servings: float = 1.0
+    portions: float = 1.0
+    ingredient_count: int = 0
+    fallback_ingredient_count: int = 0
+
+
+class FootprintIngredientIn(BaseModel):
+    """One ingredient as written in the recipe (amount for the full recipe)."""
+
+    name: str = Field(..., min_length=1, max_length=200)
+    quantity: float | None = Field(default=None, gt=0, le=100_000)
+    unit: str | None = Field(default=None, max_length=50)
 
 
 class FootprintRecipeIn(BaseModel):
     """A recipe supplied by the caller (e.g. from the user's saved plan),
-    so footprints work for library recipes outside the AI dataset."""
+    so footprints work for library recipes outside the AI dataset.
+
+    Ingredients may be bare names (legacy callers; scored with the
+    labelled 100 g fallback) or objects carrying the recipe's quantity
+    and unit. ``servings`` is what the recipe as written makes and
+    ``portions`` how many servings are being cooked; amounts scale by
+    portions/servings, exactly like grocery amounts. Portions defaults
+    to servings (the full recipe as written).
+    """
 
     recipe_id: str = Field(..., min_length=1, max_length=200)
     title: str = Field(default="", max_length=300)
-    ingredients: list[str] = Field(..., min_length=1, max_length=100)
+    ingredients: list[str | FootprintIngredientIn] = Field(
+        ..., min_length=1, max_length=100
+    )
+    servings: float | None = Field(default=None, gt=0, le=100)
+    portions: float | None = Field(default=None, gt=0, le=100)
 
 
 class FootprintBatchRequest(BaseModel):

@@ -177,7 +177,7 @@ describe('PantryPage & Modern Minimalist Pantry UI', () => {
     const user = userEvent.setup();
 
     expect(screen.getByRole('heading', { level: 2, name: /allergies & intolerances/i })).toBeInTheDocument();
-    expect(screen.getByText('1 critical allergen')).toBeInTheDocument();
+    expect(screen.getByText('1 allergy saved')).toBeInTheDocument();
 
     // Click Shellfish toggle pill
     const shellfishBtn = screen.getByRole('button', { name: /shellfish/i });
@@ -223,11 +223,11 @@ describe('PantryPage & Modern Minimalist Pantry UI', () => {
     const pScreen = within(pantrySection);
 
     // Verify alert banner is shown
-    expect(pScreen.getByText(/1 item requires attention/i)).toBeInTheDocument();
+    expect(pScreen.getByText(/1 item expires soon/i)).toBeInTheDocument();
     expect(pScreen.getAllByText(/ripe avocado/i).length).toBeGreaterThanOrEqual(1);
 
     // Toggle filter expiring items
-    const filterBtn = pScreen.getByRole('button', { name: /Filter Expiring Items/i });
+    const filterBtn = pScreen.getByRole('button', { name: /Show expiring items/i });
     await user.click(filterBtn);
 
     // Only ripe avocado should be visible, dry pasta hidden
@@ -316,8 +316,8 @@ describe('PantryPage & Modern Minimalist Pantry UI', () => {
 
     expect(await screen.findByText(/trying MealMate as a guest/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /pantry & preferences/i })).toBeInTheDocument();
-    expect(screen.getByText(/smart import and photo capture need an account/i)).toBeInTheDocument();
-    expect(screen.getByText(/ai recipe suggestions need an account/i)).toBeInTheDocument();
+    expect(screen.getByText(/adding items from a list or photo needs an account/i)).toBeInTheDocument();
+    expect(screen.getByText(/so do AI recipe suggestions/i)).toBeInTheDocument();
     // No pantry items are shown, and nothing is posted to the profile.
     expect(mockedPatch).not.toHaveBeenCalled();
   });

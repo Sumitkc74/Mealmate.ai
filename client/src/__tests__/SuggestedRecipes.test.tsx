@@ -141,7 +141,7 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     expect(await screen.findByText(/new recipe ideas/i)).toBeInTheDocument();
     expect(screen.getByText('Garlic Butter Tuscan Salmon')).toBeInTheDocument();
     expect(screen.getByText('15-Min Thai Basil Chicken')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/enter any custom craving/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/type what you feel like eating/i)).toBeInTheDocument();
   });
 
   it('opens AddRecipeModal when user chooses to create a recipe with AI', async () => {
@@ -168,7 +168,7 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     const suggestAiBtn = await screen.findByRole('button', { name: /create a recipe with ai/i });
     await user.click(suggestAiBtn);
 
-    expect(await screen.findByText(/suggest recipes not present in the system/i)).toBeInTheDocument();
+    expect(await screen.findByText(/create a new recipe with ai/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /generate with ai/i })).toBeInTheDocument();
   });
 
@@ -177,9 +177,9 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     renderWithClient(<HomePage />);
 
     expect(
-      await screen.findByText('Pantry is empty. Would you like to look into AI ideas?')
+      await screen.findByText('Your pantry is empty. Would you like to see AI ideas?')
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /look into ai ideas/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /see ai ideas/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /add pantry items/i })).toHaveAttribute('href', '/pantry');
     expect(screen.getAllByRole('link', { name: /browse recipes/i }).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/sample/i).length).toBeGreaterThanOrEqual(1);
@@ -205,7 +205,7 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     );
     const user = userEvent.setup();
 
-    const btn = await screen.findByRole('button', { name: /look into ai ideas/i });
+    const btn = await screen.findByRole('button', { name: /see ai ideas/i });
     await user.click(btn);
 
     expect(await screen.findByText('Login page')).toBeInTheDocument();
@@ -225,12 +225,12 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     const user = userEvent.setup();
 
     expect(
-      await screen.findByText('Pantry is empty. Would you like to look into AI ideas?')
+      await screen.findByText('Your pantry is empty. Would you like to see AI ideas?')
     ).toBeInTheDocument();
     expect(screen.queryByText(/starter picks/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /from your pantry/i })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /look into ai ideas/i }));
+    await user.click(screen.getByRole('button', { name: /see ai ideas/i }));
     expect(await screen.findByText(/new recipe ideas/i)).toBeInTheDocument();
   });
 

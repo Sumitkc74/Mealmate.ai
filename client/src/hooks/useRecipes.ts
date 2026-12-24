@@ -43,10 +43,11 @@ export function recipesQueryKey(params: ListRecipesParams, userId: string | unde
   ] as const;
 }
 
-export function useRecipes(params: ListRecipesParams) {
+export function useRecipes(params: ListRecipesParams, enabled = true) {
   const userId = useAuthStore((s) => s.user?.id);
   return useQuery({
     queryKey: recipesQueryKey(params, userId),
+    enabled,
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<ListRecipesResponse> => {
       const cleaned: Record<string, string | number> = {};
@@ -55,6 +56,43 @@ export function useRecipes(params: ListRecipesParams) {
       }
       const { data } = await api.get<ListRecipesResponse>('/recipes', { params: cleaned });
       return { ...data, items: data.items.map(normalize) };
+    },
+  });
+}
+
+/**
+ * Every recipe matching the server filters, fetched page by page
+ * (100 at a time, the server cap) until the reported total is loaded.
+ * Used when a filter can only run in the browser (cookable, cooking
+ * time, meal type, dietary, allergen, guest favorites) so it checks
+ * the full library before pagination instead of one loaded page.
+ */
+export function useAllRecipes(
+  params: Omit<ListRecipesParams, 'page' | 'limit'>,
+  enabled: boolean
+) {
+  const userId = useAuthStore((s) => s.user?.id);
+  return useQuery({
+    queryKey: ['recipes', 'all', params.favoritesOnly ? `user:${userId ?? 'guest'}` : 'public', params],
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<{ items: Recipe[]; total: number }> => {
+      const cleaned: Record<string, string | number> = {};
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== '' && v !== null) cleaned[k] = v as string | number;
+      }
+      const items: Recipe[] = [];
+      let total = Number.POSITIVE_INFINITY;
+      // Safety stop only; the loop normally ends at the reported total.
+      for (let page = 1; items.length < total && page <= 100; page += 1) {
+        const { data } = await api.get<ListRecipesResponse>('/recipes', {
+          params: { ...cleaned, page, limit: 100 },
+        });
+        total = data.total;
+        if (data.items.length === 0) break;
+        items.push(...data.items.map(normalize));
+      }
+      return { items, total: Number.isFinite(total) ? total : items.length };
     },
   });
 }

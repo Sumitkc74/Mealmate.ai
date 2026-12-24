@@ -33,7 +33,7 @@ describe('CookedDeductModal (guest)', () => {
     expect(screen.getByText(/Pantry items you used \(1\)/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox'));
     await userEvent.click(
-      screen.getByRole('button', { name: /Remove 1 ticked item & save/ })
+      screen.getByRole('button', { name: /Remove 1 checked item & save/ })
     );
     const pantry = useGuestStore.getState().pantry;
     expect(pantry.find((i) => i.ingredient === 'eggplant')?.quantity).toBe('2');
@@ -64,7 +64,7 @@ describe('CookedDeductModal (guest)', () => {
     expect(screen.getByText(/uses 2 cloves \+ 100 g of/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox'));
     await userEvent.click(
-      screen.getByRole('button', { name: /Remove 1 ticked item & save/ })
+      screen.getByRole('button', { name: /Remove 1 checked item & save/ })
     );
     expect(useGuestStore.getState().pantry[0]?.quantity).toBe('400');
   });

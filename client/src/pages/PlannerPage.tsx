@@ -54,6 +54,7 @@ import {
   MAX_ITEMS_PER_SLOT,
   MEAL_SLOTS,
   addItemToDays,
+  effectivePortions,
   normalizeMealPlan,
   pruneDayPortions,
   removeItemFromDays,
@@ -78,7 +79,7 @@ const SLOTS: Slot[] = MEAL_SLOTS;
 const NO_ALLERGIES: string[] = [];
 const OBJECTIVES: { value: PlannerObjective; label: string; hint: string }[] = [
   { value: 'balanced', label: 'Balanced', hint: 'a bit of everything' },
-  { value: 'eco', label: 'Lower impact', hint: 'prefer lower-footprint meals' },
+  { value: 'eco', label: 'Lower impact', hint: 'prefer meals with lower climate impact' },
   { value: 'budget', label: 'Lower cost', hint: 'keep groceries down' },
   { value: 'pantry', label: 'Use pantry first', hint: 'use what you have' },
 ];
@@ -86,9 +87,9 @@ const OBJECTIVES: { value: PlannerObjective; label: string; hint: string }[] = [
 
 export function PlannerPage() {
   usePageMetadata({
-    title: 'Weekly Meal Planner | MealMate',
+    title: 'Meal Planner | MealMate',
     description:
-      'Schedule your weekly breakfast, lunch, dinner, and snacks with automatic pantry ingredient matching and balanced daily macronutrient targets on MealMate.',
+      'Plan breakfast, lunch, dinner and snacks for the next 7 days, then make a grocery list from your plan.',
   });
 
   const navigate = useNavigate();
@@ -389,7 +390,7 @@ export function PlannerPage() {
       }
       await saveDays(target, days);
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not update slot'));
+      setError(extractErrorMessage(err, 'Could not update that meal. Please try again.'));
     }
   }
 
@@ -405,7 +406,7 @@ export function PlannerPage() {
       }
       await saveDays(target, removeItemFromDays(target.days, day, slot, recipeId));
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not update slot'));
+      setError(extractErrorMessage(err, 'Could not update that meal. Please try again.'));
     }
   }
 
@@ -427,7 +428,7 @@ export function PlannerPage() {
       }
       await saveDays(target, setPortionsInDays(target.days, day, slot, recipeId, portions));
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not update servings'));
+      setError(extractErrorMessage(err, 'Could not update servings. Please try again.'));
     }
   }
 
@@ -471,7 +472,7 @@ export function PlannerPage() {
         }
       }
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not clear the planner'));
+      setError(extractErrorMessage(err, 'Could not clear these 7 days. Please try again.'));
     }
   }
 
@@ -528,7 +529,7 @@ export function PlannerPage() {
         `Copied ${result.copied} ${result.copied === 1 ? 'meal' : 'meals'} to ${targetDay}. Meals already there stayed.`
       );
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not copy that day'));
+      setError(extractErrorMessage(err, 'Could not copy that day. Please try again.'));
     }
   }
 
@@ -546,8 +547,9 @@ export function PlannerPage() {
       return;
     }
     setWeekTemplate(template);
+    const savedCount = templateMealCount(template);
     setAiNote(
-      `Template saved in this browser (${templateMealCount(template)} meals). Apply it to any week to add those meals.`
+      `Template saved in this browser (${savedCount} ${savedCount === 1 ? 'meal' : 'meals'}). Applying it adds missing meals on the same weekdays.`
     );
   }
 
@@ -631,15 +633,16 @@ export function PlannerPage() {
         }
       }
       const placed = added - unresolved;
-      const parts = [
-        `Template applied: added ${placed} ${placed === 1 ? 'meal' : 'meals'}. Meals already there stayed.`,
-      ];
-      if (unresolved > 0) parts.push(`${unresolved} could not be found anymore.`);
-      if (skipped > 0) parts.push(`${skipped} skipped (already there or box full).`);
-      if (pastSkipped > 0) parts.push('Past days were left alone.');
-      setAiNote(parts.join(' '));
+      const notes: string[] = [];
+      if (unresolved > 0) notes.push(`${unresolved} could not be found anymore`);
+      if (skipped > 0) notes.push(`${skipped} skipped (already there or box full)`);
+      if (pastSkipped > 0) notes.push('past days were left alone');
+      setAiNote(
+        `Template applied: added ${placed} ${placed === 1 ? 'meal' : 'meals'}, and meals already there stayed.` +
+          (notes.length > 0 ? ` Note: ${notes.join('; ')}.` : '')
+      );
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not apply the template'));
+      setError(extractErrorMessage(err, 'Could not apply the template. Please try again.'));
     } finally {
       setTemplateBusy(false);
     }
@@ -705,7 +708,7 @@ export function PlannerPage() {
       });
       navigate(`/grocery/${list.id}`);
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not generate grocery list'));
+      setError(extractErrorMessage(err, 'Could not make the grocery list. Please try again.'));
     }
   }
 
@@ -859,17 +862,17 @@ export function PlannerPage() {
       // chosen priority, pantry, preferences and allergies — rather
       // than inventing a reason for each meal.
       const chosen = OBJECTIVES.find((o) => o.value === (ai.objective ?? objective));
-      const why = chosen
-        ? ` Why these meals: chosen for your “${chosen.label}” priority (${chosen.hint}), using your pantry, preferences and allergies. No per-meal reasons come back from the planner, so this is the overall basis, not a reason for each pick.`
-        : '';
+      const basis = chosen
+        ? ` for your “${chosen.label}” priority, using your pantry, preferences and allergies`
+        : ' based on your pantry and preferences';
       setAiNote(
-        (skipped > 0
-          ? `${strategyLabel} filled ${assigned} meals. ${skipped} slots stayed empty — no matching recipe in the library.`
-          : `${strategyLabel} filled ${assigned} meals based on your pantry and preferences.`) +
-          why
+        `${strategyLabel} filled ${assigned} ${assigned === 1 ? 'meal' : 'meals'}${basis}.` +
+          (skipped > 0
+            ? ` ${skipped} ${skipped === 1 ? 'pick' : 'picks'} could not be added (already there, box full, or no longer in the library).`
+            : '')
       );
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not generate plan'));
+      setError(extractErrorMessage(err, 'Could not fill your plan with AI. Please try again.'));
     }
   }
 
@@ -923,7 +926,20 @@ export function PlannerPage() {
                 day,
                 recipeId: r.id,
                 title: r.title,
-                ingredients: (r.ingredients ?? []).map((i) => i.name).filter(Boolean),
+                // Actual amounts as written for the full recipe, plus
+                // servings/portions so the footprint scales the same
+                // way grocery amounts do (portions/servings).
+                ingredients: (r.ingredients ?? [])
+                  .filter((i) => i.name)
+                  .map((i) => ({
+                    name: i.name,
+                    ...(typeof i.quantity === 'number' && i.quantity > 0
+                      ? { quantity: i.quantity }
+                      : {}),
+                    ...(i.unit ? { unit: i.unit } : {}),
+                  })),
+                servings: r.servings > 0 ? r.servings : 1,
+                portions: effectivePortions(dayDoc, slot, r),
               }))
             )
           : []
@@ -945,7 +961,8 @@ export function PlannerPage() {
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
             Tap <span className="font-semibold text-ink">+ Add</span> in any
             box to add recipes (up to {MAX_ITEMS_PER_SLOT} per box, drinks
-            included). Use − and + on a meal to set how many servings to cook.
+            included), and use − and + on a meal to set servings to cook.
+            Servings change grocery amounts and nutrition totals.
           </p>
         </header>
 
@@ -956,7 +973,7 @@ export function PlannerPage() {
             <Link to="/login" className="font-medium text-brand-700 hover:underline">
               sign in
             </Link>
-            . AI generation still needs an account.
+            . Fill with AI needs an account.
           </div>
         )}
 
@@ -969,8 +986,8 @@ export function PlannerPage() {
               planIsError ? planError : plansError,
               'Could not load your meal plan.'
             )}{' '}
-            The calendar below may be incomplete — this is a loading
-            error, not an empty week.{' '}
+            The plan below may be incomplete. This is a loading problem,
+            not an empty plan.{' '}
             <Button
               type="button"
               size="sm"
@@ -1054,8 +1071,9 @@ export function PlannerPage() {
                   Fill with AI
                 </p>
                 <p className="mb-2 text-xs text-ink-mute">
-                  Pick up to 7 days. Meals already in a box stay. Locked boxes are left alone.
-                  {!isAuthed && <strong className="font-semibold text-ink"> Sign in to use AI fill.</strong>}
+                  {isAuthed
+                    ? 'Pick up to 7 days. AI adds missing meals unless you choose Replace; locked boxes stay as they are.'
+                    : 'Pick up to 7 days after you sign in. AI adds missing meals unless you choose Replace; locked boxes stay as they are.'}
                 </p>
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <DateRangePicker
@@ -1105,7 +1123,7 @@ export function PlannerPage() {
                   </label>
                   <label
                     className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3 text-sm font-medium text-ink transition hover:bg-canvas-soft"
-                    title="Off: no drinks are added. Drinks go in a meal box."
+                    title="Off: no drinks are added. Drinks go in a breakfast, lunch or dinner box."
                   >
                     <input
                       name="include-drinks"
@@ -1122,7 +1140,7 @@ export function PlannerPage() {
                       onClick={handleAiGenerate}
                       loading={genWeek.isPending || updatePlanDays.isPending}
                       disabled={createPlan.isPending}
-                      title="Fill the chosen days using your pantry, preferences and allergies"
+                      title="Fill the chosen days using your pantry, preferences and allergies. Locked boxes stay as they are."
                       className="max-w-full whitespace-nowrap"
                     >
                       Generate plan
@@ -1133,7 +1151,7 @@ export function PlannerPage() {
                     </p>
                   ) : (
                     <p className="rounded-full border border-brand-200 bg-brand-50 px-3 py-2 text-xs text-brand-900">
-                      AI planner offline — add meals manually.
+                      AI fill is not available right now. Add meals yourself with + Add.
                     </p>
                   )}
                 </div>
@@ -1153,7 +1171,7 @@ export function PlannerPage() {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-mute">
-                  Week of {formatWeekRange(weekStart)}
+                  7 days: {formatWeekRange(weekStart)}
                 </h2>
                 {displayDates.some((d) => toIsoDate(d) < todayIso) && (
                   <p className="mt-0.5 text-xs text-ink-mute">
@@ -1161,9 +1179,9 @@ export function PlannerPage() {
                   </p>
                 )}
                 <p className="mt-0.5 text-xs text-ink-mute">
-                  Save these 7 days as a template in this browser, then apply
-                  it to another week. Applying adds missing meals only and
-                  leaves past days alone.
+                  Save these 7 days as a template in this browser. Applying
+                  it adds missing meals on the same weekdays and leaves past
+                  days alone.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1172,12 +1190,12 @@ export function PlannerPage() {
                   size="sm"
                   onClick={() => setWeekStart(new Date(`${todayIso}T00:00:00Z`))}
                 >
-                  This week
+                  Today
                 </Button>
                 <Button
                   variant="secondary"
                   size="sm"
-                  aria-label="Previous week"
+                  aria-label="Previous 7 days"
                   onClick={() => setWeekStart((w) => addDays(w, -7))}
                 >
                   ←
@@ -1185,7 +1203,7 @@ export function PlannerPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  aria-label="Next week"
+                  aria-label="Next 7 days"
                   onClick={() => setWeekStart((w) => addDays(w, 7))}
                 >
                   →
@@ -1212,7 +1230,7 @@ export function PlannerPage() {
                   loading={templateBusy}
                   title={
                     weekTemplate
-                      ? 'Add the saved template meals to this week'
+                      ? 'Add the saved template meals to these 7 days'
                       : 'Save a template first'
                   }
                   onClick={() => void handleApplyTemplate()}
@@ -1268,6 +1286,7 @@ export function PlannerPage() {
                               </p>
                               {SLOTS.some((slot) => slotItems(dayDoc?.[slot]).length > 0) && (
                                 <select
+                                  title="Copy these meals to another day. Meals already there stay, and servings copy too."
                                   aria-label={`Copy ${day} meals to another day`}
                                   value=""
                                   onChange={(e) => {
@@ -1306,7 +1325,7 @@ export function PlannerPage() {
                                           key={slot}
                                           type="button"
                                           aria-pressed={locked}
-                                          aria-label={`${locked ? 'Unlock' : 'Lock'} ${day} ${slot} for AI replace`}
+                                          aria-label={`${locked ? 'Unlock' : 'Lock'} ${day} ${slot} so AI ${locked ? 'can' : 'cannot'} change it`}
                                           title={`${locked ? 'Unlock' : 'Lock'} ${slot}: AI will ${locked ? 'be able to change' : 'not change'} this box`}
                                           onClick={() =>
                                             setLockedSlots((prev) => toggleLock(prev, dateIso, slot))
@@ -1356,9 +1375,15 @@ export function PlannerPage() {
               aria-label="Use this plan"
               className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-2"
             >
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-mute">
-                Use this plan
-              </p>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-mute">
+                  Use this plan
+                </p>
+                <p className="mt-0.5 text-xs text-ink-mute">
+                  The grocery list uses the 7 days shown and counts servings.
+                  The PDF lists the meals in those 7 days.
+                </p>
+              </div>
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
                 <Button
                   size="sm"
@@ -1368,7 +1393,7 @@ export function PlannerPage() {
                   title={
                     filledCount === 0
                       ? 'Add at least one meal first'
-                      : 'Create a grocery list from this plan'
+                      : 'Make a grocery list from the 7 days shown, counting servings'
                   }
                   className="max-w-full whitespace-nowrap"
                 >
@@ -1397,6 +1422,9 @@ export function PlannerPage() {
           days={sustainability.data?.days}
           mealsPlanned={filledCount}
           isLoading={sustainability.isLoading}
+          // History is keyed by the displayed rolling range, not the
+          // calendar Monday, so the label matches the 7 days shown.
+          weekStartIso={weekIso}
         />
 
         <RecipePickerModal
@@ -1423,16 +1451,16 @@ export function PlannerPage() {
               className="w-full max-w-md rounded-lg border border-line bg-card p-5 shadow-lg"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-semibold text-ink">Clear this week?</h3>
+              <h3 className="text-base font-semibold text-ink">Clear these 7 days?</h3>
               <p className="mt-2 text-sm text-ink-soft">
-                All meals in this week will be removed. Past days stay.
+                All meals in the 7 days shown will be removed. Past days stay.
               </p>
               <div className="mt-4 flex justify-end gap-2">
                 <Button variant="secondary" size="sm" onClick={() => setClearPrompt(false)}>
                   Cancel
                 </Button>
                 <Button variant="danger" size="sm" onClick={() => void handleClearWeek()}>
-                  Clear week
+                  Clear 7 days
                 </Button>
               </div>
             </div>
@@ -1482,8 +1510,8 @@ export function PlannerPage() {
             >
               <h3 className="text-base font-semibold text-ink">Recipes already there</h3>
               <p className="mt-2 text-sm text-ink-soft">
-                There are recipes in these days. Do you want AI to replace
-                them, or add only the missing meals?
+                AI can replace meals in boxes it fills, or add only missing
+                meals. Locked boxes stay as they are either way.
               </p>
               <div className="mt-4 flex flex-wrap justify-end gap-2">
                 <Button variant="secondary" size="sm" onClick={() => setAiExistingPrompt(false)}>

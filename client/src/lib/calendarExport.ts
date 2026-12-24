@@ -163,7 +163,11 @@ export function generateIcsString(
         desc += `⏱️ Prep: ${ev.recipe.prepTime ?? 0}m | Cook: ${ev.recipe.cookTime ?? 0}m\n`;
       }
       if (ev.recipe.nutrition?.calories) {
-        desc += `🔥 Calories: ${ev.recipe.nutrition.calories} kcal | Protein: ${ev.recipe.nutrition.protein ?? 0}g\n`;
+        const protein =
+          ev.recipe.nutrition.protein != null
+            ? ` | Protein: ${ev.recipe.nutrition.protein} g`
+            : '';
+        desc += `🔥 Calories: ${ev.recipe.nutrition.calories} kcal${protein}\n`;
       }
       if (ev.recipe.ingredients && ev.recipe.ingredients.length > 0) {
         desc += `\n🛒 Ingredients:\n` + ev.recipe.ingredients.map((i) => `• ${i.name} (${i.quantity ?? ''} ${i.unit ?? ''})`).join('\n') + '\n';

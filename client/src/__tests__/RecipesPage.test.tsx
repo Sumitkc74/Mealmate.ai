@@ -357,7 +357,7 @@ describe('RecipesPage client filters', () => {
     });
   });
 
-  it('filters by cooking time, meal type and dietary over loaded recipes', async () => {
+  it('filters by cooking time, meal type and dietary over the full library', async () => {
     renderPage();
     const user = userEvent.setup();
     expect(await screen.findByText('Slow Peanut Stew')).toBeInTheDocument();
@@ -389,7 +389,7 @@ describe('RecipesPage client filters', () => {
     const user = userEvent.setup();
     expect(await screen.findByText('Slow Peanut Stew')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /safe for my allergies/i }));
+    await user.click(screen.getByRole('button', { name: /hide my allergens/i }));
     expect(screen.getByText('Quick Salad')).toBeInTheDocument();
     expect(screen.queryByText('Slow Peanut Stew')).not.toBeInTheDocument();
 
@@ -409,8 +409,54 @@ describe('RecipesPage client filters', () => {
     renderPage();
     const user = userEvent.setup();
     expect(await screen.findByText('Quick Salad')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /safe for my allergies/i }));
+    await user.click(screen.getByRole('button', { name: /hide my allergens/i }));
     expect(screen.getByText(/no allergies saved yet/i)).toBeInTheDocument();
     expect(screen.getByText('Slow Peanut Stew')).toBeInTheDocument();
+  });
+});
+
+describe('RecipesPage full-library filtering', () => {
+  it('finds a cookable recipe beyond the first 100, then paginates filtered results', async () => {
+    localStorage.clear();
+    mockedPost.mockResolvedValue({ data: { success: true, count: 0, results: [] } });
+    useAuthStore.setState({
+      user: {
+        id: 'u1', name: 'Test', email: 't@x.com', role: 'user',
+        pantry: [{ ingredient: 'salt', quantity: '1', unit: 'tsp' }],
+        dietaryPreferences: [], allergies: [],
+      },
+    });
+    const page1 = Array.from({ length: 100 }, (_, i) =>
+      makeRecipe(`p1-${i}`, { title: `Beef ${i}`, ingredients: [{ name: 'beef', quantity: 100, unit: 'g' }] })
+    );
+    const page2 = [
+      makeRecipe('deep', { title: 'Deep Salt Soup', ingredients: [{ name: 'salt', quantity: 1, unit: 'tsp' }] }),
+      // Partial stock must not count as cookable.
+      makeRecipe('partial', { title: 'Partial Salt Soup', ingredients: [{ name: 'salt', quantity: 5, unit: 'tsp' }] }),
+    ];
+    mockedGet.mockReset();
+    mockedGet.mockImplementation((_url: string, opts?: { params?: Record<string, unknown> }) => {
+      const page = Number(opts?.params?.page ?? 1);
+      const limit = Number(opts?.params?.limit ?? 12);
+      if (limit === 100) {
+        return Promise.resolve({
+          data: { success: true, page, limit, total: 102, pages: 2, items: page === 1 ? page1 : page2 },
+        });
+      }
+      return Promise.resolve({
+        data: { success: true, page, limit, total: 102, pages: 9, items: page1.slice(0, limit) },
+      });
+    });
+    renderPage();
+    const user = userEvent.setup();
+    expect(await screen.findByText('Beef 0')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^cookable now$/i }));
+    expect(await screen.findByText('Deep Salt Soup')).toBeInTheDocument();
+    expect(screen.queryByText('Partial Salt Soup')).not.toBeInTheDocument();
+    expect(screen.getByText('1 recipe')).toBeInTheDocument();
+    const pagesFetched = mockedGet.mock.calls
+      .filter((c) => c[1]?.params?.limit === 100)
+      .map((c) => c[1]?.params?.page);
+    expect(pagesFetched).toContain(2);
   });
 });

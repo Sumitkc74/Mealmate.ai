@@ -55,7 +55,7 @@ export const runRagSyncHandler = asyncHandler(async (_req, res) => {
 export const runDeletionSweepHandler = asyncHandler(async (_req, res) => {
   if (isDeletionWorkerPaused()) {
     throw new AppError(
-      'The deletion sweep is paused while a backup restore runs. Try again once the restore finishes.',
+      'Scheduled deletions are paused while a backup is being restored. Please try again when the restore finishes.',
       409
     );
   }

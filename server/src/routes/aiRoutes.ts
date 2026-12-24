@@ -75,7 +75,7 @@ function starterResults(
     // No match was computed for starters: null, not a placeholder score.
     score: null,
     matched_ingredients: [] as string[],
-    reason: 'Popular recipe from your database',
+    reason: 'Popular in the recipe library',
     imageUrl: d.imageUrl,
     prepTime: d.prepTime,
     cookTime: d.cookTime,
@@ -106,7 +106,7 @@ router.post(
     // AI recommendations need an account (same rule as AI generation);
     // only the local database/pantry comparison is open to guests.
     if (scope !== 'database' && !req.user) {
-      throw AppError.unauthorized('Sign in to look into AI ideas.');
+      throw AppError.unauthorized('Sign in to use AI suggestions.');
     }
 
     let ings = ingredients ?? [];
@@ -298,7 +298,7 @@ router.post(
         });
         return;
       }
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -369,7 +369,7 @@ function compareRecipeWithPantry(recipe: PantryRankRecipe, pantryIngredients: st
       missingIngredients: [],
       coverage: 0,
       score: 0.5,
-      reason: 'In database recipe catalog',
+      reason: 'From the recipe library',
     };
   }
 
@@ -405,7 +405,7 @@ function compareRecipeWithPantry(recipe: PantryRankRecipe, pantryIngredients: st
     const moreSuffix = moreCount > 0 ? ` (+${moreCount} more)` : '';
     reason = `You have ${matchedIngredients.length} of ${recipeIngs.length} ingredients (${matchPct}%). Missing: ${missingPreview}${moreSuffix}`;
   } else {
-    reason = `In database · 0 of ${recipeIngs.length} ingredients currently in pantry`;
+    reason = `None of its ${recipeIngs.length} ingredients are in your pantry yet`;
   }
 
   return {
@@ -542,7 +542,7 @@ router.post(
   validate({ body: similarSchema }),
   asyncHandler(async (req, res) => {
     const slug = req.params.slug;
-    if (!slug) throw AppError.badRequest('Recipe slug is required');
+    if (!slug) throw AppError.badRequest('Please choose a recipe first.');
     const { top_k, strategy, allergies: bodyAllergies } = req.body as z.infer<typeof similarSchema>;
     const allergies = await resolveAllergies(req, bodyAllergies);
 
@@ -587,7 +587,7 @@ router.post(
         res.json({ count: 0, results: [] });
         return;
       }
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -813,7 +813,7 @@ router.post(
       });
       res.json({ ...plan, days: enrichedDays });
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -892,7 +892,7 @@ router.post(
       );
       res.json({ ...result, applied_actions: appliedActions });
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -994,7 +994,7 @@ router.post(
           // client instead of silently closing after partial tokens.
           logger.error('Streaming chat ended without a done event');
           res.write(
-            `data: ${JSON.stringify({ type: 'error', message: 'Stream ended unexpectedly' })}\n\n`
+            `data: ${JSON.stringify({ type: 'error', message: 'The assistant stopped before finishing. Please try again.' })}\n\n`
           );
         }
         res.end();
@@ -1003,13 +1003,13 @@ router.post(
       stream.on('error', (err) => {
         logger.error({ err }, 'Streaming chat error');
         if (!res.writableEnded) {
-          res.write(`data: ${JSON.stringify({ type: 'error', message: 'Stream error' })}\n\n`);
+          res.write(`data: ${JSON.stringify({ type: 'error', message: 'The assistant stopped before finishing. Please try again.' })}\n\n`);
           res.end();
         }
       });
     } catch {
       res.write(
-        `data: ${JSON.stringify({ type: 'error', message: 'AI service unavailable' })}\n\n`
+        `data: ${JSON.stringify({ type: 'error', message: 'The assistant is unavailable right now. Please try again in a moment.' })}\n\n`
       );
       res.end();
     }
@@ -1036,7 +1036,7 @@ router.post(
       const result = await parsePantryText(text);
       res.json(result);
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -1078,7 +1078,7 @@ router.post(
       const result = await parsePantryImage({ image_base64, hint });
       res.json(result);
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -1093,14 +1093,14 @@ router.get(
   aiCostLimiter,
   asyncHandler(async (req, res) => {
     const slug = req.params.slug;
-    if (!slug) throw AppError.badRequest('Recipe slug is required');
+    if (!slug) throw AppError.badRequest('Please choose a recipe first.');
     try {
       const result = await getRecipeFootprint(slug);
       res.json(result);
     } catch (err) {
       const status = (err as { response?: { status?: number } }).response?.status;
-      if (status === 404) throw AppError.notFound('Recipe not found in AI dataset');
-      throw new AppError('AI service unavailable', 503);
+      if (status === 404) throw AppError.notFound('We could not find that recipe.');
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -1111,7 +1111,25 @@ const footprintBatchSchema = z.object({
       z.object({
         recipe_id: z.string().trim().min(1).max(200),
         title: z.string().trim().max(300).default(''),
-        ingredients: z.array(z.string().trim().min(1).max(200)).min(1).max(100),
+        // Bare names (legacy callers, scored with the labelled 100 g
+        // fallback) or the recipe's own quantity/unit per ingredient.
+        ingredients: z
+          .array(
+            z.union([
+              z.string().trim().min(1).max(200),
+              z.object({
+                name: z.string().trim().min(1).max(200),
+                quantity: z.number().positive().max(100_000).optional(),
+                unit: z.string().trim().max(50).optional(),
+              }),
+            ])
+          )
+          .min(1)
+          .max(100),
+        // Servings the recipe makes / servings being cooked; the AI
+        // service scales amounts by portions/servings, like groceries.
+        servings: z.number().positive().max(100).optional(),
+        portions: z.number().positive().max(100).optional(),
       })
     )
     .min(1)
@@ -1131,7 +1149,7 @@ router.post(
       const result = await computeRecipeFootprints(req.body.recipes);
       res.json(result);
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -1155,7 +1173,7 @@ router.post(
       const result = await recordInteractions(recipe_ids);
       res.json(result);
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -1193,7 +1211,7 @@ router.post(
     }
 
     if (pantry.length === 0) {
-      throw AppError.badRequest('Add pantry items before requesting suggestions');
+      throw AppError.badRequest('Add some pantry items first, then ask for suggestions.');
     }
 
     try {
@@ -1205,7 +1223,7 @@ router.post(
       });
       res.json(result);
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -1235,7 +1253,7 @@ router.post(
       const result = await ragQuery({ question, top_k, allergies });
       res.json(result);
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -1283,7 +1301,7 @@ router.get(
             );
       res.json({ ...result, substitutions });
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -1302,7 +1320,7 @@ router.get(
       const result = await getKnowledgePairings(ingredient);
       res.json(result);
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -1341,7 +1359,7 @@ router.post(
       const result = await agentChat({ ...body, allergies });
       res.json(result);
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );
@@ -1359,7 +1377,7 @@ router.get(
       const result = await listExperiments();
       res.json(result);
     } catch {
-      throw new AppError('AI service unavailable', 503);
+      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
   })
 );

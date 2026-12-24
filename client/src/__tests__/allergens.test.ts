@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { expandAllergies, findAllergyConflict } from '@/lib/allergens';
+import { allergyConflictMessage, expandAllergies, findAllergyConflict } from '@/lib/allergens';
 import { ALLERGEN_PRESETS } from '@/components/pantry/allergenPresets';
 
 describe('expandAllergies', () => {
@@ -135,4 +135,17 @@ describe('built-in allergen presets', () => {
       expect(findAllergyConflict(['rice', 'tomato'], [presetId])).toBeNull();
     });
   }
+});
+
+describe('allergy warning wording', () => {
+  it('catches calamari under shellfish, like the server and AI lists', () => {
+    expect(findAllergyConflict(['calamari'], ['shellfish'])?.allergy).toBe('shellfish');
+  });
+
+  it('warns plainly without claiming a recipe is free of an allergen', () => {
+    const message = allergyConflictMessage({ ingredient: 'peanut butter', allergy: 'peanuts' });
+    expect(message).toContain('peanut butter');
+    expect(message).toContain('peanuts');
+    expect(message).not.toMatch(/safe|guarantee/i);
+  });
 });

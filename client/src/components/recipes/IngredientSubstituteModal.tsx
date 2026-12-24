@@ -3,6 +3,7 @@ import axios from 'axios';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
+import { findAllergyConflict } from '@/lib/allergens';
 
 interface SubstitutionItem {
   target: string;
@@ -32,6 +33,7 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
   const [searchedIngredient, setSearchedIngredient] = useState('');
   const isAuthed = useAuthStore((s) => Boolean(s.user));
   const guestAllergies = useGuestStore((s) => s.allergies);
+  const userAllergies = useAuthStore((s) => s.user?.allergies);
 
   const fetchSubstitutes = useCallback(async (ingredientName: string) => {
     const clean = ingredientName.trim();
@@ -51,7 +53,17 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
         },
         timeout: 30_000,
       });
-      setSubstitutions(res.data.substitutions || []);
+      // The server screens swaps against saved allergies; check again
+      // here with the same matcher used everywhere else, so a swap
+      // that conflicts is never shown.
+      const saved = isAuthed ? (userAllergies ?? []) : guestAllergies;
+      setSubstitutions(
+        (res.data.substitutions || []).filter(
+          (sub) =>
+            saved.length === 0 ||
+            !findAllergyConflict([sub.substitute], saved)
+        )
+      );
       setSearchedIngredient(clean);
     } catch (err) {
       // A failed request (timeout, network error, or 5xx) means the AI
@@ -62,14 +74,14 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
         !axios.isAxiosError(err) || !err.response || err.response.status >= 500;
       setError(
         unreachable
-          ? 'The AI service is waking up or unavailable right now — please try again in a moment.'
-          : `No verified substitutions found for "${clean}". Try common ingredients like buttermilk, egg, butter, or soy sauce.`
+          ? 'Ingredient swaps are unavailable right now. Please try again in a moment.'
+          : `No swaps found for "${clean}". Try a common ingredient like buttermilk, egg, butter, or soy sauce.`
       );
       setSubstitutions([]);
     } finally {
       setLoading(false);
     }
-  }, [guestAllergies, isAuthed]);
+  }, [guestAllergies, isAuthed, userAllergies]);
 
   useEffect(() => {
     if (isOpen && initialIngredient) {
@@ -91,9 +103,9 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
         <div className="flex items-center justify-between border-b border-line pb-3">
           <div>
             <h2 id="substitute-modal-title" className="text-lg font-bold text-ink">
-              Culinary Substitutions
+              Ingredient swaps
             </h2>
-            <p className="text-xs text-ink-soft">Knowledge Graph &amp; Food Science Engine</p>
+            <p className="text-xs text-ink-soft">Find a substitute for an ingredient. Swaps are checked against your saved allergies, but always read the label yourself.</p>
           </div>
           <button
             type="button"
@@ -138,7 +150,7 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
 
           {!loading && !error && substitutions.length === 0 && searchedIngredient && (
             <p className="text-center text-sm text-ink-soft py-4">
-              No specific swaps in Knowledge Graph for <strong>{searchedIngredient}</strong>.
+              No swaps found for <strong>{searchedIngredient}</strong>.
             </p>
           )}
 

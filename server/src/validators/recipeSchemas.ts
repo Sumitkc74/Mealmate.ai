@@ -36,14 +36,14 @@ const imageUrlSchema = z.string().refine(
       return false;
     }
   },
-  { message: 'imageUrl must be an https URL' }
+  { message: 'Please use a secure image link (starting with https://).' }
 );
 
 const httpsUrlSchema = z.string().refine(
   (v) => {
     try { return new URL(v).protocol === 'https:'; } catch { return false; }
   },
-  { message: 'URL must be an https URL' }
+  { message: 'Please use a secure link (starting with https://).' }
 );
 
 export const imageCreditSchema = z.object({
@@ -104,7 +104,7 @@ export const listRecipesQuerySchema = z.object({
 });
 
 export const recipeIdParamSchema = z.object({
-  id: z.string().regex(/^[a-fA-F0-9]{24}$/, 'Invalid recipe id'),
+  id: z.string().regex(/^[a-fA-F0-9]{24}$/, 'We could not find that recipe.'),
 });
 
 // Used for GET /:id only: a slug or old-style URL (e.g. /recipes/pho-mqa0sdys)

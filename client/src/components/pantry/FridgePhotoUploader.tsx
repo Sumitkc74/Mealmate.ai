@@ -45,11 +45,11 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
     setAvailable(null);
     setMessage(null);
     if (!['image/jpeg', 'image/png', 'image/webp', 'image/heic'].includes(file.type)) {
-      setError('Please upload a JPEG, PNG, WebP or HEIC photo');
+      setError('Please choose a JPEG, PNG, WebP, or HEIC photo.');
       return;
     }
     if (file.size > MAX_BYTES) {
-      setError(`Image is larger than ${MAX_BYTES / (1024 * 1024)} MB`);
+      setError(`That photo is larger than ${MAX_BYTES / (1024 * 1024)} MB. Please choose a smaller one.`);
       return;
     }
     const reader = new FileReader();
@@ -63,7 +63,7 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
         setMessage(res.message ?? null);
         setPreview(res.items);
       } catch (err) {
-        setError(extractErrorMessage(err, 'Could not analyse that image'));
+        setError(extractErrorMessage(err, 'Could not read that photo. Please try again.'));
       }
     };
     reader.readAsDataURL(file);
@@ -100,11 +100,10 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-ink">
-            Shelf photo recognition
+            Add items from a photo
           </h2>
           <p className="mt-1 text-xs text-ink-soft">
-            Upload an image of your refrigerator or pantry shelf. Vision models identify
-            visible ingredients and add them to your inventory list.
+            Upload a photo of your fridge or pantry shelf. AI finds the ingredients it can see, then shows them for you to check.
           </p>
         </div>
       </div>
@@ -178,7 +177,7 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
 
       {preview.length > 0 && (
         <div className="mt-4">
-          <h3 className="text-sm font-medium text-gray-900">Detected items</h3>
+          <h3 className="text-sm font-medium text-gray-900">Items found</h3>
           <ul className="mt-2 flex flex-wrap gap-2">
             {preview.map((item, idx) => (
               <li
@@ -247,7 +246,7 @@ function ManualEntryFallback({
       setSuccess(true);
       setTimeout(() => setSuccess(false), 2000);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Could not save');
+      setError(extractErrorMessage(err, 'Could not save. Please try again.'));
     } finally {
       setAdding(false);
     }
@@ -264,7 +263,7 @@ function ManualEntryFallback({
         aria-label="Add pantry items manually"
         rows={4}
         className="min-h-28 w-full rounded border border-gray-200 bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-200"
-        placeholder={`eggs, 6\nmilk, 1 litre\nbutter, 250 g`}
+        placeholder={`eggs, 6\nmilk, 1 liter\nbutter, 250 g`}
         value={text}
         onChange={(e) => setText(e.target.value)}
       />

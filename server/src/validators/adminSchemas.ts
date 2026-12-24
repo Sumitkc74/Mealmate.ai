@@ -10,7 +10,7 @@ export const deletionSettingsSchema = z
   .object({
     graceDays: z.number().int().min(1).max(365).optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, { message: 'No fields to update' });
+  .refine((v) => Object.keys(v).length > 0, { message: 'There is nothing to save yet.' });
 
 export type DeletionSettingsInput = z.infer<typeof deletionSettingsSchema>;
 
@@ -25,7 +25,7 @@ export const securitySettingsSchema = z
     maxFailedLogins: z.number().int().min(1).max(20).optional(),
     lockDurationMinutes: z.number().int().min(1).max(1440).optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, { message: 'No fields to update' });
+  .refine((v) => Object.keys(v).length > 0, { message: 'There is nothing to save yet.' });
 
 export type SecuritySettingsInput = z.infer<typeof securitySettingsSchema>;
 
@@ -50,7 +50,7 @@ export type DeletionRequestsQueryInput = z.infer<
 
 /** One deletion request, by id (cancel a scheduled deletion). */
 export const adminRequestIdSchema = z.object({
-  requestId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid request id'),
+  requestId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'We could not find that deletion request.'),
 });
 
 export type AdminRequestIdInput = z.infer<typeof adminRequestIdSchema>;
@@ -75,7 +75,7 @@ export type RecipeSuggestionsQueryInput = z.infer<
 
 /** One recipe suggestion, by :id in the URL (apply / discard). */
 export const recipeSuggestionIdParamSchema = z.object({
-  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid suggestion id'),
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'We could not find that suggestion.'),
 });
 
 export type RecipeSuggestionIdParamInput = z.infer<
@@ -84,7 +84,7 @@ export type RecipeSuggestionIdParamInput = z.infer<
 
 /** One queued recipe, by :id in the URL (approve). */
 export const reviewQueueIdParamSchema = z.object({
-  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid recipe id'),
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'We could not find that recipe.'),
 });
 
 export type ReviewQueueIdParamInput = z.infer<
@@ -93,7 +93,7 @@ export type ReviewQueueIdParamInput = z.infer<
 
 /** One deletion request, by :id in the URL (release). */
 export const deletionRequestIdParamSchema = z.object({
-  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid request id'),
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'We could not find that deletion request.'),
 });
 
 export type DeletionRequestIdParamInput = z.infer<
@@ -102,7 +102,7 @@ export type DeletionRequestIdParamInput = z.infer<
 
 /** One user, by :id in the URL (admin user management). */
 export const adminUserIdParamSchema = z.object({
-  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid user id'),
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'We could not find that user.'),
 });
 
 export type AdminUserIdParamInput = z.infer<typeof adminUserIdParamSchema>;

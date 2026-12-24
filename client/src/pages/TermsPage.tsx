@@ -60,7 +60,7 @@ export function TermsPage() {
               <strong>No Warranty on Nutritional Data:</strong> Caloric counts, macronutrient ratios, sodium measurements, and glycemic approximations are mathematical estimates derived from public food databases and LLM parsers. Variations in ingredient brands, cooking techniques, and portion sizes will cause differences.
             </li>
             <li>
-              <strong>Severe Food Allergies &amp; Cross-Contamination:</strong> While MealMate provides allergy-filtering parameters, we cannot guarantee zero cross-contamination or total accuracy of synthetic recipes. You are exclusively responsible for verifying all physical packaging, ingredients, and allergen warnings before preparing or ingesting food.
+              <strong>Severe Food Allergies &amp; Cross-Contamination:</strong> While MealMate provides allergy-filtering parameters, filtering cannot rule out cross-contamination, and synthetic recipes may contain mistakes. You are exclusively responsible for verifying all physical packaging, ingredients, and allergen warnings before preparing or ingesting food.
             </li>
             <li>
               <strong>Consultation Required:</strong> Always consult your personal physician, allergist, or healthcare professional before making substantial dietary shifts, particularly if you have diabetes, celiac disease, severe food anaphylaxis, renal disease, or cardiovascular concerns.

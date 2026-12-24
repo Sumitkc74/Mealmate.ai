@@ -116,13 +116,13 @@ export const generateFromPlan = asyncHandler<unknown, unknown, GenerateFromPlanI
         days = wantedDates.map((iso) => {
           const date = new Date(`${iso}T00:00:00Z`);
           if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso) {
-            throw AppError.badRequest(`Invalid date: ${iso}`);
+            throw AppError.badRequest('Please choose a valid date.');
           }
           const owner = loaded.find((p) => {
             const start = p.weekStartDate.getTime();
             return date.getTime() >= start && date.getTime() < start + 7 * 86_400_000;
           });
-          if (!owner) throw AppError.badRequest(`Date ${iso} is not in the given meal plans`);
+          if (!owner) throw AppError.badRequest('That date is not part of the meal plans you chose.');
           const dayName = DAY_NAMES[(date.getUTCDay() + 6) % 7]!;
           const day = owner.days.find((d) => d.day === dayName);
           return (day ?? {}) as unknown as CollectDays[number];
@@ -441,7 +441,7 @@ export const transferCheckedToPantry = asyncHandler<{ id: string }>(async (req, 
 
   res.json({
     success: true,
-    message: `Transferred ${plan.count} items to pantry with shelf-life tracking`,
+    message: `Moved ${plan.count} item${plan.count === 1 ? '' : 's'} to your pantry.`,
     count: plan.count,
     pantry: user.pantry,
     list,

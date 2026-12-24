@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from app._text import Recipe
 from app.sustainability import (
+    FootprintIngredient,
+    compute_footprint,
     compute_recipe_footprint,
     summarize_week,
 )
@@ -60,3 +62,58 @@ def test_summarize_week_sums_components() -> None:
 def test_summarize_week_handles_empty() -> None:
     summary = summarize_week([])
     assert summary == {"co2_kg": 0.0, "cost_usd": 0.0, "eco_score": 0.0, "meals": 0}
+
+
+def test_actual_quantities_scale_by_portions_over_servings() -> None:
+    # 500 g beef + 1 tbsp sugar in a 4-serving recipe, cooking 2
+    # portions: half the amounts count (250 g beef, ~7.4 g sugar),
+    # not a flat 100 g per ingredient.
+    fp = compute_footprint(
+        "stew",
+        [
+            FootprintIngredient("beef", 500, "g"),
+            FootprintIngredient("sugar", 1, "tbsp"),
+        ],
+        servings=4,
+        portions=2,
+    )
+    by_name = {item.name: item for item in fp.breakdown}
+    assert by_name["beef"].mass_kg == 0.25
+    assert by_name["beef"].amount_source == "recipe_quantity"
+    assert abs(by_name["sugar"].mass_kg - 0.0074) < 0.0001
+    assert fp.fallback_ingredient_count == 0
+    # Cooking the full recipe (portions defaults to servings) counts
+    # the amounts exactly as written.
+    full = compute_footprint(
+        "stew", [FootprintIngredient("beef", 500, "g")], servings=4
+    )
+    assert full.breakdown[0].mass_kg == 0.5
+    assert full.portions == 4
+
+
+def test_missing_quantity_uses_labelled_100g_fallback_scaled() -> None:
+    fp = compute_footprint(
+        "soup",
+        [FootprintIngredient("salt"), FootprintIngredient("egg", 2, "pcs")],
+        servings=4,
+        portions=2,
+    )
+    by_name = {item.name: item for item in fp.breakdown}
+    # Assumed 100 g in the full recipe, halved for 2 of 4 servings.
+    assert by_name["salt"].mass_kg == 0.05
+    assert by_name["salt"].amount_source == "assumed_100g"
+    # Counted pieces use a typical piece weight (egg ~50 g), scaled.
+    assert by_name["egg"].mass_kg == 0.05
+    assert by_name["egg"].amount_source == "assumed_piece_weight"
+    assert fp.fallback_ingredient_count == 2
+    payload = fp.to_dict()
+    assert payload["fallback_ingredient_count"] == 2
+    assert payload["ingredient_count"] == 2
+
+
+def test_eco_score_is_per_portion_not_per_batch() -> None:
+    ingredients = [FootprintIngredient("lentils", 400, "g")]
+    one = compute_footprint("dal", ingredients, servings=4, portions=1)
+    four = compute_footprint("dal", ingredients, servings=4, portions=4)
+    assert four.co2_kg == one.co2_kg * 4
+    assert four.eco_score == one.eco_score

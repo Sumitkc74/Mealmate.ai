@@ -1,7 +1,6 @@
 import { useState, useMemo, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { PantryItem, Recipe } from '@/types';
-import { categorizeIngredient } from '@/lib/guestPlan';
 import { ingredientsMatch } from '@/lib/ingredientMatch';
 import { resolveImageUrl } from '@/lib/api';
 import { wikimediaThumbUrl } from '@/lib/imageSrcset';
@@ -17,6 +16,7 @@ import {
   expiryStatus,
   findPantryDuplicate,
   knownIngredientNames,
+  suggestPantryCategory,
 } from '@/lib/pantryItems';
 
 const COMMON_STAPLES = [
@@ -66,10 +66,7 @@ function qtyValue(raw: string): number {
 function fmtQty(n: number): string { return String(Math.round(n * 100) / 100); }
 
 function bulkCategory(name: string): string {
-  if (/\beggs?\b/.test(name)) return 'dairy';
-  const cat = categorizeIngredient(name);
-  if (cat === 'spices' || cat === 'snacks' || cat === 'beverages') return 'pantry';
-  return cat;
+  return suggestPantryCategory(name) ?? 'other';
 }
 
 /**
@@ -160,6 +157,9 @@ export function PantryInventorySection({
     category: 'produce',
   });
   const [selectedPresetDays, setSelectedPresetDays] = useState<number | null>(null);
+  // Once the user picks a category by hand, stop auto-suggesting for
+  // this item so their choice is never overwritten while typing.
+  const [categoryTouched, setCategoryTouched] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [showOnlyExpiring, setShowOnlyExpiring] = useState(false);
@@ -277,6 +277,7 @@ export function PantryInventorySection({
       .filter((name) => name.includes(q))
       .slice(0, 50);
   }, [items, knownNames, draft.ingredient]);
+  const suggestedCategory = suggestPantryCategory(draft.ingredient);
   const draftDuplicate = draft.ingredient.trim()
     ? findPantryDuplicate(items, { ingredient: draft.ingredient, unit: draft.unit })
     : undefined;
@@ -300,6 +301,7 @@ export function PantryInventorySection({
 
     setDraft({ ingredient: '', quantity: '', unit: '', category: draft.category });
     setSelectedPresetDays(null);
+    setCategoryTouched(false);
   };
 
   const handleAddStaple = async (staple: typeof COMMON_STAPLES[0]) => {
@@ -342,7 +344,7 @@ export function PantryInventorySection({
             )}
           </div>
           <p className="mt-0.5 text-xs text-text-muted">
-            Ingredients in stock at home: marked “In pantry” on shopping lists (not removed) and prioritized by AI.
+            Items you have at home. They stay on grocery lists, marked “In pantry”.
           </p>
         </div>
 
@@ -412,7 +414,7 @@ export function PantryInventorySection({
           <div className="flex items-center gap-2">
             <div>
               <span className="font-semibold text-text">
-                {stats.expiring} {stats.expiring === 1 ? 'item requires' : 'items require'} attention:
+                {stats.expiring} {stats.expiring === 1 ? 'item expires' : 'items expire'} soon:
               </span>{' '}
               <span className="text-text-muted">
                 {expiringItems.slice(0, 3).map((it) => it.ingredient).join(', ')}
@@ -425,7 +427,7 @@ export function PantryInventorySection({
             onClick={() => setShowOnlyExpiring(!showOnlyExpiring)}
             className="rounded border border-line bg-card hover:bg-canvas px-2.5 py-1 text-[11px] font-mono font-medium text-text transition-colors"
           >
-            {showOnlyExpiring ? 'Show All Items' : 'Filter Expiring Items'}
+            {showOnlyExpiring ? 'Show All Items' : 'Show expiring items'}
           </button>
         </div>
       )}
@@ -497,7 +499,18 @@ export function PantryInventorySection({
             list="pantry-ingredient-suggestions"
             placeholder="Ingredient name (e.g. olive oil)..."
             value={draft.ingredient}
-            onChange={(e) => setDraft((d) => ({ ...d, ingredient: e.target.value }))}
+            onChange={(e) => {
+              const ingredient = e.target.value;
+              const suggested = categoryTouched
+                ? null
+                : suggestPantryCategory(ingredient);
+              setDraft((d) => ({
+                ...d,
+                ingredient,
+                category: suggested ?? d.category,
+              }));
+              if (suggested) setSelectedPresetDays(null);
+            }}
             required
             className="bg-card flex-1"
           />
@@ -520,6 +533,7 @@ export function PantryInventorySection({
             aria-label="Category"
             value={draft.category}
             onChange={(e) => {
+              setCategoryTouched(true);
               setDraft((d) => ({ ...d, category: e.target.value }));
               setSelectedPresetDays(null);
             }}
@@ -543,6 +557,11 @@ export function PantryInventorySection({
             <option key={name} value={name} />
           ))}
         </datalist>
+        {suggestedCategory && !categoryTouched && (
+          <p className="mt-2 text-[11px] text-text-muted" role="status">
+            Category suggested from the name. Change it if needed.
+          </p>
+        )}
         {draftDuplicate && (
           <p className="mt-2 text-[11px] text-text-muted" role="status">
             Already in your pantry
@@ -608,7 +627,7 @@ export function PantryInventorySection({
           onClick={() => setBulkOpen((v) => !v)}
           className="text-xs font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded"
         >
-          {bulkOpen ? 'Hide bulk add' : 'Add many at once'}
+          {bulkOpen ? 'Hide add-many' : 'Add many at once'}
         </button>
         {bulkOpen && (
           <div className="mt-2 rounded border border-line bg-canvas p-3.5">
@@ -632,6 +651,7 @@ export function PantryInventorySection({
                       {item.quantity && (
                         <span className="text-ink-mute"> · {item.quantity}{item.unit ? ` ${item.unit}` : ''}</span>
                       )}
+                      <span className="text-ink-mute"> · {getCategoryMeta(item.category).label}</span>
                     </li>
                   ))}
                 </ul>
@@ -706,7 +726,7 @@ export function PantryInventorySection({
           <div className="rounded border border-dashed border-line bg-canvas p-8 text-center text-xs text-text-muted">
             <p className="font-serif font-medium text-text text-sm">Your pantry is currently empty</p>
             <p className="mt-1 text-text-muted max-w-sm mx-auto">
-              Add your everyday ingredients or click the quick staple buttons above to get started.
+              Add ingredients you use often, or tap a common item above.
             </p>
           </div>
         ) : filteredItems.length === 0 ? (

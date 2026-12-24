@@ -4,7 +4,7 @@ import {
   applyPortionsToItem,
   computeGuestWeeklyNutrition,
   collectPlanRecipes,
-  filterSafeGuestRecipes,
+  filterAllergyConflictRecipes,
   findGuestRecipeAllergyConflict,
   mergeRegeneratedGroceryItems,
   normalizeUnit,
@@ -374,8 +374,8 @@ describe('guest allergy filtering', () => {
     ],
   });
 
-  it('excludes a milk/butter recipe for a guest dairy allergy and keeps a safe recipe', () => {
-    const safe = filterSafeGuestRecipes(
+  it('excludes a milk/butter recipe for a guest dairy allergy and keeps a recipe with no conflict', () => {
+    const safe = filterAllergyConflictRecipes(
       [pancakes, stirFry, coconutCurry],
       ['dairy']
     );
@@ -383,13 +383,13 @@ describe('guest allergy filtering', () => {
   });
 
   it('does NOT exclude a coconut-milk recipe for a guest dairy allergy', () => {
-    const safe = filterSafeGuestRecipes([coconutCurry], ['dairy']);
+    const safe = filterAllergyConflictRecipes([coconutCurry], ['dairy']);
     expect(safe).toEqual([coconutCurry]);
     expect(findGuestRecipeAllergyConflict(coconutCurry, ['dairy'])).toBeNull();
   });
 
   it('still catches soy milk for a guest soy allergy', () => {
-    const safe = filterSafeGuestRecipes([soyMilkSmoothie, coconutCurry], ['soy']);
+    const safe = filterAllergyConflictRecipes([soyMilkSmoothie, coconutCurry], ['soy']);
     expect(safe.map((r) => r.title)).toEqual(['Coconut Curry']);
   });
 
@@ -403,7 +403,7 @@ describe('guest allergy filtering', () => {
 
   it('returns the list unchanged when the guest saved no allergies', () => {
     const recipes = [pancakes, stirFry];
-    expect(filterSafeGuestRecipes(recipes, [])).toBe(recipes);
+    expect(filterAllergyConflictRecipes(recipes, [])).toBe(recipes);
   });
 });
 

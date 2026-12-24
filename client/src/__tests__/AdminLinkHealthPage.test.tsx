@@ -150,7 +150,7 @@ describe('AdminLinkHealthPage', () => {
       await screen.findByText(lastCheckedLine(REPORT_BROKEN.lastCheckedAt, 1, 3))
     ).toBeInTheDocument();
     expect(screen.getByText('Gone Soup')).toBeInTheDocument();
-    expect(screen.getByText(/Recipe image · HTTP 404/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Recipe image · Did not load/i).length).toBeGreaterThan(0);
     expect(screen.getByText('https://example.com/gone.jpg')).toBeInTheDocument();
     expect(screen.getByText('Healed Soup')).toBeInTheDocument();
     expect(screen.getByText('Fixed')).toBeInTheDocument();

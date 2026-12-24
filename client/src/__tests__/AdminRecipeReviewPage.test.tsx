@@ -201,7 +201,7 @@ describe('AdminRecipeReviewPage', () => {
     // Details expand to the summary and issue messages.
     fireEvent.click(screen.getAllByRole('button', { name: 'Details' })[1]!);
     expect(
-      await screen.findByText(/gatekeeper score 55\/100/i)
+      await screen.findByText(/AI check score 55\/100/i)
     ).toBeInTheDocument();
     expect(
       screen.getByText('Title and ingredients do not line up.')
@@ -273,16 +273,16 @@ describe('AdminRecipeReviewPage', () => {
     renderPage();
     await screen.findByText('Tagged Soup');
     expect(
-      screen.getByRole('heading', { name: /Re-verify pending/i })
+      screen.getByRole('heading', { name: /Waiting for AI re-check/i })
     ).toBeInTheDocument();
     expect(
       screen.getByText('1 recipe waiting for the AI check.')
     ).toBeInTheDocument();
     expect(
-      screen.getByText('No re-verify run has been recorded yet.')
+      screen.getByText('The AI re-check has not run yet.')
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Run re-verification now' })
+      screen.getByRole('button', { name: 'Run AI re-check now' })
     ).toBeInTheDocument();
   });
 
@@ -290,7 +290,7 @@ describe('AdminRecipeReviewPage', () => {
     renderPage();
     await screen.findByText('Tagged Soup');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Run re-verification now' })
+      screen.getByRole('button', { name: 'Run AI re-check now' })
     );
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith(
@@ -299,7 +299,7 @@ describe('AdminRecipeReviewPage', () => {
     );
     expect(
       await screen.findByText(
-        /Re-verification done — checked 1, cleared 1, still pending 0, failed 0\./i
+        /AI re-check done — checked 1, cleared 1, still waiting 0, failed 0\./i
       )
     ).toBeInTheDocument();
     await waitFor(() =>
@@ -346,7 +346,7 @@ describe('AdminRecipeReviewPage', () => {
     renderPage();
     await screen.findByText('Tagged Soup');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Run re-verification now' })
+      screen.getByRole('button', { name: 'Run AI re-check now' })
     );
     expect(
       await screen.findByText('Re-verification is unavailable right now.')
@@ -366,7 +366,7 @@ describe('AdminRecipeReviewPage', () => {
     renderPage();
     await screen.findByText('Tagged Soup');
     expect(
-      await screen.findByText('Could not load the re-verify status.')
+      await screen.findByText('Could not load the AI re-check status.')
     ).toBeInTheDocument();
   });
 

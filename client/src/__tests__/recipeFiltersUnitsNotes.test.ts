@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   collectCuisines,
   collectTags,
-  isAllergenFree,
+  hasNoSavedAllergen,
   matchesClientFilters,
   matchesDietary,
   matchesMealType,
@@ -64,9 +64,9 @@ describe('recipeFilters', () => {
 
   it('allergen-free uses saved allergies', () => {
     const peanut = recipe({ ingredients: [{ name: 'peanut butter' }] });
-    expect(isAllergenFree(peanut, ['peanuts'])).toBe(false);
-    expect(isAllergenFree(peanut, ['soy'])).toBe(true);
-    expect(isAllergenFree(peanut, [])).toBe(true);
+    expect(hasNoSavedAllergen(peanut, ['peanuts'])).toBe(false);
+    expect(hasNoSavedAllergen(peanut, ['soy'])).toBe(true);
+    expect(hasNoSavedAllergen(peanut, [])).toBe(true);
   });
 
   it('combines client filters, including saved dietary preferences', () => {

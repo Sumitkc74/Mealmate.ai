@@ -105,11 +105,11 @@ export function AdminOperationsPage() {
     try {
       const summary = await runRagSync.mutateAsync();
       setNotice(
-        `RAG sync done — ${summary.synced} synced, ${summary.skipped} skipped, ${summary.failed} failed.`
+        `AI recipe search updated — ${summary.synced} updated, ${summary.skipped} skipped, ${summary.failed} failed.`
       );
     } catch (err) {
       setActionError(
-        extractErrorMessage(err, 'Could not run the RAG sync.')
+        extractErrorMessage(err, 'Could not update AI recipe search.')
       );
     }
   }
@@ -119,11 +119,11 @@ export function AdminOperationsPage() {
     try {
       const summary = await runDeletionSweep.mutateAsync();
       setNotice(
-        `Deletion sweep done — ${summary.due} due, ${summary.claimed} claimed, ${summary.deleted} deleted, ${summary.failed} failed.`
+        `Scheduled deletions done — ${summary.due} due, ${summary.claimed} started, ${summary.deleted} deleted, ${summary.failed} failed.`
       );
     } catch (err) {
       setActionError(
-        extractErrorMessage(err, 'Could not run the deletion sweep.')
+        extractErrorMessage(err, 'Could not run scheduled deletions.')
       );
     }
   }
@@ -204,25 +204,24 @@ function OpsJobList({
     <ul className="mt-6 grid gap-4 lg:grid-cols-2">
       <li className="rounded-xl border border-line bg-canvas-soft px-4 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-ink">RAG sync</p>
+          <p className="text-sm font-semibold text-ink">AI recipe search update</p>
           {status.ragSync.lastRun && (
             <OutcomePill outcome={status.ragSync.lastRun.outcome} />
           )}
         </div>
         <p className="mt-1 text-sm text-ink-soft">
-          Syncs the recipe library into the AI service&apos;s search
-          index — at startup and after every recipe change.
+          Updates AI recipe search with the latest recipes — when the server starts and after every recipe change.
         </p>
         <p className="mt-2 text-sm text-ink">
           {status.ragSync.lastRun ? (
-            `Last run ${formatDateTime(status.ragSync.lastRun.ranAt)} — ${status.ragSync.lastRun.synced} synced, ${status.ragSync.lastRun.skipped} skipped, ${status.ragSync.lastRun.failed} failed.`
+            `Last run ${formatDateTime(status.ragSync.lastRun.ranAt)} — ${status.ragSync.lastRun.synced} updated, ${status.ragSync.lastRun.skipped} skipped, ${status.ragSync.lastRun.failed} failed.`
           ) : (
             'Never run.'
           )}
         </p>
         <div className="mt-3">
           <Button size="sm" loading={ragSyncPending} onClick={onRunRagSync}>
-            Run RAG sync now
+            Update AI recipe search now
           </Button>
         </div>
       </li>
@@ -235,25 +234,23 @@ function OpsJobList({
           )}
         </div>
         <p className="mt-1 text-sm text-ink-soft">
-          Rewrites image URLs that point at server-disk files a deploy
-          wiped, and strips query strings off Pollinations URLs — at
-          server startup.
+          Fixes recipe image links that stopped working after an update. Runs when the server starts.
         </p>
         <p className="mt-2 text-sm text-ink">
           {status.imageRepair.lastRun ? (
-            `Last run ${formatDateTime(status.imageRepair.lastRun.ranAt)} — legacy ${status.imageRepair.lastRun.legacyChecked} checked, ${status.imageRepair.lastRun.repaired} repaired, ${status.imageRepair.lastRun.skipped} skipped; normalize ${status.imageRepair.lastRun.normalizeChecked} checked, ${status.imageRepair.lastRun.normalized} normalized, ${status.imageRepair.lastRun.stillBroken} still broken.`
+            `Last run ${formatDateTime(status.imageRepair.lastRun.ranAt)} — ${status.imageRepair.lastRun.legacyChecked} old links checked, ${status.imageRepair.lastRun.repaired} fixed, ${status.imageRepair.lastRun.skipped} skipped; ${status.imageRepair.lastRun.normalizeChecked} links checked for cleanup, ${status.imageRepair.lastRun.normalized} cleaned up, ${status.imageRepair.lastRun.stillBroken} still broken.`
           ) : (
             'Never run.'
           )}
         </p>
         <p className="mt-2 text-sm text-ink-soft">
-          Runs at server startup — no run-now trigger.
+          Runs when the server starts. There is no button to run it now.
         </p>
       </li>
 
       <li className="rounded-xl border border-line bg-canvas-soft px-4 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-ink">Deletion sweep</p>
+          <p className="text-sm font-semibold text-ink">Scheduled account deletions</p>
           {status.deletionSweep.lastRun && (
             <OutcomePill outcome={status.deletionSweep.lastRun.outcome} />
           )}
@@ -264,7 +261,7 @@ function OpsJobList({
         </p>
         <p className="mt-2 text-sm text-ink">
           {status.deletionSweep.lastRun ? (
-            `Last run ${formatDateTime(status.deletionSweep.lastRun.ranAt)} — ${status.deletionSweep.lastRun.due} due, ${status.deletionSweep.lastRun.claimed} claimed, ${status.deletionSweep.lastRun.deleted} deleted, ${status.deletionSweep.lastRun.failed} failed.`
+            `Last run ${formatDateTime(status.deletionSweep.lastRun.ranAt)} — ${status.deletionSweep.lastRun.due} due, ${status.deletionSweep.lastRun.claimed} started, ${status.deletionSweep.lastRun.deleted} deleted, ${status.deletionSweep.lastRun.failed} failed.`
           ) : (
             'Never run.'
           )}
@@ -275,7 +272,7 @@ function OpsJobList({
             loading={sweepPending}
             onClick={onRunDeletionSweep}
           >
-            Run deletion sweep now
+            Run scheduled deletions now
           </Button>
         </div>
       </li>
@@ -308,7 +305,7 @@ function OpsJobList({
 
       <li className="rounded-xl border border-line bg-canvas-soft px-4 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-ink">Re-verify</p>
+          <p className="text-sm font-semibold text-ink">AI recipe re-check</p>
           {status.reverify.lastRun && (
             <OutcomePill outcome={status.reverify.lastRun.outcome} />
           )}

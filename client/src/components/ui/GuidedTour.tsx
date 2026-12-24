@@ -31,7 +31,7 @@ const STEPS = [
   {
     target: '/planner',
     title: 'Planner',
-    line: 'Put recipes into your week, then turn the week into a grocery list.',
+    line: 'Plan the next 7 days, then turn your plan into a grocery list.',
   },
   {
     target: '/pantry',
@@ -46,7 +46,7 @@ const STEPS = [
   {
     target: '/nutrition',
     title: 'Nutrition',
-    line: 'See the week’s calories and macros from what you planned.',
+    line: 'See calories, protein, carbs and fat for the days you planned.',
   },
 ] as const;
 
@@ -76,7 +76,7 @@ const PAGE_TOURS = [
     id: 'planner',
     target: '/planner',
     title: 'Planner',
-    line: 'Tap a slot to add a recipe, or “Fill with AI” to plan it for you. Then generate a grocery list or export the week as a PDF.',
+    line: 'Tap + Add in a box, or use “Fill with AI” after signing in. Then make a grocery list or PDF from the 7 days shown.',
     match: (path: string) => path === '/planner',
   },
   {
@@ -97,7 +97,7 @@ const PAGE_TOURS = [
     id: 'nutrition',
     target: '/nutrition',
     title: 'Nutrition',
-    line: 'Pick a planned week to see its calories, protein, carbs and fat per day, with a daily breakdown.',
+    line: 'Pick Next 7 days, This week or Last 7 days. You will see calories, protein, carbs and fat for each planned day.',
     match: (path: string) => path === '/nutrition',
   },
 ] as const;

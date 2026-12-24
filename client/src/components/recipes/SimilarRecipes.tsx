@@ -84,7 +84,7 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
       <section className="rounded-lg border border-line bg-card p-6">
         <h2 className="text-lg font-semibold text-ink">You might also like</h2>
         <p className="mt-1 text-xs text-ink-soft">
-          Matched by shared tags and cuisine from your saved recipes.
+          Similar recipes from your saved recipes.
         </p>
         <motion.ul
           className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
@@ -143,7 +143,7 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
     <section className="rounded-lg border border-line bg-card p-6">
       <h2 className="text-lg font-semibold text-ink">You might also like</h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Nearest neighbours in our recipe space - picked by culinary similarity metrics trained on recipes in MealMate.
+        Recipes similar to this one.
       </p>
       <motion.ul
         className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"

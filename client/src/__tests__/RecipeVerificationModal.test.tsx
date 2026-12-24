@@ -30,7 +30,7 @@ describe('RecipeVerificationModal', () => {
       />
     );
 
-    expect(screen.getByText(/Analyzing recipe with AI/i)).toBeInTheDocument();
+    expect(screen.getByText(/Checking this recipe with AI/i)).toBeInTheDocument();
     expect(screen.getByText('Garlic Herb Pasta')).toBeInTheDocument();
   });
 
@@ -61,7 +61,7 @@ describe('RecipeVerificationModal', () => {
       />
     );
 
-    expect(screen.getByText(/Recipe Verified & Safe/i)).toBeInTheDocument();
+    expect(screen.getByText(/Looks good/i)).toBeInTheDocument();
     expect(screen.getByText(/Score: 95\/100/i)).toBeInTheDocument();
     expect(screen.getByText('dairy')).toBeInTheDocument();
     expect(screen.getByText('gluten')).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe('RecipeVerificationModal', () => {
       />
     );
 
-    expect(screen.getByText(/Potential Issues Detected/i)).toBeInTheDocument();
+    expect(screen.getByText(/Please check these issues/i)).toBeInTheDocument();
     expect(screen.getByText(/Raw wild mushrooms of unknown variety/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Confirm & Publish/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Close & Edit/i })).toBeInTheDocument();
@@ -137,11 +137,11 @@ describe('RecipeVerificationModal', () => {
       />
     );
 
-    expect(screen.getByText(/Review Recommendations/i)).toBeInTheDocument();
+    expect(screen.getByText(/Please review/i)).toBeInTheDocument();
     expect(screen.getByText(/Title names chicken/i)).toBeInTheDocument();
     expect(screen.getByText(/needs-review/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/so other users know it didn.t fully pass verification/i)
+      screen.getByText(/so other users know it didn.t fully pass the AI check/i)
     ).toBeInTheDocument();
 
     const publishBtn = screen.getByRole('button', { name: /Publish Anyway/i });

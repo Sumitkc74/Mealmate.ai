@@ -201,13 +201,60 @@ api.interceptors.response.use(
   }
 );
 
-export function extractErrorMessage(err: unknown, fallback = 'Something went wrong'): string {
+const STATUS_MESSAGES: Record<number, string> = {
+  400: 'That did not look right. Please check what you entered and try again.',
+  401: 'Please sign in to continue.',
+  403: 'You do not have permission to do that.',
+  404: 'We could not find what you were looking for.',
+  409: 'That changed while you were working. Please reload and try again.',
+  413: 'That file is too large. Please try a smaller one.',
+  429: 'Too many requests right now. Please wait a moment and try again.',
+};
+
+/** Server text that is technical, not a plain message for the user. */
+const TECHNICAL_MESSAGE =
+  /status code|network error|timeout|econn|fetch failed|invalid (json|gzip|token)|authorization header|cross-site|concurrently|insufficient role|route not found|too large$|malformed|stack|undefined|null/i;
+
+function plainServerMessage(message: unknown): string | null {
+  if (typeof message !== 'string') return null;
+  const text = message.trim();
+  if (!text || text.length > 200 || TECHNICAL_MESSAGE.test(text)) return null;
+  return text;
+}
+
+/**
+ * One clear message for the user — never raw status/axios text like
+ * "Request failed with status code 429". A plain server message (most
+ * validation errors) is kept; anything technical becomes a friendly
+ * line for that status, or the caller's fallback.
+ */
+export function extractErrorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
   if (axios.isAxiosError(err)) {
-    const data = err.response?.data as { message?: string; details?: unknown } | undefined;
-    if (data?.message) return data.message;
-    if (err.message) return err.message;
+    const status = err.response?.status;
+    const data = err.response?.data as { message?: string } | undefined;
+    const serverMessage = plainServerMessage(data?.message);
+    // Rate-limit and server errors always get the friendly line: the
+    // server text there is generic/technical, not user guidance.
+    if (status === 429) return STATUS_MESSAGES[429]!;
+    if (serverMessage && (status === undefined || status < 500)) return serverMessage;
+    if (status !== undefined) {
+      return STATUS_MESSAGES[status] ?? (status >= 500
+        ? 'Something went wrong on our side. Please try again in a moment.'
+        : fallback);
+    }
+    // No response: offline, timeout, or the server is waking up.
+    // (A response object with no status is not a network failure.)
+    if (!err.response) {
+      return 'We could not reach MealMate. Check your connection and try again.';
+    }
+    return fallback;
   }
-  if (err instanceof Error) return err.message;
+  if (err instanceof AccountSwitchedError) {
+    return 'Your account changed in another tab. Please reload this page.';
+  }
+  // Plain errors thrown by our own code with a written message are
+  // fine; anything that looks technical becomes the fallback.
+  if (err instanceof Error) return plainServerMessage(err.message) ?? fallback;
   return fallback;
 }
 

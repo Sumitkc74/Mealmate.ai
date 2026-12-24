@@ -8,7 +8,7 @@ import {
 } from '../models/MealPlan';
 
 const objectIdRegex = /^[a-fA-F0-9]{24}$/;
-const objectId = z.string().regex(objectIdRegex, 'Invalid ObjectId');
+const objectId = z.string().regex(objectIdRegex, 'We could not find what you were looking for.');
 
 /**
  * One slot box: an array of recipe ids (cap per box), a legacy single
@@ -98,14 +98,14 @@ export const assignSlotSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['recipeId'],
-        message: `recipeId is required to ${action} a recipe`,
+        message: 'Please choose a recipe first.',
       });
     }
     if (action === 'set' && !value.recipeId && value.recipeIds === undefined) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['recipeId'],
-        message: 'recipeId or recipeIds is required to set a meal slot',
+        message: 'Please choose a recipe first.',
       });
     }
   })

@@ -1008,6 +1008,63 @@ describe('AI routes', () => {
       expect(mockedFootprintBatch).toHaveBeenCalledWith(recipes);
     });
 
+    it('forwards ingredient quantities with servings and portions', async () => {
+      mockedFootprintBatch.mockResolvedValueOnce({
+        success: true,
+        footprints: [
+          {
+            success: true,
+            recipe_id: 'r1',
+            title: 'Stew',
+            co2_kg: 15.3,
+            cost_usd: 4.4,
+            eco_score: 0.05,
+            categories: [],
+            breakdown: [],
+            servings: 4,
+            portions: 2,
+            ingredient_count: 3,
+            fallback_ingredient_count: 1,
+          },
+        ],
+      });
+      const recipes = [
+        {
+          recipe_id: 'r1',
+          title: 'Stew',
+          ingredients: [
+            { name: 'beef', quantity: 500, unit: 'g' },
+            { name: 'sugar', quantity: 1, unit: 'tbsp' },
+            { name: 'salt' },
+          ],
+          servings: 4,
+          portions: 2,
+        },
+      ];
+      const res = await request(app).post('/api/ai/recipes/footprint/batch').send({ recipes });
+      expect(res.status).toBe(200);
+      expect(res.body.footprints[0].fallback_ingredient_count).toBe(1);
+      expect(mockedFootprintBatch).toHaveBeenCalledWith(recipes);
+    });
+
+    it('rejects a non-positive ingredient quantity', async () => {
+      const res = await request(app)
+        .post('/api/ai/recipes/footprint/batch')
+        .send({
+          recipes: [
+            {
+              recipe_id: 'r1',
+              title: 'Stew',
+              ingredients: [{ name: 'beef', quantity: 0, unit: 'g' }],
+              servings: 4,
+              portions: 2,
+            },
+          ],
+        });
+      expect(res.status).toBe(400);
+      expect(mockedFootprintBatch).not.toHaveBeenCalled();
+    });
+
     it('rejects recipes without ingredients', async () => {
       const res = await request(app)
         .post('/api/ai/recipes/footprint/batch')

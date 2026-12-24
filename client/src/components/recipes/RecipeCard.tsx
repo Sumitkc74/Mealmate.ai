@@ -8,7 +8,11 @@ import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 import { FavoriteButton } from '@/components/recipes/FavoriteButton';
 import { recipeLifecycleNotice } from '@/lib/recipeLifecycleNotice';
 import { Button } from '@/components/ui/Button';
-import { canonicalIngredientName } from '@/lib/ingredientMatch';
+import { pantryMatchFor, type PantryMatch } from '@/lib/ingredientMatch';
+
+// Re-exported so existing imports from the card keep working; the
+// quantity-aware matching itself lives in lib/ingredientMatch.
+export { pantryMatchFor, type PantryMatch };
 import { findAllergyConflict, type AllergyConflict } from '@/lib/allergens';
 import { looksLikeFullMeal } from '@/lib/snackWarning';
 import { AllergyConfirmDialog } from '@/components/planner/AllergyConfirmDialog';
@@ -41,50 +45,6 @@ export function visibleRecipeTags(
   return (recipe.tags ?? []).filter(
     (t) => t.trim().toLowerCase() !== cuisine
   );
-}
-
-export interface PantryMatch {
-  matched: number;
-  total: number;
-  /** Whole percent of the recipe's ingredients found in the pantry. */
-  percent: number;
-  /** Recipe ingredient names (as written) not found in the pantry. */
-  missing: string[];
-}
-
-/**
- * How much of a recipe the pantry already covers, by ingredient name
- * (canonical matching, so "garlic cloves" matches pantry "garlic").
- * Quantities are not compared. Null when there is no pantry to check
- * against or the recipe lists no ingredients.
- */
-// eslint-disable-next-line react-refresh/only-export-components
-export function pantryMatchFor(
-  recipe: Pick<Recipe, 'ingredients'>,
-  pantry: PantryItem[] | undefined | null
-): PantryMatch | null {
-  if (!pantry || pantry.length === 0) return null;
-  const inPantry = new Set(
-    pantry.map((p) => canonicalIngredientName(p.ingredient)).filter(Boolean)
-  );
-  if (inPantry.size === 0) return null;
-  const seen = new Set<string>();
-  const missing: string[] = [];
-  let matched = 0;
-  for (const ing of recipe.ingredients ?? []) {
-    const canonical = canonicalIngredientName(ing.name ?? '');
-    if (!canonical || seen.has(canonical)) continue;
-    seen.add(canonical);
-    if (inPantry.has(canonical)) matched += 1;
-    else missing.push(ing.name);
-  }
-  if (seen.size === 0) return null;
-  return {
-    matched,
-    total: seen.size,
-    percent: Math.round((matched / seen.size) * 100),
-    missing,
-  };
 }
 
 interface RecipeCardProps {
@@ -192,8 +152,22 @@ export function RecipeCard({ recipe, className, priority, pantry }: RecipeCardPr
           <p className="text-xs font-mono text-text-muted">
             Pantry match {match.percent}% · {match.matched} of {match.total}{' '}
             ingredients
-            {match.percent === 100 && (
-              <span className="font-semibold text-text"> · Cookable now</span>
+            {match.partial.length > 0 && (
+              <>
+                {' '}
+                · Not enough:{' '}
+                {match.partial
+                  .map((d) => `${d.name} (need ${d.missingAmount} more)`)
+                  .join(', ')}
+              </>
+            )}
+            {match.cookable && (
+              <span className="font-semibold text-text">
+                {' '}
+                · Cookable now
+                {match.nameOnly.length > 0 &&
+                  ' (some amounts not checked)'}
+              </span>
             )}
           </p>
         )}

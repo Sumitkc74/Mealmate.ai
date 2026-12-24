@@ -60,7 +60,7 @@ describe('IngredientSubstituteModal', () => {
 
     renderOpen();
 
-    expect(await screen.findByText(/waking up or unavailable/i)).toBeInTheDocument();
+    expect(await screen.findByText(/ingredient swaps are unavailable/i)).toBeInTheDocument();
   });
 
   it('says the service is waking up on a 503 from the server', async () => {
@@ -68,7 +68,7 @@ describe('IngredientSubstituteModal', () => {
 
     renderOpen();
 
-    expect(await screen.findByText(/waking up or unavailable/i)).toBeInTheDocument();
+    expect(await screen.findByText(/ingredient swaps are unavailable/i)).toBeInTheDocument();
   });
 
   it('keeps the no-substitutions message for a rejected lookup', async () => {
@@ -76,7 +76,7 @@ describe('IngredientSubstituteModal', () => {
 
     renderOpen();
 
-    expect(await screen.findByText(/No verified substitutions found/i)).toBeInTheDocument();
+    expect(await screen.findByText(/No swaps found/i)).toBeInTheDocument();
   });
 
   it('reports an empty knowledge-graph result without an error', async () => {
@@ -86,6 +86,6 @@ describe('IngredientSubstituteModal', () => {
 
     renderOpen();
 
-    expect(await screen.findByText(/No specific swaps in Knowledge Graph/i)).toBeInTheDocument();
+    expect(await screen.findByText(/No swaps found for/i)).toBeInTheDocument();
   });
 });

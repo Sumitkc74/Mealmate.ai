@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PantryPage } from '@/pages/PantryPage';
 import { parseBulkPantryLines } from '@/components/pantry/PantryInventorySection';
+import { suggestPantryCategory } from '@/lib/pantryItems';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
 import { api } from '@/lib/api';
@@ -95,5 +96,50 @@ describe('Pantry bulk add + expiring recipes', () => {
     expect(link).toHaveAttribute('href', '/recipes/r1');
     expect(within(section).getByText(/uses spinach \(2d left\)/i)).toBeInTheDocument();
     expect(within(section).queryByText(/plain rice/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('pantry category auto-suggest', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockedGet.mockReset();
+    mockedGet.mockResolvedValue({ data: { items: [], page: 1, limit: 100, total: 0, pages: 0, success: true } });
+    useGuestStore.getState().clearAll();
+    useAuthStore.setState({ user: null });
+  });
+
+  it('suggests a category from the name, null when unrecognised', () => {
+    expect(suggestPantryCategory('chicken breast')).toBe('meat');
+    expect(suggestPantryCategory('eggs')).toBe('dairy');
+    expect(suggestPantryCategory('olive oil')).toBe('pantry');
+    expect(suggestPantryCategory('cumin')).toBe('pantry');
+    expect(suggestPantryCategory('salmon')).toBe('seafood');
+    expect(suggestPantryCategory('sourdough bread')).toBe('bakery');
+    expect(suggestPantryCategory('frozen peas')).toBe('frozen');
+    expect(suggestPantryCategory('mystery goo')).toBeNull();
+    expect(suggestPantryCategory('')).toBeNull();
+  });
+
+  it('fills the category as you type, but never overrides a hand-picked one', async () => {
+    const user = userEvent.setup();
+    renderPantry();
+    const name = screen.getByLabelText(/ingredient name/i);
+    const category = screen.getByLabelText(/^category$/i) as HTMLSelectElement;
+    await user.type(name, 'chicken');
+    expect(category.value).toBe('meat');
+    expect(screen.getByText(/category suggested from the name/i)).toBeInTheDocument();
+    // Hand-pick frozen, then change the name: the choice must stick.
+    await user.selectOptions(category, 'frozen');
+    await user.clear(name);
+    await user.type(name, 'salmon');
+    expect(category.value).toBe('frozen');
+    expect(screen.queryByText(/category suggested from the name/i)).not.toBeInTheDocument();
+    await user.type(name, '{enter}');
+    expect(useGuestStore.getState().pantry[0]).toMatchObject({
+      ingredient: 'salmon', category: 'frozen',
+    });
+    // After adding, auto-suggest is back on for the next item.
+    await user.type(screen.getByLabelText(/ingredient name/i), 'spinach');
+    expect((screen.getByLabelText(/^category$/i) as HTMLSelectElement).value).toBe('produce');
   });
 });

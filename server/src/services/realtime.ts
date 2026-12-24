@@ -104,7 +104,7 @@ export function initRealtime(httpServer: HttpServer): import('socket.io').Server
         const hasAccess = await MealPlan.exists({ _id: cleanId, user: authedUserId });
         if (!hasAccess) {
           logger.warn({ mealPlanId: cleanId, authedUserId }, 'Unauthorized attempt to subscribe to mealplan room');
-          socket.emit('mealplan:error', { message: 'Unauthorized meal plan access' });
+          socket.emit('mealplan:error', { message: 'You do not have permission to view that meal plan.' });
           return;
         }
         socket.join(`mealplan:${cleanId}`);
@@ -128,7 +128,7 @@ export function initRealtime(httpServer: HttpServer): import('socket.io').Server
         const hasAccess = await GroceryList.exists({ _id: cleanId, user: authedUserId });
         if (!hasAccess) {
           logger.warn({ listId: cleanId, authedUserId }, 'Unauthorized attempt to subscribe to grocery room');
-          socket.emit('grocery:error', { message: 'Unauthorized grocery list access' });
+          socket.emit('grocery:error', { message: 'You do not have permission to view that grocery list.' });
           return;
         }
         socket.join(`grocery:${cleanId}`);

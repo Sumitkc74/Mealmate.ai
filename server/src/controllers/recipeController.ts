@@ -168,10 +168,10 @@ export const getRecipe = asyncHandler<{ id: string }>(async (req, res) => {
 export const getRecipeImage = asyncHandler(async (req, res) => {
   const src = (req.query as { src?: unknown }).src;
   if (typeof src !== 'string' || !src.trim()) {
-    throw AppError.badRequest('src query parameter is required');
+    throw AppError.badRequest('That image could not be loaded.');
   }
   if (!isAllowedImageUrl(src)) {
-    throw AppError.badRequest('src must be an http(s) URL on an allowed image host');
+    throw AppError.badRequest('That image could not be loaded.');
   }
   const cached = await findCachedImagePath(src);
   if (cached) {
@@ -266,7 +266,7 @@ export const bulkCreateRecipes = asyncHandler<unknown, unknown, BulkCreateRecipe
     if (!req.user) throw AppError.unauthorized();
     const { recipes } = req.body;
     if (!Array.isArray(recipes) || recipes.length === 0) {
-      throw AppError.badRequest('No recipes provided for bulk import');
+      throw AppError.badRequest('Add at least one recipe to import.');
     }
 
     // Duplicates are skipped per item and reported — a duplicate must
@@ -448,7 +448,7 @@ export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput
     const saved = await saveGeneratedRecipe(req.user.sub, result.recipe, query, allergyList);
     if (!saved) {
       throw AppError.badGateway(
-        'Generated recipe failed validation — please try a different name.'
+        'We could not create that recipe. Please try a different name.'
       );
     }
 
@@ -610,7 +610,7 @@ export const estimateNutritionController = asyncHandler<
 function requireAdminRecipe(req: { user?: { role?: string } }) {
   if (!req.user) throw AppError.unauthorized();
   if (req.user.role !== 'admin') {
-    throw AppError.forbidden('Only an admin can manage recipe archive/deletion');
+    throw AppError.forbidden('Only an admin can archive or delete recipes.');
   }
 }
 
@@ -706,7 +706,7 @@ export const cancelRecipeDeletion = asyncHandler<{ id: string }>(async (req, res
       { new: true }
     );
     if (!recipe) {
-      throw new AppError('Deletion already started and cannot be cancelled', 409);
+      throw new AppError('This recipe is already being deleted, so it can no longer be cancelled.', 409);
     }
     notified = await notifyRecipeLifecycle({
       recipe,

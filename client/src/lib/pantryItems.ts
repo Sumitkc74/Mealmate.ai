@@ -1,4 +1,5 @@
 import type { PantryItem } from '@/types';
+import { categorizeIngredient } from '@/lib/guestPlan';
 
 /**
  * Pantry add helpers: known ingredient names for autocomplete, expiry
@@ -117,4 +118,19 @@ export function mergePantryItem(
         : i
     ),
   };
+}
+
+/**
+ * Category suggested from an ingredient name, in the pantry form's own
+ * category set (spices, snacks, and beverages fold into pantry; eggs
+ * count as dairy). Returns null when the name is not recognised, so
+ * callers keep whatever category is already chosen instead of guessing.
+ */
+export function suggestPantryCategory(name: string): string | null {
+  const normalized = name.trim().toLowerCase();
+  if (!normalized) return null;
+  if (/\beggs?\b/.test(normalized)) return 'dairy';
+  const cat = categorizeIngredient(normalized);
+  if (cat === 'spices' || cat === 'snacks' || cat === 'beverages') return 'pantry';
+  return cat === 'other' ? null : cat;
 }

@@ -101,9 +101,6 @@ export class ErrorBoundary extends Component<Props, State> {
           <p className="text-sm text-red-700">
             MealMate hit an unexpected error. You can try again, or reload the page.
           </p>
-          <pre className="overflow-auto rounded bg-white/70 p-2 text-left text-xs text-red-900">
-            {this.state.error.message}
-          </pre>
           <div className="flex justify-center gap-2">
             <Button variant="secondary" onClick={this.handleReset}>
               Try again

@@ -418,6 +418,10 @@ export interface IngredientFootprintOut {
   category: string;
   co2_kg: number;
   cost_usd: number;
+  /** Mass counted after portions/servings scaling. */
+  mass_kg?: number;
+  /** Whether the mass came from the recipe quantity or an assumed amount. */
+  amount_source?: 'recipe_quantity' | 'assumed_piece_weight' | 'assumed_100g';
 }
 
 export interface RecipeFootprintResponse {
@@ -429,6 +433,10 @@ export interface RecipeFootprintResponse {
   eco_score: number;
   categories: string[];
   breakdown: IngredientFootprintOut[];
+  servings?: number;
+  portions?: number;
+  ingredient_count?: number;
+  fallback_ingredient_count?: number;
 }
 
 export async function getRecipeFootprint(recipeId: string): Promise<RecipeFootprintResponse> {
@@ -444,10 +452,21 @@ export async function getRecipeFootprint(recipeId: string): Promise<RecipeFootpr
   }
 }
 
+export interface FootprintIngredientInput {
+  name: string;
+  quantity?: number;
+  unit?: string;
+}
+
 export interface FootprintRecipeInput {
   recipe_id: string;
   title: string;
-  ingredients: string[];
+  /** Bare names (legacy) or amounts as written for the full recipe. */
+  ingredients: Array<string | FootprintIngredientInput>;
+  /** Servings the recipe makes; amounts scale by portions/servings. */
+  servings?: number;
+  /** Servings being cooked; defaults to servings (full recipe). */
+  portions?: number;
 }
 
 /**

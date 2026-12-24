@@ -3,15 +3,15 @@ import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 export function NotFoundPage() {
   usePageMetadata({
-    title: 'Page Not Found (404) | MealMate',
+    title: 'Page not found | MealMate',
     description:
-      'The page you requested could not be found. Return to the MealMate homepage or access recipes, planner, and pantry management tools in our kitchen portal.',
+      'That page could not be found. Go back to the homepage, or open Recipes, Planner, or Pantry.',
   });
 
   return (
     <div className="mx-auto max-w-lg py-16 px-4 text-center">
       <span className="inline-flex items-center rounded border border-line bg-canvas px-3 py-1 font-mono text-xs font-semibold text-terracotta">
-        Error 404
+        Page not found
       </span>
       <h1 className="mt-4 font-serif text-3xl md:text-4xl font-semibold tracking-tight text-ink">
         Page Not Found
@@ -37,7 +37,7 @@ export function NotFoundPage() {
 
       <div className="mt-10 border-t border-line pt-6">
         <p className="text-xs uppercase tracking-wider text-ink-mute font-mono mb-3">
-          Popular Kitchen Destinations
+          Popular pages
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-medium text-ink-soft">
           <Link to="/planner" className="hover:text-terracotta underline">
@@ -45,7 +45,7 @@ export function NotFoundPage() {
           </Link>
           <span className="text-line-strong">·</span>
           <Link to="/pantry" className="hover:text-terracotta underline">
-            Pantry Inventory
+            Pantry
           </Link>
           <span className="text-line-strong">·</span>
           <Link to="/grocery" className="hover:text-terracotta underline">
@@ -53,7 +53,7 @@ export function NotFoundPage() {
           </Link>
           <span className="text-line-strong">·</span>
           <Link to="/nutrition" className="hover:text-terracotta underline">
-            Nutrition Analytics
+            Nutrition
           </Link>
         </div>
       </div>

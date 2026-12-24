@@ -101,7 +101,7 @@ export const cancelDeletionHandler = asyncHandler<
     const existing = await DeletionRequest.findById(req.body.requestId);
     if (!existing) throw AppError.notFound('No deletion request with that id.');
     throw AppError.badRequest(
-      'Only a scheduled deletion, or a held deleting request no worker has claimed, can be cancelled.'
+      'This deletion can no longer be cancelled.'
     );
   }
   res.json({

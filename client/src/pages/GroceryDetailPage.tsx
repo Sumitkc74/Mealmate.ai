@@ -32,6 +32,7 @@ import type { GroceryCategory, GroceryItem } from '@/types';
 import { cn } from '@/lib/cn';
 import {
   duplicateIngredientNames,
+  formatGroceryAmount,
   groceryAmountLabel,
   groceryDisplayName,
   groupGroceryItemsByRecipe,
@@ -142,7 +143,7 @@ function GroceryItemRow({
   onPriceChange,
 }: GroceryItemRowProps) {
   const meta = CATEGORY_LABELS[item.category] ?? { label: item.category, icon: '' };
-  const pantryLabel = pantryAmountLabel(item.pantryAmounts);
+  const pantryLabel = pantryAmountLabel(item.pantryAmounts, item.ingredient);
   return (
     <li
       key={item._id}
@@ -202,7 +203,7 @@ function GroceryItemRow({
               {item.sources.map((s, idx) => {
                 const qty =
                   s.quantity && s.unit
-                    ? `${Math.round(s.quantity * 10) / 10} ${s.unit}`
+                    ? formatGroceryAmount(s.quantity, s.unit, item.ingredient)
                     : s.quantity
                       ? String(Math.round(s.quantity * 10) / 10)
                       : null;
@@ -410,7 +411,7 @@ export function GroceryDetailPage() {
       setTransferMsg(
         plan.count > 0
           ? `Added ${plan.count} item${plan.count === 1 ? '' : 's'} to your pantry (saved in this browser)!`
-          : 'No checked items to transfer.'
+          : 'Check some items first, then add them to your pantry.'
       );
       setTimeout(() => setTransferMsg(null), 5000);
       return;
@@ -418,10 +419,10 @@ export function GroceryDetailPage() {
     try {
       const res = await transfer.mutateAsync({ listId: id, itemIds: [...transferableIds] });
       purgeOfflineQueue(id, transferableIds);
-      setTransferMsg(res.message || 'Transferred checked items to your pantry!');
+      setTransferMsg(res.message || 'Added the checked items to your pantry.');
       setTimeout(() => setTransferMsg(null), 5000);
     } catch (err) {
-      setActionError(extractErrorMessage(err, 'Failed to transfer items to pantry'));
+      setActionError(extractErrorMessage(err, 'Could not add those items to your pantry.'));
     }
   }
 
@@ -721,7 +722,7 @@ export function GroceryDetailPage() {
             · {done} of {buyableItems.length} purchased ({pct}%)
           </p>
           <p className="mt-1 text-sm text-ink-soft">
-            Quantities cover each recipe&apos;s full servings.
+            Quantities cover the servings you plan to cook.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -730,7 +731,7 @@ export function GroceryDetailPage() {
               size="sm"
               loading={transfer.isPending}
               onClick={handleTransfer}
-              title="Add all checked items into your pantry with smart shelf-life expiration dates"
+              title="Add checked items to your pantry"
             >
               Add {done} checked to pantry
             </Button>
@@ -946,8 +947,7 @@ export function GroceryDetailPage() {
             </span>
           </div>
           <p className="mt-1 text-sm text-ink-soft">
-            Type a price beside any item to see its store-section subtotal and the
-            total. Prices are saved only in this browser.
+            Add a price to any item to see section totals and the full total. Prices are saved only in this browser.
           </p>
           {priceTotals.pricedCount > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1011,7 +1011,7 @@ export function GroceryDetailPage() {
       {total === 0 ? (
         <EmptyState
           title="This grocery list is empty"
-          description="No meals were planned yet. Add meals in the planner to build a list."
+          description="Add an item above, or add meals in the planner to build a list."
           action={
             <Link
               to="/planner"

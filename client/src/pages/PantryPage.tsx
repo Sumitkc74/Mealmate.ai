@@ -196,8 +196,7 @@ export function PantryPage() {
             Pantry &amp; preferences
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
-            Add what you already have. MealMate uses it to suggest recipes and
-            keep those ingredients off your grocery list.
+            Add what you already have. MealMate uses it to suggest recipes and mark those items as “In pantry” on your grocery list.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -303,8 +302,7 @@ export function PantryPage() {
           </>
         ) : (
           <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
-            Smart import and photo capture need an account. AI recipe
-            suggestions need an account too —{' '}
+            Adding items from a list or photo needs an account, and so do AI recipe suggestions —{' '}
             <Link to="/login" className="font-medium text-brand-700 hover:underline">
               sign in
             </Link>{' '}

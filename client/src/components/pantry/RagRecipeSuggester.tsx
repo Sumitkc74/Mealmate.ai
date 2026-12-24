@@ -109,7 +109,7 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
       const data: RAGResult = res.data;
       setResult(data);
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not fetch suggestions - try again'));
+      setError(extractErrorMessage(err, 'Could not get suggestions. Please try again.'));
     } finally {
       clearTimeout(wakeTimer);
       setWakingUp(false);
@@ -171,16 +171,15 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-ink">
-            Semantic recipe matching
+            Recipes from your pantry
           </h2>
           <p className="mt-1 text-xs text-ink-soft">
-            Evaluates your pantry items, dietary preferences, and allergies to recommend
-            recipes using vector search and generative ranking.
+            Uses your pantry items, diet, and allergies to suggest recipes.
           </p>
         </div>
         {result && (
           <span className="shrink-0 rounded bg-canvas-soft border border-line px-2 py-0.5 text-[11px] font-medium text-ink">
-            {result.method === 'rag_gemini' ? 'Gemini powered' : 'Semantic search'}
+            {result.method === 'rag_gemini' ? 'With AI' : 'Best matches'}
           </span>
         )}
       </div>
@@ -241,7 +240,7 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
             {loading && (
               <div className="flex items-center gap-2 text-sm text-violet-700">
                 <span className="animate-spin">⟳</span>
-                {wakingUp ? 'Waking up the AI service…' : 'Searching recipes semantically…'}
+                {wakingUp ? 'AI is starting up, this can take a moment…' : 'Finding recipes…'}
               </div>
             )}
 
@@ -255,7 +254,7 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
                     className="rounded-lg bg-violet-50 p-4 text-sm text-gray-800 ring-1 ring-violet-100"
                   >
                     <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-violet-600">
-                      AI Suggestion
+                      AI suggestion
                     </p>
                     {/* Rendered as markdown: the AI text uses **bold** and
                         newlines, which showed up as literal ** when rendered

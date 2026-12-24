@@ -38,7 +38,7 @@ const REASON_TEXT: Record<ReviewQueueItem['reason'], string> = {
   'ai-unavailable':
     'The AI check was unavailable when this recipe was published, so its title and ingredients were never checked against each other.',
   'needs-review':
-    'The last verification marked this recipe as needing review.',
+    'The last AI check marked this recipe as needing review.',
 };
 
 /**
@@ -148,11 +148,11 @@ export function AdminRecipeReviewPage() {
     try {
       const result = await runReverify.mutateAsync();
       setNotice(
-        `Re-verification done — checked ${result.checked}, cleared ${result.cleared}, still pending ${result.stillPending}, failed ${result.failed}.`
+        `AI re-check done — checked ${result.checked}, cleared ${result.cleared}, still waiting ${result.stillPending}, failed ${result.failed}.`
       );
     } catch (err) {
       setActionError(
-        extractErrorMessage(err, 'Could not run re-verification.')
+        extractErrorMessage(err, 'Could not run the AI check again.')
       );
     }
   }
@@ -194,7 +194,7 @@ export function AdminRecipeReviewPage() {
 
             <section className="mt-6 rounded-xl border border-line bg-canvas-soft px-4 py-4">
               <h2 className="text-base font-semibold text-ink">
-                Re-verify pending
+                Waiting for AI re-check
               </h2>
               <p className="mt-1 text-sm text-ink-soft">
                 Recipes whose AI check was unavailable are re-checked
@@ -203,11 +203,11 @@ export function AdminRecipeReviewPage() {
               </p>
               {reverifyStatus.isPending ? (
                 <p className="mt-3 text-sm text-ink-soft">
-                  Loading re-verify status…
+                  Loading AI re-check status…
                 </p>
               ) : reverifyStatus.isError ? (
                 <Alert variant="error" className="mt-3">
-                  Could not load the re-verify status.
+                  Could not load the AI re-check status.
                 </Alert>
               ) : (
                 <>
@@ -219,7 +219,7 @@ export function AdminRecipeReviewPage() {
                   <p className="mt-1 text-sm text-ink-soft">
                     {reverifyStatus.data.lastRun
                       ? `Last run ${formatDateTime(reverifyStatus.data.lastRun.ranAt)} — checked ${reverifyStatus.data.lastRun.checked}, cleared ${reverifyStatus.data.lastRun.cleared}, still pending ${reverifyStatus.data.lastRun.stillPending}, failed ${reverifyStatus.data.lastRun.failed}.`
-                      : 'No re-verify run has been recorded yet.'}
+                      : 'The AI re-check has not run yet.'}
                   </p>
                   <div className="mt-3">
                     <Button
@@ -227,7 +227,7 @@ export function AdminRecipeReviewPage() {
                       loading={runReverify.isPending}
                       onClick={() => void handleRunReverify()}
                     >
-                      Run re-verification now
+                      Run AI re-check now
                     </Button>
                   </div>
                 </>
@@ -336,7 +336,7 @@ function ReviewQueueRow({
           {item.verification && (
             <div className="mt-3 rounded-lg border border-line bg-card px-3 py-3">
               <p className="text-sm font-semibold text-ink">
-                Gatekeeper score {item.verification.score}/100
+                AI check score {item.verification.score}/100
                 {item.verification.aiUnavailable
                   ? ' (AI check was unavailable)'
                   : ''}

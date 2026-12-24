@@ -37,7 +37,7 @@ export function PrivacyPolicyPage() {
             <span><strong>No Sale of Data:</strong> We never sell, rent, or trade your personal or health data to advertisers or third-party data brokers.</span>
           </li>
           <li className="flex items-start gap-2">
-            <span><strong>Sensitive Dietary Data:</strong> Your allergy and dietary details are processed exclusively based on your explicit consent to provide safe recipe filtering.</span>
+            <span><strong>Sensitive Dietary Data:</strong> Your allergy and dietary details are processed exclusively based on your explicit consent to hide recipes that contain your allergens.</span>
           </li>
           <li className="flex items-start gap-2">
             <span><strong>AI Training:</strong> MealMate runs on Google&apos;s free Gemini tier. Google may sample the prompts we send for AI features — including fridge photos and recipe text — to improve its models. We never sell your data, and we send it to no other trainer.</span>
@@ -87,7 +87,7 @@ export function PrivacyPolicyPage() {
       <section id="data-collected" className="space-y-3">
         <h2 className="font-serif text-2xl font-semibold text-ink">2. What Personal Data We Collect</h2>
         <p className="text-sm text-ink-soft leading-relaxed">
-          We only collect data that is strictly necessary to provide intelligent, safe, and personalized culinary planning:
+          We only collect data that is strictly necessary to provide personalized culinary planning:
         </p>
         <div className="space-y-3 text-sm text-ink-soft">
           <div className="rounded-xl border border-line p-4 bg-card">
@@ -178,7 +178,7 @@ export function PrivacyPolicyPage() {
         </p>
         <ul className="list-disc pl-5 space-y-1 text-sm text-ink-soft">
           <li><strong>Database Storage:</strong> MongoDB Atlas (AES-256 encrypted at rest, TLS 1.3 in transit).</li>
-          <li><strong>Generative AI &amp; Vision:</strong> Google Gemini API, free tier. Prompts containing dietary contexts and fridge photos are sent to Google for inference. On the free tier, Google may sample prompts to improve its models; MealMate does not use a paid or enterprise tier with a no-training guarantee.</li>
+          <li><strong>Generative AI &amp; Vision:</strong> Google Gemini API, free tier. Prompts containing dietary contexts and fridge photos are sent to Google for inference. On the free tier, Google may sample prompts to improve its models; MealMate does not use a paid or enterprise tier that promises prompts are not used for training.</li>
           <li><strong>Hosting:</strong> Vercel (web frontend) and Render (API and AI services).</li>
           <li><strong>Email:</strong> Resend, used only to send account emails (password resets and account-deletion notices) from MealMate.</li>
         </ul>

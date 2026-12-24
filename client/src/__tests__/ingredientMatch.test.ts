@@ -5,6 +5,7 @@ import {
   deductFromPantry,
   normalizeUnit,
   parsePantryQuantity,
+  pantryMatchFor,
 } from '@/lib/ingredientMatch';
 
 describe('canonicalIngredientName / ingredientsMatch', () => {
@@ -166,5 +167,80 @@ describe('deductFromPantry', () => {
       [{ pantryIndex: 0, recipeQuantity: 60, recipeUnit: 'ml' }]
     );
     expect(next[0]?.quantity).toBe('0.25');
+  });
+});
+
+describe('pantryMatchFor (quantity-aware)', () => {
+  it('partial stock is partial, with the remainder and partial credit', () => {
+    const match = pantryMatchFor(
+      { ingredients: [
+        { name: 'rice', quantity: 500, unit: 'g' },
+        { name: 'salt', quantity: 1, unit: 'tsp' },
+      ]},
+      [
+        { ingredient: 'rice', quantity: '200', unit: 'g' },
+        { ingredient: 'salt', quantity: '2', unit: 'tsp' },
+      ]
+    );
+    expect(match?.partial).toHaveLength(1);
+    expect(match?.partial[0]).toMatchObject({ name: 'rice', missingAmount: '300 g', missingQuantity: 300 });
+    expect(match?.cookable).toBe(false);
+    // 200/500 for rice + full salt = 70%.
+    expect(match?.percent).toBe(70);
+    expect(match?.matched).toBe(1);
+  });
+
+  it('converts compatible units and adds duplicate lines and entries', () => {
+    const match = pantryMatchFor(
+      { ingredients: [
+        { name: 'flour', quantity: 0.5, unit: 'kg' },
+        { name: 'flour', quantity: 250, unit: 'g' },
+        { name: 'milk', quantity: 1, unit: 'cup' },
+      ]},
+      [
+        { ingredient: 'flour', quantity: '500', unit: 'g' },
+        { ingredient: 'flour', quantity: '0.25', unit: 'kg' },
+        { ingredient: 'milk', quantity: '300', unit: 'ml' },
+      ]
+    );
+    expect(match?.percent).toBe(100);
+    expect(match?.cookable).toBe(true);
+    expect(match?.nameOnly).toEqual([]);
+  });
+
+  it('unknown quantity or incomparable units fall back to labeled name-only', () => {
+    const match = pantryMatchFor(
+      { ingredients: [
+        { name: 'chicken', quantity: 500, unit: 'g' },
+        { name: 'rice', quantity: 300, unit: 'g' },
+      ]},
+      [
+        { ingredient: 'chicken', quantity: '2', unit: 'pcs' },
+        { ingredient: 'rice' },
+      ]
+    );
+    expect(match?.nameOnly).toEqual(['chicken', 'rice']);
+    expect(match?.cookable).toBe(true);
+    expect(match?.percent).toBe(100);
+  });
+
+  it('expired-only stock does not count', () => {
+    const match = pantryMatchFor(
+      { ingredients: [{ name: 'milk', quantity: 200, unit: 'ml' }] },
+      [{ ingredient: 'milk', quantity: '1', unit: 'l', expiresAt: '2020-01-01T00:00:00Z' }],
+      new Date('2026-01-01T00:00:00Z')
+    );
+    expect(match?.details[0]?.status).toBe('expired');
+    expect(match?.cookable).toBe(false);
+    expect(match?.percent).toBe(0);
+  });
+
+  it('zero stock is missing, not partial', () => {
+    const match = pantryMatchFor(
+      { ingredients: [{ name: 'egg', quantity: 2, unit: 'pcs' }] },
+      [{ ingredient: 'egg', quantity: '0', unit: 'pcs' }]
+    );
+    expect(match?.details[0]?.status).toBe('missing');
+    expect(match?.missing).toEqual(['egg']);
   });
 });

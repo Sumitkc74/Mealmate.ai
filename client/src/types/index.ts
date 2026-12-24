@@ -219,6 +219,13 @@ export interface WeeklyNutritionDay {
   nutrition: Required<Nutrition>;
 }
 
+export interface MissingNutritionMeal {
+  title: string;
+  day: string;
+  slot: string;
+  missingFields: string[];
+}
+
 export interface WeeklyNutrition {
   days: WeeklyNutritionDay[];
   total: Required<Nutrition>;
@@ -229,7 +236,11 @@ export interface WeeklyNutrition {
   /** Total servings to cook across planned meals (portions summed). */
   servingsPlanned?: number;
   mealsMissingNutrition?: number;
+  /** Which planned meals are missing which fields; totals may be lower. */
+  missingMeals?: MissingNutritionMeal[];
   complete?: boolean;
+  /** Unit for every nutrition field (calories kcal, macros g, sodium mg). */
+  units?: Record<keyof Nutrition, string>;
 }
 
 export interface ApiError {

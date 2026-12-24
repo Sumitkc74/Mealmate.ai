@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { AxiosAdapter } from 'axios';
-import { api, resolveImageUrl } from '@/lib/api';
+import { AxiosError } from 'axios';
+import { api, extractErrorMessage, resolveImageUrl } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import type { User } from '@/types';
 
@@ -110,5 +111,46 @@ describe('resolveImageUrl', () => {
     expect(resolveImageUrl('data:image/png;base64,abc')).toBe('data:image/png;base64,abc');
     expect(resolveImageUrl(undefined)).toBeUndefined();
     expect(resolveImageUrl(null)).toBeUndefined();
+  });
+});
+
+describe('extractErrorMessage', () => {
+  function httpError(status: number, message?: string) {
+    return new AxiosError(
+      `Request failed with status code ${status}`,
+      'ERR_BAD_RESPONSE',
+      undefined,
+      undefined,
+      { status, data: message ? { message } : {}, statusText: '', headers: {}, config: {} as never }
+    );
+  }
+
+  it('never shows raw status text for 429', () => {
+    expect(extractErrorMessage(httpError(429))).toBe(
+      'Too many requests right now. Please wait a moment and try again.'
+    );
+  });
+
+  it('maps common statuses to plain messages', () => {
+    expect(extractErrorMessage(httpError(401))).toContain('sign in');
+    expect(extractErrorMessage(httpError(403))).toContain('permission');
+    expect(extractErrorMessage(httpError(404))).toContain('could not find');
+    expect(extractErrorMessage(httpError(500))).toContain('on our side');
+  });
+
+  it('keeps plain server validation messages', () => {
+    expect(extractErrorMessage(httpError(401, 'Invalid email or password'))).toBe(
+      'Invalid email or password'
+    );
+  });
+
+  it('hides technical server messages', () => {
+    expect(extractErrorMessage(httpError(403, 'Cross-site request blocked'))).toContain('permission');
+    expect(extractErrorMessage(httpError(500, 'MongoNetworkError: connection timed out'))).toContain('on our side');
+  });
+
+  it('explains network failures plainly', () => {
+    const err = new AxiosError('Network Error', 'ERR_NETWORK');
+    expect(extractErrorMessage(err)).toContain('could not reach MealMate');
   });
 });

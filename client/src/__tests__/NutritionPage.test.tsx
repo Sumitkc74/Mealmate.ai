@@ -99,9 +99,9 @@ describe('NutritionPage ranges', () => {
     renderNutrition();
     // Next 7 (Dec 23–29): Wed 400 + next Mon 800.
     expect(await screen.findByText(/Seven-day total: 1200 kcal/)).toBeInTheDocument();
-    expect(screen.getByText(/each planned meal counts the servings you/)).toBeInTheDocument();
+    expect(screen.getByText(/Each meal counts all the servings you plan to cook/)).toBeInTheDocument();
     expect(screen.getByText(/not per\s+person/)).toBeInTheDocument();
-    expect(screen.getByText(/Values are estimates/)).toBeInTheDocument();
+    expect(screen.getByText(/Totals are estimates/)).toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'This week' }));
@@ -113,5 +113,61 @@ describe('NutritionPage ranges', () => {
     // Dec 17–23: 1600 + 100 + 400.
     expect(await screen.findByText(/Seven-day total: 2100 kcal/)).toBeInTheDocument();
     expect(screen.getByText('The last seven days, ending today.')).toBeInTheDocument();
+  });
+  it('names recipes missing nutrition and shows kcal/g units', async () => {
+    const incompletePlans = [
+      {
+        id: 'curr',
+        user: 'u1',
+        weekStartDate: '2026-12-21',
+        days: [
+          {
+            day: 'Wednesday',
+            dinner: [
+              {
+                id: 'partial',
+                title: 'Partial Stew',
+                prepTime: 5,
+                cookTime: 5,
+                servings: 2,
+                nutrition: { calories: 300, carbs: 20 },
+              },
+              {
+                id: 'none',
+                title: 'Mystery Soup',
+                prepTime: 5,
+                cookTime: 5,
+                servings: 1,
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    get.mockImplementation((url: string) => {
+      if (url === '/mealplans')
+        return Promise.resolve({ data: { items: incompletePlans } });
+      return Promise.resolve({ data: { items: [] } });
+    });
+    renderNutrition();
+    expect(
+      await screen.findByText(/totals are incomplete/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Partial Stew \(Wednesday dinner\) — missing protein, fat/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Mystery Soup \(Wednesday dinner\) — missing calories, protein, carbs, fat/
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/totals and averages above may be lower/i)
+    ).toBeInTheDocument();
+    // Units explicit in the daily table headers and cells.
+    expect(screen.getByText('Calories (kcal)')).toBeInTheDocument();
+    expect(screen.getByText('Protein (g)')).toBeInTheDocument();
+    expect(screen.getByText('600 kcal')).toBeInTheDocument();
+    expect(screen.getByText(/incomplete — 2 meals missing nutrition/i)).toBeInTheDocument();
   });
 });

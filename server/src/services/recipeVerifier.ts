@@ -176,7 +176,7 @@ export function verifyRecipeDeterministic(recipe: VerifyRecipeInput): VerifyReci
     issues.push({
       severity: 'error',
       category: 'coherence',
-      message: `Recipe title "${title}" appears to be gibberish or nonsensical.`,
+      message: `The recipe title "${title}" does not look like a real dish name. Please check it.`,
       field: 'title',
     });
     score -= 60;
@@ -212,7 +212,7 @@ export function verifyRecipeDeterministic(recipe: VerifyRecipeInput): VerifyReci
           issues.push({
             severity: 'error',
             category: 'safety',
-            message: `Hazardous/toxic ingredient detected: "${hazardous}". This violates food safety policies.`,
+            message: `"${hazardous}" should not be eaten, so it cannot be an ingredient.`,
             field: `ingredients[${idx}].name`,
           });
           score = 0;
@@ -223,7 +223,7 @@ export function verifyRecipeDeterministic(recipe: VerifyRecipeInput): VerifyReci
         issues.push({
           severity: 'error',
           category: 'coherence',
-          message: `Ingredient "${name}" appears to be gibberish.`,
+          message: `The ingredient "${name}" does not look like a real ingredient. Please check it.`,
           field: `ingredients[${idx}].name`,
         });
         score -= 30;
@@ -250,7 +250,7 @@ export function verifyRecipeDeterministic(recipe: VerifyRecipeInput): VerifyReci
       issues.push({
         severity: 'warning',
         category: 'instructions',
-        message: 'Cooking instructions lack recognized culinary action verbs (e.g. chop, boil, bake, sauté, mix).',
+        message: 'The cooking steps do not say what to do (for example chop, boil, bake, or mix). Please add clear steps.',
         field: 'instructions',
       });
       score -= 15;
@@ -264,7 +264,7 @@ export function verifyRecipeDeterministic(recipe: VerifyRecipeInput): VerifyReci
           issues.push({
             severity: 'error',
             category: 'safety',
-            message: `Hazardous/toxic substance in instructions: "${hazardous}". This violates food safety policies.`,
+            message: `Step mentions "${hazardous}", which should not be eaten. Please remove it.`,
             field: `instructions[${idx}]`,
           });
           score = 0;
@@ -274,7 +274,7 @@ export function verifyRecipeDeterministic(recipe: VerifyRecipeInput): VerifyReci
         issues.push({
           severity: 'error',
           category: 'coherence',
-          message: `Instruction step ${idx + 1} contains gibberish or nonsensical text.`,
+          message: `Step ${idx + 1} does not read like a cooking step. Please check it.`,
           field: `instructions[${idx}]`,
         });
         score -= 30;
@@ -300,13 +300,13 @@ export function verifyRecipeDeterministic(recipe: VerifyRecipeInput): VerifyReci
 
   if (hasErrors) {
     verdict = 'rejected';
-    summary = 'Recipe rejected due to food safety violations, gibberish, or incomplete fields.';
+    summary = 'This recipe cannot be shared yet. Please fix the problems below.';
   } else if (score < 70) {
     verdict = 'needs_review';
-    summary = 'Recipe passed baseline safety checks but could be improved before sharing.';
+    summary = 'This recipe looks mostly fine, but please check the notes below before sharing.';
   } else {
     verdict = 'verified';
-    summary = 'Recipe verified! Safe, culinary-sound, and ready to publish.';
+    summary = 'No problems were found in this check. Read every ingredient and label yourself before cooking.';
   }
 
   return {
@@ -352,14 +352,14 @@ export async function verifyRecipe(recipe: VerifyRecipeInput): Promise<VerifyRec
       verdict: 'needs_review',
       aiUnavailable: true,
       summary:
-        'AI verification was unavailable, so title/ingredient coherence was not checked. Review before sharing.',
+        'The AI check was unavailable, so we could not check that the title matches the ingredients. Please review it before sharing.',
       issues: [
         ...deterministic.issues,
         {
           severity: 'warning',
           category: 'coherence',
           message:
-            'AI verification was unavailable, so title/ingredient coherence was not checked.',
+            'The AI check was unavailable, so we could not check that the title matches the ingredients.',
         },
       ],
     };
@@ -420,7 +420,7 @@ export async function assertRecipeSafe(recipe: VerifyRecipeInput): Promise<Verif
       .map((i) => i.message)
       .join('; ');
     throw AppError.badRequest(
-      `Recipe verification failed: ${errorDetails || result.summary}`
+      `This recipe cannot be saved yet: ${errorDetails || result.summary}`
     );
   }
   return result;

@@ -283,7 +283,7 @@ def deterministic_verify(req: VerifyRecipeRequest) -> VerifyRecipeResponse:
             RecipeVerificationIssue(
                 severity="error",
                 category="coherence",
-                message=f"Recipe title '{title_clean}' looks like gibberish or spam.",
+                message=f"The recipe title '{title_clean}' does not look like a real dish name. Please check it.",
                 field="title",
             )
         )
@@ -312,7 +312,7 @@ def deterministic_verify(req: VerifyRecipeRequest) -> VerifyRecipeResponse:
                     RecipeVerificationIssue(
                         severity="error",
                         category="safety",
-                        message=f"Hazardous/toxic ingredient detected: '{hazardous}'. This violates food safety policies.",
+                        message=f"'{hazardous}' should not be eaten, so it cannot be an ingredient.",
                         field=f"ingredients[{idx}].name",
                     )
                 )
@@ -324,7 +324,7 @@ def deterministic_verify(req: VerifyRecipeRequest) -> VerifyRecipeResponse:
                     RecipeVerificationIssue(
                         severity="error",
                         category="coherence",
-                        message=f"Ingredient '{name}' appears to be gibberish.",
+                        message=f"The ingredient '{name}' does not look like a real ingredient. Please check it.",
                         field=f"ingredients[{idx}].name",
                     )
                 )
@@ -336,7 +336,7 @@ def deterministic_verify(req: VerifyRecipeRequest) -> VerifyRecipeResponse:
             RecipeVerificationIssue(
                 severity="error",
                 category="completeness",
-                message="Recipe must provide at least one cooking step.",
+                message="Recipe must have at least one cooking step.",
                 field="instructions",
             )
         )
@@ -353,7 +353,7 @@ def deterministic_verify(req: VerifyRecipeRequest) -> VerifyRecipeResponse:
                 RecipeVerificationIssue(
                     severity="warning",
                     category="instructions",
-                    message="Cooking steps don't appear to contain typical culinary preparation actions (e.g. chop, boil, bake, mix).",
+                    message="The cooking steps do not say what to do (for example chop, boil, bake, or mix). Please add clear steps.",
                     field="instructions",
                 )
             )
@@ -367,7 +367,7 @@ def deterministic_verify(req: VerifyRecipeRequest) -> VerifyRecipeResponse:
                     RecipeVerificationIssue(
                         severity="error",
                         category="safety",
-                        message=f"Hazardous/toxic substance in instructions: '{hazardous}'. This violates food safety policies.",
+                        message=f"A step mentions '{hazardous}', which should not be eaten. Please remove it.",
                         field=f"instructions[{idx}]",
                     )
                 )
@@ -377,7 +377,7 @@ def deterministic_verify(req: VerifyRecipeRequest) -> VerifyRecipeResponse:
                     RecipeVerificationIssue(
                         severity="error",
                         category="coherence",
-                        message=f"Instruction step {idx + 1} contains gibberish or nonsensical text.",
+                        message=f"Step {idx + 1} does not read like a cooking step. Please check it.",
                         field=f"instructions[{idx}]",
                     )
                 )
@@ -406,13 +406,13 @@ def deterministic_verify(req: VerifyRecipeRequest) -> VerifyRecipeResponse:
 
     if has_errors:
         verdict = "rejected"
-        summary = "Recipe rejected due to safety violations, nonsensical input, or missing essential components."
+        summary = "This recipe cannot be shared yet. Please fix the problems below."
     elif score < 70:
         verdict = "needs_review"
-        summary = "Recipe looks plausible but has areas that could be improved before sharing."
+        summary = "This recipe looks mostly fine, but please check the notes below before sharing."
     else:
         verdict = "verified"
-        summary = "Recipe looks safe, culinary-sound, and ready to share!"
+        summary = "No problems were found in this check. Read every ingredient and label yourself before cooking."
 
     return VerifyRecipeResponse(
         success=True,
@@ -444,8 +444,8 @@ def _ai_unavailable_result(base_eval: VerifyRecipeResponse) -> VerifyRecipeRespo
             "verdict": "needs_review",
             "aiUnavailable": True,
             "summary": (
-                "AI verification was unavailable, so title/ingredient "
-                "coherence was not checked. Review before sharing."
+                "The AI check was unavailable, so we could not check that "
+                "the title matches the ingredients. Please review it before sharing."
             ),
             "issues": [
                 *base_eval.issues,
@@ -453,8 +453,8 @@ def _ai_unavailable_result(base_eval: VerifyRecipeResponse) -> VerifyRecipeRespo
                     severity="warning",
                     category="coherence",
                     message=(
-                        "AI verification was unavailable, so title/ingredient "
-                        "coherence was not checked."
+                        "The AI check was unavailable, so we could not check "
+                        "that the title matches the ingredients."
                     ),
                 ),
             ],

@@ -11,7 +11,7 @@ export function MedicalDisclaimerBanner({ compact = false, className = '' }: Med
         aria-label="Medical and Dietary Disclaimer"
         className={`rounded border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 ${className}`}
       >
-        <span className="font-semibold">Health &amp; Allergen Disclaimer:</span> Nutritional values and recommendations are computational estimates and do not constitute clinical dietary or medical advice. Always verify ingredients on manufacturer packaging if managing severe food allergies or medical conditions.
+        <span className="font-semibold">Health &amp; Allergen Disclaimer:</span> Nutrition values and suggestions are estimates, not medical advice. Always check food labels if you have a severe allergy or medical condition.
       </div>
     );
   }
@@ -27,12 +27,12 @@ export function MedicalDisclaimerBanner({ compact = false, className = '' }: Med
           Important Medical, Dietary &amp; Allergen Notice
         </h4>
         <p className="text-amber-800/90 leading-relaxed text-xs">
-          MealMate is an assistive, educational meal-planning platform powered by algorithmic recommender systems and generative models. It is <strong className="font-semibold text-amber-950">not</strong> a licensed medical provider, registered dietitian, or certified medical device.
+          MealMate helps you plan meals and learn about food. It is <strong className="font-semibold text-amber-950">not</strong> a doctor, dietitian, or medical device.
         </p>
         <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-amber-800">
-          <li>Nutritional metrics (calories, macronutrients, sodium) are approximations derived from automated parsing.</li>
-          <li>Allergen tags and substitution proposals must be independently verified by checking physical product labels.</li>
-          <li>Always consult a qualified physician or board-certified dietitian before starting any significant dietary changes or clinical elimination protocols.</li>
+          <li>Nutrition values (calories, protein, carbs, fat, and sodium) are estimates.</li>
+          <li>Always check the food label yourself for allergens and substitutes.</li>
+          <li>Talk to a doctor or dietitian before making a big change to your diet.</li>
         </ul>
       </div>
     </div>

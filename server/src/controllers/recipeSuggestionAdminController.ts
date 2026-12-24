@@ -48,7 +48,7 @@ async function decisionConflict(id: string): Promise<never> {
   if (!suggestion) throw AppError.notFound('No recipe suggestion with that id.');
   if (suggestion.status !== 'pending') {
     throw AppError.badRequest(
-      `Only a pending suggestion can be decided — this one is ${suggestion.status}.`
+      'This suggestion has already been decided.'
     );
   }
   throw AppError.conflict('This suggestion is already being decided. Try again shortly.');
@@ -98,7 +98,7 @@ export const applyRecipeSuggestionHandler = asyncHandler<{ id: string }>(async (
       claimed.baseRecipeVersion !== undefined && target.__v !== claimed.baseRecipeVersion;
     if (versionChanged || target.updatedAt.getTime() > baseUpdatedAt.getTime()) {
       throw AppError.conflict(
-        'This suggestion is stale — the recipe has changed since it was suggested. Discard it or ask for a fresh suggestion.'
+        'The recipe has changed since this was suggested. Discard this suggestion or ask for a new one.'
       );
     }
     const collision = await findDuplicateRecipe(claimed.title, String(target._id));
@@ -169,7 +169,7 @@ export const applyRecipeSuggestionHandler = asyncHandler<{ id: string }>(async (
           )) ?? undefined;
         if (!updatedTarget) {
           throw AppError.conflict(
-            'This suggestion is stale — the recipe has changed since it was suggested. Discard it or ask for a fresh suggestion.'
+            'The recipe has changed since this was suggested. Discard this suggestion or ask for a new one.'
           );
         }
         const decided = await RecipeSuggestion.findOneAndUpdate(

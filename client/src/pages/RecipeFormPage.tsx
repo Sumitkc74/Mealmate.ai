@@ -30,6 +30,7 @@ import {
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { parseInstructionsString } from '@/lib/recipeImportParser';
 import type { Difficulty } from '@/types';
+import { allergyConflictMessage, findAllergyConflict } from '@/lib/allergens';
 
 const ShieldCheckIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -94,6 +95,8 @@ interface RecipeFormPageProps {
 
 export function RecipeFormPage({ mode }: RecipeFormPageProps) {
   const userRole = useAuthStore((s) => s.user?.role);
+  const userAllergies = useAuthStore((s) => s.user?.allergies);
+  const guestAllergies = useGuestStore((s) => s.allergies);
   const { id: routeId } = useParams<{ id: string }>();
   const isSuggestEdit =
     mode === 'edit' &&
@@ -359,7 +362,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       setVerificationResult(res);
       return res;
     } catch (err) {
-      setError(extractErrorMessage(err, 'Verification service encountered an error.'));
+      setError(extractErrorMessage(err, 'The AI check could not run. Please try again.'));
       setIsVerificationModalOpen(false);
       return null;
     }
@@ -369,7 +372,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
     // AI verification is login-only for guests.
     if (!isAuthed) {
       navigate('/login', {
-        state: { from: '/recipes/new', message: 'Sign in to verify a recipe with AI.' },
+        state: { from: '/recipes/new', message: 'Sign in to check a recipe with AI.' },
       });
       return;
     }
@@ -401,7 +404,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       }));
 
     if (validIngredients.length === 0) {
-      setError('Please add at least one ingredient with a quantity to calculate macros.');
+      setError('Please add at least one ingredient to estimate nutrition.');
       return;
     }
 
@@ -419,7 +422,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
         update_('fat', String(Math.round(result.fat)));
       }
     } catch (err) {
-      setError(extractErrorMessage(err, 'Failed to calculate nutrition estimates.'));
+      setError(extractErrorMessage(err, 'Could not estimate nutrition. Please try again.'));
     }
   }
 
@@ -440,7 +443,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       await executeSave(payload);
       return;
     }
-    // Verify recipe before saving to check safety, edibility, and quality
+    // Verify recipe before saving: edibility, allergens, and quality
     await runVerification(payload);
   }
 
@@ -478,6 +481,17 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
   }
 
   const submitting = create.isPending || update.isPending;
+  // Same allergy check as the recipe page, AI draft and import: warn
+  // while typing, using the saved allergies (account or guest). Saving
+  // is still allowed — the recipe may be for someone else.
+  const savedAllergies = isAuthed ? (userAllergies ?? []) : guestAllergies;
+  const allergyConflict =
+    savedAllergies.length > 0
+      ? findAllergyConflict(
+          form.ingredients.map((i) => i.name.trim()).filter(Boolean),
+          savedAllergies
+        )
+      : null;
 
   return (
     <>
@@ -507,6 +521,12 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
               </Link>
             )}
           </span>
+        </Alert>
+      )}
+
+      {allergyConflict && (
+        <Alert variant="warning">
+          {allergyConflictMessage(allergyConflict)} You can still save it.
         </Alert>
       )}
 
@@ -550,7 +570,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
             <div>
               <p className="font-semibold text-ink">Have multiple recipes to add?</p>
               <p className="text-ink-soft text-xs sm:text-sm">
-                Import in bulk directly from a CSV or Excel (.xlsx) spreadsheet.
+                Add many recipes at once from a CSV or Excel (.xlsx) spreadsheet.
               </p>
             </div>
           </div>
@@ -752,13 +772,13 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
             loading={estimateNutrition.isPending}
             className="text-xs flex items-center gap-1.5 border-emerald-200 text-emerald-800 hover:bg-emerald-50"
           >
-            Calculate Macros
+            Estimate nutrition
           </Button>
         </div>
         <Input
           type="number"
           min={0}
-          label="Calories"
+          label="Calories (kcal)"
           name="calories"
           value={form.calories}
           onChange={(e) => update_('calories', e.target.value)}
@@ -802,8 +822,8 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
             {isSuggestEdit
               ? 'Your suggestion is checked, then sent to the admin for review'
               : isAuthed
-                ? 'Food safety and recipe verification active before publishing'
-                : 'Saved in this browser only — AI verification runs after you sign in'}
+                ? 'AI checks this recipe before it is published'
+                : 'Saved in this browser only — AI checks it after you sign in'}
           </span>
         </div>
 
@@ -822,7 +842,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
               className="border-emerald-200 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-1.5"
             >
               <ShieldCheckIcon className="w-4 h-4 text-emerald-600" />
-              Verify Recipe
+              Check recipe with AI
             </Button>
           )}
           <Button type="submit" loading={submitting || verify.isPending}>

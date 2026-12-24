@@ -71,3 +71,17 @@ def test_allergen_new_member_mappings(preset: str, ingredient: str) -> None:
         "test",
     )
     assert _violates_allergy(recipe, [preset]) is True
+
+
+def test_substitutes_use_same_plant_milk_rule_as_other_allergen_checks() -> None:
+    from app.knowledge_graph import get_knowledge_graph
+
+    kg = get_knowledge_graph()
+    # Dairy allergy: plant-milk swaps stay available (bare "milk" term
+    # must not match "coconut milk" / "soy milk").
+    dairy_free = [s.substitute for s in kg.find_substitutes("heavy cream", avoid_allergens=["dairy"])]
+    assert any("coconut milk" in name for name in dairy_free)
+    assert not any(name.startswith("3/4 cup milk") for name in dairy_free)
+    # Soy allergy still catches soy milk swaps.
+    soy_free = [s.substitute for s in kg.find_substitutes("buttermilk", avoid_allergens=["soy"])]
+    assert not any("soy milk" in name for name in soy_free)

@@ -45,7 +45,7 @@ describe('HomePage pantry preview', () => {
     const user = userEvent.setup();
     renderHome();
     expect(screen.getByText(/sample — try it/i)).toBeInTheDocument();
-    expect(screen.getByText(/labelled “in pantry”/i)).toBeInTheDocument();
+    expect(screen.getByText(/labeled “in pantry”/i)).toBeInTheDocument();
     expect(screen.queryByText(/removed before you shop/i)).not.toBeInTheDocument();
 
     // Butter is required for Garlic Butter Spaghetti and selectable.
@@ -122,7 +122,7 @@ describe('HomePage pantry preview', () => {
     expect(useGuestStore.getState().pantry.map((i) => i.ingredient)).toEqual(['Garlic']);
   });
 
-  it('hero collage uses library recipe images and AI features come before the demo', async () => {
+  it('hero collage uses library recipe images and the demo comes before AI features', async () => {
     mockedGet.mockResolvedValue({
       data: {
         success: true, page: 1, limit: 8, total: 2, pages: 1,
@@ -138,9 +138,29 @@ describe('HomePage pantry preview', () => {
     expect(collageLink).toHaveAttribute('href', '/recipes/r1');
     expect(screen.getByRole('img', { name: /spinach pie/i })).toHaveAttribute('src', 'https://example.com/pie.jpg');
     expect(screen.queryByRole('link', { name: /no photo soup/i })).not.toBeInTheDocument();
-    const ai = screen.getByRole('heading', { name: /let ai do the planning legwork/i });
+    const ai = screen.getByRole('heading', { name: /let ai help with planning/i });
     const demo = screen.getByText(/sample — try it/i);
-    expect(ai.compareDocumentPosition(demo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(demo.compareDocumentPosition(ai) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Two photos: equal tiles, neither spans both columns (no orphan row).
+    expect(collageLink.className).not.toContain('col-span-2');
     expect(screen.getByRole('link', { name: /fill my week for me/i })).toHaveAttribute('href', '/planner');
+  });
+
+  it('collage fills every row with five photos: first spans, four equal below', async () => {
+    const items = [1, 2, 3, 4, 5, 6].map((n) => ({
+      id: `r${n}`, title: `Recipe ${n}`,
+      imageUrl: `https://example.com/${n}.jpg`, ingredients: [],
+    }));
+    mockedGet.mockResolvedValue({
+      data: { success: true, page: 1, limit: 8, total: 6, pages: 1, items },
+    });
+    renderHome();
+    const first = await screen.findByRole('link', { name: /recipe 1/i });
+    expect(first.className).toContain('col-span-2');
+    for (const n of [2, 3, 4, 5]) {
+      expect(screen.getByRole('link', { name: new RegExp(`recipe ${n}`, 'i') }).className)
+        .not.toContain('col-span-2');
+    }
+    expect(screen.queryByRole('link', { name: /recipe 6/i })).not.toBeInTheDocument();
   });
 });

@@ -169,7 +169,7 @@ def _suggest_followups(reply: str) -> list[ChatSuggestion]:
     lower = reply.lower()
     pool: list[ChatSuggestion] = []
     if "substitut" in lower:
-        pool.append(ChatSuggestion(label="Why does that work?", prompt="Why does that substitution work chemically?"))
+        pool.append(ChatSuggestion(label="Why does that work?", prompt="Why does that substitution work?"))
     if "minute" in lower or "min" in lower:
         pool.append(ChatSuggestion(label="Make it faster", prompt="Can you make that even faster?"))
     if "vegan" in lower or "vegetarian" in lower:
@@ -187,17 +187,15 @@ def _fallback_reply(req: ChatRequest) -> str:
     """When Gemini isn't configured, give a useful canned answer."""
     last = req.messages[-1].content if req.messages else ""
     bits = [
-        "I'm MealMate's offline assistant — the live AI model isn't configured "
-        "(set `GEMINI_API_KEY` on the AI service to enable it).",
+        "The AI assistant is unavailable right now, so I cannot answer that yet.",
     ]
     if req.pantry:
         bits.append(
             f"Based on your pantry ({', '.join(req.pantry[:6])}), you could try "
-            "the recipes shown on the *Recipes* page — sorted by relevance to "
-            "what you have."
+            "the recipes on the Recipes page that use what you have."
         )
     if last:
-        bits.append(f"You asked: \"{last[:140]}\". Once the API key is set, I can answer that directly.")
+        bits.append("Meanwhile you can still browse recipes, use your meal plan, and make grocery lists.")
     return " ".join(bits)
 
 
@@ -212,8 +210,7 @@ def _model_error_reply(req: ChatRequest) -> str:
     """
     last = req.messages[-1].content if req.messages else ""
     bits = [
-        "I had trouble getting a response from the AI model just now — it "
-        "came back empty.",
+        "Sorry, I could not come up with an answer just now.",
         "This usually clears up if you try again or rephrase. If your "
         "request had multiple parts (e.g. \"add salad AND nutella bread\"), "
         "try asking for one thing at a time.",
@@ -224,7 +221,7 @@ def _model_error_reply(req: ChatRequest) -> str:
 
 
 def _quota_error_reply(req: ChatRequest, exc: gemini.GeminiQuotaError) -> str:
-    """Honest, actionable message when the Gemini API quota has been exhausted.
+    """Plain message when the AI limit has been reached (no provider jargon).
 
     Free-tier Gemini caps daily requests per model (e.g. 20/day for
     ``gemini-2.5-flash``). When that ceiling is hit, the SDK raises
@@ -234,26 +231,21 @@ def _quota_error_reply(req: ChatRequest, exc: gemini.GeminiQuotaError) -> str:
     """
     last = req.messages[-1].content if req.messages else ""
     bits = [
-        "The AI assistant is temporarily unavailable because the Gemini API "
-        f"daily quota for model `{exc.model}` has been reached.",
+        "The AI assistant has reached its limit for now, so I cannot answer yet.",
     ]
     if exc.retry_after is not None:
         # Round up to whole seconds; if it's a large window, express in min.
         secs = max(1, int(exc.retry_after))
         if secs >= 60:
             mins = (secs + 59) // 60
-            bits.append(f"Please retry in about {mins} minute{'s' if mins != 1 else ''}.")
+            bits.append(f"Please try again in about {mins} minute{'s' if mins != 1 else ''}.")
         else:
-            bits.append(f"Please retry in about {secs} second{'s' if secs != 1 else ''}.")
+            bits.append(f"Please try again in about {secs} second{'s' if secs != 1 else ''}.")
     else:
-        bits.append(
-            "The free-tier daily quota resets every 24 hours — try again "
-            "later, or enable billing on your Google AI Studio project for a "
-            "higher limit."
-        )
+        bits.append("Please try again later.")
     bits.append(
-        "Meanwhile you can still browse recipes, edit the planner manually, "
-        "and generate grocery lists — those features don't need the AI."
+        "Meanwhile you can still browse recipes, use your meal plan, and "
+        "make grocery lists — those do not need the AI."
     )
     if last:
         bits.append(f"(Your message: \"{last[:140]}\")")
@@ -261,7 +253,7 @@ def _quota_error_reply(req: ChatRequest, exc: gemini.GeminiQuotaError) -> str:
 
 
 def _model_unavailable_reply(req: ChatRequest, exc: gemini.GeminiModelError) -> str:
-    """Honest message when the configured Gemini model no longer exists.
+    """Plain message when the configured model no longer exists (no model id).
 
     Google retires model ids (e.g. ``gemini-1.5-flash`` was shut down on
     2025-09-29); the API then answers every call with a 404. That is a
@@ -271,14 +263,11 @@ def _model_unavailable_reply(req: ChatRequest, exc: gemini.GeminiModelError) -> 
     """
     last = req.messages[-1].content if req.messages else ""
     bits = [
-        "The AI assistant is unavailable because the configured AI model "
-        f"`{exc.model}` is no longer available from Google — it was retired "
-        "or was never valid for this API version.",
-        "This isn't something rephrasing can fix; the app needs to be "
-        "updated to a currently supported model (for example "
-        "`gemini-3.5-flash-lite`).",
-        "Meanwhile you can still browse recipes, edit the planner manually, "
-        "and generate grocery lists — those features don't need the AI.",
+        "The AI assistant is unavailable right now and needs an update on "
+        "our side before it can answer again.",
+        "Asking in a different way will not fix this, so please try again later.",
+        "Meanwhile you can still browse recipes, use your meal plan, and "
+        "make grocery lists — those do not need the AI.",
     ]
     if last:
         bits.append(f"(Your message: \"{last[:140]}\")")

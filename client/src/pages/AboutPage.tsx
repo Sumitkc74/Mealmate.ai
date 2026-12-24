@@ -3,26 +3,87 @@ import { usePageMetadata } from '@/hooks/usePageMetadata';
 
 const stack = [
   {
-    title: 'Frontend',
-    line: 'React 18 and TypeScript, built with Vite. Tailwind CSS for styling, TanStack Query and Zustand for state, React Router for pages, Recharts for nutrition charts, React DnD for drag-and-drop planning, and Framer Motion for animation. It also works as an installable PWA with offline caching.',
+    title: 'Frontend (the website you see)',
+    line: 'React 18 and TypeScript, built with Vite. Tailwind CSS (Cascading Style Sheets) for styling, TanStack Query and Zustand for state, React Router for pages, Recharts for nutrition charts, React DnD (drag and drop) for planning, and Framer Motion for animation. It also works as an installable Progressive Web App (PWA) with offline caching.',
   },
   {
-    title: 'Backend',
-    line: 'Node.js with Express and TypeScript. Zod validates every request, sessions use a signed JWT in an httpOnly cookie, and Socket.IO pushes live planner and grocery updates to other tabs and devices. Helmet, rate limiting, structured Pino logs, and Prometheus metrics cover security and monitoring.',
+    title: 'Backend (the server)',
+    line: 'Node.js with Express and TypeScript. Zod validates every request, sessions use a signed JSON Web Token (JWT) in an httpOnly cookie (a cookie JavaScript cannot read), and Socket.IO pushes live planner and grocery updates to other tabs and devices. Helmet, rate limiting, structured Pino logs, and Prometheus metrics cover security and monitoring.',
   },
   {
-    title: 'AI service',
-    line: 'A separate Python service built with FastAPI. Recipe recommendations blend TF-IDF, LSA (scikit-learn), and collaborative signals, and retrieval uses a scikit-learn LSA embedder. Google Gemini powers the cooking assistant, AI meal-plan generation, recipe verification, and pantry photo scanning, with local heuristic fallbacks when it is unavailable.',
+    title: 'Artificial intelligence (AI) service',
+    line: 'A separate Python service built with FastAPI. Recipe recommendations blend term frequency–inverse document frequency (TF-IDF), latent semantic analysis (LSA, from scikit-learn), and collaborative signals, and retrieval uses a scikit-learn LSA embedder. Google Gemini powers the cooking assistant, AI meal-plan generation, recipe verification, and pantry photo scanning, with local heuristic fallbacks when it is unavailable.',
   },
   {
     title: 'Database and hosting',
-    line: 'MongoDB Atlas stores accounts, recipes, pantry items, meal plans, and grocery lists. The website is hosted on Vercel, the API and AI service run on Render, and account emails go through Resend. Recipe photos come from Wikimedia Commons with per-photo credits.',
+    line: 'MongoDB Atlas stores accounts, recipes, pantry items, meal plans, and grocery lists. The website is hosted on Vercel, the application programming interface (API) and AI service run on Render, and account emails go through Resend. Recipe photos come from Wikimedia Commons with per-photo credits.',
   },
   {
-    title: 'Testing and CI',
-    line: 'Vitest and Testing Library cover the frontend, Jest and Supertest the API, and pytest the AI service. GitHub Actions runs all three suites plus recommender and RAG quality evaluations on every push.',
+    title: 'Testing and continuous integration (CI)',
+    line: 'Vitest and Testing Library cover the frontend, Jest and Supertest the API, and pytest the AI service. GitHub Actions runs all three suites plus recommender and retrieval-augmented generation (RAG) quality evaluations on every push.',
   },
 ];
+
+const decisions = [
+  {
+    title: 'Guests first, with no data lost on sign-in',
+    line: 'Guests use the pantry, planner, grocery list, and recipes without an account; their data stays in the browser (localStorage) and only AI features need sign-in. When a guest signs in, their recipes, plans, and pantry move to the account item by item. Only items that actually moved are removed from the browser — anything that fails stays put so a later sign-in can retry it, instead of being cleared and lost.',
+  },
+  {
+    title: 'A rolling week on screen, Monday weeks in storage',
+    line: 'The planner shows the next seven days starting today, because that is how people plan. Underneath, plans are still stored as Monday-to-Sunday weeks, so one screen can span two stored plans. The page resolves each displayed day from the stored week that owns it, and grocery lists, exports, and progress counts all read that same resolved view.',
+  },
+  {
+    title: 'Adding library recipes never overwrites edits',
+    line: 'New starter recipes are added with an insert-only seed: if a recipe with the same slug or title already exists, it is skipped. That means re-running the seed can add new recipes without undoing corrections or edits made in the live app.',
+  },
+  {
+    title: 'Scheduled deletions are claimed before they run',
+    line: 'Archived recipes and accounts marked for deletion are removed after a grace period, and cancelling during that period keeps them. When the time comes, a worker first claims the deletion in one atomic step, so a cancellation that lands after the claim cannot half-stop it, and two workers cannot delete the same thing twice. A claim also expires, so if a worker crashes mid-delete, a later run can reclaim and finish the job instead of leaving it stuck forever.',
+  },
+  {
+    title: 'Rate limits that do not punish browsing',
+    line: 'A shared rate limit once blocked ordinary recipe browsing, because many visitors arrive through the same hosting proxy address and one page load makes several read requests. Read-only requests are now exempt from the global limit, while writes, sign-in, and AI requests keep their own stricter limits.',
+  },
+];
+
+function DiagramBox({
+  title,
+  line,
+  accent = false,
+}: {
+  title: string;
+  line: string;
+  accent?: boolean;
+}) {
+  return (
+    <div
+      className={`rounded-xl border p-4 ${
+        accent ? 'border-brand-300 bg-canvas-soft' : 'border-line bg-card'
+      }`}
+    >
+      <h3 className="text-sm font-semibold text-ink">{title}</h3>
+      <p className="mt-1 text-xs leading-relaxed text-ink-soft">{line}</p>
+    </div>
+  );
+}
+
+function DiagramArrow({ label }: { label: string }) {
+  return (
+    <div aria-hidden="true" className="flex flex-col items-center py-1">
+      <span className="text-[11px] font-medium text-brand-700">{label}</span>
+      <svg
+        viewBox="0 0 12 20"
+        className="h-5 w-3 text-brand-700"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      >
+        <path d="M6 1v16M2 13l4 5 4-5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
 
 export function AboutPage() {
   usePageMetadata({
@@ -40,9 +101,10 @@ export function AboutPage() {
         </h1>
         <p className="text-sm text-ink-soft leading-relaxed max-w-3xl">
           MealMate connects your pantry to recipes, a weekly meal planner, a
-          grocery list, and nutrition tracking, with AI help along the way.
-          Guests can try the non-AI features right away; their data stays in
-          the browser and moves to their account when they sign in.
+          grocery list, and nutrition tracking, with artificial intelligence
+          (AI) help along the way. Guests can try the non-AI features right
+          away; their data stays in the browser and moves to their account
+          when they sign in.
         </p>
       </header>
 
@@ -52,10 +114,47 @@ export function AboutPage() {
           You add what is in your pantry, pick recipes that use it, and drop
           them into the planner. The planner turns into a grocery list that
           marks what you already have, and the nutrition page totals the
-          week. The AI service sits behind the API and handles
-          recommendations, similar recipes, ingredient swaps, and the
-          cooking assistant.
+          week. The AI service sits behind the application programming
+          interface (API) and handles recommendations, similar recipes,
+          ingredient swaps, and the cooking assistant.
         </p>
+        <figure
+          aria-label="Architecture diagram: your browser talks to the MealMate API server, which reads and writes the MongoDB Atlas database and calls the AI service; outside services provide email, recipe photos, and the Gemini model."
+          className="rounded-2xl border border-line bg-canvas p-4 sm:p-5"
+        >
+          <div className="mx-auto max-w-xl">
+            <DiagramBox
+              accent
+              title="Your browser"
+              line="The React website. Guest pantry, plans, and recipes are kept in browser storage until sign-in."
+            />
+            <DiagramArrow label="web requests" />
+            <DiagramBox
+              accent
+              title="MealMate API server (Render)"
+              line="Express and TypeScript. Checks sign-in, validates requests, and pushes live updates to your other tabs and devices."
+            />
+          </div>
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            <DiagramBox
+              title="Database (MongoDB Atlas)"
+              line="Accounts, recipes, pantry items, meal plans, and grocery lists."
+            />
+            <DiagramBox
+              title="AI service (Render)"
+              line="Python and FastAPI. Recommendations, similar recipes, swaps, and the cooking assistant."
+            />
+            <DiagramBox
+              title="Outside services"
+              line="Resend sends account email, Wikimedia Commons provides recipe photos, and Google Gemini powers the AI features."
+            />
+          </div>
+          <figcaption className="mt-4 text-center text-xs text-ink-mute">
+            The website itself is hosted on Vercel. The browser never talks
+            to the database or the AI service directly — everything goes
+            through the API server.
+          </figcaption>
+        </figure>
       </section>
 
       <section className="space-y-4">
@@ -77,12 +176,26 @@ export function AboutPage() {
         </p>
       </section>
 
+      <section className="space-y-4">
+        <h2 className="font-serif text-2xl font-semibold text-ink">
+          Challenges and decisions
+        </h2>
+        <div className="space-y-4">
+          {decisions.map((item) => (
+            <div key={item.title} className="border border-line rounded-xl p-4 bg-card space-y-1">
+              <h3 className="font-semibold text-ink text-sm">{item.title}</h3>
+              <p className="text-xs text-ink-soft leading-relaxed">{item.line}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <section className="space-y-3">
         <h2 className="font-serif text-2xl font-semibold text-ink">The team</h2>
         <p className="text-sm text-ink-soft leading-relaxed">
-          MealMate is a CS628 masters project (Team T03) at City University
-          of Seattle, built by Sumit K C, Thao Bui, and Vishal Krishna
-          Kumar. The source code is on{' '}
+          MealMate is a CS628 (Software Architecture) masters project (Team
+          T03) at City University of Seattle, built by Sumit K C, Thao Bui,
+          and Vishal Krishna Kumar. The source code is on{' '}
           <a
             href="https://github.com/Sumitkc74/Mealmate.ai"
             target="_blank"

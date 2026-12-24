@@ -74,6 +74,16 @@ describe('GET /api/nutrition/mealplan/:id', () => {
     expect(res.body.mealsPlanned).toBe(2);
     expect(res.body.mealsMissingNutrition).toBe(1);
     expect(res.body.complete).toBe(false);
+    // The incomplete total names the recipe and what it is missing.
+    expect(res.body.missingMeals).toEqual([
+      {
+        title: 'Uncounted Soup',
+        day: 'Tuesday',
+        slot: 'lunch',
+        missingFields: ['calories', 'protein', 'carbs', 'fat'],
+      },
+    ]);
+    expect(res.body.units).toMatchObject({ calories: 'kcal', protein: 'g', sodium: 'mg' });
     // 700 kcal over 2 planned days, not 7 calendar days.
     expect(res.body.average.calories).toBe(350);
     expect(res.body.total.calories).toBe(700);

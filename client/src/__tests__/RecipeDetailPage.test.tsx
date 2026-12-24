@@ -206,7 +206,7 @@ describe('RecipeDetailPage Enhancements', () => {
       within(dialog).getByRole('button', { name: /keep pantry as is/i })
     ).toHaveFocus();
     expect(
-      within(dialog).getByRole('button', { name: /remove ticked items & save/i })
+      within(dialog).getByRole('button', { name: /remove checked items & save/i })
     ).toBeDisabled();
 
     // Enter personal notes
@@ -215,7 +215,7 @@ describe('RecipeDetailPage Enhancements', () => {
 
     // Explicitly tick both items to remove them.
     for (const box of boxes) await user.click(box);
-    const deductBtn = within(dialog).getByRole('button', { name: /remove 2 ticked items & save/i });
+    const deductBtn = within(dialog).getByRole('button', { name: /remove 2 checked items & save/i });
     await user.click(deductBtn);
 
     expect(mockedPatch).toHaveBeenCalledWith(
@@ -468,7 +468,7 @@ describe('RecipeDetailPage guest browsing', () => {
     const swapButtons = await screen.findAllByRole('button', { name: /swap\?/i });
     await user.click(swapButtons[0]!);
 
-    expect(await screen.findByRole('heading', { name: /culinary substitutions/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /ingredient swaps/i })).toBeInTheDocument();
     expect(await screen.findByText('Olive oil')).toBeInTheDocument();
     expect(screen.queryByText('Login page')).not.toBeInTheDocument();
   });
@@ -479,7 +479,7 @@ describe('RecipeDetailPage guest browsing', () => {
     const swapsButton = await screen.findByRole('button', { name: /ingredient swaps/i });
     await user.click(swapsButton);
 
-    expect(await screen.findByRole('heading', { name: /culinary substitutions/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /ingredient swaps/i })).toBeInTheDocument();
     expect(screen.queryByText('Login page')).not.toBeInTheDocument();
   });
 });
@@ -591,7 +591,7 @@ describe('RecipeDetailPage pantry, allergens and checklist', () => {
     const button = await screen.findByRole('button', {
       name: /add missing to grocery list \(1\)/i,
     });
-    expect(screen.getByText(/missing: pasta/i)).toBeInTheDocument();
+    expect(screen.getByText(/pasta: need 200 g/i)).toBeInTheDocument();
     await user.click(button);
     expect(
       await screen.findByText(/added 1 missing ingredient to your grocery list/i)

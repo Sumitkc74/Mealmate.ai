@@ -33,7 +33,7 @@ export function SmartPantryPaste({ existing, onAdd }: Props) {
       setPreview(res.items);
       setStrategy(res.strategy);
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not parse that - try simplifying it'));
+      setError(extractErrorMessage(err, 'Could not read that list. Try one item per line.'));
     }
   }
 
@@ -69,11 +69,10 @@ export function SmartPantryPaste({ existing, onAdd }: Props) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-ink">
-            Batch pantry paste
+            Add items from a list
           </h2>
           <p className="mt-1 text-xs text-ink-soft">
-            Paste a shopping receipt or list of ingredients. Automated parsing extracts
-            structured names, quantities, and units before adding them.
+            Paste a receipt or a list of ingredients. MealMate reads the names, quantities, and units, then shows them for you to check.
           </p>
         </div>
       </div>
@@ -90,11 +89,11 @@ export function SmartPantryPaste({ existing, onAdd }: Props) {
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button onClick={handleParse} loading={parse.isPending} disabled={!text.trim()}>
-          Parse with AI
+          Read list with AI
         </Button>
         {strategy && (
           <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-brand-700 ring-1 ring-brand-200">
-            {strategy === 'llm' ? 'Gemini parsed' : 'Offline parser'}
+            {strategy === 'llm' ? 'Read with AI' : 'Read without AI'}
           </span>
         )}
         {error && (

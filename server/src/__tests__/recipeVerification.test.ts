@@ -99,7 +99,7 @@ describe('Recipe Verification and Safety Guardrails', () => {
         expect.arrayContaining([
           expect.objectContaining({
             category: 'coherence',
-            message: expect.stringContaining('AI verification was unavailable'),
+            message: expect.stringContaining('The AI check was unavailable'),
           }),
         ])
       );
@@ -184,7 +184,7 @@ describe('Recipe Verification and Safety Guardrails', () => {
       expect(res.body.verdict).not.toBe('rejected');
       expect(
         res.body.issues.some((i: { message: string }) =>
-          /gibberish/i.test(i.message)
+          /does not look like a real/i.test(i.message)
         )
       ).toBe(false);
     });
@@ -257,7 +257,7 @@ describe('Recipe Verification and Safety Guardrails', () => {
         });
 
       expect(res.status).toBe(400);
-      expect(res.body.message).toMatch(/hazardous|toxic|verification failed/i);
+      expect(res.body.message).toMatch(/should not be eaten|cannot be saved/i);
     });
 
     it('blocks creation of recipe with gibberish instructions with 400 Bad Request', async () => {
@@ -270,7 +270,7 @@ describe('Recipe Verification and Safety Guardrails', () => {
         });
 
       expect(res.status).toBe(400);
-      expect(res.body.message).toMatch(/verification failed|gibberish/i);
+      expect(res.body.message).toMatch(/cannot be saved|does not read like a cooking step/i);
     });
 
     it('blocks updating a recipe to include hazardous ingredients', async () => {
@@ -289,7 +289,7 @@ describe('Recipe Verification and Safety Guardrails', () => {
         });
 
       expect(updateRes.status).toBe(400);
-      expect(updateRes.body.message).toMatch(/hazardous|toxic|verification failed/i);
+      expect(updateRes.body.message).toMatch(/should not be eaten|cannot be saved/i);
     });
   });
 

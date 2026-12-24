@@ -370,13 +370,10 @@ class RecommenderService:
                     )
                 if matched_prefs:
                     reason_parts.append(f"matches {', '.join(matched_prefs)}")
-                if strategy == "hybrid" and signals:
-                    top_signal = max(signals, key=lambda s: s.score * s.weight)
-                    reason_parts.append(f"strongest signal: {top_signal.name}")
-                elif strategy == "lsa":
-                    reason_parts.append("semantic match")
-                elif strategy == "collab":
-                    reason_parts.append("liked by users with similar taste")
+                if strategy == "collab":
+                    reason_parts.append("liked by people with similar taste")
+                elif not matched_pantry and not matched_prefs:
+                    reason_parts.append("similar to recipes you may like")
                 reason = "; ".join(reason_parts) if reason_parts else "Similar to your preferences"
 
                 results.append(
@@ -472,10 +469,10 @@ class RecommenderService:
                 shared_ings = sorted({_normalize(i) for i in r.ingredients} & target_ing_set)
                 reason_parts: list[str] = []
                 if shared_tags:
-                    reason_parts.append(f"shares tags: {', '.join(shared_tags[:3])}")
+                    reason_parts.append(f"also tagged {', '.join(shared_tags[:3])}")
                 if shared_ings:
-                    reason_parts.append(f"{len(shared_ings)} common ingredients")
-                reason = "; ".join(reason_parts) if reason_parts else "Similar flavour profile"
+                    reason_parts.append(f"shares {len(shared_ings)} ingredient{'s' if len(shared_ings) != 1 else '' }")
+                reason = "; ".join(reason_parts) if reason_parts else "Similar flavours"
                 out.append(
                     RecommendedRecipe(
                         recipe_id=r.recipe_id,

@@ -98,7 +98,10 @@ export function staticRateNote(code: SustainabilityCurrency): string | null {
 // ---------------------------------------------------------------------------
 
 export interface SustainabilitySnapshot {
-  /** Monday of the week, ISO date `YYYY-MM-DD`. */
+  /**
+   * Start of the displayed rolling 7-day range, ISO date `YYYY-MM-DD`
+   * (older snapshots were keyed by calendar Monday).
+   */
   week: string;
   co2: number;
   costUSD: number;

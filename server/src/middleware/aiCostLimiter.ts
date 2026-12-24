@@ -37,6 +37,6 @@ export const aiCostLimiter = rateLimit({
   skip: skipAdminRateLimit,
   message: {
     success: false,
-    message: 'AI generation quota reached. Please try again shortly.',
+    message: 'You have used the AI limit for now. Please wait a few minutes and try again.',
   },
 });

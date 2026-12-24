@@ -13,6 +13,7 @@ Provides:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
@@ -224,6 +225,33 @@ _ALLERGEN_HIERARCHY: dict[str, set[str]] = {
 }
 
 
+
+_PLANT_MILK_QUALIFIERS = (
+    "almond", "cashew", "coconut", "flax", "hazelnut", "hemp",
+    "macadamia", "oat", "pea", "pecan", "pistachio", "rice",
+    "soy", "sunflower", "walnut",
+)
+
+
+def _term_matches(term: str, ingredient: str) -> bool:
+    """Allergen term vs one lowercased ingredient name, mirroring
+    planner._term_matches_ingredient: a bare "milk" term never matches
+    a plant milk; a saved plural also matches its singular at a word
+    boundary."""
+    if term == "milk":
+        stripped = re.sub(
+            r"\b(?:" + "|".join(_PLANT_MILK_QUALIFIERS) + r")[-\s]+milks?\b",
+            " ",
+            ingredient,
+        )
+        return "milk" in stripped
+    if term in ingredient:
+        return True
+    if term.endswith("s") and len(term) > 3:
+        return re.search(r"\b" + re.escape(term[:-1]) + r"\b", ingredient) is not None
+    return False
+
+
 class CulinaryKnowledgeGraph:
     """In-memory Knowledge Graph for culinary entities and substitutions."""
 
@@ -267,23 +295,19 @@ class CulinaryKnowledgeGraph:
             return []
 
         results: list[Substitution] = []
-        avoid = {a.lower().strip() for a in (avoid_allergens or [])}
+        # Same expansion and plant-milk rule as every other allergen
+        # check (planner/recommender/rag/recipe_gen, server, client):
+        # a dairy allergy must not block "coconut milk", while a soy
+        # allergy still catches "soy milk".
+        expanded = self.expand_allergens(list(avoid_allergens or []))
 
         for sub in node.substitutions:
             if context and context.lower() not in sub.context.lower() and sub.context != "general":
                 continue
-            # Check if substitute has known avoided allergens
             sub_name_lower = sub.substitute.lower()
-            violates = False
-            for allergen in avoid:
-                if allergen in sub_name_lower:
-                    violates = True
-                    break
-                # Check allergen ontology
-                expanded = self._allergen_map.get(allergen, set())
-                if any(bad in sub_name_lower for bad in expanded):
-                    violates = True
-                    break
+            violates = any(
+                _term_matches(term, sub_name_lower) for term in expanded if term
+            )
             if not violates:
                 results.append(sub)
 

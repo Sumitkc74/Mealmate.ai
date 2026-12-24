@@ -341,7 +341,7 @@ class CulinaryAgent:
                 if "actions" in final_parsed and isinstance(final_parsed["actions"], list):
                     actions.extend(final_parsed["actions"])
             if not reply:
-                reply = final_raw or f"Based on {tool_name}, here is what I found."
+                reply = final_raw or "Here is what I found."
 
             return AgentResult(
                 response=reply,
@@ -425,7 +425,7 @@ class CulinaryAgent:
         if recipes:
             names = ", ".join(f"**{r.get('title')}**" for r in recipes[:3])
             return AgentResult(
-                response=f"Based on your ingredients, I suggest trying {names}.",
+                response=f"Based on what you have, you could try {names}.",
                 tool_traces=traces,
                 method="heuristic_agent",
             )

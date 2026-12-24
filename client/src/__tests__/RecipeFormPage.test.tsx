@@ -80,7 +80,7 @@ describe('RecipeFormPage', () => {
     expect(screen.getByLabelText('Cook time (min)')).toBeInTheDocument();
     expect(screen.getByLabelText('Servings')).toBeInTheDocument();
     expect(screen.getByLabelText('Image URL')).toBeInTheDocument();
-    expect(screen.getByLabelText('Calories')).toBeInTheDocument();
+    expect(screen.getByLabelText('Calories (kcal)')).toBeInTheDocument();
     expect(screen.getByLabelText('Protein (g)')).toBeInTheDocument();
     expect(screen.getByLabelText('Carbs (g)')).toBeInTheDocument();
     expect(screen.getByLabelText('Fat (g)')).toBeInTheDocument();

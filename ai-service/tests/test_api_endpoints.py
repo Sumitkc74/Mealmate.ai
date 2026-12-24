@@ -172,3 +172,35 @@ def test_pantry_vision_gracefully_degrades_without_llm() -> None:
     body = r.json()
     assert "available" in body
     assert "items" in body
+
+
+def test_recipe_footprint_batch_uses_quantities_and_portions() -> None:
+    c = TestClient(app)
+    r = c.post(
+        "/recipes/footprint/batch",
+        json={
+            "recipes": [
+                {
+                    "recipe_id": "stew-id",
+                    "title": "Stew",
+                    "ingredients": [
+                        {"name": "beef", "quantity": 500, "unit": "g"},
+                        {"name": "sugar", "quantity": 1, "unit": "tbsp"},
+                        {"name": "salt"},
+                    ],
+                    "servings": 4,
+                    "portions": 2,
+                }
+            ]
+        },
+    )
+    assert r.status_code == 200
+    fp = r.json()["footprints"][0]
+    assert fp["servings"] == 4
+    assert fp["portions"] == 2
+    assert fp["ingredient_count"] == 3
+    assert fp["fallback_ingredient_count"] == 1
+    by_name = {item["name"]: item for item in fp["breakdown"]}
+    assert by_name["beef"]["mass_kg"] == 0.25
+    assert by_name["beef"]["amount_source"] == "recipe_quantity"
+    assert by_name["salt"]["amount_source"] == "assumed_100g"

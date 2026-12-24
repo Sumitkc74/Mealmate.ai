@@ -341,18 +341,18 @@ describe('PlannerPage', () => {
     // Use this plan sits below the week calendar, not in the top controls card.
     const topCard = screen.getByLabelText(/week progress and actions/i);
     expect(topCard.contains(useGroup)).toBe(false);
-    const weekHeading = screen.getByRole('heading', { name: /week of/i });
+    const weekHeading = screen.getByRole('heading', { name: /7 days:/i });
     expect(
       weekHeading.compareDocumentPosition(useGroup) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
 
     // Week navigation stays only at the top of the calendar card.
-    expect(screen.getAllByRole('button', { name: /previous week/i })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: /next week/i })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: /^this week$/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /previous 7 days/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /next 7 days/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^today$/i })).toHaveLength(1);
     expect(
-      within(useGroup).queryByRole('button', { name: /next week/i })
+      within(useGroup).queryByRole('button', { name: /next 7 days/i })
     ).not.toBeInTheDocument();
 
     // Grocery/PDF pills sit bottom-right of the planner card.
@@ -428,7 +428,7 @@ describe('PlannerPage', () => {
         await screen.findByRole('heading', { name: /sustainability/i })
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/nothing planned yet — add meals to see your footprint/i)
+        screen.getByText(/nothing planned yet\. add meals to see the estimated climate impact/i)
       ).toBeInTheDocument();
       expect(post).not.toHaveBeenCalledWith(
         '/ai/recipes/footprint/batch',
@@ -467,17 +467,63 @@ describe('PlannerPage', () => {
       // Daily breakdown: Monday 3.0 kg / $6.50, Tuesday 1.0 kg / $2.50.
       expect(screen.getByText(/3\.0 kg CO₂ · \$6\.50/)).toBeInTheDocument();
       expect(screen.getByText(/1\.0 kg CO₂ · \$2\.50/)).toBeInTheDocument();
-      // One batch request with each unique recipe's ingredients.
+      // One batch request with each unique recipe's ingredient amounts
+      // (none written here) plus servings/portions for scaling.
       expect(post).toHaveBeenCalledWith(
         '/ai/recipes/footprint/batch',
         {
           recipes: [
-            { recipe_id: 'r1', title: 'Pancakes', ingredients: ['flour', 'milk', 'egg'] },
-            { recipe_id: 'r2', title: 'Pasta', ingredients: ['pasta', 'tomato'] },
+            {
+              recipe_id: 'r1',
+              title: 'Pancakes',
+              ingredients: [{ name: 'flour' }, { name: 'milk' }, { name: 'egg' }],
+              servings: 2,
+              portions: 2,
+            },
+            {
+              recipe_id: 'r2',
+              title: 'Pasta',
+              ingredients: [{ name: 'pasta' }, { name: 'tomato' }],
+              servings: 2,
+              portions: 2,
+            },
           ],
         },
         expect.anything()
       );
+    });
+
+    it('keys sustainability history by the displayed range start, not Monday', async () => {
+      // Wednesday Dec 23, 2026: the planner shows Dec 23-29, so the
+      // history snapshot is labelled from Dec 23, not Monday Dec 21.
+      vi.setSystemTime(new Date(2026, 11, 23, 12, 0, 0));
+      localStorage.clear();
+      const plan = {
+        id: 'p1',
+        user: 'u1',
+        weekStartDate: weekIso,
+        days: [
+          { day: 'Monday' },
+          { day: 'Tuesday' },
+          { day: 'Wednesday', dinner: pancakes },
+          { day: 'Thursday' },
+          { day: 'Friday' },
+          { day: 'Saturday' },
+          { day: 'Sunday' },
+        ],
+      };
+      mockGets(plan);
+      post.mockImplementation((url: string) => {
+        if (url === '/ai/recipes/footprint/batch') return Promise.resolve(footprints);
+        return Promise.resolve({ data: {} });
+      });
+      renderPlanner();
+      expect(await screen.findByText(/From Dec 23/)).toBeInTheDocument();
+      expect(screen.getByText(/· shown/)).toBeInTheDocument();
+      const history = JSON.parse(
+        localStorage.getItem('mealmate.sustainabilityHistory.v1') ?? '[]'
+      ) as { week: string }[];
+      expect(history.map((h) => h.week)).toEqual(['2026-12-23']);
     });
 
     it('shows values for a guest plan too', async () => {
@@ -516,7 +562,7 @@ describe('PlannerPage', () => {
       renderPlanner();
       expect(await screen.findByText('1.0 kg')).toBeInTheDocument();
       expect(screen.getByText('$2.50')).toBeInTheDocument();
-      expect(screen.getByText('1 meals')).toBeInTheDocument();
+      expect(screen.getByText('1 meal')).toBeInTheDocument();
     });
 
     it('still shows after Generate plan fills the plan', async () => {
@@ -590,7 +636,7 @@ describe('PlannerPage', () => {
       await user.click(
         await screen.findByRole('button', { name: /generate plan/i })
       );
-      expect(await screen.findByText(/filled 1 meals/i)).toBeInTheDocument();
+      expect(await screen.findByText(/filled 1 meal\b/i)).toBeInTheDocument();
       expect(await screen.findByText('1.0 kg')).toBeInTheDocument();
       expect(screen.getByText('$2.50')).toBeInTheDocument();
       expect(screen.queryByText(/nothing planned yet/i)).not.toBeInTheDocument();
@@ -782,7 +828,7 @@ describe('PlannerPage', () => {
     it('shows the week date on top of the calendar, above the day grid', async () => {
       mockLayoutGets();
       renderPlanner();
-      const heading = await screen.findByRole('heading', { name: /week of/i });
+      const heading = await screen.findByRole('heading', { name: /7 days:/i });
       // The slots render once the plan loads — wait for them first.
       await screen.findAllByTestId(/^slot-/);
       const firstSlot = screen.getByTestId('slot-Monday-breakfast');
@@ -793,10 +839,10 @@ describe('PlannerPage', () => {
       ).toBeTruthy();
       // The week navigation lives with the date, not in the page header.
       expect(
-        screen.getAllByRole('button', { name: /previous week/i })[0]
+        screen.getAllByRole('button', { name: /previous 7 days/i })[0]
       ).toBeInTheDocument();
       expect(
-        screen.getAllByRole('button', { name: /next week/i })[0]
+        screen.getAllByRole('button', { name: /next 7 days/i })[0]
       ).toBeInTheDocument();
     });
 
@@ -1242,7 +1288,7 @@ describe('PlannerPage', () => {
       renderPlanner();
       await user.click(await screen.findByRole('button', { name: /generate plan/i }));
       await user.click(await screen.findByRole('button', { name: /^replace$/i }));
-      expect(await screen.findByText(/filled 1 meals/i)).toBeInTheDocument();
+      expect(await screen.findByText(/filled 1 meal\b/i)).toBeInTheDocument();
       const body = patch.mock.calls.find((c: unknown[]) => c[0] === '/mealplans/p1')![1] as {
         days: Array<Record<string, unknown>>;
       };
@@ -1342,7 +1388,7 @@ describe('PlannerPage', () => {
       renderPlanner();
       await screen.findAllByText('Soup');
       await user.click(screen.getByRole('button', { name: /^clear$/i }));
-      await user.click(await screen.findByRole('button', { name: /clear week/i }));
+      await user.click(await screen.findByRole('button', { name: /clear 7 days/i }));
       await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
       const calls = patch.mock.calls as Array<
         [string, { days: Array<{ day: string; dinner: string[] }> }, { headers: Record<string, string> }]
@@ -1419,10 +1465,10 @@ describe('PlannerPage', () => {
       expect(screen.getByRole('button', { name: /apply template/i })).toBeDisabled();
 
       await user.click(screen.getByRole('button', { name: /save template/i }));
-      expect(await screen.findByText(/Template saved in this browser \(1 meals\)/)).toBeInTheDocument();
+      expect(await screen.findByText(/Template saved in this browser \(1 meal\)/)).toBeInTheDocument();
       expect(localStorage.getItem('mealmate.weekTemplate.u1')).toContain('r1');
 
-      await user.click(screen.getByRole('button', { name: /next week/i }));
+      await user.click(screen.getByRole('button', { name: /next 7 days/i }));
       await user.click(screen.getByRole('button', { name: /apply template/i }));
       expect(await screen.findByText(/Template applied: added 1 meal/)).toBeInTheDocument();
       // One update, for next week's stored plan only.
@@ -1444,7 +1490,7 @@ describe('PlannerPage', () => {
       expect(await screen.findByText('Soup')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /save template/i }));
       await screen.findByText(/Template saved/);
-      await user.click(screen.getByRole('button', { name: /previous week/i }));
+      await user.click(screen.getByRole('button', { name: /previous 7 days/i }));
       await user.click(screen.getByRole('button', { name: /apply template/i }));
       expect(await screen.findByText(/all in the past\. Past days stay/)).toBeInTheDocument();
       expect(patch).not.toHaveBeenCalled();
@@ -1489,9 +1535,8 @@ describe('PlannerPage', () => {
       renderPlanner();
       await user.click(await screen.findByRole('button', { name: /generate plan/i }));
       expect(
-        await screen.findByText(/Why these meals: chosen for your “Use pantry first” priority/)
+        await screen.findByText(/filled 1 meal for your “Use pantry first” priority, using your pantry, preferences and allergies/)
       ).toBeInTheDocument();
-      expect(screen.getByText(/No per-meal reasons come back from the planner/)).toBeInTheDocument();
     });
   });
 });

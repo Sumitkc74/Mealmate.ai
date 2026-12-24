@@ -58,10 +58,10 @@ describe('AddRecipeModal workflow', () => {
     renderModal({ open: true, onClose: vi.fn() });
 
     // Directly displays the AI generation option
-    expect(screen.getByText('Suggest recipes not present in the system')).toBeInTheDocument();
+    expect(screen.getByText('Create a new recipe with AI')).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/e\.g\. Creamy Tuscan Garlic Salmon/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /generate with ai/i })).toBeInTheDocument();
-    expect(screen.getByText(/AI Suggested Dish Ideas \(Not in system\):/i)).toBeInTheDocument();
+    expect(screen.getByText(/Dish ideas:/i)).toBeInTheDocument();
 
     // Directly displays manual form and import spreadsheet cards
     expect(screen.getByText('Fill in manually')).toBeInTheDocument();
@@ -143,7 +143,7 @@ describe('AddRecipeModal workflow', () => {
     expect(screen.getByLabelText('Difficulty')).toHaveValue('medium');
     expect(screen.getByDisplayValue('arborio rice')).toBeInTheDocument();
     expect(screen.getByDisplayValue('truffle oil')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /verify & save recipe/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /check with ai and save/i })).toBeInTheDocument();
   });
 
   it('sends guests to sign in for spreadsheet import', async () => {

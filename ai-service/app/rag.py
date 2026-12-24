@@ -398,7 +398,7 @@ class RAGService:
             if not self._available:
                 return {
                     "success": False,
-                    "suggestion": "RAG service is unavailable.",
+                    "suggestion": "Recipe suggestions are unavailable right now. Please try again in a moment.",
                     "recipes": [],
                     "method": "unavailable",
                 }
@@ -406,7 +406,7 @@ class RAGService:
             if not self._recipes:
                 return {
                     "success": False,
-                    "suggestion": "No recipes in the database yet.",
+                    "suggestion": "There are no recipes in the library yet.",
                     "recipes": [],
                     "method": "rag_empty",
                 }
@@ -455,7 +455,7 @@ class RAGService:
             if not safe_recipes:
                 return {
                     "success": False,
-                    "suggestion": "No safe recipes found matching your pantry and dietary restrictions.",
+                    "suggestion": "I could not find a recipe that fits your pantry and dietary needs.",
                     "recipes": [],
                     "method": "rag_no_results",
                 }
@@ -492,7 +492,7 @@ class RAGService:
             if not self._available:
                 return {
                     "success": False,
-                    "answer": "RAG service is unavailable.",
+                    "answer": "The assistant is unavailable right now. Please try again in a moment.",
                     "recipes": [],
                     "method": "unavailable",
                 }
@@ -500,7 +500,7 @@ class RAGService:
             if not self._recipes:
                 return {
                     "success": True,
-                    "answer": "No recipes in the database yet.",
+                    "answer": "There are no recipes in the library yet.",
                     "recipes": [],
                     "method": "rag_empty",
                 }
@@ -890,7 +890,7 @@ Please:
 1. Recommend the single best recipe from this list for this user
 2. Explain why it matches their pantry and preferences
 3. Point out any ingredient substitutions if the user is missing something
-4. Confirm it is safe given their allergies
+4. Check it against their allergies and never claim a recipe is free of an allergen
 5. Give one quick cooking tip
 
 Be conversational, friendly, and concise (under 150 words)."""

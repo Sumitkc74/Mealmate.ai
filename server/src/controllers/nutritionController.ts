@@ -60,6 +60,12 @@ export const getWeeklyNutrition = asyncHandler<{ id: string }>(async (req, res) 
   let mealsPlanned = 0;
   let servingsPlanned = 0;
   let mealsMissingNutrition = 0;
+  const missingMeals: Array<{
+    title: string;
+    day: string;
+    slot: string;
+    missingFields: string[];
+  }> = [];
 
   for (const dayPlan of plan.days) {
     const dayBucket = perDay[dayPlan.day];
@@ -92,14 +98,17 @@ export const getWeeklyNutrition = asyncHandler<{ id: string }>(async (req, res) 
       // Missing nutrition is not zero nutrition: count it so the client
       // can warn that totals/averages understate the plan.
       const n = r.nutrition;
-      if (
-        !n ||
-        n.calories === undefined ||
-        n.protein === undefined ||
-        n.carbs === undefined ||
-        n.fat === undefined
-      ) {
+      const missingFields = (['calories', 'protein', 'carbs', 'fat'] as const).filter(
+        (field) => typeof n?.[field] !== 'number' || !Number.isFinite(n[field])
+      );
+      if (missingFields.length > 0) {
         mealsMissingNutrition += 1;
+        missingMeals.push({
+          title: r.title?.trim() || 'Unnamed planned meal',
+          day: dayPlan.day,
+          slot,
+          missingFields,
+        });
       }
       addNutrition(dayBucket, r.nutrition, servings);
       addNutrition(total, r.nutrition, servings);
@@ -118,7 +127,19 @@ export const getWeeklyNutrition = asyncHandler<{ id: string }>(async (req, res) 
     mealsPlanned,
     servingsPlanned,
     mealsMissingNutrition,
+    // Which recipes are missing what, so totals can be labelled
+    // incomplete (they may be lower than the real amounts).
+    missingMeals,
     complete: mealsMissingNutrition === 0,
+    units: {
+      calories: 'kcal',
+      protein: 'g',
+      carbs: 'g',
+      fat: 'g',
+      fiber: 'g',
+      sugar: 'g',
+      sodium: 'mg',
+    },
     average: round(
       Object.fromEntries(
         NUTRIENT_KEYS.map((k) => [k, plannedDays > 0 ? total[k] / plannedDays : 0])

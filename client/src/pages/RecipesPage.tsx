@@ -17,7 +17,7 @@ const AddRecipeModal = lazy(() =>
     default: m.AddRecipeModal,
   }))
 );
-import { useRecipes, type ListRecipesParams } from '@/hooks/useRecipes';
+import { useAllRecipes, useRecipes, type ListRecipesParams } from '@/hooks/useRecipes';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
@@ -58,7 +58,8 @@ export function RecipesPage() {
   const tag = (searchParams.get('tag') ?? '').trim().toLowerCase();
   const difficulty = (searchParams.get('difficulty') ?? '') as '' | 'easy' | 'medium' | 'hard';
   const maxPrepTimeRaw = searchParams.get('maxPrepTime');
-  // Client-side filters over the loaded recipes (see lib/recipeFilters).
+  // Filters that run in the browser (see lib/recipeFilters). They load
+  // the full library first, so they check every recipe, not one page.
   const maxTotalTimeRaw = searchParams.get('maxTotalTime');
   const maxTotalTime = maxTotalTimeRaw ? Number(maxTotalTimeRaw) : null;
   const mealType = searchParams.get('meal') ?? '';
@@ -107,12 +108,13 @@ export function RecipesPage() {
   const hasClientFilters = Boolean(
     maxTotalTime || mealType || diet || allergenFilterActive
   );
-  // Cookable is checked here against the pantry, so fetch a wide page
-  // and filter below (same approach as guest favorites).
-  const wideFetch =
-    cookableOnly || hasClientFilters || (favoritesOnly && !isAuthedForFavorites);
+  // Cookable, the browser filters and guest favorites can only be
+  // checked here, so load every matching recipe (all pages) and
+  // filter before paginating below — never just the loaded page.
+  const guestFavoritesOnly = favoritesOnly && !isAuthedForFavorites;
+  const clientFiltered = guestFavoritesOnly || cookableOnly || hasClientFilters;
 
-  const params: ListRecipesParams = {
+  const serverParams = {
     q: debouncedSearch || undefined,
     cuisine: cuisine || undefined,
     tag: tag || undefined,
@@ -120,13 +122,25 @@ export function RecipesPage() {
     maxPrepTime: maxPrepTimeRaw ? Number(maxPrepTimeRaw) : undefined,
     sort,
     // Signed-in favorites filter on the server, before pagination.
-    // Guests keep theirs locally: fetch a wide page and filter below.
     favoritesOnly: favoritesOnly && isAuthedForFavorites ? true : undefined,
-    page: wideFetch ? 1 : page,
-    limit: wideFetch ? 100 : 12,
   };
+  const params: ListRecipesParams = { ...serverParams, page, limit: 12 };
 
-  const { data, isLoading, isError, error, isFetching } = useRecipes(params);
+  const paged = useRecipes(params, !clientFiltered);
+  const fullLibrary = useAllRecipes(serverParams, clientFiltered);
+  const data = clientFiltered
+    ? fullLibrary.data
+      ? {
+          items: fullLibrary.data.items,
+          total: fullLibrary.data.total,
+          pages: 1,
+        }
+      : undefined
+    : paged.data;
+  const isLoading = clientFiltered ? fullLibrary.isLoading : paged.isLoading;
+  const isError = clientFiltered ? fullLibrary.isError : paged.isError;
+  const error = clientFiltered ? fullLibrary.error : paged.error;
+  const isFetching = clientFiltered ? fullLibrary.isFetching : paged.isFetching;
 
   function updateParam(key: string, value: string | null) {
     const next = new URLSearchParams(searchParams);
@@ -178,7 +192,7 @@ export function RecipesPage() {
       if (cuisine && (r.cuisine ?? '').toLowerCase() !== cuisine.toLowerCase()) return false;
       if (tag && !(r.tags ?? []).some((t) => t.toLowerCase() === tag.toLowerCase())) return false;
       if (difficulty && r.difficulty !== difficulty) return false;
-      if (cookableOnly && pantryMatchFor(r, pantry)?.percent !== 100) return false;
+      if (cookableOnly && !pantryMatchFor(r, pantry)?.cookable) return false;
       if (!matchesClientFilters(r, clientFilters)) return false;
       return true;
     });
@@ -189,12 +203,15 @@ export function RecipesPage() {
   const visibleLibraryRecipes = (data?.items ?? []).filter(
     (r) =>
       (!favoritesOnly || isAuthed || favoriteIds.includes(r.id)) &&
-      (!cookableOnly || pantryMatchFor(r, pantry)?.percent === 100) &&
+      (!cookableOnly || Boolean(pantryMatchFor(r, pantry)?.cookable)) &&
       matchesClientFilters(r, clientFilters)
   );
-  // Searchable dropdown options for cuisine/tag, from what is loaded.
-  const cuisineOptions = collectCuisines([...(data?.items ?? []), ...guestRecipes]);
-  const tagOptions = collectTags([...(data?.items ?? []), ...guestRecipes]);
+  // Cuisine/tag options come from the full library: the filtered load
+  // above already has it; otherwise opening Filters loads it.
+  const optionsLibrary = useAllRecipes({}, showFilters && !clientFiltered);
+  const optionSource = optionsLibrary.data?.items ?? data?.items ?? [];
+  const cuisineOptions = collectCuisines([...optionSource, ...guestRecipes]);
+  const tagOptions = collectTags([...optionSource, ...guestRecipes]);
   // LCP: preload the first card's image as soon as the list lands.
   const firstImageUrl = visibleLibraryRecipes[0]?.imageUrl;
   useEffect(() => {
@@ -216,8 +233,13 @@ export function RecipesPage() {
     document.head.appendChild(link);
     return () => link.remove();
   }, [firstImageUrl]);
-  const guestFavoritesOnly = favoritesOnly && !isAuthed;
-  const clientFiltered = guestFavoritesOnly || cookableOnly || hasClientFilters;
+  // Filter first, then paginate the filtered library (12 per page).
+  const PAGE_SIZE = 12;
+  const filteredPages = Math.max(1, Math.ceil(visibleLibraryRecipes.length / PAGE_SIZE));
+  const safePage = Math.min(Math.max(page, 1), filteredPages);
+  const pagedLibraryRecipes = clientFiltered
+    ? visibleLibraryRecipes.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+    : visibleLibraryRecipes;
   const displayedRecipeCount = data
     ? clientFiltered
       ? visibleLibraryRecipes.length + visibleGuestRecipes.length
@@ -245,25 +267,27 @@ export function RecipesPage() {
     listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  const totalPages = clientFiltered ? filteredPages : (data?.pages ?? 1);
+  const currentPage = clientFiltered ? safePage : page;
   const pagination =
-    data && !clientFiltered && data.pages > 1 ? (
+    data && totalPages > 1 ? (
       <div className="flex items-center justify-center gap-2">
         <Button
           variant="secondary"
           size="sm"
-          disabled={page <= 1}
-          onClick={() => goToPage(page - 1)}
+          disabled={currentPage <= 1}
+          onClick={() => goToPage(currentPage - 1)}
         >
           ← Prev
         </Button>
         <span className="text-sm text-ink-soft">
-          Page {page} of {data.pages}
+          Page {currentPage} of {totalPages}
         </span>
         <Button
           variant="secondary"
           size="sm"
-          disabled={page >= data.pages}
-          onClick={() => goToPage(page + 1)}
+          disabled={currentPage >= totalPages}
+          onClick={() => goToPage(currentPage + 1)}
         >
           Next →
         </Button>
@@ -353,7 +377,7 @@ export function RecipesPage() {
             type="button"
             variant={cookableOnly ? 'primary' : 'secondary'}
             aria-pressed={cookableOnly}
-            title="Show only recipes whose ingredients are all in your pantry"
+            title="Show only recipes you have enough of every ingredient for"
             onClick={() => {
               setCookableOnly((on) => !on);
               updateParam('page', '1');
@@ -373,7 +397,7 @@ export function RecipesPage() {
             }}
             className="flex items-center gap-1.5"
           >
-            Safe for my allergies
+            Hide my allergens
           </Button>
           <Button
             type="button"
@@ -546,8 +570,8 @@ export function RecipesPage() {
               </select>
             </div>
             <p className="text-xs text-ink-mute sm:col-span-2 lg:col-span-4">
-              Cooking time, meal type and dietary check the recipes loaded
-              here. Meal type comes from each recipe's tags.
+              Cooking time, meal type and dietary check every recipe in
+              the library. Meal type comes from each recipe's tags.
             </p>
           </div>
         )}
@@ -592,7 +616,7 @@ export function RecipesPage() {
               isFetching && 'opacity-70'
             )}
           >
-            {visibleLibraryRecipes.map((recipe, index) => (
+            {pagedLibraryRecipes.map((recipe, index) => (
               <RecipeCard key={recipe.id} recipe={recipe} priority={index === 0} pantry={pantry} />
             ))}
           </div>

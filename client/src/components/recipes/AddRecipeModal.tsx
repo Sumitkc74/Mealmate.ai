@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
 import { extractErrorMessage } from '@/lib/api';
 import type { Difficulty, ImageCredit } from '@/types';
+import { allergyConflictMessage, findAllergyConflict } from '@/lib/allergens';
 
 const RecipeImportModal = lazy(() =>
   import('./RecipeImportModal').then((m) => ({ default: m.RecipeImportModal }))
@@ -56,6 +57,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
   const user = useAuthStore((s) => s.user);
   const isAuthed = Boolean(user);
   const guestAddRecipe = useGuestStore((s) => s.addRecipe);
+  const guestAllergies = useGuestStore((s) => s.allergies);
 
   const [step, setStep] = useState<ModalStep>('choose');
   const [prompt, setPrompt] = useState(initialPrompt);
@@ -242,7 +244,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
       onClose();
       navigate(`/recipes/${saved.recipe.id}`);
     } catch (err) {
-      setError(extractErrorMessage(err, 'Failed to save recipe to library'));
+      setError(extractErrorMessage(err, 'Could not save this recipe.'));
     }
   };
 
@@ -271,11 +273,11 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <div>
             <h2 id="add-recipe-modal-title" className="text-xl font-bold text-ink">
-              {step === 'verify' ? 'Verify & Review Recipe' : 'Add a New Recipe'}
+              {step === 'verify' ? 'Check your recipe' : 'Add a New Recipe'}
             </h2>
             <p className="text-xs text-ink-soft">
               {step === 'verify'
-                ? 'Review generated details, adjust ingredients or steps, and confirm to save.'
+                ? 'Check the recipe, change anything you like, then save it.'
                 : 'Choose how you want to add this recipe to your collection.'}
             </p>
             {!isAuthed && (
@@ -315,10 +317,10 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
               <div className="rounded border border-line bg-canvas-soft p-4">
                 <div>
                   <h3 className="text-base font-semibold text-ink">
-                    Suggest recipes not present in the system
+                    Create a new recipe with AI
                   </h3>
                   <p className="text-xs sm:text-sm text-ink-soft mt-0.5">
-                    Pick a dish idea not in the catalog below, or type any recipe name. MealMate will generate ingredients, steps, and nutrition for you to verify.
+                    Pick an idea below or type any dish name. MealMate will write the ingredients, steps, and nutrition for you to check.
                   </p>
                 </div>
 
@@ -352,7 +354,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   {/* Suggestion Chips of Recipes NOT Present in System */}
                   <div className="space-y-1.5">
                     <p className="text-[11px] font-medium uppercase tracking-wider text-ink-soft">
-                      AI Suggested Dish Ideas (Not in system):
+                      Dish ideas:
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {INSPIRATION_CHIPS.map((chip) => (
@@ -373,11 +375,11 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
 
                   {showAiGate && (
                     <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                      AI generation needs an account.{' '}
+                      Creating recipes with AI needs an account.{' '}
                       <Link to="/login" className="font-semibold underline" onClick={onClose}>
                         Sign in
                       </Link>{' '}
-                      to generate recipes, or fill in the form manually below.
+                      to create recipes with AI, or fill in the form yourself below.
                     </p>
                   )}
 
@@ -391,7 +393,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                         className="rounded border-line text-brand-600 focus:ring-brand-500 cursor-pointer"
                       />
                       <span>
-                        Include my profile preferences ({[...user.dietaryPreferences, ...user.allergies].join(', ')})
+                        Use my saved preferences ({[...user.dietaryPreferences, ...user.allergies].join(', ')})
                       </span>
                     </label>
                   )}
@@ -409,7 +411,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                     Fill in manually
                   </h4>
                   <p className="text-[11px] text-ink-soft mt-0.5">
-                    Write your own recipe from scratch with custom ingredients and steps.
+                    Write your own recipe with your ingredients and steps.
                   </p>
                   <span className="mt-2 text-xs font-medium text-brand-600 group-hover:underline">
                     Open manual form
@@ -425,7 +427,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                     Import spreadsheet
                   </h4>
                   <p className="text-[11px] text-ink-soft mt-0.5">
-                    Upload multiple recipes in bulk from an Excel (.xlsx) or CSV file.
+                    Add many recipes at once from an Excel (.xlsx) or CSV file.
                   </p>
                   <span className="mt-2 text-xs font-medium text-brand-600 group-hover:underline">
                     Upload file
@@ -445,7 +447,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   Crafting &ldquo;{prompt}&rdquo; with AI…
                 </h3>
                 <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                  Generating ingredients with precise measurements, step-by-step cooking directions, and estimated nutrition for your verification.
+                  Writing the ingredients, cooking steps, and estimated nutrition for you to check.
                 </p>
               </div>
             </div>
@@ -458,10 +460,32 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                 <div>
                   <p className="font-semibold text-ink">AI Recipe Draft Ready</p>
                   <p className="text-ink-soft text-[11px] mt-0.5">
-                    Please verify the ingredients, quantities, and instructions below. You can edit any field before saving.
+                    Please check the ingredients, quantities, and steps below. You can change anything before saving.
                   </p>
                 </div>
               </div>
+
+              {/* The AI draft was screened when generated, but edits here
+                  can add an allergen back — check again, same warning
+                  as the manual form and import. */}
+              {(() => {
+                const saved = user?.allergies ?? guestAllergies;
+                const conflict =
+                  saved.length > 0
+                    ? findAllergyConflict(
+                        draft.ingredients.map((i) => i.name.trim()).filter(Boolean),
+                        saved
+                      )
+                    : null;
+                return conflict ? (
+                  <p
+                    role="alert"
+                    className="rounded border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-800"
+                  >
+                    {allergyConflictMessage(conflict)} You can still save it.
+                  </p>
+                ) : null;
+              })()}
 
               {/* Basic Fields */}
               <div className="space-y-3">
@@ -528,7 +552,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
               <div className="space-y-2 rounded-xl border border-gray-200 bg-gray-50/50 p-4">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700">
-                    Verify Ingredients ({draft.ingredients.length})
+                    Ingredients ({draft.ingredients.length})
                   </h4>
                   <button
                     type="button"
@@ -615,7 +639,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
               <div className="space-y-2 rounded-xl border border-gray-200 bg-gray-50/50 p-4">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700">
-                    Verify Step-by-Step Instructions ({draft.instructions.length})
+                    Cooking steps ({draft.instructions.length})
                   </h4>
                   <button
                     type="button"
@@ -673,7 +697,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                 </p>
                 <div className="grid grid-cols-4 gap-2">
                   <div>
-                    <span className="text-[10px] text-gray-500 block">Calories</span>
+                    <span className="text-[10px] text-gray-500 block">Calories (kcal)</span>
                     <input
           name="draft-calories"
                       type="number"
@@ -684,7 +708,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                     />
                   </div>
                   <div>
-                    <span className="text-[10px] text-gray-500 block">Protein</span>
+                    <span className="text-[10px] text-gray-500 block">Protein (g)</span>
                     <input
           name="draft-protein"
                       type="number"
@@ -695,7 +719,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                     />
                   </div>
                   <div>
-                    <span className="text-[10px] text-gray-500 block">Carbs</span>
+                    <span className="text-[10px] text-gray-500 block">Carbs (g)</span>
                     <input
           name="draft-carbs"
                       type="number"
@@ -706,7 +730,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                     />
                   </div>
                   <div>
-                    <span className="text-[10px] text-gray-500 block">Fat</span>
+                    <span className="text-[10px] text-gray-500 block">Fat (g)</span>
                     <input
           name="draft-fat"
                       type="number"
@@ -739,9 +763,9 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   variant="secondary"
                   size="sm"
                   onClick={handleOpenInFullEditor}
-                  title="Open this verified draft in the full page recipe form"
+                  title="Open this recipe in the full form"
                 >
-                  Full Page Editor
+                  Open full form
                 </Button>
                 <Button
                   type="button"
@@ -750,7 +774,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   loading={create.isPending}
                   className="bg-brand-600 hover:bg-brand-700 text-white font-semibold"
                 >
-                  Verify &amp; Save Recipe
+                  Check with AI and save
                 </Button>
               </div>
             </>

@@ -212,7 +212,7 @@ const DayPlanSchema = new Schema<IDayPlan>(
               )
           );
         },
-        message: `Portions must map slot -> recipeId -> whole servings (${MIN_PORTIONS}–${MAX_PORTIONS})`,
+        message: `Portions must be whole servings (${MIN_PORTIONS}–${MAX_PORTIONS})`,
       },
     },
   },
@@ -426,7 +426,7 @@ export async function assignMealPlanSlot(input: {
 
   if (action === 'add' || action === 'remove') {
     if (!input.recipeId) {
-      throw AppError.badRequest(`recipeId is required to ${action} a recipe`);
+      throw AppError.badRequest('Please choose a recipe first.');
     }
     const recipeId = new Types.ObjectId(input.recipeId);
     for (let attempt = 0; attempt < 5; attempt += 1) {

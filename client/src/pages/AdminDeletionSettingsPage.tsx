@@ -242,7 +242,7 @@ export function AdminDeletionSettingsPage() {
           Deletion <span className="italic text-brand-700">settings</span>
         </h1>
         <p className="mt-2 text-sm text-ink-soft">
-          Deletion grace period, sign-in lockout, and backup download.
+          Deletion waiting period, sign-in lockout, and backup download.
         </p>
         <DismissibleHint hintKey="deletion-settings-intro" className="mt-3">
           New settings apply to new deletions only.

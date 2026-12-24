@@ -17,7 +17,7 @@ export function GroceryPage() {
   usePageMetadata({
     title: 'Grocery Lists & Shopping | MealMate',
     description:
-      'Manage consolidated weekly shopping lists organized by supermarket aisle, with ingredients already in your pantry marked as in stock.',
+      'Your weekly grocery lists, grouped by store section, with pantry items marked.',
   });
 
   const isAuthed = useAuthStore((s) => Boolean(s.user));
@@ -91,9 +91,7 @@ export function GroceryPage() {
             Shop for what&apos;s missing
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
-            Lists are made from your meal plan, with items you already have
-            marked “In pantry”. Quantities cover each recipe&apos;s full
-            servings. Check items off as you shop.
+            Lists come from your meal plan, with items you already have marked “In pantry”. Quantities cover the servings you plan to cook, so check items off as you shop.
           </p>
         </div>
         {data && data.length > 1 && (
@@ -165,7 +163,7 @@ export function GroceryPage() {
       ) : !data || data.length === 0 ? (
         <EmptyState
           title="No grocery lists yet"
-          description="Open the planner, fill some slots, and tap “Generate grocery list”."
+          description="Open the planner, add meals to the meal boxes, then tap “Generate grocery list”."
           action={
             <Link
               to="/planner"

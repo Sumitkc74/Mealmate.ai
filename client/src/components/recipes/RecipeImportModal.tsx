@@ -10,6 +10,9 @@ import {
   SAMPLE_TEMPLATE_ROWS,
 } from '@/lib/recipeImportParser';
 import { extractErrorMessage } from '@/lib/api';
+import { allergyConflictMessage, findAllergyConflict } from '@/lib/allergens';
+import { useAuthStore } from '@/stores/authStore';
+import { useGuestStore } from '@/stores/guestStore';
 
 interface Props {
   open: boolean;
@@ -27,6 +30,15 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bulkCreate = useBulkCreateRecipes();
+  const userAllergies = useAuthStore((s) => s.user?.allergies);
+  const guestAllergies = useGuestStore((s) => s.allergies);
+  const savedAllergies = userAllergies ?? guestAllergies;
+  // Same allergy check as the manual form and AI draft: flag rows that
+  // conflict with saved allergies. Import is still allowed.
+  const conflictFor = (recipe: { ingredients: Array<{ name: string }> } | null | undefined) =>
+    recipe && savedAllergies.length > 0
+      ? findAllergyConflict(recipe.ingredients.map((i) => i.name), savedAllergies)
+      : null;
 
   if (!open) return null;
 
@@ -40,14 +52,14 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
       const buffer = await selectedFile.arrayBuffer();
       const result = parseRecipeSpreadsheet(buffer);
       if (result.totalRows === 0) {
-        setParseError('The uploaded file appears to be empty or contains no recipe rows.');
+        setParseError('That file looks empty, or it has no recipes in it.');
         setParseResult(null);
       } else {
         setParseResult(result);
       }
     } catch (err) {
       console.error('Failed to parse spreadsheet', err);
-      setParseError('Could not read the spreadsheet. Please verify it is a valid CSV, XLSX, or XLS file.');
+      setParseError('Could not read that spreadsheet. Please use a CSV, XLSX, or XLS file.');
       setParseResult(null);
     } finally {
       setIsParsing(false);
@@ -128,7 +140,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
               Import Recipes from CSV or Excel
             </h2>
             <p className="text-xs text-ink-soft">
-              Upload a spreadsheet to import multiple recipes in bulk directly into your library.
+              Upload a spreadsheet to add many recipes to your library at once.
             </p>
           </div>
           <button
@@ -148,7 +160,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
             <div>
               <p className="font-semibold text-sm">Need a spreadsheet template to get started?</p>
               <p className="mt-0.5 text-ink-soft leading-relaxed">
-                Download our pre-formatted template with standard columns: Title, Ingredients, Instructions, Image URL (required, https — replace the example URLs), Prep Time, and Macros.
+                Download a ready-made template. It has columns for the title, ingredients, steps, image link (required — replace the example links), prep time, and nutrition.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -175,8 +187,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
               See a sample sheet
             </summary>
             <p className="mt-1 text-ink-soft">
-              First row is the headers. Each row after is one recipe.
-              Ingredients are separated by semicolons.
+              The first row is the headings. Each row after that is one recipe, with ingredients separated by semicolons.
             </p>
             <div className="mt-3 overflow-x-auto">
               <table className="min-w-[900px] border-collapse text-left text-[11px]">
@@ -288,6 +299,20 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
                 </p>
               )}
 
+              {(() => {
+                const flagged = parseResult.results.filter(
+                  (r) => r.isValid && conflictFor(r.recipe)
+                ).length;
+                return flagged > 0 ? (
+                  <p className="rounded-lg bg-amber-50 p-3 text-xs font-medium text-amber-800 border border-amber-200" role="alert">
+                    {flagged} recipe{flagged === 1 ? '' : 's'} in this file
+                    conflict{flagged === 1 ? 's' : ''} with your saved
+                    allergies. They are marked below. You can still import
+                    them.
+                  </p>
+                ) : null;
+              })()}
+
               {/* Parsed Rows List */}
               <div className="max-h-72 overflow-y-auto rounded border border-line divide-y divide-line text-xs bg-card">
                 {parseResult.results.map((r) => (
@@ -332,6 +357,15 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
                           Warning: {r.warnings.join('; ')}
                         </p>
                       )}
+
+                      {(() => {
+                        const conflict = conflictFor(r.recipe);
+                        return conflict ? (
+                          <p className="text-amber-800 font-medium text-[11px]">
+                            {allergyConflictMessage(conflict)}
+                          </p>
+                        ) : null;
+                      })()}
                     </div>
 
                     <div className="shrink-0 pt-0.5">
@@ -341,7 +375,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
                         </span>
                       ) : (
                         <span className="rounded bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
-                          Skip (Invalid)
+                          Will be skipped
                         </span>
                       )}
                     </div>
@@ -369,7 +403,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
             </Button>
           ) : (
             <span className="text-xs text-gray-500">
-              Select a valid spreadsheet to import
+              Choose a spreadsheet to import
             </span>
           )}
         </div>

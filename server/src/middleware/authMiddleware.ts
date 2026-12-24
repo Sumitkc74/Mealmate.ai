@@ -69,14 +69,14 @@ async function validateToken(token: string): Promise<JwtPayload | null> {
  */
 export async function protect(req: Request, _res: Response, next: NextFunction) {
   const token = extractToken(req);
-  if (!token) return next(AppError.unauthorized('Missing or malformed Authorization header'));
+  if (!token) return next(AppError.unauthorized('Please sign in to continue.'));
   try {
     const payload = await validateToken(token);
-    if (!payload) return next(AppError.unauthorized('Token revoked — please sign in again'));
+    if (!payload) return next(AppError.unauthorized('Your session has ended. Please sign in again.'));
     req.user = payload;
     next();
   } catch {
-    next(AppError.unauthorized('Invalid or expired token'));
+    next(AppError.unauthorized('Your session is no longer valid. Please sign in again.'));
   }
 }
 
@@ -102,7 +102,7 @@ export async function optionalProtect(req: Request, _res: Response, next: NextFu
 export function requireRole(...roles: Array<'user' | 'admin'>) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.user) return next(AppError.unauthorized());
-    if (!roles.includes(req.user.role)) return next(AppError.forbidden('Insufficient role'));
+    if (!roles.includes(req.user.role)) return next(AppError.forbidden('You do not have permission to do that.'));
     next();
   };
 }

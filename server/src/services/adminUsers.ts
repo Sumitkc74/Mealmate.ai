@@ -279,7 +279,7 @@ export async function changeAdminUserRole(
       { $set: { role }, $inc: { tokenVersion: 1 } },
       { new: true }
     ).select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil');
-    if (!updated) throw AppError.conflict('The user changed concurrently. Retry.');
+    if (!updated) throw AppError.conflict('This user changed while you were saving. Reload the page and try again.');
     return toSummary(updated);
   }
   const session = await mongoose.startSession();
@@ -307,7 +307,7 @@ export async function changeAdminUserRole(
         { new: true, session }
       ).select('+failedLoginAttempts +failedLoginAttemptTimes +lockUntil');
       if (!updated) {
-        throw AppError.conflict('The user changed concurrently. Retry.');
+        throw AppError.conflict('This user changed while you were saving. Reload the page and try again.');
       }
       summary = toSummary(updated);
     });

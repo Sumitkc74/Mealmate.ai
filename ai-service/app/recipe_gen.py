@@ -98,7 +98,7 @@ Rules:
   is a specific name, instead of renaming the dish to a different variant.
   For example, if the user asks for "cheese pizza", return a title like
   "Cheese Pizza" rather than "Margherita Pizza".
-- If the user has allergies, swap conflicting ingredients with safe equivalents
+- If the user has allergies, swap conflicting ingredients with equivalents that avoid those allergens
   and reflect that in the title (e.g. 'Dairy-Free Chicken Biryani').
 - If the dietary preferences include 'vegetarian' or 'vegan', the recipe MUST
   comply (no meat / no animal products respectively).
@@ -733,7 +733,7 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
         return GenerateRecipeResponse(
             success=False,
             strategy="unavailable",
-            message="Recipe generator requires GEMINI_API_KEY.",
+            message="The AI recipe maker is unavailable right now. Please try again later.",
         )
 
     prompt = _build_prompt(req)
@@ -750,23 +750,23 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
         return GenerateRecipeResponse(
             success=False,
             strategy="unavailable",
-            message="Recipe generator is temporarily unavailable (AI quota reached). Try again later.",
+            message="The AI recipe maker has reached its limit for now. Please try again later.",
         )
     except gemini.GeminiModelError:
         return GenerateRecipeResponse(
             success=False,
             strategy="unavailable",
-            message="Recipe generator is unavailable (configured AI model not available).",
+            message="The AI recipe maker is unavailable right now. Please try again later.",
         )
     if not text:
         return GenerateRecipeResponse(
-            success=False, strategy="llm", message="Model returned no content."
+            success=False, strategy="llm", message="The AI could not create that recipe. Please try a more specific name."
         )
 
     payload = gemini.parse_json(text)
     if not isinstance(payload, dict):
         return GenerateRecipeResponse(
-            success=False, strategy="llm", message="Model returned unparseable JSON."
+            success=False, strategy="llm", message="The AI could not create that recipe. Please try a more specific name."
         )
 
     try:
@@ -776,7 +776,7 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
         return GenerateRecipeResponse(
             success=False,
             strategy="llm",
-            message="Model output didn't match the recipe schema.",
+            message="The AI could not create that recipe. Please try a more specific name.",
         )
 
     bad = _violates_allergy(recipe, req.allergies)
@@ -784,7 +784,7 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
         return GenerateRecipeResponse(
             success=False,
             strategy="llm",
-            message=f"Generated recipe contained allergen '{bad}'; refusing to save.",
+            message=f"The recipe the AI created contained {bad}, which is on your allergy list, so it was not saved.",
         )
 
     # Image lookup is best-effort and never blocks saving the recipe.

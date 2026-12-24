@@ -58,14 +58,14 @@ export function restoreBodyParser(req: Request, res: Response, next: NextFunctio
     compressedBytes += buffer.byteLength;
     if (compressedBytes > RESTORE_LIMIT_BYTES) {
       chunks.length = 0;
-      fail(new AppError('Request body too large', 413));
+      fail(new AppError('That backup file is too large to restore here. Please try a smaller one.', 413));
       return;
     }
     chunks.push(buffer);
   });
 
   req.on('error', () => {
-    fail(AppError.badRequest('Could not read the restore body.'));
+    fail(AppError.badRequest('We could not read that backup file. Please try again.'));
   });
 
   req.on('end', () => {
@@ -78,16 +78,16 @@ export function restoreBodyParser(req: Request, res: Response, next: NextFunctio
         if (err) {
           const code = (err as NodeJS.ErrnoException).code;
           if (code === 'ERR_BUFFER_TOO_LARGE') {
-            fail(new AppError('Decompressed backup too large', 413));
+            fail(new AppError('That backup file is too large to restore here. Please try a smaller one.', 413));
           } else {
-            fail(AppError.badRequest('Invalid gzip backup body.'));
+            fail(AppError.badRequest('That backup file could not be opened. Please choose the backup file you downloaded and try again.'));
           }
           return;
         }
         try {
           req.body = JSON.parse(decompressed.toString('utf8')) as unknown;
         } catch {
-          fail(AppError.badRequest('Invalid JSON in gzip backup body.'));
+          fail(AppError.badRequest('That backup file could not be opened. Please choose the backup file you downloaded and try again.'));
           return;
         }
         settled = true;

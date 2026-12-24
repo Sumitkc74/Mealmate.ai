@@ -104,7 +104,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
     // AI ideas need an account, same gating as generating with AI.
     if (!isAuthed) {
       navigate('/login', {
-        state: { from: location.pathname, message: 'Sign in to look into AI ideas.' },
+        state: { from: location.pathname, message: 'Sign in to see AI ideas.' },
       });
       return;
     }
@@ -155,7 +155,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
           {!(pantryEmpty && isExisting) && (
             <span
               className="rounded border border-line bg-canvas px-2.5 py-0.5 text-[10px] font-mono uppercase tracking-wider text-text-muted"
-              title="Active recommendation mode"
+              title="Current view"
             >
               {isExisting ? 'From your pantry' : 'New ideas'}
             </span>
@@ -219,7 +219,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
       {isExisting && pantryEmpty && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-text">
-            Pantry is empty. Would you like to look into AI ideas?
+            Your pantry is empty. Would you like to see AI ideas?
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -239,7 +239,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
               onClick={handleLookIntoAiIdeas}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded border border-line bg-card px-4 py-2 text-xs font-semibold text-text transition hover:bg-canvas"
             >
-              <span>Look into AI ideas</span>
+              <span>See AI ideas</span>
             </button>
           </div>
         </div>
@@ -317,7 +317,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                           {r.score !== null && (
                             <span
                               className="shrink-0 rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900 border border-emerald-200"
-                              title="Pantry match score"
+                              title="Share of ingredients already in your pantry"
                             >
                               {Math.round(r.score * 100)}%
                             </span>
@@ -440,7 +440,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                           {r.score !== null && (
                             <span
                               className="shrink-0 rounded border border-line bg-canvas px-2 py-0.5 text-xs font-mono font-semibold text-text"
-                              title="AI match score"
+                              title="How well this idea matches you"
                             >
                               {Math.round(r.score * 100)}%
                             </span>
@@ -479,7 +479,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             {/* Quick Inspiration Chips */}
             <div className="mt-4 pt-3 border-t border-line">
               <label className="text-xs font-semibold text-text block mb-2">
-                Suggested dish ideas (not in system):
+                More dish ideas:
               </label>
               <div className="flex flex-wrap gap-2">
                 {AI_DISH_SUGGESTIONS.map((dish) => (
@@ -500,7 +500,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
               <input
           name="custom-craving"
                 type="text"
-                placeholder="Or enter any custom craving (e.g. 15-min Lemon Herb Salmon, Thai Coconut Curry)..."
+                placeholder="Or type what you feel like eating (e.g. 15-min Lemon Herb Salmon)..."
                 value={customPrompt}
                 onChange={(e) => setCustomPrompt(e.target.value)}
                 className="flex-1 h-11 rounded border border-line bg-canvas px-3.5 text-base sm:text-sm text-text placeholder:text-text-muted focus:border-terracotta focus:outline-none"
@@ -509,7 +509,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                 type="submit"
                 className="rounded bg-ink px-4 py-2 text-xs sm:text-sm font-semibold text-canvas hover:bg-terracotta transition-colors flex items-center justify-center shrink-0"
               >
-                <span>Generate &amp; Verify Draft</span>
+                <span>Create recipe with AI</span>
               </button>
             </form>
           </div>

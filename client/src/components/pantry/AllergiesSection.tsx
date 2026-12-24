@@ -49,20 +49,20 @@ export function AllergiesSection({
               Allergies &amp; Intolerances
             </h2>
             <p className="text-xs text-text-muted mt-0.5">
-              Critical safety filter: Dishes with these items are strictly excluded from meal plans.
+              MealMate warns you before adding a recipe with these to your plan.
             </p>
           </div>
           <span
             className="rounded border border-line bg-canvas px-2.5 py-0.5 text-xs font-mono text-text-muted"
           >
-            {allergies.length} {allergies.length === 1 ? 'critical allergen' : 'critical allergens'}
+            {allergies.length} {allergies.length === 1 ? 'allergy saved' : 'allergies saved'}
           </span>
         </div>
 
         {/* Minimalist Allergen Toggle Pills Cloud */}
         <div className="mt-4">
           <span className="text-[11px] font-mono text-text-muted uppercase tracking-wider block mb-2.5">
-            Click to block allergens:
+            Tap to add or remove:
           </span>
 
           <div className="flex flex-wrap gap-2">
@@ -85,7 +85,7 @@ export function AllergiesSection({
                   }`}
                 >
                   <span>{preset.label}</span>
-                  {isSelected && <span className="text-[10px] ml-0.5 font-mono font-bold text-terracotta">[blocked]</span>}
+                  {isSelected && <span className="text-[10px] ml-0.5 font-mono font-bold text-terracotta">[saved]</span>}
                 </button>
               );
             })}
@@ -134,7 +134,7 @@ export function AllergiesSection({
       </form>
       {emptyError && (
         <p role="alert" className="mt-2 text-xs font-medium text-terracotta">
-          Type a allergy first, then tap Add.
+          Type an allergy first, then tap Add.
         </p>
       )}
     </section>

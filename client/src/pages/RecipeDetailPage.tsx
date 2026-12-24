@@ -32,7 +32,7 @@ import {
   pantryMatchFor,
   visibleRecipeTags,
 } from '@/components/recipes/RecipeCard';
-import { findAllergyConflict } from '@/lib/allergens';
+import { allergyConflictMessage, findAllergyConflict } from '@/lib/allergens';
 import { canonicalIngredientName } from '@/lib/ingredientMatch';
 import { categorizeIngredient } from '@/lib/guestPlan';
 import { useAddGroceryItem } from '@/hooks/useGrocery';
@@ -79,7 +79,7 @@ export function RecipeDetailPage() {
     title: recipe?.title ? `${recipe.title} | MealMate` : 'Recipe Details | MealMate',
     description: recipe?.description
       ? (recipe.description.length > 155 ? `${recipe.description.slice(0, 152)}...` : recipe.description)
-      : 'View ingredient quantities, dynamic portion scaling, step-by-step cooking instructions, active timers, and nutritional macronutrient breakdowns.',
+      : 'Ingredients, serving sizes, cooking steps, timers, and nutrition for this recipe.',
   });
 
   const del = useDeleteRecipe();
@@ -230,21 +230,22 @@ export function RecipeDetailPage() {
   const showImage = Boolean(recipe.imageUrl) && imageOk;
   const tags = visibleRecipeTags(recipe);
 
-  // Pantry coverage and what is missing (by ingredient name).
+  // Quantity-aware pantry coverage against the amounts shown for the
+  // chosen servings. Missing and partial ingredients carry the amount
+  // still needed, so the grocery button adds only the remainder.
   const pantry = isAuthed ? user?.pantry : guestPantry;
-  const match = pantryMatchFor(recipe, pantry);
+  const match = pantryMatchFor(displayRecipe, pantry);
   const missingIngs = match
-    ? displayRecipe.ingredients.filter((ing, i, all) => {
-        const canonical = canonicalIngredientName(ing.name);
-        return (
-          match.missing.some(
-            (m) => canonicalIngredientName(m) === canonical
-          ) &&
-          all.findIndex(
-            (other) => canonicalIngredientName(other.name) === canonical
-          ) === i
-        );
-      })
+    ? match.details
+        .filter(
+          (d) =>
+            d.status === 'missing' || d.status === 'partial' || d.status === 'expired'
+        )
+        .map((d) => ({
+          name: d.name,
+          quantity: d.missingQuantity,
+          unit: d.missingUnit,
+        }))
     : [];
 
   // Allergens present in the ingredient list, plus a warning when one
@@ -697,8 +698,7 @@ export function RecipeDetailPage() {
 
       {allergyConflict && (
         <Alert variant="warning">
-          This recipe contains {allergyConflict.ingredient}, which conflicts
-          with your saved {allergyConflict.allergy} allergy.
+{allergyConflictMessage(allergyConflict)}
         </Alert>
       )}
       <p className="text-xs text-text-muted">
@@ -785,21 +785,28 @@ export function RecipeDetailPage() {
             )}
           </div>
           <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            {Object.entries(recipe.nutrition).map(([k, v]) =>
-              v == null ? null : (
+            {Object.entries(recipe.nutrition).map(([k, v]) => {
+              if (v == null) return null;
+              const unit =
+                k === 'calories'
+                  ? 'kcal'
+                  : k === 'sodium'
+                    ? 'mg'
+                    : 'g';
+              return (
                 <div key={k} className="rounded-md bg-gray-50 p-3">
                   <dt className="text-xs uppercase text-gray-500">{k}</dt>
                   <dd className="text-base font-semibold text-gray-900">
-                    {v}
+                    {v} {unit}
                     {currentServings !== baseServings && typeof v === 'number' && (
                       <span className="block text-[11px] font-normal text-gray-500">
-                        Total: {Math.round(v * currentServings)}
+                        Total: {Math.round(v * currentServings)} {unit}
                       </span>
                     )}
                   </dd>
                 </div>
-              )
-            )}
+              );
+            })}
           </dl>
         </section>
       )}
@@ -894,7 +901,7 @@ export function RecipeDetailPage() {
           </div>
 
           <p className="mt-2 text-xs text-text-muted print:hidden">
-            Tick ingredients off as you get them ready.
+            Check ingredients off as you get them ready.
           </p>
           <ul className="mt-3 space-y-2 text-sm">
             {displayRecipe.ingredients.map((ing, i) => (
@@ -954,12 +961,41 @@ export function RecipeDetailPage() {
             ) : missingIngs.length === 0 ? (
               <p className="text-xs text-text-muted">
                 Pantry match {match.percent}% — you have every ingredient.
+                {match.nameOnly.length > 0 && (
+                  <>
+                    {' '}
+                    Amounts not checked for {match.nameOnly.join(', ')} (no
+                    quantity to compare).
+                  </>
+                )}
               </p>
             ) : (
               <>
                 <p className="text-xs text-text-muted">
-                  Pantry match {match.percent}% · Missing:{' '}
-                  {missingIngs.map((ing) => ing.name).join(', ')}
+                  Pantry match {match.percent}% ·{' '}
+                  {match.details
+                    .filter(
+                      (d) =>
+                        d.status === 'missing' ||
+                        d.status === 'partial' ||
+                        d.status === 'expired'
+                    )
+                    .map((d) =>
+                      d.status === 'partial'
+                        ? `${d.name}: need ${d.missingAmount} more`
+                        : d.status === 'expired'
+                          ? `${d.name}: only expired stock in your pantry`
+                          : d.missingAmount
+                            ? `${d.name}: need ${d.missingAmount}`
+                            : d.name
+                    )
+                    .join(' · ')}
+                  {match.nameOnly.length > 0 && (
+                    <>
+                      {' '}
+                      · Amounts not checked for {match.nameOnly.join(', ')}.
+                    </>
+                  )}
                 </p>
                 <Button
                   type="button"

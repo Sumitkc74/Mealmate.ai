@@ -33,8 +33,8 @@ function kindLabel(kind: LinkCheckItem['kind']): string {
   return KIND_LABELS[kind] ?? kind;
 }
 
-function statusLabel(item: LinkCheckItem): string {
-  return item.status === 'error' ? 'Failed to load' : `HTTP ${item.status}`;
+function statusLabel(_item: LinkCheckItem): string {
+  return 'Did not load';
 }
 
 /**

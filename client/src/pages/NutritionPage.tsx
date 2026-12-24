@@ -30,7 +30,7 @@ import {
 
 export function NutritionPage() {
   usePageMetadata({
-    title: 'Nutrition & Macronutrient Analytics | MealMate',
+    title: 'Nutrition | MealMate',
     description:
       'Analyze weekly calorie, protein, carbohydrate, and fat breakdowns calculated directly from your scheduled meal plans with MealMate nutrition analytics.',
   });
@@ -89,7 +89,12 @@ export function NutritionPage() {
       const dayName = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][date.getUTCDay()]!;
       const total = { calories: 0, protein: 0, carbs: 0, fat: 0 };
       let mealsPlanned = 0;
-      let mealsMissingNutrition = 0;
+      const missingMeals: {
+        title: string;
+        dayName: string;
+        slot: string;
+        missingFields: string[];
+      }[] = [];
       for (const p of plans ?? []) {
         const monday = toIsoDate(new Date(p.weekStartDate));
         const offset = Math.round(
@@ -101,18 +106,24 @@ export function NutritionPage() {
         for (const slot of MEAL_SLOTS) {
           for (const item of slotItems(dayDoc[slot])) {
             mealsPlanned += 1;
-            const n =
+            const recipe =
               item && typeof item === 'object'
-                ? (item as { nutrition?: Record<string, number | undefined> }).nutrition
+                ? (item as {
+                    title?: string;
+                    nutrition?: Record<string, number | undefined>;
+                  })
                 : undefined;
-            if (
-              !n ||
-              n.calories === undefined ||
-              n.protein === undefined ||
-              n.carbs === undefined ||
-              n.fat === undefined
-            ) {
-              mealsMissingNutrition += 1;
+            const n = recipe?.nutrition;
+            const missingFields = (
+              ['calories', 'protein', 'carbs', 'fat'] as const
+            ).filter((field) => typeof n?.[field] !== 'number' || !Number.isFinite(n[field]));
+            if (missingFields.length > 0) {
+              missingMeals.push({
+                title: recipe?.title?.trim() || 'Unnamed planned meal',
+                dayName,
+                slot,
+                missingFields,
+              });
             }
             if (!n) continue;
             const servings = effectivePortions(dayDoc, slot, item);
@@ -123,7 +134,7 @@ export function NutritionPage() {
           }
         }
       }
-      return { iso, dayName, date, nutrition: total, mealsPlanned, mealsMissingNutrition };
+      return { iso, dayName, date, nutrition: total, mealsPlanned, missingMeals };
     });
   }, [plans, rangeStart]);
 
@@ -133,7 +144,7 @@ export function NutritionPage() {
     const total = { calories: 0, protein: 0, carbs: 0, fat: 0 };
     let plannedDays = 0;
     let mealsPlanned = 0;
-    let mealsMissingNutrition = 0;
+    const missingMeals = rangeDays.flatMap((d) => d.missingMeals);
     for (const d of rangeDays) {
       total.calories += d.nutrition.calories;
       total.protein += d.nutrition.protein;
@@ -141,14 +152,14 @@ export function NutritionPage() {
       total.fat += d.nutrition.fat;
       if (d.mealsPlanned > 0) plannedDays += 1;
       mealsPlanned += d.mealsPlanned;
-      mealsMissingNutrition += d.mealsMissingNutrition;
     }
     const div = plannedDays > 0 ? plannedDays : 1;
     return {
       total,
       plannedDays,
       mealsPlanned,
-      mealsMissingNutrition,
+      missingMeals,
+      mealsMissingNutrition: missingMeals.length,
       average: {
         calories: plannedDays ? total.calories / div : 0,
         protein: plannedDays ? total.protein / div : 0,
@@ -193,7 +204,7 @@ export function NutritionPage() {
     return (
       <EmptyState
         title="No meal plans yet"
-        description="Create a plan and assign some recipes to see weekly nutrition."
+        description="Add recipes to the meal boxes in the planner to see nutrition here."
         action={
           <Link
             to="/planner"
@@ -244,12 +255,7 @@ export function NutritionPage() {
       </div>
 
       <p className="text-sm text-ink-soft">
-        How this is worked out: each planned meal counts the servings you
-        plan to cook (set with − and + in the planner; by default the
-        recipe&apos;s servings), using the per-serving nutrition saved on
-        its recipe. Totals are for all those servings together, not per
-        person. Values are estimates, and meals with missing nutrition
-        count as zero, so totals can be too low.
+        Each meal counts all the servings you plan to cook, using the nutrition per serving saved on its recipe. Totals are estimates for all servings together, not per person. Meals with missing nutrition are listed below; their missing values count as zero, so totals may be lower than the real amounts.
       </p>
 
       <MedicalDisclaimerBanner compact />
@@ -265,8 +271,7 @@ export function NutritionPage() {
 
       {!isAuthed && (
         <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
-          Guest view — these numbers come from the nutrition saved on your
-          recipes, computed in this browser.
+          Guest view — totals use the nutrition saved on your recipes.
         </div>
       )}
 
@@ -300,10 +305,20 @@ export function NutritionPage() {
               role="alert"
               className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
             >
-              Incomplete nutrition data: {nutrition.mealsMissingNutrition} of{' '}
-              {nutrition.mealsPlanned} planned meals have no (or partial)
-              nutrition values, so these totals and averages understate the
-              plan — missing values are not really zero.
+              <p>
+                <span className="font-semibold">Totals are incomplete:</span>{' '}
+                {nutrition.mealsMissingNutrition} of {nutrition.mealsPlanned}{' '}
+                planned meals are missing nutrition, so the totals and
+                averages above may be lower than the real amounts. Missing:
+              </p>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {nutrition.missingMeals.map((m, i) => (
+                  <li key={`${m.title}-${m.dayName}-${m.slot}-${i}`}>
+                    {m.title} ({m.dayName} {m.slot}) — missing{' '}
+                    {m.missingFields.join(', ')}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           <p className="text-sm text-ink-soft">
@@ -324,10 +339,10 @@ export function NutritionPage() {
                 <thead>
                   <tr className="text-left text-xs uppercase text-ink-mute">
                     <th className="py-2 font-semibold">Day</th>
-                    <th className="py-2 font-semibold">Calories</th>
-                    <th className="py-2 font-semibold">Protein</th>
-                    <th className="py-2 font-semibold">Carbs</th>
-                    <th className="py-2 font-semibold">Fat</th>
+                    <th className="py-2 font-semibold">Calories (kcal)</th>
+                    <th className="py-2 font-semibold">Protein (g)</th>
+                    <th className="py-2 font-semibold">Carbs (g)</th>
+                    <th className="py-2 font-semibold">Fat (g)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -342,6 +357,13 @@ export function NutritionPage() {
                             timeZone: 'UTC',
                           })}
                         </span>
+                        {d.missingMeals.length > 0 && (
+                          <span className="block text-xs font-normal text-amber-800">
+                            Incomplete — {d.missingMeals.length}{' '}
+                            {d.missingMeals.length === 1 ? 'meal' : 'meals'}{' '}
+                            missing nutrition
+                          </span>
+                        )}
                       </td>
                       {d.mealsPlanned === 0 ? (
                         <td colSpan={4} className="py-2 text-ink-mute">
@@ -349,7 +371,7 @@ export function NutritionPage() {
                         </td>
                       ) : (
                         <>
-                          <td className="py-2 text-ink-soft">{Math.round(d.nutrition.calories)}</td>
+                          <td className="py-2 text-ink-soft">{Math.round(d.nutrition.calories)} kcal</td>
                           <td className="py-2 text-ink-soft">{Math.round(d.nutrition.protein)} g</td>
                           <td className="py-2 text-ink-soft">{Math.round(d.nutrition.carbs)} g</td>
                           <td className="py-2 text-ink-soft">{Math.round(d.nutrition.fat)} g</td>

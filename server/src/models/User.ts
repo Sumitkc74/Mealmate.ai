@@ -153,7 +153,7 @@ const UserSchema = new Schema<IUser, UserModel, IUserMethods>(
       default: [],
       validate: {
         validator: (arr: string[]) => arr.every((s) => s.length <= 40),
-        message: 'Each dietary preference must be <= 40 chars',
+        message: 'Each dietary preference must be 40 characters or fewer',
       },
     },
     allergies: { type: [String], default: [] },

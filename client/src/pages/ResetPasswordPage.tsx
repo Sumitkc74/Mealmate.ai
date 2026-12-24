@@ -57,7 +57,7 @@ export function ResetPasswordPage() {
 
         {!token ? (
                     <Alert variant="error" className="mt-6">
-            This reset link is missing its token. Request a new reset link below.
+            This reset link is incomplete. Request a new one below.
           </Alert>
         ) : done ? (
                     <Alert variant="success" className="mt-6">

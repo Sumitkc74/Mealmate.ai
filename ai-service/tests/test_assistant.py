@@ -89,8 +89,10 @@ def test_chat_reports_retired_model_honestly(monkeypatch):
     )
     resp = chat_service.reply(req)
     assert resp.strategy == "fallback"
-    assert "gemini-1.5-flash" in resp.reply
-    assert "no longer available" in resp.reply
+    # Plain English: no model id / provider jargon shown to the user.
+    assert "gemini-1.5-flash" not in resp.reply
+    assert "unavailable" in resp.reply
+    assert "needs an update" in resp.reply
     assert "came back empty" not in resp.reply
 
 
@@ -267,7 +269,8 @@ def test_chat_stream_reports_quota_error_instead_of_hanging(monkeypatch):
     events = [json.loads(l) for l in lines]
     done_ev = next(e for e in events if e.get("type") == "done")
     assert done_ev["strategy"] == "fallback"
-    assert "quota" in done_ev["reply"].lower()
+    assert "limit" in done_ev["reply"].lower()
+    assert "quota" not in done_ev["reply"].lower()
     assert "came back empty" not in done_ev["reply"]
 
 

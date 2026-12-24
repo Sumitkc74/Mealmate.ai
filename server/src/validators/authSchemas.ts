@@ -25,7 +25,7 @@ export const registerSchema = z.object({
     message: 'You must accept the Terms of Service & Privacy Policy',
   }),
   dietaryConsent: z.boolean().refine((v) => v === true, {
-    message: 'Dietary consent is required to process dietary and allergy data',
+    message: 'Please agree to let MealMate use your dietary and allergy details, or remove them.',
   }),
   marketingOptIn: z.boolean().default(false),
 });
@@ -111,7 +111,7 @@ export const updateProfileSchema = z
     expectedVersion: z
       .union([
         z.number().int().min(0),
-        z.string().regex(/^\d+$/, 'expectedVersion must be a non-negative integer'),
+        z.string().regex(/^\d+$/, 'Your profile changed since it was loaded. Reload the page and try again.'),
       ])
       .optional(),
     expectedProfileVersion: z.number().int().min(0).optional(),
@@ -128,7 +128,7 @@ export const updateProfileSchema = z
         'dietaryConsent',
         'dismissedHints',
       ].some((field) => field in v),
-    { message: 'No fields to update' }
+    { message: 'There is nothing to save yet.' }
   );
 
 export type RegisterInput = z.infer<typeof registerSchema>;

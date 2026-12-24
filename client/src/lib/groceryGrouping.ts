@@ -33,19 +33,48 @@ function formatQty(quantity: number): string {
 const ML_UNITS = new Set(['ml', 'milliliter', 'milliliters', 'millilitre', 'millilitres']);
 const G_UNITS = new Set(['g', 'gram', 'grams', 'gm', 'gms']);
 
+/**
+ * Ingredients normally measured by the spoon. Their stored ml amounts
+ * (recipes' tbsp/tsp converted by the aggregator, then scaled by
+ * portions) read as tbsp/tsp even when the scaling left a non-clean
+ * amount — 22.5 ml of sugar is 1.5 tbsp, 3.75 ml of sesame seeds is
+ * 0.75 tsp — instead of a bare ml figure nobody measures sugar in.
+ */
+const SPOONABLE =
+  /\b(sugar|sesame|salt|paprika|cumin|coriander|turmeric|cinnamon|nutmeg|cardamom|cayenne|chilli|chili|oregano|thyme|rosemary|spice|seasoning|masala|curry powder|baking powder|baking soda|yeast|cocoa|cornflour|cornstarch|flour|chia|flax|poppy|mustard|honey|syrup|vanilla|seeds?|powder)\b/i;
+
 /** True when `quantity` is an exact multiple of `step` (float-safe). */
 function isCleanMultiple(quantity: number, step: number): boolean {
   const ratio = quantity / step;
   return Math.abs(ratio - Math.round(ratio)) < 1e-9;
 }
 
+/** Spoon amount rounded to the nearest quarter, "~" when that rounds. */
+function formatSpoon(ml: number): string {
+  // Teaspoons while they stay small and exact (20 ml = 4 tsp reads
+  // better than 1.25 tbsp); tablespoons above that.
+  const useTsp = ml < 15 || (ml <= 30 && isCleanMultiple(ml, 5));
+  const exact = useTsp ? ml / 5 : ml / 15;
+  const rounded = Math.round(exact * 4) / 4;
+  const amount = String(Math.round(rounded * 100) / 100);
+  const approx = Math.abs(rounded - exact) > 1e-9 ? '~' : '';
+  return `${approx}${amount} ${useTsp ? 'tsp' : 'tbsp'}`;
+}
+
 /**
  * Display-only friendly units: stored amounts stay in ml/g, but a
  * clean 5 ml reads as 1 tsp, 15 ml as 1 tbsp, 480 ml as 2 cups,
- * 1000 ml as 1 L, and 1500 g as 1.5 kg. Amounts that do not convert
- * cleanly (7 ml, 200 ml, 1234 g) keep their stored unit.
+ * 1000 ml as 1 L, and 1500 g as 1.5 kg. Spoon-measured ingredients
+ * (sugar, sesame seeds, spices…) always read as tbsp/tsp below cup
+ * size, rounded to the nearest quarter spoon with a "~" when rounded;
+ * other amounts that do not convert cleanly (7 ml of oil, 200 ml of
+ * milk, 1234 g) keep their stored unit.
  */
-function formatAmount(quantity: number, unit: string | undefined): string {
+function formatAmount(
+  quantity: number,
+  unit: string | undefined,
+  ingredient?: string
+): string {
   const u = (unit ?? '').trim().toLowerCase();
   if (ML_UNITS.has(u) && quantity > 0) {
     if (quantity >= 1000) {
@@ -59,8 +88,15 @@ function formatAmount(quantity: number, unit: string | undefined): string {
       return `${String(Math.round(cups * 100) / 100)} cup${cups === 1 ? '' : 's'}`;
     } else if (isCleanMultiple(quantity, 15)) {
       return `${formatQty(quantity / 15)} tbsp`;
-    } else if (quantity < 15 && isCleanMultiple(quantity, 5)) {
-      return `${formatQty(quantity / 5)} tsp`;
+    } else if (quantity < 120 && ingredient && SPOONABLE.test(ingredient)) {
+      return formatSpoon(quantity);
+    } else if (quantity <= 30 && isCleanMultiple(quantity, 2.5)) {
+      // Exact half-teaspoon steps for anything else (7.5 ml = 1.5 tsp,
+      // 20 ml = 4 tsp); larger non-clean amounts stay in ml.
+      return formatSpoon(quantity);
+    } else if (quantity < 120 && isCleanMultiple(quantity, 7.5)) {
+      // Exact half-tablespoon steps (37.5 ml = 2.5 tbsp).
+      return formatSpoon(quantity);
     }
     return `${formatQty(quantity)} ml`;
   }
@@ -83,8 +119,12 @@ function formatAmount(quantity: number, unit: string | undefined): string {
 export type GroceryPortionView = 'total' | 'one';
 
 /** Friendly display for one amount, e.g. 1500 g -> "1.5 kg". */
-export function formatGroceryAmount(quantity: number, unit: string | undefined): string {
-  return formatAmount(quantity, unit);
+export function formatGroceryAmount(
+  quantity: number,
+  unit: string | undefined,
+  ingredient?: string
+): string {
+  return formatAmount(quantity, unit, ingredient);
 }
 
 export interface PantryAmountLike {
@@ -100,17 +140,18 @@ export interface PantryAmountLike {
  * stock at all (the badge already says that much).
  */
 export function pantryAmountLabel(
-  amounts: readonly PantryAmountLike[] | undefined
+  amounts: readonly PantryAmountLike[] | undefined,
+  ingredient?: string
 ): string {
   if (!amounts || amounts.length === 0) return '';
   if (!amounts.some((a) => a.pantry > 0) || !amounts.some((a) => a.remaining > 0)) return '';
   const join = (parts: string[]) => parts.join(' + ');
-  const need = join(amounts.map((a) => formatAmount(a.required, a.unit)));
+  const need = join(amounts.map((a) => formatAmount(a.required, a.unit, ingredient)));
   const inPantry = join(
-    amounts.filter((a) => a.pantry > 0).map((a) => formatAmount(a.pantry, a.unit))
+    amounts.filter((a) => a.pantry > 0).map((a) => formatAmount(a.pantry, a.unit, ingredient))
   );
   const buy = join(
-    amounts.filter((a) => a.remaining > 0).map((a) => formatAmount(a.remaining, a.unit))
+    amounts.filter((a) => a.remaining > 0).map((a) => formatAmount(a.remaining, a.unit, ingredient))
   );
   return `Need ${need} · In pantry ${inPantry} · Buy ${buy}`;
 }
@@ -123,7 +164,7 @@ export function groceryAmountLabel(
     const portions = view === 'one' ? 1 : (item.portions ?? 1);
     return [...item.portionAmounts]
       .sort((a, b) => b.quantity - a.quantity)
-      .map((a) => formatAmount(a.quantity * portions, a.unit))
+      .map((a) => formatAmount(a.quantity * portions, a.unit, item.ingredient))
       .join(' + ');
   }
   const byUnit = new Map<string, number>();
@@ -136,11 +177,11 @@ export function groceryAmountLabel(
   if (byUnit.size > 1) {
     return [...byUnit.entries()]
       .sort((a, b) => b[1] - a[1])
-      .map(([unit, qty]) => formatAmount(qty / divisor, unit || undefined))
+      .map(([unit, qty]) => formatAmount(qty / divisor, unit || undefined, item.ingredient))
       .join(' + ');
   }
   if (typeof item.quantity === 'number') {
-    return formatAmount(item.quantity / divisor, item.unit);
+    return formatAmount(item.quantity / divisor, item.unit, item.ingredient);
   }
   return '';
 }

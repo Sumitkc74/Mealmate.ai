@@ -23,7 +23,7 @@ export function ProfilePrivacyPage() {
   usePageMetadata({
     title: 'Manage Personal Data & Consent | MealMate',
     description:
-      'Export your account data, manage dietary health consent, update privacy preferences, or request permanent account erasure from MealMate self-service portal.',
+      'Download your MealMate data or delete your account.',
   });
 
   const user = useAuthStore((s) => s.user);
@@ -82,9 +82,9 @@ export function ProfilePrivacyPage() {
       link.remove();
       window.URL.revokeObjectURL(url);
       setExportPassword('');
-      setFeedbackMessage('Your data export archive has been downloaded successfully.');
+      setFeedbackMessage('Your data file has been downloaded.');
     } catch (err) {
-      setErrorMessage(extractErrorMessage(err, 'Failed to export your data archive.'));
+      setErrorMessage(extractErrorMessage(err, 'Could not download your data. Please try again.'));
     } finally {
       setExportLoading(false);
     }
@@ -163,7 +163,7 @@ export function ProfilePrivacyPage() {
           Privacy &amp; Data Management Portal
         </h1>
         <p className="text-sm text-ink-soft leading-relaxed">
-          Manage your personal data, exercise your GDPR/CCPA statutory rights, download your portability archive, or permanently erase your account.
+          Download your data, or delete your account for good.
         </p>
       </header>
 
@@ -198,7 +198,7 @@ export function ProfilePrivacyPage() {
             <p className="text-ink-soft">
               Allergies: {user.allergies?.length ? user.allergies.join(', ') : 'None specified'}
             </p>
-            <p className="text-ink-mute text-[11px] mt-1">Purpose: Used strictly with your explicit consent to filter safe recipes.</p>
+            <p className="text-ink-mute text-[11px] mt-1">Purpose: Used strictly with your explicit consent to hide recipes containing your allergens.</p>
           </div>
 
           <div className="border border-line rounded-xl p-3 bg-canvas space-y-1">
@@ -250,7 +250,7 @@ export function ProfilePrivacyPage() {
             variant="secondary"
             className="text-xs"
           >
-            Export Complete Personal Data (.JSON)
+            Download my data (JSON file)
           </Button>
         </div>
       </section>
@@ -260,8 +260,8 @@ export function ProfilePrivacyPage() {
         <div className="space-y-1">
           <h2 className="font-serif text-xl font-semibold text-red-950">Delete Account &amp; Personal Data (Right to be Forgotten)</h2>
           <p className="text-xs text-red-900/80 leading-relaxed">
-            Permanently deletes your profile, credentials, pantry, and meal
-            plans after a grace period. You can recover your account any
+            Permanently deletes your profile, sign-in details, pantry, and meal
+            plans after a waiting period. You can recover your account any
             time before then by signing in and choosing Recover my
             account — signing in alone does not cancel the deletion.
           </p>
@@ -317,12 +317,11 @@ export function ProfilePrivacyPage() {
               </h3>
               <p className="mt-2 text-xs text-ink-soft leading-relaxed">
                 Your account will be permanently deleted{' '}
-                {scheduledDeleteAt ? `on ${scheduledDeleteAt}` : 'after the grace period ends'}. You can
-                recover it any time before then by signing in and choosing
-                Recover my account — signing in alone does not cancel the
-                deletion. Your recipes
-                stay in the shared library as community recipes unless you
-                choose to delete them below.
+                {scheduledDeleteAt ? `on ${scheduledDeleteAt}` : 'after the waiting period ends'}, and your
+                recipes stay in the shared library unless you choose to
+                delete them below. You can recover your account any time
+                before then by signing in and choosing Recover my account —
+                signing in alone does not cancel the deletion.
               </p>
             </div>
 

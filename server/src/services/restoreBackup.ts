@@ -651,14 +651,14 @@ async function restoreBackupSerialized(body: unknown): Promise<RestoreReport> {
               doc.password = RESTORE_RESET_REQUIRED_PASSWORD;
               doc.passwordResetRequired = true;
               report.skipped.push(
-                `account '${String(doc.email ?? doc._id)}' restored without a live copy: password reset required before sign-in`
+                `Account '${String(doc.email ?? doc._id)}' was restored, but it was not in MealMate already, so they must reset their password before signing in`
               );
               // Clean recovery never mints an admin from a backup
               // file (see header): restore as a plain user and warn,
               // so admin is re-granted explicitly after recovery.
               if (doc.role !== 'user') {
                 report.skipped.push(
-                  `account '${String(doc.email ?? doc._id)}' restored without a live copy: backup role '${String(doc.role ?? 'missing')}' not restored, account is a plain user until an admin re-grants the role`
+                  `Account '${String(doc.email ?? doc._id)}' was restored as a regular user, not '${String(doc.role ?? 'missing')}', until an admin gives that role back`
                 );
               }
               doc.role = 'user';
@@ -772,7 +772,7 @@ async function restoreBackupSerialized(body: unknown): Promise<RestoreReport> {
             : 0;
         if (landed !== withIds.length) {
           throw new AppError(
-            `Restore verification failed for collection '${name}': expected ${withIds.length} document(s) but found ${landed} in the database. Nothing was restored.`,
+            `The restore did not finish checking the '${name}' section (expected ${withIds.length} item(s), found ${landed}). Nothing was restored.`,
             500
           );
         }
@@ -887,27 +887,27 @@ async function restoreBackupSerialized(body: unknown): Promise<RestoreReport> {
       const deletingCount = restoredRequests.filter((req) => req.status === 'deleting').length;
       if (deletingCount > 0) {
         report.skipped.push(
-          `${deletingCount} 'deleting' request(s) held for admin review: the sweep will not reclaim them until released`
+          `${deletingCount} deletion(s) that had already started are paused for admin review and will not continue until an admin releases them`
         );
       }
       if (report.reconciled.cancelledLegacy > 0) {
         report.skipped.push(
-          `${report.reconciled.cancelledLegacy} legacy deletion request(s) cancelled: the public deletion-request flow no longer exists`
+          `${report.reconciled.cancelledLegacy} old deletion request(s) were cancelled because that way of asking for deletion no longer exists`
         );
       }
       if (report.reconciled.preservedCancellations > 0) {
         report.skipped.push(
-          `${report.reconciled.preservedCancellations} deletion request(s) kept their live status: a restore never overwrites a cancellation (or in-flight / completed) decision made after the backup was taken`
+          `${report.reconciled.preservedCancellations} deletion request(s) kept their current status, because a restore never undoes a decision made after the backup was taken`
         );
       }
       if (report.reconciled.suppressedTombstoned > 0) {
         report.skipped.push(
-          `${report.reconciled.suppressedTombstoned} document(s) suppressed: owned by a deleted (tombstoned) account, which stays deleted`
+          `${report.reconciled.suppressedTombstoned} item(s) were not restored because they belonged to a deleted account, which stays deleted`
         );
       }
       if (report.reconciled.heldForReview > 0) {
         report.skipped.push(
-          `${report.reconciled.heldForReview} scheduled/in-progress deletion request(s) held for admin review: the sweep will not process them until released`
+          `${report.reconciled.heldForReview} scheduled deletion(s) are paused for admin review and will not continue until an admin releases them`
         );
       }
 
@@ -920,7 +920,7 @@ async function restoreBackupSerialized(body: unknown): Promise<RestoreReport> {
         }).session(session as mongoose.ClientSession);
         if (adminsAfter === 0) {
           throw AppError.conflict(
-            'Restore refused: it would leave no admin account. Nothing was restored.'
+            'That restore would leave MealMate with no admin account, so it was stopped. Nothing was restored.'
           );
         }
       }
@@ -942,11 +942,13 @@ function importError(collection: string, err: unknown): AppError {
   const code = (err as { code?: unknown } | null)?.code;
   if (message.includes('E11000') || code === 11000) {
     return AppError.conflict(
-      `Restore failed for collection '${collection}': a document in the backup conflicts with a document already in the database (duplicate key). Nothing was restored.`
+      `The restore stopped at the '${collection}' section: something in the backup clashes with what is already in MealMate. Nothing was restored.`
     );
   }
+  // Do not echo the raw database error to the admin UI.
+  void message;
   return new AppError(
-    `Restore failed for collection '${collection}': ${message}. Nothing was restored.`,
+    `The restore could not finish the '${collection}' section. Nothing was restored.`,
     500
   );
 }
@@ -960,55 +962,55 @@ function validateBackupFile(body: unknown): {
   counts: Record<string, number>;
 } {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw AppError.badRequest('Invalid backup file: expected a backup object.');
+    throw AppError.badRequest('That file is not a MealMate backup. Nothing was restored.');
   }
   const record = body as Record<string, unknown>;
   if (record.formatVersion !== BACKUP_FORMAT_VERSION) {
     throw AppError.badRequest(
-      `Unsupported backup format version: expected ${BACKUP_FORMAT_VERSION}, got ${JSON.stringify(record.formatVersion ?? 'missing')}.`
+      `That backup is from a version MealMate cannot restore here (backup version ${JSON.stringify(record.formatVersion ?? 'missing')}; this app restores version ${BACKUP_FORMAT_VERSION}). Nothing was restored.`
     );
   }
   const collections = record.collections;
   if (typeof collections !== 'object' || collections === null || Array.isArray(collections)) {
-    throw AppError.badRequest('Invalid backup file: missing collections.');
+    throw AppError.badRequest('That backup file is incomplete: it has no sections to restore. Nothing was restored.');
   }
   const counts = record.counts;
   if (typeof counts !== 'object' || counts === null || Array.isArray(counts)) {
-    throw AppError.badRequest('Invalid backup file: missing counts.');
+    throw AppError.badRequest('That backup file is incomplete: its section counts are missing. Nothing was restored.');
   }
   const typedCollections = collections as Record<string, unknown>;
   const typedCounts = counts as Record<string, unknown>;
   if (!Array.isArray(typedCollections.users)) {
-    throw AppError.badRequest('Invalid backup file: no users collection.');
+    throw AppError.badRequest('That backup file is incomplete: it has no users section. Nothing was restored.');
   }
   for (const [name, docs] of Object.entries(typedCollections)) {
     if (!RESTORABLE_COLLECTIONS.has(name)) {
       throw AppError.badRequest(
-        `Invalid backup file: unknown collection '${name}'. Nothing was restored.`
+        `That backup file has a section MealMate does not recognise ('${name}'). Nothing was restored.`
       );
     }
     if (!Array.isArray(docs)) {
-      throw AppError.badRequest(`Invalid backup file: '${name}' is not a list of documents.`);
+      throw AppError.badRequest(`That backup file is damaged: the '${name}' section is not a list. Nothing was restored.`);
     }
     for (let i = 0; i < docs.length; i += 1) {
       const doc = docs[i];
       if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) {
         throw AppError.badRequest(
-          `Invalid backup file: document ${i} in '${name}' is not an object.`
+          `That backup file is damaged: item ${i + 1} in the '${name}' section cannot be read. Nothing was restored.`
         );
       }
     }
     const listed = typedCounts[name];
     if (listed !== docs.length) {
       throw AppError.badRequest(
-        `Backup counts do not match: '${name}' lists ${JSON.stringify(listed ?? 'missing')} rows but contains ${docs.length}.`
+        `That backup file does not add up: the '${name}' section should have ${JSON.stringify(listed ?? 'missing')} item(s) but has ${docs.length}. Nothing was restored.`
       );
     }
   }
   for (const [name, listed] of Object.entries(typedCounts)) {
     if (!(name in typedCollections)) {
       throw AppError.badRequest(
-        `Backup counts do not match: '${name}' lists ${JSON.stringify(listed)} rows but the file has no such collection.`
+        `That backup file does not add up: it counts ${JSON.stringify(listed)} item(s) in a '${name}' section that is not in the file. Nothing was restored.`
       );
     }
   }

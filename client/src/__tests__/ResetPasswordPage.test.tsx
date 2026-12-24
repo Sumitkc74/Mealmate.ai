@@ -73,7 +73,7 @@ describe('ResetPasswordPage', () => {
 
   it('shows the missing-token message without a token', () => {
     renderPage('/reset-password');
-    expect(screen.getByText(/missing its token/i)).toBeInTheDocument();
+    expect(screen.getByText(/reset link is incomplete/i)).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /Reset password/i })
     ).not.toBeInTheDocument();

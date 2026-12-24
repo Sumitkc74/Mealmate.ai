@@ -1,3 +1,4 @@
+import { extractErrorMessage } from '@/lib/api';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useGenerateRecipe, useRecipes } from '@/hooks/useRecipes';
@@ -79,12 +80,7 @@ export function RecipePickerModal({ open, title, onClose, onPick }: RecipePicker
       // Immediately assign the freshly-generated recipe to the meal slot.
       onPick(recipe.id);
     } catch (err) {
-      const message =
-        (err as { response?: { data?: { message?: string } }; message?: string })
-          ?.response?.data?.message ||
-        (err as Error)?.message ||
-        'Failed to generate recipe.';
-      setGenError(message);
+      setGenError(extractErrorMessage(err, 'Could not generate a recipe. Please try again.'));
     }
   }
 

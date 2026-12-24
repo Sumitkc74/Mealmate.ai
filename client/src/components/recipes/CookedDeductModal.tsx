@@ -195,7 +195,7 @@ export function CookedDeductModal({
           <>
             {!user && (
               <p className="text-xs text-text-muted">
-                Guest mode: this saves to your local cooking history and
+                As a guest, this saves to your cooking history and
                 pantry in this browser, and moves to your account when you
                 sign in.
               </p>
@@ -262,7 +262,7 @@ export function CookedDeductModal({
                     </button>
                   </div>
                   <p className="text-xs text-text-muted mt-1">
-                    Nothing is removed unless you tick it — tick only the
+                    Nothing is removed unless you check it — check only the
                     items you used up.
                   </p>
 
@@ -359,8 +359,8 @@ export function CookedDeductModal({
               >
                 {matchedItems.length > 0
                   ? selectedIndices.size > 0
-                    ? `Remove ${selectedIndices.size} ticked ${selectedIndices.size === 1 ? 'item' : 'items'} & save`
-                    : 'Remove ticked items & save'
+                    ? `Remove ${selectedIndices.size} checked ${selectedIndices.size === 1 ? 'item' : 'items'} & save`
+                    : 'Remove checked items & save'
                   : 'Save to cooking history'}
               </Button>
           </>

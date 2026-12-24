@@ -231,7 +231,7 @@ describe('POST /api/admin/restore', () => {
     bad.formatVersion = 2;
     const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(bad);
     expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/Unsupported backup format version/i);
+    expect(res.body.message).toMatch(/cannot restore/i);
     expect(await User.countDocuments()).toBe(1);
     expect(await DeletionRequest.countDocuments()).toBe(0);
     expect(isDeletionWorkerPaused()).toBe(false);
@@ -243,7 +243,7 @@ describe('POST /api/admin/restore', () => {
     (bad.counts as Record<string, number>).users = 99;
     const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(bad);
     expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/counts do not match/i);
+    expect(res.body.message).toMatch(/does not add up/i);
     expect(await User.countDocuments()).toBe(1);
     expect(isDeletionWorkerPaused()).toBe(false);
   });
@@ -256,7 +256,7 @@ describe('POST /api/admin/restore', () => {
     delete (bad.counts as Record<string, number>).users;
     const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(bad);
     expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/no users collection/i);
+    expect(res.body.message).toMatch(/no users section/i);
     expect(await User.countDocuments()).toBe(1);
   });
 
@@ -268,7 +268,7 @@ describe('POST /api/admin/restore', () => {
     (bad.counts as Record<string, number>).evilcollection = 1;
     const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(bad);
     expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/unknown collection 'evilcollection'/i);
+    expect(res.body.message).toMatch(/does not recognise \('evilcollection'\)/i);
     expect(await User.countDocuments()).toBe(1);
     expect(isDeletionWorkerPaused()).toBe(false);
   });
@@ -308,7 +308,7 @@ describe('POST /api/admin/restore', () => {
       suppressedTombstoned: 0,
     });
     expect(res.body.skipped).toEqual(
-      expect.arrayContaining([expect.stringContaining('legacy deletion request(s) cancelled')])
+      expect.arrayContaining([expect.stringContaining('old deletion request(s) were cancelled')])
     );
     expect(isDeletionWorkerPaused()).toBe(false);
 
@@ -424,7 +424,7 @@ describe('POST /api/admin/restore', () => {
       suppressedTombstoned: 0,
     });
     expect(res.body.skipped).toEqual(
-      expect.arrayContaining([expect.stringContaining('kept their live status')])
+      expect.arrayContaining([expect.stringContaining('kept their current status')])
     );
 
     const cancelled = await DeletionRequest.findById(scheduledForUserA._id as string);
@@ -730,7 +730,7 @@ describe('POST /api/admin/restore', () => {
     const usersBefore = await User.countDocuments();
     const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(fixture);
     expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/collection 'users'/i);
+    expect(res.body.message).toMatch(/'users' section/i);
     // Pre-restore state intact: the conflicting user is untouched, and
     // no collection from the backup landed.
     expect(await User.countDocuments()).toBe(usersBefore);
@@ -927,7 +927,7 @@ describe('restore concurrency and invariants', () => {
     expect(restored!.role).toBe('user');
     expect(restored!.passwordResetRequired).toBe(true);
     expect(res.body.skipped).toEqual(
-      expect.arrayContaining([expect.stringContaining("backup role 'admin' not restored")])
+      expect.arrayContaining([expect.stringContaining("restored as a regular user, not 'admin'")])
     );
     // The admin who ran the restore is untouched, so the restored
     // account can be re-granted admin manually from here.

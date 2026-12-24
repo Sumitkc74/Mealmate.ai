@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { groceryAmountLabel, pantryAmountLabel } from '@/lib/groceryGrouping';
+import {
+  formatGroceryAmount,
+  groceryAmountLabel,
+  pantryAmountLabel,
+} from '@/lib/groceryGrouping';
 import type { GroceryItem } from '@/types';
 
 function item(quantity: number, unit?: string): GroceryItem {
@@ -33,8 +37,29 @@ describe('groceryAmountLabel friendly units (display only)', () => {
 
   it('keeps ml amounts that do not convert cleanly', () => {
     expect(groceryAmountLabel(item(7, 'ml'))).toBe('7 ml');
-    expect(groceryAmountLabel(item(20, 'ml'))).toBe('20 ml');
     expect(groceryAmountLabel(item(200, 'ml'))).toBe('200 ml');
+    // Exact spoon steps still convert for any ingredient.
+    expect(groceryAmountLabel(item(20, 'ml'))).toBe('4 tsp');
+    expect(groceryAmountLabel(item(7.5, 'ml'))).toBe('1.5 tsp');
+    expect(groceryAmountLabel(item(37.5, 'ml'))).toBe('2.5 tbsp');
+  });
+
+  it('shows spoon-measured ingredients as tbsp/tsp after portion scaling', () => {
+    const sugar = { ...item(22.5, 'ml'), ingredient: 'sugar' };
+    expect(groceryAmountLabel(sugar)).toBe('1.5 tbsp');
+    const sesame = { ...item(3.75, 'ml'), ingredient: 'sesame seeds' };
+    expect(groceryAmountLabel(sesame)).toBe('0.75 tsp');
+    // Non-clean spoon amounts round to the nearest quarter, marked ~.
+    expect(formatGroceryAmount(11, 'ml', 'brown sugar')).toBe('~2.25 tsp');
+    expect(formatGroceryAmount(50, 'ml', 'sesame seeds')).toBe('~3.25 tbsp');
+    expect(formatGroceryAmount(50, 'ml', 'milk')).toBe('50 ml');
+    // Pantry split uses the same spoon display.
+    expect(
+      pantryAmountLabel(
+        [{ required: 22.5, pantry: 7.5, remaining: 15, unit: 'ml' }],
+        'sugar'
+      )
+    ).toBe('Need 1.5 tbsp · In pantry 1.5 tsp · Buy 1 tbsp');
   });
 
   it('converts 1000 g and up to kg when clean', () => {

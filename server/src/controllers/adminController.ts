@@ -155,7 +155,7 @@ export const downloadBackup = asyncHandler(async (_req: Request, res: Response) 
   if (Math.min(sizeBytes, gzipSizeBytes) > RESTORE_LIMIT_BYTES) {
     res.setHeader(
       'X-Backup-Warning',
-      'This backup exceeds the restore limit even gzipped and cannot be restored through the API.'
+      'This backup is too large to restore in the app.'
     );
   }
   res.send(body);

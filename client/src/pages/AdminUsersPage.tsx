@@ -124,7 +124,7 @@ export function AdminUsersPage() {
       await changeRole.mutateAsync({ userId: item.id, role });
       setConfirmingRole(null);
       setNotice(
-        `${item.email} is now ${role === 'admin' ? 'an admin' : 'a regular user'}. Their sessions were ended, so they sign in again with the new role.`
+        `${item.email} is now ${role === 'admin' ? 'an admin' : 'a regular user'}. They were signed out, so they sign in again with the new role.`
       );
     } catch (err) {
       setActionError(

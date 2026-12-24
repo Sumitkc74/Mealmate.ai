@@ -49,7 +49,7 @@ export function DietaryPreferencesSection({
               Dietary preferences
             </h2>
             <p className="text-xs text-text-muted mt-0.5">
-              Meal plans and AI suggestions adapt automatically to these dietary choices.
+              AI plans and suggestions use these preferences.
             </p>
           </div>
           <span className="rounded border border-line bg-canvas px-2.5 py-0.5 text-xs font-mono text-text-muted">
@@ -60,7 +60,7 @@ export function DietaryPreferencesSection({
         {/* Minimalist Toggle Pills Cloud */}
         <div className="mt-4">
           <span className="text-[11px] font-mono text-text-muted uppercase tracking-wider block mb-2.5">
-            Click to toggle diets:
+            Tap to add or remove:
           </span>
 
           <div className="flex flex-wrap gap-2">

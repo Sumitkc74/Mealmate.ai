@@ -76,7 +76,7 @@ from .schemas import (
     VerifyRecipeRequest,
     VerifyRecipeResponse,
 )
-from .sustainability import compute_recipe_footprint
+from .sustainability import FootprintIngredient, compute_footprint, compute_recipe_footprint
 
 
 @asynccontextmanager
@@ -254,7 +254,7 @@ def create_app() -> FastAPI:
         rec: Annotated[RecommenderService, Depends(get_recommender)],
     ) -> SimilarResponse:
         if rec.get_recipe(recipe_id) is None:
-            raise HTTPException(status_code=404, detail=f"Unknown recipe_id: {recipe_id}")
+            raise HTTPException(status_code=404, detail="We could not find that recipe.")
         results = rec.similar(
             recipe_id=recipe_id,
             top_k=payload.top_k,
@@ -318,7 +318,7 @@ def create_app() -> FastAPI:
         if rag is None or not rag.is_available:
             return RAGSuggestResponse(
                 success=False,
-                suggestion="RAG service not initialised.",
+                suggestion="Recipe suggestions are unavailable right now. Please try again in a moment.",
                 recipes=[],
                 method="unavailable",
                 rag_available=False,
@@ -346,7 +346,7 @@ def create_app() -> FastAPI:
         if rag is None or not rag.is_available:
             return RAGQueryResponse(
                 success=False,
-                answer="RAG service not initialised.",
+                answer="The assistant is unavailable right now. Please try again in a moment.",
                 recipes=[],
                 method="unavailable",
                 rag_available=False,
@@ -464,8 +464,8 @@ def create_app() -> FastAPI:
                 available=False,
                 items=[],
                 message=(
-                    "Vision parsing is unavailable. Configure GEMINI_API_KEY "
-                    "or install google-generativeai."
+                    "Reading a fridge photo is unavailable right now. "
+                    "Please add your pantry items by typing them instead."
                 ),
             )
         return PantryVisionResponse(available=True, items=items, message=None)
@@ -482,7 +482,7 @@ def create_app() -> FastAPI:
     ) -> RecipeFootprintResponse:
         recipe = rec.get_recipe(recipe_id)
         if recipe is None:
-            raise HTTPException(status_code=404, detail=f"Unknown recipe_id: {recipe_id}")
+            raise HTTPException(status_code=404, detail="We could not find that recipe.")
         fp = compute_recipe_footprint(recipe)
         payload_dict = fp.to_dict()
         payload_dict["title"] = recipe.title
@@ -499,14 +499,22 @@ def create_app() -> FastAPI:
         # sends each planned recipe's ingredients and we score those.
         footprints = []
         for item in payload.recipes:
-            recipe = Recipe(
-                recipe_id=item.recipe_id,
-                title=item.title,
-                ingredients=tuple(item.ingredients),
-                tags=(),
-                cuisine=None,
+            # Amounts are for the full recipe; portions/servings scaling
+            # happens in compute_footprint. Bare names keep the labelled
+            # 100 g fallback for legacy callers.
+            fp = compute_footprint(
+                item.recipe_id,
+                [
+                    ing
+                    if isinstance(ing, str)
+                    else FootprintIngredient(
+                        name=ing.name, quantity=ing.quantity, unit=ing.unit
+                    )
+                    for ing in item.ingredients
+                ],
+                servings=item.servings,
+                portions=item.portions,
             )
-            fp = compute_recipe_footprint(recipe)
             payload_dict = fp.to_dict()
             payload_dict["title"] = item.title
             footprints.append(RecipeFootprintResponse(**payload_dict))

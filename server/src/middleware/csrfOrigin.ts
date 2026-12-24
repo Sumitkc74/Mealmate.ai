@@ -78,7 +78,7 @@ export function csrfOriginCheck(req: Request, _res: Response, next: NextFunction
   // garbage from a browser-shaped request is rejected below.
   if (!presented) {
     if (!originHeader && !refererHeader) return next();
-    return next(AppError.forbidden('Cross-site request blocked'));
+    return next(AppError.forbidden('That request could not be verified. Please reload the page and try again.'));
   }
 
   if (allowedOrigins().has(presented)) return next();
@@ -102,5 +102,5 @@ export function csrfOriginCheck(req: Request, _res: Response, next: NextFunction
     // fall through to rejection
   }
 
-  return next(AppError.forbidden('Cross-site request blocked'));
+  return next(AppError.forbidden('That request could not be verified. Please reload the page and try again.'));
 }

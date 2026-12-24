@@ -97,7 +97,9 @@ export function CookieConsentBanner() {
                 Privacy &amp; Cookie Preferences
               </h2>
               <p className="text-xs text-ink-soft leading-relaxed">
-                MealMate uses local browser storage for strictly necessary authentication and security. We also request permission for privacy-preserving analytics and personalized preferences to improve our meal planner. You can customize or change these choices anytime.{' '}
+                MealMate saves needed sign-in and guest data in this browser
+                so the app works. Optional choices are saved here too, and
+                you can change them anytime.{' '}
                 <Link to="/privacy" className="text-brand-700 underline font-medium hover:text-brand-800">
                   Read our Privacy Policy
                 </Link>
@@ -142,7 +144,7 @@ export function CookieConsentBanner() {
                 Cookie &amp; Storage Preferences
               </h2>
               <p className="mt-1 text-xs text-ink-soft leading-relaxed">
-                Configure which local storage technologies and analytics telemetry you permit MealMate to use.
+                Choose what MealMate may save in this browser.
               </p>
             </div>
 
@@ -157,7 +159,7 @@ export function CookieConsentBanner() {
                     </span>
                   </div>
                   <p className="text-xs text-ink-mute mt-1">
-                    Enables core user authentication, secure JSON Web Token storage, session state, and security headers. Cannot be turned off.
+                    Keeps you signed in and saves guest data and settings the app needs. This cannot be turned off.
                   </p>
                 </div>
                 <input
@@ -175,7 +177,7 @@ export function CookieConsentBanner() {
                 <div>
                   <div className="font-medium text-ink">Performance &amp; Analytics</div>
                   <p className="text-xs text-ink-mute mt-1">
-                    Helps us understand recipe recommendation accuracy, aggregate response times, and feature usage without tracking you across third-party websites.
+                    MealMate does not use analytics cookies yet. Turning this on only saves your choice in this browser.
                   </p>
                 </div>
                 <input
@@ -193,7 +195,7 @@ export function CookieConsentBanner() {
                 <div>
                   <div className="font-medium text-ink">Personalization &amp; Communications</div>
                   <p className="text-xs text-ink-mute mt-1">
-                    Allows storage of UI layout preferences, active filters, and optional recipe newsletters.
+                    MealMate does not use marketing cookies or send recipe newsletters yet. Turning this on only saves your choice in this browser.
                   </p>
                 </div>
                 <input

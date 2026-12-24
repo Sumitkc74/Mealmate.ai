@@ -19,7 +19,7 @@ export function CookingHistorySection({ history }: CookingHistorySectionProps) {
         <div>
           <h2 className="font-serif text-xl font-semibold text-text">Cooking History</h2>
           <p className="text-xs text-text-muted mt-0.5">
-            Log of recipes cooked, household ratings, and recipe notes
+            Recipes you cooked, with your ratings and notes
           </p>
         </div>
         <span className="inline-flex items-center rounded border border-line bg-canvas px-2.5 py-1 text-xs font-mono font-medium text-text-muted w-fit">
@@ -29,7 +29,7 @@ export function CookingHistorySection({ history }: CookingHistorySectionProps) {
 
       {sorted.length === 0 ? (
         <div className="py-8 text-center text-text-muted text-sm">
-          No meals recorded yet. When you prepare a dish, log it to track portions and family notes.
+          No meals recorded yet. Use “Mark as cooked” on a recipe to add it here.
         </div>
       ) : (
         <div className="divide-y divide-line mt-4">

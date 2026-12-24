@@ -83,11 +83,12 @@ describe('SustainabilityPanel', () => {
       />
     );
     expect(
-      screen.getByText(/weekly history/i)
+      screen.getByText(/7-day history/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/saved in this browser only/i)).toBeInTheDocument();
-    expect(screen.getByText('Dec 14')).toBeInTheDocument();
-    expect(screen.getByText(/Dec 21/)).toBeInTheDocument();
+    expect(screen.getByText(/From Dec 14/)).toBeInTheDocument();
+    expect(screen.getByText(/From Dec 21/)).toBeInTheDocument();
+    expect(screen.getByText(/· shown/)).toBeInTheDocument();
     expect(screen.getByText(/6\.0 kg CO₂ · \$12\.00 · 5 meals/)).toBeInTheDocument();
 
     const history = loadSustainabilityHistory();
@@ -126,7 +127,42 @@ describe('SustainabilityPanel', () => {
     });
     render(<SustainabilityPanel summary={null} mealsPlanned={0} />);
     expect(screen.getByText(/nothing planned yet/i)).toBeInTheDocument();
-    expect(screen.getByText('Dec 14')).toBeInTheDocument();
+    expect(screen.getByText(/From Dec 14/)).toBeInTheDocument();
     expect(loadSustainabilityHistory()).toHaveLength(1);
   });
+  it('labels how many ingredients used an assumed amount', () => {
+    render(
+      <SustainabilityPanel
+        summary={{
+          ...summary,
+          ingredient_count: 8,
+          fallback_ingredient_count: 3,
+        }}
+        mealsPlanned={3}
+        weekStartIso="2026-12-23"
+      />
+    );
+    expect(
+      screen.getByText(/3 of 8 ingredients had no usable amount/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/assumed amount was used/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/scaled by the servings you plan to cook/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/assuming about 100 g per ingredient/i)).not.toBeInTheDocument();
+  });
+
+  it('says when every ingredient used its recipe amount', () => {
+    render(
+      <SustainabilityPanel
+        summary={{ ...summary, ingredient_count: 5, fallback_ingredient_count: 0 }}
+        mealsPlanned={3}
+        weekStartIso="2026-12-23"
+      />
+    );
+    expect(
+      screen.getByText(/every ingredient used its recipe amount/i)
+    ).toBeInTheDocument();
+  });
 });
+

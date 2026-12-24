@@ -2,9 +2,9 @@ import type { Recipe } from '@/types';
 import { findAllergyConflict } from '@/lib/allergens';
 
 /**
- * Client-side recipe filters for the Recipes page. These run over the
- * recipes already loaded in the browser (the page fetches a wide page
- * when one is on), so they need no server support.
+ * Client-side recipe filters for the Recipes page. The page loads the
+ * full library (every page) when one is on and filters before
+ * paginating, so they need no server support.
  *
  * Recipes have no meal-type or dietary field: meal type comes from
  * tags, and dietary checks use tags plus the ingredient list where the
@@ -99,7 +99,7 @@ export function matchesDietary(
 }
 
 /** True when no ingredient clashes with the saved allergies. */
-export function isAllergenFree(
+export function hasNoSavedAllergen(
   recipe: Pick<Recipe, 'ingredients'>,
   allergies: string[]
 ): boolean {
@@ -139,14 +139,14 @@ export function matchesClientFilters(
   }
   if (
     filters.allergenFreeOnly &&
-    !isAllergenFree(recipe, filters.savedAllergies ?? [])
+    !hasNoSavedAllergen(recipe, filters.savedAllergies ?? [])
   ) {
     return false;
   }
   return true;
 }
 
-/** Sorted, de-duplicated cuisine values from the loaded recipes. */
+/** Sorted, de-duplicated cuisine values from the given recipes. */
 export function collectCuisines(
   recipes: Array<Pick<Recipe, 'cuisine'>>
 ): string[] {
@@ -158,7 +158,7 @@ export function collectCuisines(
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 
-/** Sorted, de-duplicated tag values from the loaded recipes. */
+/** Sorted, de-duplicated tag values from the given recipes. */
 export function collectTags(recipes: Array<Pick<Recipe, 'tags'>>): string[] {
   const seen = new Set<string>();
   for (const r of recipes) {

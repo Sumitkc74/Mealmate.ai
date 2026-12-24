@@ -15,13 +15,13 @@ export function OfflineSyncNotice() {
 
   const message = !isOnline
     ? pendingCount > 0
-      ? `You're offline. ${pendingCount} grocery edit${pendingCount === 1 ? '' : 's'} saved in this browser will sync when you reconnect.`
-      : "You're offline. Grocery edits will be saved in this browser and synced when you reconnect."
+      ? `You're offline. ${pendingCount} grocery edit${pendingCount === 1 ? '' : 's'} saved in this browser will be saved to your account when you reconnect.`
+      : "You're offline. Grocery changes will be saved in this browser, then saved to your account when you reconnect."
     : isSyncing
-      ? 'Syncing queued grocery edits…'
+      ? 'Saving your grocery changes…'
       : pendingCount > 0
-        ? `${pendingCount} grocery edit${pendingCount === 1 ? '' : 's'} waiting to sync.`
-        : `Synced ${lastSyncCount} queued grocery edit${lastSyncCount === 1 ? '' : 's'}.`;
+        ? `${pendingCount} grocery edit${pendingCount === 1 ? '' : 's'} waiting to be saved.`
+        : `Saved ${lastSyncCount} grocery change${lastSyncCount === 1 ? '' : 's'}.`;
 
   return (
     <div

@@ -38,7 +38,7 @@ export function RecipeVerificationModal({
         <div className="flex items-center justify-between border-b border-line pb-4">
           <div>
             <h2 id="verification-modal-title" className="font-serif text-lg font-bold text-text">
-              Recipe Verification
+              AI recipe check
             </h2>
             {recipeTitle && (
               <p className="text-xs text-text-muted truncate max-w-xs mt-0.5">
@@ -50,7 +50,7 @@ export function RecipeVerificationModal({
             type="button"
             onClick={onClose}
             className="rounded p-1 text-text-muted hover:text-text font-mono text-xs"
-            aria-label="Close verification modal"
+            aria-label="Close AI recipe check"
           >
             Close
           </button>
@@ -63,10 +63,10 @@ export function RecipeVerificationModal({
               <div className="w-8 h-8 rounded border-2 border-line border-t-terracotta animate-spin" />
               <div>
                 <p className="font-semibold text-text text-sm">
-                  Analyzing recipe with AI...
+                  Checking this recipe with AI...
                 </p>
                 <p className="text-xs text-text-muted mt-1 max-w-xs">
-                  Checking ingredient safety, proportions, preparation steps, and allergen flags.
+                  Checking the ingredients, amounts, steps, and allergens.
                 </p>
               </div>
             </div>
@@ -86,10 +86,10 @@ export function RecipeVerificationModal({
                   <div className="flex items-center justify-between">
                     <h3 className="font-bold text-sm">
                       {isVerified
-                        ? 'Recipe Verified & Safe'
+                        ? 'Looks good'
                         : isRejected
-                        ? 'Potential Issues Detected'
-                        : 'Review Recommendations'}
+                        ? 'Please check these issues'
+                        : 'Please review'}
                     </h3>
                     <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded border border-line bg-card">
                       Score: {verification.score}/100
@@ -105,7 +105,7 @@ export function RecipeVerificationModal({
               {verification.detected_allergens && verification.detected_allergens.length > 0 && (
                 <div className="rounded border border-line p-3 bg-canvas">
                   <h4 className="text-xs font-mono uppercase tracking-wider text-text-muted mb-2">
-                    Detected Allergens
+                    Allergens found
                   </h4>
                   <div className="flex flex-wrap gap-1.5">
                     {verification.detected_allergens.map((allergen) => (
@@ -124,7 +124,7 @@ export function RecipeVerificationModal({
               {verification.issues && verification.issues.length > 0 && (
                 <div className="space-y-2">
                   <h4 className="text-xs font-mono uppercase tracking-wider text-text-muted">
-                    Identified Points ({verification.issues.length})
+                    Things to check ({verification.issues.length})
                   </h4>
                   <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                     {verification.issues.map((issue, idx) => (
@@ -146,7 +146,7 @@ export function RecipeVerificationModal({
               {verification.suggestions && verification.suggestions.length > 0 && (
                 <div className="rounded border border-line p-3 bg-canvas">
                   <h4 className="text-xs font-mono uppercase tracking-wider text-text-muted mb-1.5">
-                    Chef's Suggestions
+                    Suggestions
                   </h4>
                   <ul className="list-disc list-inside space-y-1 text-xs text-text-muted">
                     {verification.suggestions.map((sug, idx) => (
@@ -163,14 +163,14 @@ export function RecipeVerificationModal({
                     Publishing anyway will add a{' '}
                     <span className="font-mono font-semibold text-text">needs-review</span>{' '}
                     tag to this recipe, so other users know it didn&apos;t fully pass
-                    verification. Fix the points above and re-verify to remove it.
+                    the AI check. Fix the points above and check again to remove it.
                   </p>
                 </div>
               )}
             </div>
           ) : (
             <p className="text-center text-sm text-text-muted py-6">
-              No verification details available yet.
+              No AI check results yet.
             </p>
           )}
         </div>

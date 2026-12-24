@@ -23,9 +23,10 @@ interface Props {
   mealsPlanned: number;
   isLoading?: boolean;
   /**
-   * Monday (or displayed-range start) of the plan being shown, ISO
-   * date `YYYY-MM-DD` — keys the weekly history snapshot. Optional:
-   * when the caller doesn't pass it, the current calendar week is used.
+   * Start of the displayed rolling 7-day range, ISO date `YYYY-MM-DD`
+   * — keys and labels the history snapshot, so it matches the days
+   * shown rather than the calendar Monday. Optional: when the caller
+   * doesn't pass it, the current calendar week is used.
    */
   weekStartIso?: string;
 }
@@ -100,12 +101,12 @@ export function SustainabilityPanel({
             <p className="text-xs text-text-muted">
               {objective && (
                 <>
-                  Objective{' '}
+                  Priority{' '}
                   <span className="font-medium text-text">{objective}</span>{' '}
                   ·{' '}
                 </>
               )}
-              {summary.meals} meals
+              {summary.meals} {summary.meals === 1 ? 'meal' : 'meals'}
             </p>
           )}
           <span className="flex items-center gap-2">
@@ -138,23 +139,23 @@ export function SustainabilityPanel({
       {!summary ? (
         <p className="mt-3 text-sm text-text-muted">
           {mealsPlanned === 0
-            ? 'Nothing planned yet — add meals to see your footprint.'
+            ? 'Nothing planned yet. Add meals to see the estimated climate impact.'
             : isLoading
-              ? 'Working out your footprint…'
-              : 'Footprint unavailable right now.'}
+              ? 'Working out the estimated climate impact…'
+              : 'Climate impact is not available right now.'}
         </p>
       ) : (
         <>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Metric
-              label="CO₂ footprint"
+              label="CO₂ climate impact"
               value={`${summary.co2_kg.toFixed(1)} kg`}
-              subtitle="per week"
+              subtitle="for the meals shown"
             />
             <Metric
               label="Estimated cost"
               value={formatSustainabilityCost(summary.cost_usd, currency)}
-              subtitle="per week"
+              subtitle="for the meals shown"
             />
             <div className={`min-w-0 rounded-lg p-3 ring-1 ${ecoColor(summary.eco_score)}`}>
               <p className="text-xs uppercase tracking-wide">Eco score</p>
@@ -167,9 +168,32 @@ export function SustainabilityPanel({
 
           <p className="mt-3 text-xs text-text-muted">
             <span className="font-medium text-text">How this is estimated:</span>{' '}
-            Each meal&apos;s ingredients are matched to approximate CO₂ and
-            cost values per kilogram, assuming about 100 g per ingredient,
-            then added up. The CO₂ values are rough estimates based on
+            Each ingredient&apos;s amount as written in its recipe is scaled
+            by the servings you plan to cook divided by the servings the
+            recipe makes — the same scaling as grocery amounts — then
+            matched to approximate CO₂ and cost values per kilogram and
+            added up. Spoon and cup amounts count as about the same number
+            of grams (1 tbsp ≈ 15 g).{' '}
+            {summary.fallback_ingredient_count != null &&
+            summary.ingredient_count != null ? (
+              summary.fallback_ingredient_count > 0 ? (
+                <>
+                  {summary.fallback_ingredient_count} of{' '}
+                  {summary.ingredient_count} ingredients had no usable
+                  amount, so an assumed amount was used for those instead:
+                  100 g in the full recipe, or a typical piece weight for
+                  counted items, scaled the same way.{' '}
+                </>
+              ) : (
+                <>Every ingredient used its recipe amount. </>
+              )
+            ) : (
+              <>
+                Ingredients with no usable amount use an assumed 100 g in
+                the full recipe, scaled the same way.{' '}
+              </>
+            )}
+            The CO₂ values are rough estimates based on
             published food-emission ranges —{' '}
             <a
               href="https://doi.org/10.1126/science.aaq0216"
@@ -216,7 +240,7 @@ export function SustainabilityPanel({
       {shownHistory.length > 0 && (
         <div className="mt-5">
           <h3 className="text-sm font-medium text-text">
-            Weekly history{' '}
+            7-day history{' '}
             <span className="font-normal text-text-muted">
               (saved in this browser only)
             </span>
@@ -224,10 +248,10 @@ export function SustainabilityPanel({
           <ul className="mt-2 space-y-1.5 text-sm">
             {shownHistory.map((s) => (
               <li key={s.week} className="flex items-center gap-3">
-                <span className="w-16 shrink-0 text-text">
-                  {formatWeekLabel(s.week)}
+                <span className="w-28 shrink-0 text-text">
+                  From {formatWeekLabel(s.week)}
                   {s.week === week && (
-                    <span className="text-xs text-text-muted"> · now</span>
+                    <span className="text-xs text-text-muted"> · shown</span>
                   )}
                 </span>
                 <span
@@ -244,7 +268,7 @@ export function SustainabilityPanel({
                 <span className="shrink-0 text-xs font-mono text-text-muted">
                   {s.co2.toFixed(1)} kg CO₂ ·{' '}
                   {formatSustainabilityCost(s.costUSD, currency)} · {s.meals}{' '}
-                  meals
+                  {s.meals === 1 ? 'meal' : 'meals'}
                 </span>
               </li>
             ))}

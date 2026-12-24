@@ -53,7 +53,7 @@ def test_verify_hazardous_ingredient_rejected():
     assert result.is_valid is False
     assert result.verdict == "rejected"
     assert result.score == 0
-    assert any(i.category == "safety" and "Hazardous" in i.message for i in result.issues)
+    assert any(i.category == "safety" and "should not be eaten" in i.message for i in result.issues)
 
 
 def test_verify_gibberish_rejected():

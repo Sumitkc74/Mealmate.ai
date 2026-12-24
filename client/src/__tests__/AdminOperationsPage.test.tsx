@@ -171,26 +171,26 @@ describe('AdminOperationsPage', () => {
       await screen.findByRole('heading', { name: /Operations/i })
     ).toBeInTheDocument();
     // Wait for the rows: the heading renders before the query resolves.
-    expect(await screen.findByText('RAG sync')).toBeInTheDocument();
+    expect(await screen.findByText('AI recipe search update')).toBeInTheDocument();
     expect(screen.getByText('Image repair')).toBeInTheDocument();
-    expect(screen.getByText('Deletion sweep')).toBeInTheDocument();
+    expect(screen.getByText('Scheduled account deletions')).toBeInTheDocument();
     expect(screen.getByText('Link check')).toBeInTheDocument();
-    expect(screen.getByText('Re-verify')).toBeInTheDocument();
+    expect(screen.getByText('AI recipe re-check')).toBeInTheDocument();
     expect(screen.getAllByText('OK')).toHaveLength(4);
     expect(screen.getByText('Partial')).toBeInTheDocument();
     expect(
       screen.getByText(
-        `${lastRunWhen('2026-11-30T12:00:00.000Z')} — 13 synced, 0 skipped, 0 failed.`
+        `${lastRunWhen('2026-11-30T12:00:00.000Z')} — 13 updated, 0 skipped, 0 failed.`
       )
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        `${lastRunWhen('2026-11-30T12:00:00.000Z')} — legacy 2 checked, 1 repaired, 1 skipped; normalize 7 checked, 4 normalized, 3 still broken.`
+        `${lastRunWhen('2026-11-30T12:00:00.000Z')} — 2 old links checked, 1 fixed, 1 skipped; 7 links checked for cleanup, 4 cleaned up, 3 still broken.`
       )
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        `${lastRunWhen('2026-11-30T12:00:00.000Z')} — 2 due, 2 claimed, 2 deleted, 0 failed.`
+        `${lastRunWhen('2026-11-30T12:00:00.000Z')} — 2 due, 2 started, 2 deleted, 0 failed.`
       )
     ).toBeInTheDocument();
     expect(
@@ -200,49 +200,49 @@ describe('AdminOperationsPage', () => {
       screen.getByRole('link', { name: 'Open review queue' })
     ).toHaveAttribute('href', '/admin/recipe-review');
     expect(
-      screen.getByRole('button', { name: 'Run RAG sync now' })
+      screen.getByRole('button', { name: 'Update AI recipe search now' })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Run deletion sweep now' })
+      screen.getByRole('button', { name: 'Run scheduled deletions now' })
     ).toBeInTheDocument();
   });
 
   it('shows "Never run." for jobs with no recorded run', async () => {
     status = JSON.parse(JSON.stringify(NEVER_RUN_STATUS)) as OpsStatus;
     renderPage();
-    await screen.findByText('RAG sync');
+    await screen.findByText('AI recipe search update');
     expect(screen.getAllByText('Never run.')).toHaveLength(5);
     expect(screen.queryByText('OK')).not.toBeInTheDocument();
   });
 
   it('runs the RAG sync now and shows the result', async () => {
     renderPage();
-    await screen.findByText('RAG sync');
+    await screen.findByText('AI recipe search update');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Run RAG sync now' })
+      screen.getByRole('button', { name: 'Update AI recipe search now' })
     );
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith('/admin/ops/run-rag-sync')
     );
     expect(
       await screen.findByText(
-        /RAG sync done — 13 synced, 0 skipped, 0 failed\./i
+        /AI recipe search updated — 13 updated, 0 skipped, 0 failed\./i
       )
     ).toBeInTheDocument();
   });
 
   it('runs the deletion sweep now and shows the result', async () => {
     renderPage();
-    await screen.findByText('Deletion sweep');
+    await screen.findByText('Scheduled account deletions');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Run deletion sweep now' })
+      screen.getByRole('button', { name: 'Run scheduled deletions now' })
     );
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith('/admin/ops/run-deletion-sweep')
     );
     expect(
       await screen.findByText(
-        /Deletion sweep done — 0 due, 0 claimed, 0 deleted, 0 failed\./i
+        /Scheduled deletions done — 0 due, 0 started, 0 deleted, 0 failed\./i
       )
     ).toBeInTheDocument();
   });
@@ -260,9 +260,9 @@ describe('AdminOperationsPage', () => {
       return Promise.reject(new Error(`unexpected POST ${url}`));
     });
     renderPage();
-    await screen.findByText('RAG sync');
+    await screen.findByText('AI recipe search update');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Run RAG sync now' })
+      screen.getByRole('button', { name: 'Update AI recipe search now' })
     );
     expect(
       await screen.findByText('The AI service is unavailable right now.')

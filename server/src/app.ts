@@ -92,6 +92,10 @@ export function createApp(): Express {
       // visitors can share a proxy IP, and one recipes page load makes
       // several GETs. Writes/AI/auth keep their own stricter limiters.
       skip: (req) => req.method === 'GET',
+      message: {
+        success: false,
+        message: 'Too many requests right now. Please wait a moment and try again.',
+      },
     })
   );
 

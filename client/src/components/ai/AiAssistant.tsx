@@ -69,10 +69,10 @@ export function AiAssistant() {
       const data = res.data;
       setSubResults(data.substitutions || []);
       if (!data.substitutions || data.substitutions.length === 0) {
-        setSubError(`No direct substitutes in Knowledge Graph for "${clean}". Try buttermilk, egg, butter, or soy sauce.`);
+        setSubError(`No swaps found for "${clean}". Try a common ingredient like buttermilk, egg, butter, or soy sauce.`);
       }
     } catch (err) {
-      setSubError(extractErrorMessage(err, 'Could not fetch substitutions'));
+      setSubError(extractErrorMessage(err, 'Could not find swaps. Please try again.'));
       setSubResults([]);
     } finally {
       setSubLoading(false);
@@ -101,7 +101,7 @@ export function AiAssistant() {
         recipes: data.recipes ?? [],
       }]);
     } catch (err) {
-      setQaError(extractErrorMessage(err, 'Could not answer that question'));
+      setQaError(extractErrorMessage(err, 'Could not answer that. Please try again.'));
     } finally {
       setQaLoading(false);
     }
@@ -193,7 +193,7 @@ export function AiAssistant() {
               ]);
               if (res.suggestions?.length) setSuggestions(res.suggestions);
             } catch (fallbackErr) {
-              setError(extractErrorMessage(fallbackErr, 'The assistant is unavailable right now'));
+              setError(extractErrorMessage(fallbackErr, 'The assistant is unavailable right now. Please try again in a moment.'));
               setTurns((curr) => curr.slice(0, -1));
             } finally {
               setIsStreaming(false);
@@ -215,7 +215,7 @@ export function AiAssistant() {
         ]);
         if (res.suggestions?.length) setSuggestions(res.suggestions);
       } catch (fallbackErr) {
-        setError(extractErrorMessage(fallbackErr, 'The assistant is unavailable right now'));
+        setError(extractErrorMessage(fallbackErr, 'The assistant is unavailable right now. Please try again in a moment.'));
         setTurns((curr) => curr.slice(0, -1));
       } finally {
         setIsStreaming(false);
@@ -224,7 +224,6 @@ export function AiAssistant() {
   }
 
   const llmAvailable = aiStatus.llmOnline;
-  const provider = null; // provider name not exposed by useAiStatus; only used for display
 
   return (
     <>
@@ -257,8 +256,8 @@ export function AiAssistant() {
                   <p className="text-sm font-semibold text-ink">MealMate Assistant</p>
                   <p className="text-[11px] text-ink-soft">
                     {llmAvailable
-                      ? `Powered by ${provider ?? 'Gemini'}`
-                      : 'Offline mode'}
+                      ? 'AI assistant'
+                      : 'Limited answers'}
                   </p>
                 </div>
                 <button
@@ -304,7 +303,7 @@ export function AiAssistant() {
 
             {!aiStatus.serviceOnline && !aiStatus.loading && (
               <div className="mx-4 mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                AI assistant is offline. Start the AI service to use chat.
+                The AI assistant is unavailable right now. Please try again later.
                 <br />
                 You can still browse your{' '}
                 <a href="/recipes" className="underline font-medium">saved recipes</a>{' '}
@@ -331,7 +330,7 @@ export function AiAssistant() {
                         weekly plan.
                       </p>
                       <div className="rounded border border-amber-200 bg-amber-50/70 p-2 text-[11px] text-amber-900 leading-normal">
-                        <strong>Notice:</strong> Assistant responses are computational estimates and not clinical medical or dietetic advice. Always verify allergens on physical packaging.
+                        <strong>Notice:</strong> Assistant answers are estimates, not medical advice. Always check food labels for allergens.
                       </div>
                     </div>
                   )}
@@ -437,12 +436,12 @@ export function AiAssistant() {
                   {qaHistory.length === 0 && (
                     <div className="rounded-md bg-white p-3 text-sm text-gray-600 shadow-sm">
                       <p className="font-medium text-gray-800 mb-1">Recipe Q&A</p>
-                      <p>Ask anything about recipes - ingredients, substitutes, cooking methods. Answers come from the AI&apos;s recipe knowledge base, not just the recipes saved in your library.</p>
+                      <p>Ask anything about recipes - ingredients, substitutes, cooking methods. Answers use general cooking knowledge, not only your saved recipes.</p>
                       <div className="mt-2 flex flex-wrap gap-1">
                         {[
                           'What can I substitute for eggs?',
                           'Which recipes use coconut milk?',
-                          'What are vegan recipes in the database?',
+                          'What vegan recipes can I make?',
                         ].map((q) => (
                           <button
                             key={q}
@@ -524,9 +523,9 @@ export function AiAssistant() {
                 {/* Knowledge Graph Substitutes tab */}
                 <div className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col gap-2 overflow-y-auto bg-gray-50 p-3">
                   <div className="rounded-md bg-white p-3 text-sm text-gray-600 shadow-sm">
-                    <p className="font-medium text-gray-800 mb-1">Knowledge Graph Swaps</p>
+                    <p className="font-medium text-gray-800 mb-1">Ingredient swaps</p>
                     <p className="text-xs text-gray-500 mb-2">
-                      Find verified culinary substitutes with volumetric ratios and flavor context from our graph database.
+                      Find substitutes and how much to use instead.
                     </p>
                     <div className="flex flex-wrap gap-1">
                       {['Buttermilk', 'Egg', 'Butter', 'Heavy Cream', 'Soy Sauce', 'All-Purpose Flour'].map((item) => (

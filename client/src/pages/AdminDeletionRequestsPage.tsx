@@ -142,7 +142,7 @@ export function AdminDeletionRequestsPage() {
       );
     } catch (err) {
       setActionError(
-        extractErrorMessage(err, 'Could not release the held deletion.')
+        extractErrorMessage(err, 'Could not allow this deletion to go ahead.')
       );
     }
   }

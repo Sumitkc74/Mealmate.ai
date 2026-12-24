@@ -64,7 +64,7 @@ export function LoginPage() {
       setFormError(
         extractErrorMessage(
           err,
-          'Incorrect email or password. Please verify your credentials or register for an account.'
+          'That email or password is not correct. Check them and try again, or create an account.'
         )
       );
     }

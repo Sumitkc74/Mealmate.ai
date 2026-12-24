@@ -837,7 +837,7 @@ async function applyAddToPlan(
       type: 'add_to_plan',
       status: 'invalid',
       requested,
-      message: 'Action was missing a valid recipe, day, or meal slot.',
+      message: 'I could not tell which recipe, day, or meal you meant. Please say it again, like "add tomato soup to Tuesday dinner".',
     };
   }
 
@@ -896,7 +896,7 @@ async function applyAddToPlan(
       type: 'add_to_plan',
       status: 'recipe_not_found',
       requested,
-      message: `Couldn't find or generate a recipe for "${recipeQuery}". Try a more specific name or add it on the Recipes page.`,
+      message: `I could not find or create a recipe for "${recipeQuery}". Try a more specific name, or add it yourself on the Recipes page.`,
     };
   }
 
@@ -996,7 +996,7 @@ async function applyAddToPlan(
       type: 'add_to_plan',
       status: 'error',
       requested,
-      message: 'Could not update the meal plan — please try again.',
+      message: 'I could not update your meal plan. Please try again.',
     };
   }
 }

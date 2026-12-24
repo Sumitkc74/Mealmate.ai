@@ -186,7 +186,7 @@ describe('ProfilePrivacyPage delete-account recipe choice', () => {
     Object.defineProperty(window.URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true });
     renderWithClient(<ProfilePrivacyPage />);
     await user.type(screen.getByLabelText(/password for export/i), 'secret-pass');
-    await user.click(screen.getByRole('button', { name: /export complete personal data/i }));
+    await user.click(screen.getByRole('button', { name: /download my data/i }));
     await waitFor(() => {
       expect(mockedPost).toHaveBeenCalledWith(
         '/auth/me/export',

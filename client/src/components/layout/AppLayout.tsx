@@ -85,7 +85,7 @@ export function AppLayout() {
         </div>
 
         <p className="mx-auto max-w-2xl text-[11px] text-ink-mute leading-relaxed">
-          <strong>Notice:</strong> MealMate is an educational AI research prototype. Nutritional calculations and ingredient recommendations are computational estimates and do not replace professional medical or nutritional advice. Verify ingredients if managing severe allergies.
+          <strong>Notice:</strong> MealMate is a learning project. Nutrition values and suggestions are estimates, not medical advice. Always check food labels if you have a severe allergy.
         </p>
 
         <p className="text-xs tracking-wide text-ink-mute">

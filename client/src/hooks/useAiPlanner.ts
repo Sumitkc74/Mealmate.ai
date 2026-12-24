@@ -98,6 +98,11 @@ export interface SustainabilitySummary {
   cost_usd: number;
   eco_score: number;
   meals: number;
+  /** Ingredient occurrences scored, and how many used an assumed amount
+   * (no usable quantity in the recipe) instead of the recipe's amount.
+   * Absent when the footprint came from an older service response. */
+  ingredient_count?: number;
+  fallback_ingredient_count?: number;
 }
 
 export interface MealPlanResponse {
@@ -422,6 +427,9 @@ export interface IngredientFootprint {
   category: string;
   co2_kg: number;
   cost_usd: number;
+  /** Mass counted after portions/servings scaling. */
+  mass_kg?: number;
+  amount_source?: 'recipe_quantity' | 'assumed_piece_weight' | 'assumed_100g';
 }
 
 export interface RecipeFootprintResponse {
@@ -433,6 +441,10 @@ export interface RecipeFootprintResponse {
   eco_score: number;
   categories: string[];
   breakdown: IngredientFootprint[];
+  servings?: number;
+  portions?: number;
+  ingredient_count?: number;
+  fallback_ingredient_count?: number;
 }
 
 export function useRecipeFootprint(slug: string | undefined) {
@@ -456,12 +468,23 @@ export function useRecipeFootprint(slug: string | undefined) {
   });
 }
 
+/** One ingredient as written in the recipe (amount for the full recipe). */
+export interface PlannedMealIngredient {
+  name: string;
+  quantity?: number;
+  unit?: string;
+}
+
 /** One planned meal, reduced to what footprint scoring needs. */
 export interface PlannedMealFootprintInput {
   day: string;
   recipeId: string;
   title: string;
-  ingredients: string[];
+  ingredients: PlannedMealIngredient[];
+  /** Servings the recipe as written makes. */
+  servings: number;
+  /** Servings being cooked; amounts scale by portions/servings. */
+  portions: number;
 }
 
 export interface PlanSustainability {
@@ -469,23 +492,32 @@ export interface PlanSustainability {
   days: { day: string; co2_kg: number; cost_usd: number }[];
 }
 
+/** Identity of one scored variant: same recipe at other portions differs. */
+function footprintVariantKey(m: PlannedMealFootprintInput): string {
+  const ingredients = m.ingredients
+    .map((i) => `${i.name}=${i.quantity ?? ''}${i.unit ?? ''}`)
+    .join(',');
+  return `${m.recipeId}:${m.portions}/${m.servings}:${ingredients}`;
+}
+
 /**
  * Sustainability for the meals currently in the plan (saved, manual,
  * generated, or guest-local). Library recipes mostly aren't in the AI
- * dataset, so each unique recipe's ingredients are scored in one batch
- * request; repeats in the week count per occurrence. Cached by the
- * recipe+ingredients signature, so reordering slots doesn't refetch.
+ * dataset, so each unique recipe-at-its-portions variant is scored from
+ * its actual ingredient quantities in batch requests (the endpoint caps
+ * a batch at 21, so larger plans chunk); repeats in the week count per
+ * occurrence. Cached by the variant signature, so reordering slots
+ * doesn't refetch, but changing portions or quantities does.
  */
 export function usePlanSustainability(meals: PlannedMealFootprintInput[]) {
   const unique = new Map<string, PlannedMealFootprintInput>();
   for (const m of meals) {
-    if (m.ingredients.length > 0 && !unique.has(m.recipeId)) unique.set(m.recipeId, m);
+    if (m.ingredients.length === 0) continue;
+    const key = footprintVariantKey(m);
+    if (!unique.has(key)) unique.set(key, m);
   }
-  const uniqueList = [...unique.values()];
-  const signature = uniqueList
-    .map((m) => `${m.recipeId}:${m.ingredients.join(',')}`)
-    .sort()
-    .join('|');
+  const uniqueList = [...unique.entries()];
+  const signature = uniqueList.map(([key]) => key).sort().join('|');
 
   return useQuery({
     queryKey: ['ai', 'plan-footprint', signature],
@@ -493,41 +525,73 @@ export function usePlanSustainability(meals: PlannedMealFootprintInput[]) {
     retry: false,
     staleTime: 60 * 60_000,
     queryFn: async (): Promise<PlanSustainability | null> => {
-      const { data } = await api.post<{ footprints: RecipeFootprintResponse[] }>(
-        '/ai/recipes/footprint/batch',
-        {
-          recipes: uniqueList.map((m) => ({
-            recipe_id: m.recipeId,
-            title: m.title,
-            ingredients: m.ingredients,
-          })),
-        },
-        { timeout: 35_000 }
-      );
-      const byId = new Map(data.footprints.map((f) => [f.recipe_id, f]));
-      const scored = meals.filter((m) => byId.has(m.recipeId));
+      const byVariant = new Map<string, RecipeFootprintResponse>();
+      for (let i = 0; i < uniqueList.length; i += 21) {
+        const chunk = uniqueList.slice(i, i + 21);
+        const { data } = await api.post<{ footprints: RecipeFootprintResponse[] }>(
+          '/ai/recipes/footprint/batch',
+          {
+            recipes: chunk.map(([, m]) => ({
+              recipe_id: m.recipeId,
+              title: m.title,
+              ingredients: m.ingredients,
+              servings: m.servings,
+              portions: m.portions,
+            })),
+          },
+          { timeout: 35_000 }
+        );
+        // The service scores in request order; variants of one recipe
+        // share a recipe_id, so pair by position, not by id.
+        chunk.forEach(([key], index) => {
+          const footprint = data.footprints[index];
+          if (footprint) byVariant.set(key, footprint);
+        });
+      }
+      const scored = meals.flatMap((m) => {
+        const footprint = byVariant.get(footprintVariantKey(m));
+        return footprint ? [{ meal: m, footprint }] : [];
+      });
       if (scored.length === 0) return null;
 
       const dayTotals = new Map<string, { co2_kg: number; cost_usd: number }>();
       let co2 = 0;
       let cost = 0;
-      let eco = 0;
-      for (const m of scored) {
-        const f = byId.get(m.recipeId)!;
+      let ecoWeighted = 0;
+      let portionsTotal = 0;
+      let ingredientCount = 0;
+      let fallbackCount = 0;
+      let countsKnown = true;
+      for (const { meal, footprint: f } of scored) {
         co2 += f.co2_kg;
         cost += f.cost_usd;
-        eco += f.eco_score;
-        const day = dayTotals.get(m.day) ?? { co2_kg: 0, cost_usd: 0 };
+        // Eco score is per portion; weight by servings cooked so a
+        // double-portion meal counts twice, like its CO2 does.
+        ecoWeighted += f.eco_score * meal.portions;
+        portionsTotal += meal.portions;
+        if (f.ingredient_count == null || f.fallback_ingredient_count == null) {
+          countsKnown = false;
+        } else {
+          ingredientCount += f.ingredient_count;
+          fallbackCount += f.fallback_ingredient_count;
+        }
+        const day = dayTotals.get(meal.day) ?? { co2_kg: 0, cost_usd: 0 };
         day.co2_kg += f.co2_kg;
         day.cost_usd += f.cost_usd;
-        dayTotals.set(m.day, day);
+        dayTotals.set(meal.day, day);
       }
       return {
         summary: {
           co2_kg: co2,
           cost_usd: cost,
-          eco_score: eco / scored.length,
+          eco_score: portionsTotal > 0 ? ecoWeighted / portionsTotal : 0,
           meals: scored.length,
+          ...(countsKnown
+            ? {
+                ingredient_count: ingredientCount,
+                fallback_ingredient_count: fallbackCount,
+              }
+            : {}),
         },
         days: [...dayTotals.entries()].map(([day, totals]) => ({ day, ...totals })),
       };
