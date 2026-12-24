@@ -86,9 +86,71 @@ describe('regionalPrices', () => {
 
   it('BLS provider returns null on HTTP failure instead of throwing', async () => {
     const provider = createBlsProvider({
-      fetchFn: (async () => ({ ok: false, json: async () => ({}) })) as unknown as typeof fetch,
+      fetchFn: (async () => ({ ok: false, status: 400, json: async () => ({}) })) as unknown as typeof fetch,
+      logger: () => undefined,
     });
     await expect(provider.fetchPrices()).resolves.toBeNull();
+  });
+
+  it('falls back from a rejected v2 key to the no-key v1 API', async () => {
+    // BLS answers an invalid key with HTTP 200, status
+    // REQUEST_NOT_PROCESSED, no series, and a message echoing the key.
+    const urls: string[] = [];
+    const logs: string[] = [];
+    const fetchFn = (async (url: string) => {
+      urls.push(url);
+      if (url.includes('/v2/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            status: 'REQUEST_NOT_PROCESSED',
+            message: ['The key:bad-key provided by the User is invalid.'],
+            Results: {},
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => blsBody };
+    }) as unknown as typeof fetch;
+
+    const provider = createBlsProvider({
+      fetchFn,
+      apiKey: 'bad-key',
+      logger: (m) => logs.push(m),
+    });
+    const prices = await provider.fetchPrices();
+    expect(prices).toHaveLength(2);
+    expect(urls).toEqual([
+      'https://api.bls.gov/publicAPI/v2/timeseries/data/',
+      'https://api.bls.gov/publicAPI/v1/timeseries/data/',
+    ]);
+    expect(logs.join(' ')).toMatch(/BLS_API_KEY may be invalid/);
+    expect(logs.join(' ')).not.toContain('bad-key');
+  });
+
+  it('treats a blank key as no key and retries a transient failure once', async () => {
+    const urls: string[] = [];
+    let calls = 0;
+    const fetchFn = (async (url: string) => {
+      urls.push(url);
+      calls += 1;
+      if (calls === 1) throw new Error('network down');
+      return { ok: true, status: 200, json: async () => blsBody };
+    }) as unknown as typeof fetch;
+
+    const provider = createBlsProvider({
+      fetchFn,
+      apiKey: '   ',
+      retryDelayMs: 0,
+      sleepFn: async () => undefined,
+      logger: () => undefined,
+    });
+    const prices = await provider.fetchPrices();
+    expect(prices).toHaveLength(2);
+    expect(urls).toEqual([
+      'https://api.bls.gov/publicAPI/v1/timeseries/data/',
+      'https://api.bls.gov/publicAPI/v1/timeseries/data/',
+    ]);
   });
 
   it('caches successes, serves stale on refresh failure, labels source', async () => {
@@ -155,6 +217,10 @@ describe('regionalPrices', () => {
     expect(first.available).toBe(false);
     expect(first.message).toMatch(/not available right now/);
     await getRegionalReferencePrices('USD', () => t0 + 60_000);
-    expect(calls).toBe(1); // failure is cached for an hour
+    expect(calls).toBe(1); // failure is cached, but only briefly
+    // After five minutes the provider is tried again, so a transient
+    // failure does not pin `available: false` for an hour.
+    await getRegionalReferencePrices('USD', () => t0 + 5 * 60_000 + 1);
+    expect(calls).toBe(2);
   });
 });

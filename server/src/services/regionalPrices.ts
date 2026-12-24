@@ -84,7 +84,11 @@ interface CachedResult {
 
 const resultCache = new Map<RegionalPriceCurrency, CachedResult>();
 const SUCCESS_TTL_MS = 24 * 60 * 60 * 1000;
-const FAILURE_TTL_MS = 60 * 60 * 1000;
+// Failures are cached only briefly: a transient outage (or a bad
+// optional API key, now worked around by the v1 fallback below) must
+// not pin `available: false` for an hour. Five minutes still keeps a
+// burst of grocery-page loads from hammering the source.
+const FAILURE_TTL_MS = 5 * 60 * 1000;
 
 const UNAVAILABLE_MESSAGES: Record<RegionalPriceCurrency, string> = {
   USD: 'Online U.S. reference prices are not available right now. You can still enter your own prices.',
@@ -117,7 +121,14 @@ export async function getRegionalReferencePrices(
   let prices: RegionalReferencePrice[] | null = null;
   try {
     prices = await provider.fetchPrices();
-  } catch {
+  } catch (error) {
+    // Plain server-side reason only; never the raw upstream body,
+    // which can echo credentials back (BLS does this for bad keys).
+    console.warn(
+      `[regionalPrices] ${currency} reference-price provider failed: ${
+        error instanceof Error ? error.name : 'unknown error'
+      }`
+    );
     prices = null;
   }
 
@@ -268,6 +279,19 @@ export interface BlsProviderOptions {
   fetchFn?: typeof fetch;
   now?: () => Date;
   timeoutMs?: number;
+  /** Delay before the single retry of a transient failure. */
+  retryDelayMs?: number;
+  sleepFn?: (ms: number) => Promise<void>;
+  /** Server-side plain-English diagnostics; never receives the key. */
+  logger?: (message: string) => void;
+}
+
+interface BlsAttempt {
+  prices: RegionalReferencePrice[] | null;
+  /** Plain-English reason, safe to log (no key, no upstream body). */
+  reason?: string;
+  /** Worth one retry on the same endpoint (network/timeout/5xx). */
+  transient?: boolean;
 }
 
 export function createBlsProvider(
@@ -275,32 +299,108 @@ export function createBlsProvider(
 ): RegionalPriceProvider {
   const fetchFn = options.fetchFn ?? fetch;
   const now = options.now ?? (() => new Date());
+  const sleep =
+    options.sleepFn ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const log =
+    options.logger ??
+    ((message: string) => console.warn(`[regionalPrices] ${message}`));
+  // A blank/whitespace env value is "no key", not a key to send.
+  const apiKey = options.apiKey?.trim() || undefined;
+
+  async function attempt(version: 'v1' | 'v2'): Promise<BlsAttempt> {
+    const year = now().getUTCFullYear();
+    const payload: Record<string, unknown> = {
+      seriesid: BLS_CATALOG.map(blsSeriesId),
+      startyear: String(year - 1),
+      endyear: String(year),
+    };
+    if (version === 'v2' && apiKey) payload.registrationkey = apiKey;
+
+    let response: Response;
+    try {
+      response = await fetchFn(
+        `https://api.bls.gov/publicAPI/${version}/timeseries/data/`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
+        }
+      );
+    } catch (error) {
+      return {
+        prices: null,
+        transient: true,
+        reason: `BLS ${version} request did not complete (${
+          error instanceof Error ? error.name : 'unknown error'
+        })`,
+      };
+    }
+    if (!response.ok) {
+      return {
+        prices: null,
+        transient: response.status >= 500 || response.status === 429,
+        reason: `BLS ${version} answered HTTP ${response.status}`,
+      };
+    }
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return {
+        prices: null,
+        transient: true,
+        reason: `BLS ${version} returned an unreadable response`,
+      };
+    }
+    // BLS reports a bad registration key (and quota exhaustion) as
+    // HTTP 200 with status REQUEST_NOT_PROCESSED and no series, and
+    // its message echoes the key back — so check the status and log
+    // only our own plain reason, never the upstream message.
+    const status = (body as BlsResponse | null)?.status;
+    if (status && status !== 'REQUEST_SUCCEEDED') {
+      return {
+        prices: null,
+        reason:
+          version === 'v2'
+            ? 'BLS v2 did not process the request (the optional BLS_API_KEY may be invalid or out of quota)'
+            : 'BLS v1 did not process the request (the no-key daily quota may be used up)',
+      };
+    }
+    const prices = parseBlsResponse(body);
+    if (prices.length === 0) {
+      return { prices: null, reason: `BLS ${version} returned no usable prices` };
+    }
+    return { prices };
+  }
+
   return {
     currency: 'USD',
     source: 'U.S. Bureau of Labor Statistics, average retail prices (U.S. city average)',
     sourceUrl: 'https://www.bls.gov/cpi/additional-resources/average-price-publication-list.htm',
     async fetchPrices(): Promise<RegionalReferencePrice[] | null> {
-      const year = now().getUTCFullYear();
-      // No key: public API v1. With the optional free key: v2.
-      const url = options.apiKey
-        ? 'https://api.bls.gov/publicAPI/v2/timeseries/data/'
-        : 'https://api.bls.gov/publicAPI/v1/timeseries/data/';
-      const payload: Record<string, unknown> = {
-        seriesid: BLS_CATALOG.map(blsSeriesId),
-        startyear: String(year - 1),
-        endyear: String(year),
-      };
-      if (options.apiKey) payload.registrationkey = options.apiKey;
-
-      const response = await fetchFn(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
-      });
-      if (!response.ok) return null;
-      const prices = parseBlsResponse(await response.json());
-      return prices.length > 0 ? prices : null;
+      // With the optional key, try v2 first — but a bad/expired key
+      // must never take the feature down when the no-key v1 API
+      // works, so any v2 failure falls back to v1.
+      if (apiKey) {
+        const v2 = await attempt('v2');
+        if (v2.prices) return v2.prices;
+        log(`${v2.reason}; falling back to the no-key BLS v1 API.`);
+      }
+      const first = await attempt('v1');
+      if (first.prices) return first.prices;
+      if (!first.transient) {
+        log(`${first.reason}; reference prices unavailable for now.`);
+        return null;
+      }
+      // One retry for a transient failure (timeout, network, 5xx).
+      log(`${first.reason}; retrying once.`);
+      await sleep(options.retryDelayMs ?? 800);
+      const retry = await attempt('v1');
+      if (retry.prices) return retry.prices;
+      log(`${retry.reason}; reference prices unavailable for now.`);
+      return null;
     },
   };
 }

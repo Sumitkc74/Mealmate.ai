@@ -29,7 +29,12 @@ export async function getReferencePrices(
     : 'USD';
   const result = await getRegionalReferencePrices(currency);
   // Data changes monthly and is cached server-side; let browsers and
-  // proxies reuse it for an hour too.
-  res.setHeader('Cache-Control', 'public, max-age=3600');
+  // proxies reuse a successful answer for an hour too. Never cache
+  // an unavailable answer that way — a transient failure would stay
+  // pinned in browsers/proxies long after the source recovers.
+  res.setHeader(
+    'Cache-Control',
+    result.available ? 'public, max-age=3600' : 'no-store'
+  );
   res.json({ success: true, referencePrices: result });
 }
