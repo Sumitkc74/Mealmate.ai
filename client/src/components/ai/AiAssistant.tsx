@@ -16,7 +16,15 @@ import {
 } from '@/hooks/useAiPlanner';
 import { useAiStatus } from '@/hooks/useAiStatus';
 import { api, extractErrorMessage, resolveImageUrl } from '@/lib/api';
-import { GUEST_AI_DEMO_PROMPTS } from '@/lib/guestAiDemo';
+import {
+  GUEST_AI_DEMO_PROMPTS,
+  answerGuestDemoQuestion,
+  consumeGuestDemoUse,
+  guestDemoUsage,
+  type GuestAiDemoPrompt,
+  type GuestDemoAnswer,
+} from '@/lib/guestAiDemo';
+import type { Recipe } from '@/types';
 
 /**
  * Floating cooking-assistant chat widget. Renders a sparkly FAB in the
@@ -280,7 +288,7 @@ export function AiAssistant() {
                   <p className="text-sm font-semibold text-ink">MealMate Assistant</p>
                   <p className="text-[11px] text-ink-soft">
                     {!isAuthed
-                      ? 'Demo answers'
+                      ? 'Live local demo'
                       : llmAvailable
                         ? 'AI assistant'
                         : 'Limited answers'}
@@ -327,8 +335,9 @@ export function AiAssistant() {
               </div>
             </header>
 
-            {/* Guest demo answers are fixed text, so they work even if the
-                AI service is down; only warn where a live call is needed. */}
+            {/* Guest demo answers are ranked locally in the browser, so
+                they work even if the AI service is down; only warn where
+                a live AI call is needed. */}
             {!aiStatus.serviceOnline && !aiStatus.loading && (isAuthed || tab === 'substitutes') && (
               <div className="mx-4 mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 The AI assistant is unavailable right now. Please try again later.
@@ -657,34 +666,113 @@ export function AiAssistant() {
 }
 
 /**
- * Shown to guests instead of the live chat and Q&A tabs. Guests can tap a
- * fixed demo question and read a pre-written answer — no network or AI
- * call is made, so no Gemini quota is used and there is no free-form
- * guest chat. The component stays visible with a sign-in note.
+ * Shown to guests instead of the live chat and Q&A tabs. The questions
+ * are fixed, but answers are computed live in this browser: a local
+ * TF-IDF recommender ranks the real public recipes (fetched once and
+ * cached for the session, plus any recipes the guest added locally)
+ * against the question and the guest's local pantry. No Gemini or
+ * other hosted AI model is called, so no AI quota is used. Answers are
+ * capped per browser per day; there is no free-form guest chat.
  */
+let guestDemoRecipeCache: Recipe[] | null = null;
+
+async function loadGuestDemoRecipes(): Promise<Recipe[]> {
+  if (guestDemoRecipeCache) return guestDemoRecipeCache;
+  const items: Recipe[] = [];
+  let total = Number.POSITIVE_INFINITY;
+  // Bound the fetch: two pages (200 recipes) is plenty to rank a demo.
+  for (let page = 1; items.length < total && page <= 2; page += 1) {
+    const { data } = await api.get<{
+      items: Array<Recipe & { _id?: string }>;
+      total: number;
+    }>('/recipes', { params: { page, limit: 100 }, timeout: 30_000 });
+    total = data.total;
+    if (data.items.length === 0) break;
+    items.push(
+      ...data.items.map((item) => ({ ...item, id: item.id ?? item._id ?? '' }))
+    );
+  }
+  guestDemoRecipeCache = items;
+  return items;
+}
+
 function GuestAiDemo() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = GUEST_AI_DEMO_PROMPTS.find((p) => p.id === selectedId) ?? null;
+  const guestPantry = useGuestStore((s) => s.pantry);
+  const guestAllergies = useGuestStore((s) => s.allergies);
+  const guestDietary = useGuestStore((s) => s.dietaryPreferences);
+  const guestRecipes = useGuestStore((s) => s.recipes);
+  const [selected, setSelected] = useState<GuestAiDemoPrompt | null>(null);
+  const [answer, setAnswer] = useState<GuestDemoAnswer | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [usage, setUsage] = useState(() => guestDemoUsage());
+
+  async function ask(prompt: GuestAiDemoPrompt) {
+    if (loading) return;
+    setSelected(prompt);
+    setAnswer(null);
+    setError(null);
+    if (guestDemoUsage().remaining <= 0) {
+      setUsage(guestDemoUsage());
+      setError(
+        'You have used today\u2019s demo answers. They reset tomorrow, or sign in to chat with AI for real.'
+      );
+      return;
+    }
+    setLoading(true);
+    try {
+      const library = await loadGuestDemoRecipes();
+      const result = answerGuestDemoQuestion(
+        prompt,
+        [...guestRecipes, ...library],
+        {
+          pantryIngredients: guestPantry.map((item) => item.ingredient),
+          allergies: guestAllergies,
+          dietaryPreferences: guestDietary,
+        }
+      );
+      // Only a successfully produced answer counts against the cap.
+      const consumed = consumeGuestDemoUse();
+      setUsage(consumed);
+      if (!consumed.allowed) {
+        setError(
+          'You have used today\u2019s demo answers. They reset tomorrow, or sign in to chat with AI for real.'
+        );
+        return;
+      }
+      setAnswer(result);
+    } catch {
+      setError(
+        'The demo could not load the recipe list right now. Please try again in a moment.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col gap-3 overflow-y-auto bg-gray-50 p-3">
       <div className="rounded-md bg-white p-3 text-sm text-gray-600 shadow-sm">
         <p className="font-medium text-gray-800 mb-1">Try a demo question</p>
         <p className="text-xs text-gray-500">
-          These are fixed demo answers, so they do not use your pantry or plan.
-          No account is needed, and nothing is sent to an AI model. Sign in
-          to chat with AI for real.
+          Fixed demo questions, answered live in your browser: a local
+          TF-IDF recommender ranks real MealMate recipes, using your
+          saved pantry where it fits. Nothing is sent to Gemini or any
+          AI model. {usage.remaining} of {usage.limit} demo answers
+          left today.
         </p>
         <div className="mt-2 flex flex-wrap gap-1">
           {GUEST_AI_DEMO_PROMPTS.map((prompt) => (
             <button
               key={prompt.id}
               type="button"
-              aria-pressed={selectedId === prompt.id}
-              onClick={() => setSelectedId(prompt.id)}
-              className={`rounded-full px-2 py-1 text-xs transition ${
-                selectedId === prompt.id
+              aria-pressed={selected?.id === prompt.id}
+              disabled={loading}
+              onClick={() => void ask(prompt)}
+              className={`rounded-full px-2 py-1 text-xs transition disabled:opacity-50 ${
+                selected?.id === prompt.id
                   ? 'bg-brand-600 font-semibold text-white'
                   : 'bg-brand-50 text-brand-700 hover:bg-brand-100'
               }`}
@@ -702,9 +790,51 @@ function GuestAiDemo() {
           </div>
           <div className="self-start rounded-2xl bg-white px-3 py-2 text-sm text-gray-800 shadow-sm max-w-[90%]">
             <span className="mb-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">
-              Demo answer
+              Demo · live local ranking
             </span>
-            <p>{selected.answer}</p>
+            {loading && <p>Ranking real recipes in your browser…</p>}
+            {error && (
+              <p role="alert">{error}</p>
+            )}
+            {answer && !loading && (
+              <>
+                <p>{answer.intro}</p>
+                {answer.picks.length === 0 ? (
+                  <p className="mt-1">
+                    No recipe in the list matched well enough. Sign in to
+                    ask the AI assistant instead.
+                  </p>
+                ) : (
+                  <ul className="mt-2 flex flex-col gap-2">
+                    {answer.picks.map((pick) => {
+                      const minutes =
+                        pick.recipe.totalTime ??
+                        (pick.recipe.prepTime ?? 0) + (pick.recipe.cookTime ?? 0);
+                      return (
+                        <li key={pick.recipe.id}>
+                          <Link
+                            to={`/recipes/${pick.recipe.id}`}
+                            className="font-semibold text-brand-700 underline-offset-2 hover:underline"
+                          >
+                            {pick.recipe.title}
+                          </Link>
+                          <span className="text-xs text-gray-500">
+                            {minutes > 0 ? ` · ${minutes} min` : ''}
+                            {pick.matchedTerms.length > 0
+                              ? ` · matches ${pick.matchedTerms.slice(0, 4).join(', ')}`
+                              : ''}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <p className="mt-2 text-[11px] text-gray-500">
+                  Ranked {answer.rankedCount} real recipes locally with
+                  TF-IDF. This demo cannot change your plan.
+                </p>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -152,6 +152,35 @@ describe('SustainabilityPanel', () => {
     expect(screen.queryByText(/assuming about 100 g per ingredient/i)).not.toBeInTheDocument();
   });
 
+  it('shows matched share and known vs estimated amounts with density note', () => {
+    render(
+      <SustainabilityPanel
+        summary={{
+          ...summary,
+          ingredient_count: 8,
+          fallback_ingredient_count: 2,
+          matched_ingredient_count: 6,
+          matched_percent: 75,
+          known_quantity_count: 6,
+          estimated_quantity_count: 2,
+          density_estimated_count: 3,
+        }}
+        mealsPlanned={3}
+        weekStartIso="2026-12-23"
+      />
+    );
+    expect(
+      screen.getByText(/75% of ingredients \(6 of 8\) matched sustainability data/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/6 of 8 amounts are known from the recipe/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/3 of them spoon\/cup amounts converted by density/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/2 amounts are estimated/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 tbsp flour ≈ 8 g, sugar ≈ 13 g, oil ≈ 14 g/i)).toBeInTheDocument();
+    expect(screen.queryByText(/1 tbsp ≈ 15 g/i)).not.toBeInTheDocument();
+  });
+
   it('says when every ingredient used its recipe amount', () => {
     render(
       <SustainabilityPanel

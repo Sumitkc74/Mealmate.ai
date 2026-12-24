@@ -5,6 +5,8 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app._text import Recipe
+from app.dietary import parse_search_intent
 from app.recommender import SEARCH_MIN_SCORE, RecommenderService
 
 
@@ -197,3 +199,47 @@ def test_search_warm_comforting_concept() -> None:
     }
     assert results[0].recipe_id in comfort
     assert "greek-salad" not in {r.recipe_id for r in results[:2]}
+
+
+def test_parse_search_intent_meatless_quick() -> None:
+    assert parse_search_intent("quick meatless dinner") == (["vegetarian"], 30)
+    assert parse_search_intent("fast vegan gluten-free nut-free") == (
+        ["vegan", "gluten-free", "nut-free"],
+        30,
+    )
+    assert parse_search_intent("non-vegetarian dinner") == ([], None)
+
+
+def test_search_quick_meatless_dinner_excludes_meat_fish_and_slow() -> None:
+    s = RecommenderService()
+    s.fit(
+        [
+            Recipe("beef", "Beef Dinner", ("beef", "rice"), ("dinner", "quick"), "x", 5, 10),
+            Recipe("chicken", "Chicken Dinner", ("chicken breast", "rice"), ("dinner",), "x", 5, 10),
+            Recipe("salmon", "Salmon Dinner", ("salmon", "rice"), ("dinner",), "x", 5, 10),
+            Recipe("slow-tofu", "Slow Tofu Dinner", ("tofu", "rice"), ("dinner", "quick"), "x", 40, 50),
+            Recipe("tofu", "Tofu Dinner", ("tofu", "rice"), ("dinner",), "x", 10, 15),
+        ]
+    )
+    results = s.search("quick meatless dinner", top_k=10)
+    assert [r.recipe_id for r in results] == ["tofu"]
+
+
+def test_search_nut_free_intent_and_saved_diet_are_hard() -> None:
+    s = _make_service()
+    results = s.search("nut-free noodles", top_k=10)
+    for r in results:
+        recipe = next(rec for rec in s.recipes if rec.recipe_id == r.recipe_id)
+        assert not any(
+            nut in ing.lower()
+            for ing in recipe.ingredients
+            for nut in ("peanut", "almond", "walnut", "cashew")
+        )
+    veg = s.search("dinner", top_k=10, dietary_preferences=["vegetarian"])
+    for r in veg:
+        recipe = next(rec for rec in s.recipes if rec.recipe_id == r.recipe_id)
+        assert not any(
+            meat in ing.lower()
+            for ing in recipe.ingredients
+            for meat in ("beef", "chicken", "salmon", "fish", "pork")
+        )

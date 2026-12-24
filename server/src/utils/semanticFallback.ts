@@ -13,6 +13,12 @@
  * carry. Mirrors the expansion in ai-service/app/_text.py.
  */
 import { stemWord, stemmedTokens } from './ingredientMatch';
+import { findAllergyConflict } from './allergens';
+import {
+  findDietaryConflict,
+  parseSearchIntent,
+  withinMaxTotalMinutes,
+} from './dietary';
 
 export const SEARCH_SYNONYMS: Record<string, string[]> = {
   pasta: ['noodle', 'spaghetti'],
@@ -54,6 +60,15 @@ export interface SearchableRecipeLike {
   cuisine?: string;
   tags?: string[];
   ingredients?: Array<string | { name: string }>;
+  prepTime?: number | null;
+  cookTime?: number | null;
+  totalTime?: number | null;
+}
+
+export interface KeywordRankConstraints {
+  allergies?: string[];
+  dietaryPreferences?: string[];
+  maxTotalMinutes?: number | null;
 }
 
 interface QueryConcept {
@@ -86,8 +101,31 @@ const RELATED_FACTOR = 0.55;
 export function keywordRank<T extends SearchableRecipeLike>(
   recipes: T[],
   query: string,
-  topK: number
+  topK: number,
+  constraints: KeywordRankConstraints = {}
 ): Array<{ recipe: T; score: number }> {
+  // Hard filters BEFORE ranking, exactly like meaning search: saved
+  // allergies/diets plus constraints named in the query itself
+  // ("quick meatless dinner" excludes beef/chicken/fish and anything
+  // over 30 minutes total). Title counts as a screening name, so a
+  // "Chicken ..." title cannot slip past on generic ingredients.
+  const intent = parseSearchIntent(query);
+  const prefs = [...(constraints.dietaryPreferences ?? []), ...intent.dietaryPreferences];
+  const maxTotal =
+    constraints.maxTotalMinutes != null && intent.maxTotalMinutes != null
+      ? Math.min(constraints.maxTotalMinutes, intent.maxTotalMinutes)
+      : (constraints.maxTotalMinutes ?? intent.maxTotalMinutes);
+  recipes = recipes.filter((recipe) => {
+    const names = [
+      recipe.title,
+      ...(recipe.ingredients ?? []).map((i) => (typeof i === 'string' ? i : i.name)),
+    ];
+    return (
+      !findAllergyConflict(names, constraints.allergies ?? []) &&
+      !findDietaryConflict(names, prefs) &&
+      withinMaxTotalMinutes(recipe, maxTotal)
+    );
+  });
   const concepts = queryConcepts(query);
   if (concepts.length === 0) return [];
   const phrase = query.toLowerCase().replace(/\s+/g, ' ').trim();

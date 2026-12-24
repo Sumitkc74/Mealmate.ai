@@ -62,6 +62,24 @@ describe('recipeFilters', () => {
     expect(matchesDietary(recipe({ tags: ['keto'] }), 'keto')).toBe(true);
   });
 
+  it('a dietary tag never overrides a conflicting ingredient; nut-free/meatless check ingredients', () => {
+    const taggedChicken = recipe({
+      tags: ['vegetarian', 'dinner'],
+      ingredients: [{ name: 'chicken breast' }],
+    });
+    expect(matchesDietary(taggedChicken, 'vegetarian')).toBe(false);
+    expect(matchesDietary(taggedChicken, 'meatless')).toBe(false);
+    expect(
+      matchesDietary(recipe({ ingredients: [{ name: 'salmon' }] }), 'meatless')
+    ).toBe(false);
+    expect(
+      matchesDietary(recipe({ ingredients: [{ name: 'almond' }] }), 'nut-free')
+    ).toBe(false);
+    expect(
+      matchesDietary(recipe({ ingredients: [{ name: 'tofu' }] }), 'nut-free')
+    ).toBe(true);
+  });
+
   it('allergen-free uses saved allergies', () => {
     const peanut = recipe({ ingredients: [{ name: 'peanut butter' }] });
     expect(hasNoSavedAllergen(peanut, ['peanuts'])).toBe(false);

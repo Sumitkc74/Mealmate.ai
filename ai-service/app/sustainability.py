@@ -9,13 +9,19 @@ Quantities: when the caller supplies an ingredient's quantity and unit
 (the planner does, from the saved recipe), the actual amount is used,
 scaled by ``portions / servings`` — the servings the user plans to cook
 over the servings the recipe as written makes, the same scaling grocery
-amounts use. Weight units convert exactly; volume units are treated as
-roughly the same number of grams (1 ml ≈ 1 g), so a tablespoon of sugar
-counts as about 15 g, not a flat 100 g. Count units (2 eggs, 4 cloves)
-use a typical piece weight. Only an ingredient with no usable quantity
-falls back to an assumed 100 g in the full recipe (scaled the same way);
-every breakdown line is labelled with which of these produced its mass
-(``amount_source``) so the UI can say how much of the total is assumed.
+amounts use. Weight units convert exactly. Volume units convert through an
+ingredient-specific density table (grams per millilitre), so a
+tablespoon of flour counts as about 8 g, sugar about 13 g and oil
+about 14 g — not a blanket 15 g for everything; an ingredient with no
+density entry uses a water-like 1.0 g/ml and is still labelled a
+density estimate. Count units (2 eggs, 4 cloves) use a typical piece
+weight. Only an ingredient with no usable quantity falls back to an
+assumed 100 g in the full recipe (scaled the same way). Every
+breakdown line is labelled with which of these produced its mass
+(``amount_source``) and whether the ingredient matched the
+sustainability table at all (``matched``), so the UI can show what
+share of ingredients matched and how much of the total rests on known
+recipe quantities versus assumed amounts.
 
 This module is intentionally dependency-light (pure stdlib) so it stays
 fast and works offline. Unknown ingredients fall back to a sensible
@@ -38,7 +44,16 @@ METADATA_PATH = Path(__file__).resolve().parent.parent / "data" / "ingredient_me
 
 #: How an ingredient's mass was derived, surfaced to the UI so assumed
 #: amounts are labelled instead of presented as measured.
-AmountSource = Literal["recipe_quantity", "assumed_piece_weight", "assumed_100g"]
+AmountSource = Literal[
+    "recipe_quantity",  # weight unit, converted exactly
+    "density_estimate",  # volume unit, converted via the density table
+    "assumed_piece_weight",  # counted pieces, typical weight assumed
+    "assumed_100g",  # no usable quantity, 100 g assumed
+]
+
+#: Sources where the recipe's own quantity is known (only the
+#: volume-to-mass conversion, if any, is estimated).
+KNOWN_QUANTITY_SOURCES = ("recipe_quantity", "density_estimate")
 
 
 @dataclass(frozen=True)
@@ -59,6 +74,11 @@ class IngredientFootprint:
     #: Edible mass counted, after portions/servings scaling.
     mass_kg: float = 0.1
     amount_source: AmountSource = "assumed_100g"
+    #: True when the ingredient matched the sustainability lookup table;
+    #: False means the generic pantry-default factor was used.
+    matched: bool = False
+    #: Density (g/ml) used for a volume amount; None for other sources.
+    density_g_per_ml: float | None = None
 
 
 @dataclass(frozen=True)
@@ -76,7 +96,33 @@ class RecipeFootprint:
     @property
     def fallback_ingredient_count(self) -> int:
         """Ingredients whose mass was assumed, not taken from the recipe."""
-        return sum(1 for item in self.breakdown if item.amount_source != "recipe_quantity")
+        return sum(
+            1
+            for item in self.breakdown
+            if item.amount_source not in KNOWN_QUANTITY_SOURCES
+        )
+
+    @property
+    def matched_ingredient_count(self) -> int:
+        """Ingredients found in the sustainability lookup table."""
+        return sum(1 for item in self.breakdown if item.matched)
+
+    @property
+    def known_quantity_count(self) -> int:
+        """Ingredients whose amount came from the recipe (weight exactly,
+        or volume via the density table)."""
+        return sum(
+            1
+            for item in self.breakdown
+            if item.amount_source in KNOWN_QUANTITY_SOURCES
+        )
+
+    @property
+    def density_estimated_count(self) -> int:
+        """Known quantities converted from spoon/cup volume by density."""
+        return sum(
+            1 for item in self.breakdown if item.amount_source == "density_estimate"
+        )
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -89,6 +135,15 @@ class RecipeFootprint:
             "portions": self.portions,
             "ingredient_count": len(self.breakdown),
             "fallback_ingredient_count": self.fallback_ingredient_count,
+            "matched_ingredient_count": self.matched_ingredient_count,
+            "matched_percent": (
+                round(100 * self.matched_ingredient_count / len(self.breakdown), 1)
+                if self.breakdown
+                else 0.0
+            ),
+            "known_quantity_count": self.known_quantity_count,
+            "estimated_quantity_count": self.fallback_ingredient_count,
+            "density_estimated_count": self.density_estimated_count,
             "breakdown": [
                 {
                     "name": item.name,
@@ -97,6 +152,8 @@ class RecipeFootprint:
                     "cost_usd": round(item.cost_usd, 2),
                     "mass_kg": round(item.mass_kg, 4),
                     "amount_source": item.amount_source,
+                    "matched": item.matched,
+                    "density_g_per_ml": item.density_g_per_ml,
                 }
                 for item in self.breakdown
             ],
@@ -109,8 +166,12 @@ def _load_metadata() -> dict[str, object]:
         return json.load(f)
 
 
-def _lookup_ingredient(name: str) -> tuple[str, float, float, float]:
-    """Return ``(category, co2_kg_per_kg, cost_usd_per_kg, serving_kg)``."""
+def _lookup_ingredient(name: str) -> tuple[str, float, float, float, bool]:
+    """Return ``(category, co2, cost, serving_kg, matched)``.
+
+    ``matched`` is False when nothing in the table matched and the
+    generic pantry-default factor is being used instead.
+    """
     meta = _load_metadata()
     defaults = meta["defaults"]  # type: ignore[index]
     ingredients: dict[str, dict] = meta["ingredients"]  # type: ignore[assignment,index]
@@ -149,6 +210,7 @@ def _lookup_ingredient(name: str) -> tuple[str, float, float, float]:
             float(defaults["co2_kg_per_kg"]),
             float(defaults["cost_usd_per_kg"]),
             float(defaults["default_serving_kg"]),
+            False,
         )
 
     category = str(entry.get("category", defaults["category"]))
@@ -156,7 +218,7 @@ def _lookup_ingredient(name: str) -> tuple[str, float, float, float]:
     co2 = float(entry.get("co2_kg_per_kg", cat_defaults.get("co2_kg_per_kg", defaults["co2_kg_per_kg"])))
     cost = float(entry.get("cost_usd_per_kg", cat_defaults.get("cost_usd_per_kg", defaults["cost_usd_per_kg"])))
     serving = float(entry.get("default_serving_kg", defaults["default_serving_kg"]))
-    return category, co2, cost, serving
+    return category, co2, cost, serving, True
 
 
 # Kilograms per weight unit.
@@ -179,7 +241,7 @@ _WEIGHT_KG: dict[str, float] = {
     "pounds": 0.453592,
 }
 
-# Millilitres per volume unit; mass is approximated as 1 ml ≈ 1 g.
+# Millilitres per volume unit; mass = volume x ingredient density.
 _VOLUME_ML: dict[str, float] = {
     "ml": 1.0,
     "mls": 1.0,
@@ -208,6 +270,101 @@ _VOLUME_ML: dict[str, float] = {
     "fluid ounce": 29.5735,
     "fluid ounces": 29.5735,
 }
+
+
+# Ingredient densities in grams per millilitre, for converting spoon/cup
+# volume to mass. Values are the usual kitchen references (grams per
+# cup / 236.588 ml): all-purpose flour ~125 g/cup, granulated sugar
+# ~200 g/cup, uncooked rice ~185-200 g/cup, rolled oats ~90 g/cup,
+# oil ~216 g/cup, honey ~340 g/cup, grated cheese ~113 g/cup.
+# Ordered most-specific first; the first whole-word match wins, so
+# "powdered sugar" is not scored at granulated-sugar density and
+# "almond flour" is not scored as wheat flour. An ingredient with no
+# entry uses DEFAULT_DENSITY_G_PER_ML (water-like) and is still
+# labelled a density estimate, never an exact weight.
+_DENSITY_G_PER_ML: tuple[tuple[str, float], ...] = (
+    ("powdered sugar", 0.50),
+    ("icing sugar", 0.50),
+    ("brown sugar", 0.93),
+    ("coconut flour", 0.48),
+    ("almond flour", 0.40),
+    ("rice flour", 0.67),
+    ("corn flour", 0.52),
+    ("whole wheat flour", 0.51),
+    ("flour", 0.52),
+    ("cornmeal", 0.65),
+    ("cornstarch", 0.54),
+    ("corn starch", 0.54),
+    ("cocoa powder", 0.42),
+    ("cocoa", 0.42),
+    ("rolled oats", 0.38),
+    ("oats", 0.38),
+    ("cooked rice", 0.79),
+    ("rice", 0.85),
+    ("quinoa", 0.72),
+    ("couscous", 0.72),
+    ("bulgur", 0.72),
+    ("lentils", 0.85),
+    ("lentil", 0.85),
+    ("chickpeas", 0.80),
+    ("beans", 0.80),
+    ("pasta", 0.42),
+    ("breadcrumbs", 0.45),
+    ("breadcrumb", 0.45),
+    ("grated cheese", 0.48),
+    ("parmesan", 0.42),
+    ("cheese", 0.48),
+    ("peanut butter", 1.06),
+    ("almond butter", 1.02),
+    ("honey", 1.42),
+    ("maple syrup", 1.32),
+    ("jam", 1.33),
+    ("sugar", 0.85),
+    ("salt", 1.20),
+    ("baking powder", 0.90),
+    ("baking soda", 0.93),
+    ("olive oil", 0.91),
+    ("coconut oil", 0.92),
+    ("oil", 0.92),
+    ("butter", 0.96),
+    ("ghee", 0.91),
+    ("soy sauce", 1.06),
+    ("vinegar", 1.01),
+    ("yogurt", 1.03),
+    ("yoghurt", 1.03),
+    ("milk", 1.03),
+    ("cream", 1.00),
+    ("water", 1.00),
+    ("stock", 1.00),
+    ("broth", 1.00),
+    ("nuts", 0.55),
+    ("almonds", 0.46),
+    ("walnuts", 0.50),
+    ("seeds", 0.60),
+    ("raisins", 0.61),
+    ("ground spice", 0.50),
+    ("spice", 0.50),
+    ("powder", 0.50),
+)
+
+DEFAULT_DENSITY_G_PER_ML = 1.0
+
+
+def ingredient_density_g_per_ml(name: str) -> float:
+    """Density for converting a volume of ``name`` to grams.
+
+    Whole-word matching on the canonical name, longest/most specific
+    table entry first, so "egg" style substring accidents cannot pick
+    a density. Unknown ingredients return the water-like default.
+    """
+    tokens = stemmed_tokens(canonical_name(name)) or stemmed_tokens(name)
+    for key, density in _DENSITY_G_PER_ML:
+        key_tokens = stemmed_tokens(key)
+        n = len(key_tokens)
+        if n and any(tokens[i : i + n] == key_tokens for i in range(len(tokens) - n + 1)):
+            return density
+    return DEFAULT_DENSITY_G_PER_ML
+
 
 # Units that count pieces; the mass per piece is a typical-weight guess.
 _COUNT_UNITS = {
@@ -270,25 +427,30 @@ def _piece_kg(name: str, unit: str) -> float:
 
 def _ingredient_mass_kg(
     ingredient: FootprintIngredient, fallback_kg: float
-) -> tuple[float, AmountSource]:
-    """Mass in the full recipe (before portions/servings scaling) + source."""
+) -> tuple[float, AmountSource, float | None]:
+    """Mass in the full recipe (before scaling), its source, and the
+    density used when the amount was a volume (else None)."""
     quantity = ingredient.quantity
     unit = (ingredient.unit or "").strip().lower()
     if quantity is None or not math.isfinite(quantity) or quantity <= 0:
         # No usable amount written: assume the fallback (100 g) in the
         # full recipe. Labelled, never presented as the recipe's amount.
-        return fallback_kg, "assumed_100g"
+        return fallback_kg, "assumed_100g", None
     if unit in _WEIGHT_KG:
-        return quantity * _WEIGHT_KG[unit], "recipe_quantity"
+        return quantity * _WEIGHT_KG[unit], "recipe_quantity", None
     if unit in _VOLUME_ML:
-        # 1 ml ≈ 1 g: close for water-like and spooned dry ingredients,
-        # and far closer than a flat 100 g for a teaspoon of spice.
-        return quantity * _VOLUME_ML[unit] / 1000.0, "recipe_quantity"
+        # Volume x this ingredient's density: 1 tbsp flour ≈ 7.7 g,
+        # sugar ≈ 12.6 g, oil ≈ 13.6 g, honey ≈ 21 g — not 15 g for
+        # everything. The quantity is the recipe's own; only the
+        # volume-to-mass conversion is estimated, and it is labelled.
+        density = ingredient_density_g_per_ml(ingredient.name)
+        mass_kg = quantity * _VOLUME_ML[unit] * density / 1000.0
+        return mass_kg, "density_estimate", density
     if unit in _COUNT_UNITS:
-        return quantity * _piece_kg(ingredient.name, unit), "assumed_piece_weight"
+        return quantity * _piece_kg(ingredient.name, unit), "assumed_piece_weight", None
     # A quantity with a unit we cannot convert ("2 scoops"): keep the
     # count, assume the fallback mass each, and label it assumed.
-    return quantity * fallback_kg, "assumed_100g"
+    return quantity * fallback_kg, "assumed_100g", None
 
 
 # Reference per-portion footprint range for the bundled corpus. Used to
@@ -342,8 +504,10 @@ def compute_footprint(
         name = ing.name.strip()
         if not name:
             continue
-        category, co2_kg_per_kg, cost_per_kg, fallback_kg = _lookup_ingredient(name)
-        mass_kg, source = _ingredient_mass_kg(ing, fallback_kg)
+        category, co2_kg_per_kg, cost_per_kg, fallback_kg, matched = (
+            _lookup_ingredient(name)
+        )
+        mass_kg, source, density = _ingredient_mass_kg(ing, fallback_kg)
         mass_kg *= scale
         co2 = co2_kg_per_kg * mass_kg
         cost = cost_per_kg * mass_kg
@@ -357,6 +521,8 @@ def compute_footprint(
                 cost_usd=cost,
                 mass_kg=mass_kg,
                 amount_source=source,
+                matched=matched,
+                density_g_per_ml=density,
             )
         )
         if category not in cats:

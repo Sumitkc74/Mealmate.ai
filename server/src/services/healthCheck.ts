@@ -20,6 +20,7 @@
 import axios from 'axios';
 import mongoose from 'mongoose';
 import { env } from '../config/env';
+import { recordAiHealth } from './aiMonitoring';
 
 export type CheckState = 'ok' | 'unreachable';
 
@@ -50,17 +51,27 @@ async function probeMongo(): Promise<boolean> {
 }
 
 async function probeAi(): Promise<boolean> {
-  const res = await axios.get(`${env.AI_SERVICE_URL}/health`, {
-    timeout: PROBE_TIMEOUT_MS,
-    validateStatus: () => true,
-  });
-  if (res.status !== 200) return false;
-  // A 200 whose body says the model is not loaded (or success is
-  // false) is not healthy: recommend/search would fail. Bodies
-  // without those fields (older deployments) still count as ok.
-  const body = res.data as { success?: unknown; model_loaded?: unknown } | undefined;
-  if (body && (body.success === false || body.model_loaded === false)) return false;
-  return true;
+  const started = Date.now();
+  let ok = false;
+  try {
+    const res = await axios.get(`${env.AI_SERVICE_URL}/health`, {
+      timeout: PROBE_TIMEOUT_MS,
+      validateStatus: () => true,
+    });
+    if (res.status === 200) {
+      // A 200 whose body says the model is not loaded (or success is
+      // false) is not healthy: recommend/search would fail. Bodies
+      // without those fields (older deployments) still count as ok.
+      const body = res.data as { success?: unknown; model_loaded?: unknown } | undefined;
+      ok = !(body && (body.success === false || body.model_loaded === false));
+    }
+  } catch {
+    ok = false;
+  }
+  // Feed the admin AI-monitoring history (availability/latency/failures)
+  // from ordinary health polling, not only admin page visits.
+  recordAiHealth(ok, ok ? Date.now() - started : null);
+  return ok;
 }
 
 const defaultProbes: HealthProbes = { mongo: probeMongo, ai: probeAi };

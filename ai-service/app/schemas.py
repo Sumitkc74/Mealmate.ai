@@ -32,6 +32,8 @@ class RecommendRecipeInput(BaseModel):
     ingredients: list[str] = Field(default_factory=list, max_length=100)
     tags: list[str] = Field(default_factory=list, max_length=50)
     instructions: list[str] = Field(default_factory=list, max_length=100)
+    prep_time: int | None = Field(default=None, ge=0, le=1440)
+    cook_time: int | None = Field(default=None, ge=0, le=1440)
 
 
 class RecommendRequest(BaseModel):
@@ -455,8 +457,16 @@ class IngredientFootprintOut(BaseModel):
     #: from the recipe's own quantity or an assumed fallback amount.
     mass_kg: float = 0.1
     amount_source: Literal[
-        "recipe_quantity", "assumed_piece_weight", "assumed_100g"
+        "recipe_quantity",
+        "density_estimate",
+        "assumed_piece_weight",
+        "assumed_100g",
     ] = "assumed_100g"
+    #: Whether the ingredient matched the sustainability table (False =
+    #: generic pantry-default factor), and the density used to convert
+    #: a spoon/cup volume, when applicable.
+    matched: bool = False
+    density_g_per_ml: float | None = None
 
 
 class RecipeFootprintResponse(BaseModel):
@@ -475,6 +485,14 @@ class RecipeFootprintResponse(BaseModel):
     portions: float = 1.0
     ingredient_count: int = 0
     fallback_ingredient_count: int = 0
+    #: Share of ingredients matched to sustainability data, and the
+    #: known-quantity (recipe amount, volume via density) versus
+    #: assumed-amount split, so the UI can show estimate quality.
+    matched_ingredient_count: int = 0
+    matched_percent: float = 0.0
+    known_quantity_count: int = 0
+    estimated_quantity_count: int = 0
+    density_estimated_count: int = 0
 
 
 class FootprintIngredientIn(BaseModel):
@@ -576,6 +594,8 @@ class RAGIndexRecipe(BaseModel):
     ingredients: list[str] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
     instructions: list[str] = Field(default_factory=list)
+    prep_time: int | None = Field(default=None, ge=0, le=1440)
+    cook_time: int | None = Field(default=None, ge=0, le=1440)
 
 class RAGIndexRequest(BaseModel):
     recipes: list[RAGIndexRecipe]

@@ -11,6 +11,7 @@ import { useRecipes } from '@/hooks/useRecipes';
 import { resolveImageUrl } from '@/lib/api';
 import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 import { buttonClasses } from '@/components/ui/Button';
+import { WorkflowSteps } from '@/components/ui/WorkflowSteps';
 
 interface InteractiveRecipe {
   id: string;
@@ -75,7 +76,7 @@ export function HomePage() {
   const heroRecipes = useRecipes({ limit: 8 });
   const collage = (heroRecipes.data?.items ?? [])
     .filter((r) => r.imageUrl)
-    .slice(0, 5);
+    .slice(0, 3);
   const [handoffError, setHandoffError] = useState<string | null>(null);
   const [confirmingHandoff, setConfirmingHandoff] = useState(false);
   const handoffButtonRef = useRef<HTMLButtonElement>(null);
@@ -161,20 +162,20 @@ export function HomePage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 sm:space-y-10">
-      <header className="pt-2 md:pt-6">
-        <div className={collage.length > 0 ? 'grid items-center gap-8 lg:grid-cols-2' : undefined}>
+    <div className="mx-auto max-w-5xl space-y-6 sm:space-y-8">
+      <header className="pt-1 md:pt-4">
+        <div className={collage.length > 0 ? 'grid items-center gap-5 lg:grid-cols-2 lg:gap-8' : undefined}>
         <div>
         <p className="mm-eyebrow">Meal planning without the guesswork</p>
-        <h1 className="mt-3 max-w-3xl font-serif text-4xl leading-tight tracking-tight text-ink md:text-5xl">
+        <h1 className="mt-2 max-w-3xl font-serif text-4xl leading-tight tracking-tight text-ink md:text-5xl">
           From what&apos;s in your kitchen to a week of meals.
         </h1>
-        <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-soft md:text-lg">
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-soft md:text-lg">
           Add your pantry, choose recipes, plan the week, and shop only for
           what&apos;s missing.
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           <Link
             to={isAuthed ? '/planner' : '/pantry'}
             className={buttonClasses('primary', 'lg', 'font-semibold')}
@@ -193,35 +194,57 @@ export function HomePage() {
             No account needed. Sign in only for AI and syncing.
           </p>
         )}
+        <nav aria-label="AI features" className="mt-4 grid grid-cols-3 gap-2 text-sm">
+          {[
+            { to: '/planner', label: 'AI fill my week' },
+            { to: '/recipes', label: 'AI recipe ideas' },
+            { to: '/pantry', label: 'AI fridge photo' },
+          ].map((item) => (
+            <Link
+              key={item.label}
+              to={item.to}
+              className="flex min-h-[44px] items-center justify-center rounded-full border border-brand-200 bg-card px-2 text-center text-[13px] font-medium leading-tight text-brand-800 transition-colors hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        <WorkflowSteps className="mt-1" />
         </div>
 
         {collage.length > 0 && (
           <div
             aria-label="Recipes from the MealMate library"
-            className="grid grid-cols-2 gap-3"
+            className="grid aspect-[4/3] grid-cols-3 grid-rows-2 gap-2.5 sm:aspect-[16/10] sm:gap-3"
           >
             {collage.map((recipe, i) => {
-              // Fill every row: with an odd count the first photo spans
-              // both columns, with an even count all tiles are equal —
-              // never a lone tile beside empty space.
-              const wide = i === 0 && collage.length % 2 === 1;
+              // One featured photo beside two stacked ones: the hero
+              // stays compact on a phone instead of a tall stack of
+              // tiles pushing the interactive demo far down.
+              const featured = i === 0;
+              const span =
+                collage.length === 1
+                  ? 'col-span-3 row-span-2'
+                  : featured
+                    ? 'col-span-2 row-span-2'
+                    : collage.length === 2
+                      ? 'row-span-2'
+                      : '';
               return (
               <Link
                 key={recipe.id}
                 to={`/recipes/${recipe.id}`}
-                className={`group relative overflow-hidden rounded-2xl border border-line bg-card shadow-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
-                  wide ? 'col-span-2 aspect-[16/9]' : 'aspect-[4/3]'
-                }`}
+                className={`group relative overflow-hidden rounded-2xl border border-line bg-card shadow-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${span}`}
               >
                 <img
-                  src={wikimediaThumbUrl(recipe.imageUrl, wide ? 960 : 500) ?? resolveImageUrl(recipe.imageUrl)}
+                  src={wikimediaThumbUrl(recipe.imageUrl, featured ? 960 : 500) ?? resolveImageUrl(recipe.imageUrl)}
                   srcSet={wikimediaSrcSet(recipe.imageUrl, [250, 330, 500, 960])}
-                  sizes={wide ? '(min-width: 1024px) 480px, 100vw' : '(min-width: 1024px) 240px, 50vw'}
-                  alt={recipe.title}
-                  loading={i === 0 ? 'eager' : 'lazy'}
-                  className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]"
+                  sizes={featured ? '(min-width: 1024px) 320px, 66vw' : '(min-width: 1024px) 160px, 33vw'}
+                  alt=""
+                  loading={featured ? 'eager' : 'lazy'}
+                  className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-[1.02]"
                 />
-                <span className="absolute inset-x-0 bottom-0 bg-ink/55 px-3 py-1.5 text-left text-xs font-medium text-canvas">
+                <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-ink/70 via-ink/40 to-transparent px-3 pb-2 pt-6 text-left text-xs font-medium text-canvas">
                   {recipe.title}
                 </span>
               </Link>
@@ -234,7 +257,7 @@ export function HomePage() {
 
       <section
         aria-label="Interactive pantry matching demo"
-        className="rounded-2xl border border-line bg-card p-5 shadow-soft sm:p-6"
+        className="rounded-2xl border border-line bg-card p-4 shadow-soft sm:p-6"
       >
         <div className="flex flex-col gap-2 border-b border-line pb-4 md:flex-row md:items-end md:justify-between">
           <div>
@@ -263,7 +286,7 @@ export function HomePage() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleStaple(staple)}
-                  className={`min-h-[40px] rounded-full border px-3.5 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+                  className={`min-h-[44px] rounded-full border px-3.5 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
                     active
                       ? 'border-brand-600 bg-brand-600 text-white'
                       : 'border-line bg-canvas text-ink-soft hover:border-brand-300 hover:text-ink'
@@ -417,7 +440,7 @@ export function HomePage() {
         )}
       </section>
 
-      <section aria-labeledby="ai-features-heading" className="border-t border-line pt-8">
+      <section aria-labeledby="ai-features-heading" className="border-t border-line pt-6">
         <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
           With AI
         </span>
@@ -452,11 +475,11 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="border-t border-line pt-8">
+      <section className="border-t border-line pt-6">
         <SuggestedRecipes />
       </section>
 
-      <section className="border-t border-line pt-8">
+      <section className="border-t border-line pt-6">
         <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
           Why it helps
         </span>

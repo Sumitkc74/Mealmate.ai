@@ -49,6 +49,7 @@ from typing import Any, Mapping
 
 from . import gemini
 from ._text import Recipe, allergen_term_matches, normalize, normalize_list
+from .dietary import violates_dietary
 from .knowledge_graph import get_knowledge_graph
 from .recommender import RecommenderService
 from .schemas import (
@@ -230,6 +231,9 @@ def _build_pool_with_scores(
     seen: set[str] = set()
     for r in rec.recipes:
         if _violates_allergy(r, allergies):
+            continue
+        # Hard diets exclude from the pool too, not just ranking.
+        if violates_dietary([r.title, *r.ingredients], prefs):
             continue
         if r.recipe_id in seen:
             continue
@@ -446,6 +450,8 @@ def generate_with_llm(
     catalogue = [
         {"recipe_id": r.recipe_id, "title": r.title, "tags": list(r.tags)}
         for r in rec.recipes
+        if not _violates_allergy(r, allergies)
+        and not violates_dietary([r.title, *r.ingredients], prefs)
     ]
 
     sequence = _day_sequence(duration_days, start_date)
@@ -517,6 +523,7 @@ def generate_with_llm(
                 or slot not in ALL_SLOTS
                 or per_slot[slot] >= MAX_PER_SLOT
                 or _violates_allergy(recipe, allergies)
+                or violates_dietary([recipe.title, *recipe.ingredients], prefs)
                 or (_is_drink(recipe) and not include_drinks)
                 or (_is_snack(recipe) and not include_snacks)
                 or (slot == "snacks" and (_is_heavy(recipe) or _is_drink(recipe)))

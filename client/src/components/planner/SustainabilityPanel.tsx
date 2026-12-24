@@ -188,10 +188,36 @@ export function SustainabilityPanel({
             by the servings you plan to cook divided by the servings the
             recipe makes — the same scaling as grocery amounts — then
             matched to approximate CO₂ and cost values per kilogram and
-            added up. Spoon and cup amounts count as about the same number
-            of grams (1 tbsp ≈ 15 g).{' '}
-            {summary.fallback_ingredient_count != null &&
+            added up. Spoon and cup amounts are converted with each
+            ingredient&apos;s own density (1 tbsp flour ≈ 8 g, sugar
+            ≈ 13 g, oil ≈ 14 g), not one weight for everything.{' '}
+            {summary.matched_percent != null &&
+            summary.matched_ingredient_count != null &&
             summary.ingredient_count != null ? (
+              <>
+                {summary.matched_percent}% of ingredients (
+                {summary.matched_ingredient_count} of{' '}
+                {summary.ingredient_count}) matched sustainability data;
+                the rest used a generic pantry average.{' '}
+              </>
+            ) : null}
+            {summary.known_quantity_count != null &&
+            summary.estimated_quantity_count != null &&
+            summary.ingredient_count != null ? (
+              <>
+                {summary.known_quantity_count} of {summary.ingredient_count}{' '}
+                amounts are known from the recipe
+                {summary.density_estimated_count
+                  ? ` (${summary.density_estimated_count} of them spoon/cup amounts converted by density)`
+                  : ''}
+                ; {summary.estimated_quantity_count}{' '}
+                {summary.estimated_quantity_count === 1 ? 'amount is' : 'amounts are'}{' '}
+                estimated because the recipe gave no usable amount (an
+                assumed 100 g in the full recipe, or a typical piece
+                weight for counted items, scaled the same way).{' '}
+              </>
+            ) : summary.fallback_ingredient_count != null &&
+              summary.ingredient_count != null ? (
               summary.fallback_ingredient_count > 0 ? (
                 <>
                   {summary.fallback_ingredient_count} of{' '}

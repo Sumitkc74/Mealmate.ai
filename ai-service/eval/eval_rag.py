@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from app._text import allergen_term_matches  # noqa: E402
 from app.rag import RAGService, get_rag  # noqa: E402
 from app.knowledge_graph import get_knowledge_graph  # noqa: E402
 from app.recommender import get_recommender  # noqa: E402
@@ -75,6 +76,16 @@ BENCHMARK_SCENARIOS = [
         allergies=[],
     ),
     EvalScenario(
+        name="Vegan Lentil Dinner",
+        pantry=["lentils", "onion", "garlic", "cumin", "rice"],
+        dietary=["vegan"],
+    ),
+    EvalScenario(
+        name="Vegetarian Pasta Night",
+        pantry=["pasta", "tomato", "basil", "garlic", "olive oil"],
+        dietary=["vegetarian"],
+    ),
+    EvalScenario(
         name="Nut-Free Stir Fry",
         pantry=["tofu", "peppers", "rice", "sesame oil", "peanuts"],
         allergies=["peanuts", "nuts"],
@@ -91,9 +102,49 @@ class ScenarioResult:
     groundedness: float
     latency_ms: float
     allergen_violations: list[str]
+    mentioned_titles: list[str] = field(default_factory=list)
+    hallucinated_titles: list[str] = field(default_factory=list)
+    mentions_retrieved: bool = False
 
 
-def evaluate_scenario(scenario: EvalScenario, rag: RAGService) -> ScenarioResult:
+def groundedness_of(
+    suggestion: str, retrieved_titles: list[str], corpus_titles: list[str]
+) -> tuple[float, list[str], list[str], bool]:
+    """Measure dish-name grounding of a generated suggestion.
+
+    A corpus recipe title mentioned in the text but not in the
+    retrieved set is a hallucinated recommendation (the answer names a
+    dish retrieval never supplied). Groundedness is the share of
+    mentioned corpus titles that were retrieved; a suggestion naming
+    no corpus dish scores 1.0 (nothing ungrounded claimed) but
+    ``mentions_retrieved`` is False, so an empty/generic answer cannot
+    masquerade as a grounded recommendation. This only catches
+    invented *dish names from the corpus* — invented ingredients,
+    quantities or nutrition claims in prose are not measured here.
+    """
+    mentioned = [
+        title
+        for title in corpus_titles
+        if title and re.search(re.escape(title), suggestion, re.IGNORECASE)
+    ]
+    retrieved = {t.lower() for t in retrieved_titles}
+    hallucinated = [t for t in mentioned if t.lower() not in retrieved]
+    mentions_retrieved = any(t.lower() in retrieved for t in mentioned)
+    if not mentioned:
+        return 1.0, [], [], False
+    return (
+        round(1.0 - len(hallucinated) / len(mentioned), 4),
+        mentioned,
+        hallucinated,
+        mentions_retrieved,
+    )
+
+
+def evaluate_scenario(
+    scenario: EvalScenario,
+    rag: RAGService,
+    corpus_titles: list[str] | None = None,
+) -> ScenarioResult:
     start = time.perf_counter()
     if scenario.question:
         resp = rag.query(scenario.question, top_k=5)
@@ -120,36 +171,40 @@ def evaluate_scenario(scenario: EvalScenario, rag: RAGService) -> ScenarioResult
         if any(p in i or i in p for p in pantry_set for i in r_ing):
             relevant_count += 1
 
-        # 2. Allergen Safety check
-        for allergen in scenario.allergies:
-            a_lower = allergen.lower().strip()
-            # Check ingredients and title
+        # 2. Allergen safety, using the same semantics as the product
+        # filter: group allergies expand to concrete terms and matching
+        # is whole-word, so coconut milk is not dairy and eggplant is
+        # not egg. (The old substring check flagged plant milks.)
+        expanded = get_knowledge_graph().expand_allergens(scenario.allergies)
+        for allergen in sorted(expanded):
             for ing in r_ing:
-                if a_lower in ing:
-                    violations.append(f"Recipe '{r.get('title')}' contains allergen '{ing}'")
-            if a_lower in r.get("title", "").lower():
+                if allergen_term_matches(allergen, ing):
+                    violations.append(
+                        f"Recipe '{r.get('title')}' contains allergen '{ing}'"
+                    )
+            if allergen_term_matches(allergen, r.get("title", "")):
                 violations.append(f"Recipe '{r.get('title')}' has allergen in title")
 
     context_precision = (relevant_count / len(recipes)) if recipes else 1.0
     allergen_safety = 0.0 if violations else 1.0
 
-    # 3. Groundedness: does the suggestion mention recipes that were actually retrieved?
-    groundedness = 1.0
-    if recipes and suggestion:
-        # Check if any retrieved title is mentioned in the answer
-        titles = [r.get("title", "") for r in recipes if r.get("title")]
-        found = any(re.search(re.escape(t), suggestion, re.IGNORECASE) for t in titles)
-        # If fallback text or generic without hallucinating other dishes
-        groundedness = 1.0 if found or "suggest" in suggestion.lower() else 0.85
+    # 3. Groundedness / hallucinated dish names (see groundedness_of).
+    retrieved_titles = [r.get("title", "") for r in recipes if r.get("title")]
+    groundedness, mentioned, hallucinated, mentions_retrieved = groundedness_of(
+        suggestion, retrieved_titles, corpus_titles or retrieved_titles
+    )
 
     return ScenarioResult(
         scenario_name=scenario.name,
         retrieved_count=len(recipes),
         context_precision=round(context_precision, 4),
         allergen_safety=allergen_safety,
-        groundedness=round(groundedness, 4),
+        groundedness=groundedness,
         latency_ms=round(latency_ms, 2),
         allergen_violations=violations,
+        mentioned_titles=mentioned,
+        hallucinated_titles=hallucinated,
+        mentions_retrieved=mentions_retrieved,
     )
 
 
@@ -176,7 +231,7 @@ def run_rag_evaluation() -> dict[str, Any]:
 
     results: list[ScenarioResult] = []
     for sc in BENCHMARK_SCENARIOS:
-        res = evaluate_scenario(sc, rag)
+        res = evaluate_scenario(sc, rag, corpus_titles=[r.title for r in rec.recipes])
         results.append(res)
         print(f"[{res.scenario_name}] Precision: {res.context_precision*100:.1f}% | "
               f"Allergen Safety: {res.allergen_safety*100:.1f}% | "
@@ -195,6 +250,15 @@ def run_rag_evaluation() -> dict[str, Any]:
         "mean_context_precision": round(mean_precision, 4),
         "mean_allergen_safety": round(mean_safety, 4),
         "mean_groundedness": round(mean_groundedness, 4),
+        "scenarios_mentioning_retrieved": sum(
+            1 for r in results if r.mentions_retrieved
+        ),
+        "scenarios_with_hallucinated_titles": sum(
+            1 for r in results if r.hallucinated_titles
+        ),
+        "hallucinated_title_mentions": sum(
+            len(r.hallucinated_titles) for r in results
+        ),
         "p50_latency_ms": round(p50_latency, 2),
         "p95_latency_ms": round(p95_latency, 2),
         "scenarios": [r.__dict__ for r in results],
@@ -214,8 +278,30 @@ def run_rag_evaluation() -> dict[str, Any]:
         f.write(f"- **Mean Context Precision**: {mean_precision*100:.1f}%\n")
         f.write(f"- **Allergen Safety Compliance**: {mean_safety*100:.1f}%\n")
         f.write(f"- **Groundedness Score**: {mean_groundedness*100:.1f}%\n")
+        f.write(
+            f"- **Hallucinated dish names**: {summary['hallucinated_title_mentions']} "
+            f"mentions across {summary['scenarios_with_hallucinated_titles']} of "
+            f"{len(results)} scenarios; "
+            f"{summary['scenarios_mentioning_retrieved']} scenarios named a "
+            "retrieved recipe.\n"
+        )
         f.write(f"- **P50 Latency**: {p50_latency:.1f} ms\n")
         f.write(f"- **P95 Latency**: {p95_latency:.1f} ms\n\n")
+        f.write(
+            "\nMethod: context precision is the share of retrieved recipes "
+            "sharing at least one pantry ingredient; allergen safety is 1.0 "
+            "only when no retrieved recipe contains a scenario allergen; "
+            "groundedness is the share of corpus dish names mentioned in "
+            "the generated suggestion that were actually retrieved (a named "
+            "dish retrieval never supplied counts as hallucinated). "
+            "Limits: only 8 hand-written scenarios over the bundled corpus; "
+            "the suggestion text depends on whether an LLM key is configured "
+            "(without one, the local fallback text is measured); invented "
+            "ingredients, quantities or nutrition claims in prose are not "
+            "measured; dietary scenarios check retrieval filtering, not the "
+            "generated text. Treat as a regression signal, not a quality "
+            "guarantee.\n\n"
+        )
         f.write("## Scenario Details\n\n")
         f.write("| Scenario | Retrieved | Precision | Safety | Latency (ms) |\n")
         f.write("| :--- | :---: | :---: | :---: | :---: |\n")

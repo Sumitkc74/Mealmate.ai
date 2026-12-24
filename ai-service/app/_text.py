@@ -21,6 +21,8 @@ class Recipe:
     ingredients: tuple[str, ...]
     tags: tuple[str, ...]
     cuisine: str | None
+    prep_time: int | None = None
+    cook_time: int | None = None
 
 
 def normalize(text: str) -> str:

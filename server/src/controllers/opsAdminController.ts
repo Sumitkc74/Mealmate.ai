@@ -1,5 +1,6 @@
 import { asyncHandler } from '../utils/asyncHandler';
 import { getMetricsSummary } from '../middleware/metrics';
+import { getAiMonitoring } from '../services/aiMonitoring';
 import { AppError } from '../utils/AppError';
 import { syncRecipesToRag } from '../services/ragSync';
 import {
@@ -80,8 +81,11 @@ export const runDeletionSweepHandler = asyncHandler(async (_req, res) => {
 /**
  * Monitoring summary (admin only): request counts by status class and
  * slowest routes from the in-process Prometheus registry, for the
- * operations page. Raw /metrics stays non-production only.
+ * operations page, plus the AI-service monitoring summary
+ * (availability/latency/failures, see services/aiMonitoring).
+ * Raw /metrics stays non-production only.
  */
 export const getMetricsSummaryHandler = asyncHandler(async (_req, res) => {
-  res.json({ success: true, metrics: await getMetricsSummary() });
+  const [metrics, ai] = await Promise.all([getMetricsSummary(), getAiMonitoring()]);
+  res.json({ success: true, metrics, ai });
 });

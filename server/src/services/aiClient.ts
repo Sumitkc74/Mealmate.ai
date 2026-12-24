@@ -561,7 +561,15 @@ export interface IngredientFootprintOut {
   /** Mass counted after portions/servings scaling. */
   mass_kg?: number;
   /** Whether the mass came from the recipe quantity or an assumed amount. */
-  amount_source?: 'recipe_quantity' | 'assumed_piece_weight' | 'assumed_100g';
+  amount_source?:
+    | 'recipe_quantity'
+    | 'density_estimate'
+    | 'assumed_piece_weight'
+    | 'assumed_100g';
+  /** Matched the sustainability table (false = generic default factor). */
+  matched?: boolean;
+  /** Density (g/ml) used to convert a spoon/cup volume, when applicable. */
+  density_g_per_ml?: number | null;
 }
 
 export interface RecipeFootprintResponse {
@@ -577,6 +585,11 @@ export interface RecipeFootprintResponse {
   portions?: number;
   ingredient_count?: number;
   fallback_ingredient_count?: number;
+  matched_ingredient_count?: number;
+  matched_percent?: number;
+  known_quantity_count?: number;
+  estimated_quantity_count?: number;
+  density_estimated_count?: number;
 }
 
 export async function getRecipeFootprint(recipeId: string): Promise<RecipeFootprintResponse> {

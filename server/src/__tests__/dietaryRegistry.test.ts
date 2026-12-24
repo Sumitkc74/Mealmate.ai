@@ -2,7 +2,11 @@
  * Sections 1-2: hard dietary constraints, canonical ingredient
  * registry, tofu != fish, fallback-search dietary screening.
  */
-import { findDietaryConflict, hardDietaryTerms } from '../utils/dietary';
+import {
+  findDietaryConflict,
+  hardDietaryTerms,
+  parseSearchIntent,
+} from '../utils/dietary';
 import {
   canonicalIngredientId,
   sameIngredient,
@@ -75,5 +79,52 @@ describe('keyword fallback search honours hard diets', () => {
     );
     const ranked = keywordRank(screened, 'pasta', 10);
     expect(ranked.map((r) => r.recipe.title)).toEqual(['Tofu Pasta']);
+  });
+});
+
+describe('search-query dietary intent is a hard filter', () => {
+  it('parses meatless/quick and friends; negations do not trigger', () => {
+    expect(parseSearchIntent('quick meatless dinner')).toEqual({
+      dietaryPreferences: ['vegetarian'],
+      maxTotalMinutes: 30,
+    });
+    expect(parseSearchIntent('fast vegan gluten-free nut-free lunch')).toEqual({
+      dietaryPreferences: ['vegan', 'gluten-free', 'nut-free'],
+      maxTotalMinutes: 30,
+    });
+    expect(parseSearchIntent('dairy-free dinner under 20 minutes')).toEqual({
+      dietaryPreferences: ['dairy-free'],
+      maxTotalMinutes: 20,
+    });
+    expect(parseSearchIntent('non-vegetarian dinner')).toEqual({
+      dietaryPreferences: [],
+      maxTotalMinutes: null,
+    });
+    expect(findDietaryConflict(['almond'], ['nut-free'])).not.toBeNull();
+    expect(findDietaryConflict(['salmon'], ['meatless'])).not.toBeNull();
+  });
+
+  it('keyword fallback: "quick meatless dinner" excludes meat, fish and slow recipes', () => {
+    const recipes = [
+      { title: 'Beef Dinner', tags: ['dinner', 'quick'], prepTime: 5, cookTime: 10, ingredients: [{ name: 'beef' }] },
+      { title: 'Chicken Dinner', tags: ['dinner'], prepTime: 5, cookTime: 10, ingredients: [{ name: 'chicken breast' }] },
+      { title: 'Salmon Dinner', tags: ['dinner'], prepTime: 5, cookTime: 10, ingredients: [{ name: 'salmon' }] },
+      { title: 'Slow Tofu Dinner', tags: ['dinner', 'quick'], prepTime: 40, cookTime: 50, ingredients: [{ name: 'tofu' }] },
+      { title: 'Tofu Dinner', tags: ['dinner'], prepTime: 10, cookTime: 15, ingredients: [{ name: 'tofu' }, { name: 'rice' }] },
+    ];
+    const ranked = keywordRank(recipes, 'quick meatless dinner', 10);
+    expect(ranked.map((r) => r.recipe.title)).toEqual(['Tofu Dinner']);
+  });
+
+  it('keyword fallback honours saved allergies/diets passed as constraints', () => {
+    const recipes = [
+      { title: 'Peanut Noodles', tags: ['dinner'], prepTime: 5, cookTime: 10, ingredients: [{ name: 'peanut' }, { name: 'noodles' }] },
+      { title: 'Rice Noodles', tags: ['dinner'], prepTime: 5, cookTime: 10, ingredients: [{ name: 'rice noodles' }] },
+    ];
+    const ranked = keywordRank(recipes, 'noodles dinner', 10, {
+      allergies: ['peanuts'],
+      dietaryPreferences: ['gluten-free'],
+    });
+    expect(ranked.map((r) => r.recipe.title)).toEqual(['Rice Noodles']);
   });
 });

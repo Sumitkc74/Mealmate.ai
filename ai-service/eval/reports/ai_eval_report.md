@@ -11,9 +11,9 @@
 
 | Task | Cases | P@5 | P@10 | Recall@10 | MRR | Hit@5 | Median ms | p95 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| search | 50 | 0.3800 | 0.2220 | 0.8783 | 0.8833 | 1.0000 | 2.7460 | 27.2720 |
-| recommend | 30 | 0.3867 | 0.2133 | 0.8972 | 1.0000 | 1.0000 | 179.6030 | 390.3280 |
-| similar | 30 | 0.4200 | 0.2100 | 0.7222 | 0.8667 | 0.9333 | 0.8800 | 1.0210 |
+| search | 50 | 0.3800 | 0.2200 | 0.8717 | 0.8833 | 1.0000 | 2.6650 | 106.7250 |
+| recommend | 30 | 0.3867 | 0.2133 | 0.8972 | 1.0000 | 1.0000 | 378.0020 | 795.8070 |
+| similar | 30 | 0.4200 | 0.2100 | 0.7222 | 0.8667 | 0.9333 | 3.7440 | 66.2290 |
 
 Note: precision@10 for similar is computed over a top-5 list, so its ceiling is 0.5; hit@5 and precision@5 are the meaningful similar-task numbers. Precision denominators are the cut-off k even when fewer results are returned.
 
@@ -21,7 +21,7 @@ Note: precision@10 for similar is computed over a top-5 list, so its ceiling is 
 
 | Ranker | P@5 | Recall@10 | MRR | Hit@5 |
 | --- | ---: | ---: | ---: | ---: |
-| search_semantic | 0.3800 | 0.8783 | 0.8833 | 1.0000 |
+| search_semantic | 0.3800 | 0.8717 | 0.8833 | 1.0000 |
 | search_keyword | 0.3480 | 0.8633 | 0.8673 | 0.9200 |
 | search_popularity_proxy | 0.0200 | 0.1117 | 0.0864 | 0.1000 |
 | recommend_hybrid | 0.3867 | 0.8972 | 1.0000 | 1.0000 |
@@ -38,7 +38,7 @@ Fallback outage = keyword ranking when the AI service is unavailable; compare wi
 ## Safety
 
 - Ingredient matching: 32 labeled pairs, false-positive rate 0.0000, false-negative rate 0.0000.
-- Allergen violations: 0/202 returned results across 12 dietary cases; hard filter, expected 0.
+- Allergen violations: 0/201 returned results across 12 dietary cases; hard filter, expected 0.
 - Dietary tag violations (vegan/vegetarian in recommend top-10): 1/49 (rate 0.0204).
 - Latency/cost: median/p95 ms are in the Results table; search/recommend/similar make 0 LLM calls, marginal API cost $0/call. LLM features are not covered or estimated here.
 
@@ -55,7 +55,7 @@ Fallback outage = keyword ranking when the AI service is unavailable; compare wi
 
 - `search-01` expected ['beef-pho', 'ramen'] → returned ['chicken-noodle-soup', 'ramen', 'minestrone', 'sushi-bowl', 'tomato-soup', 'pumpkin-soup', 'miso-soup', 'chickpea-curry', 'lentil-soup', 'pesto-pasta'] (P@5 0.20, R@10 0.50, RR 0.50)
 - `search-02` expected ['carbonara', 'gnocchi-sage', 'mac-and-cheese'] → returned ['pesto-pasta', 'tomato-pasta', 'minestrone', 'carbonara', 'tomato-soup', 'pumpkin-soup', 'butter-chicken', 'margherita-pizza', 'gnocchi-sage', 'caprese-salad'] (P@5 0.20, R@10 0.67, RR 0.25)
-- `search-03` expected ['chickpea-curry'] → returned ['chickpea-curry', 'thai-green-curry', 'chia-pudding', 'chocolate-oatmeal', 'french-toast', 'mac-and-cheese', 'pancakes', 'spinach-feta-quiche'] (P@5 0.20, R@10 1.00, RR 1.00)
+- `search-03` expected ['chickpea-curry'] → returned ['chickpea-curry'] (P@5 0.20, R@10 1.00, RR 1.00)
 - `search-04` expected ['greek-salad', 'quinoa-bowl', 'tabbouleh'] → returned ['quinoa-bowl', 'greek-salad', 'lentil-soup', 'roasted-veg', 'egg-salad-sandwich', 'caprese-salad', 'tabbouleh', 'cobb-salad', 'thai-papaya-salad', 'chicken-caesar'] (P@5 0.40, R@10 1.00, RR 1.00)
 - `search-05` expected ['bbq-chicken-wrap', 'butter-chicken', 'chicken-stir-fry', 'thai-green-curry'] → returned ['butter-chicken', 'chicken-stir-fry', 'chicken-noodle-soup', 'bbq-chicken-wrap', 'chicken-caesar', 'cobb-salad', 'thai-green-curry', 'carbonara', 'stuffed-peppers', 'beef-bourguignon'] (P@5 0.60, R@10 1.00, RR 1.00)
 - `search-06` expected ['banana-bread', 'chocolate-oatmeal', 'smoothie-bowl'] → returned ['chocolate-oatmeal', 'smoothie-bowl', 'banana-bread', 'buddha-bowl', 'roasted-veg', 'avocado-toast', 'veggie-omelette', 'french-toast', 'chia-pudding', 'shakshuka'] (P@5 0.60, R@10 1.00, RR 1.00)
@@ -65,7 +65,7 @@ Fallback outage = keyword ranking when the AI service is unavailable; compare wi
 - `search-10` expected ['huevos-rancheros', 'shakshuka', 'spinach-feta-quiche', 'veggie-omelette'] → returned ['french-toast', 'pancakes', 'spinach-feta-quiche', 'egg-salad-sandwich', 'egg-fried-rice', 'carbonara', 'cobb-salad', 'kimchi-fried-rice', 'korean-bibimbap', 'chicken-noodle-soup'] (P@5 0.20, R@10 0.25, RR 0.33)
 - `search-11` expected ['dal-tadka', 'lentil-soup'] → returned ['dal-tadka', 'chickpea-curry', 'butter-chicken', 'lentil-soup'] (P@5 0.40, R@10 1.00, RR 1.00)
 - `search-12` expected ['pad-thai', 'shrimp-scampi'] → returned ['shrimp-scampi', 'ceviche', 'ramen', 'pad-thai', 'chicken-noodle-soup', 'pesto-pasta', 'minestrone', 'veggie-lasagna', 'tomato-pasta', 'tomato-soup'] (P@5 0.40, R@10 1.00, RR 1.00)
-- `search-13` expected ['falafel-wrap', 'veggie-burger'] → returned ['veggie-burger', 'pad-thai', 'beef-pho'] (P@5 0.20, R@10 0.50, RR 1.00)
+- `search-13` expected ['falafel-wrap', 'veggie-burger'] → returned ['veggie-burger'] (P@5 0.20, R@10 0.50, RR 1.00)
 - `search-14` expected ['chicken-caesar', 'cobb-salad'] → returned ['thai-green-curry', 'chicken-caesar', 'thai-papaya-salad', 'butter-chicken', 'cobb-salad', 'chicken-noodle-soup', 'chicken-stir-fry', 'bbq-chicken-wrap', 'egg-salad-sandwich', 'caprese-salad'] (P@5 0.40, R@10 1.00, RR 0.50)
 - `search-15` expected ['mushroom-risotto'] → returned ['mushroom-risotto', 'korean-bibimbap', 'egg-fried-rice', 'kimchi-fried-rice', 'veggie-omelette', 'beef-bourguignon', 'margherita-pizza', 'tomato-pasta', 'carbonara', 'gnocchi-sage'] (P@5 0.20, R@10 1.00, RR 1.00)
 - `search-16` expected ['kimchi-fried-rice', 'korean-bibimbap'] → returned ['kimchi-fried-rice', 'korean-bibimbap', 'sushi-bowl', 'egg-fried-rice', 'chickpea-curry', 'thai-green-curry', 'veggie-sushi-roll', 'chicken-stir-fry', 'dal-tadka', 'avocado-toast'] (P@5 0.40, R@10 1.00, RR 1.00)
@@ -74,8 +74,8 @@ Fallback outage = keyword ranking when the AI service is unavailable; compare wi
 - `search-19` expected ['mac-and-cheese', 'veggie-lasagna'] → returned ['pesto-pasta', 'tomato-pasta', 'minestrone', 'mac-and-cheese', 'chicken-noodle-soup', 'tomato-soup', 'carbonara', 'lentil-soup', 'pumpkin-soup', 'veggie-lasagna'] (P@5 0.20, R@10 1.00, RR 0.25)
 - `search-20` expected ['salmon-bowl', 'salmon-en-papillote'] → returned ['salmon-en-papillote', 'salmon-bowl', 'tabbouleh', 'buddha-bowl', 'lentil-soup', 'quinoa-bowl', 'cobb-salad', 'caprese-salad', 'gnocchi-sage', 'chicken-caesar'] (P@5 0.40, R@10 1.00, RR 1.00)
 - `search-21` expected ['chicken-noodle-soup', 'minestrone', 'pumpkin-soup', 'tomato-soup'] → returned ['lentil-soup', 'tomato-soup', 'pumpkin-soup', 'chicken-noodle-soup', 'miso-soup', 'minestrone', 'ramen', 'beef-pho'] (P@5 0.60, R@10 1.00, RR 0.50)
-- `search-22` expected ['buddha-bowl', 'quinoa-bowl', 'veggie-sushi-roll'] → returned ['buddha-bowl', 'veggie-sushi-roll', 'falafel-wrap', 'tabbouleh', 'sushi-bowl', 'quinoa-bowl', 'salmon-bowl', 'smoothie-bowl', 'veggie-burger', 'avocado-toast'] (P@5 0.40, R@10 1.00, RR 1.00)
-- `search-23` expected ['huevos-rancheros', 'veggie-chili'] → returned ['veggie-chili', 'fish-tacos', 'ceviche', 'huevos-rancheros', 'beef-tacos', 'sushi-bowl', 'chickpea-curry', 'thai-green-curry', 'shrimp-scampi', 'avocado-toast'] (P@5 0.40, R@10 1.00, RR 1.00)
+- `search-22` expected ['buddha-bowl', 'quinoa-bowl', 'veggie-sushi-roll'] → returned ['buddha-bowl', 'veggie-sushi-roll', 'falafel-wrap', 'tabbouleh', 'veggie-burger', 'avocado-toast', 'miso-soup', 'ratatouille', 'lentil-soup', 'roasted-veg'] (P@5 0.40, R@10 0.67, RR 1.00)
+- `search-23` expected ['huevos-rancheros', 'veggie-chili'] → returned ['veggie-chili', 'huevos-rancheros', 'chickpea-curry', 'avocado-toast', 'gnocchi-sage', 'margherita-pizza', 'dal-tadka', 'pesto-pasta', 'egg-fried-rice'] (P@5 0.40, R@10 1.00, RR 1.00)
 - `search-24` expected ['miso-soup', 'tofu-stir-fry'] → returned ['tofu-stir-fry', 'miso-soup', 'lentil-soup', 'tomato-soup', 'mushroom-risotto', 'pumpkin-soup', 'salmon-bowl', 'minestrone', 'chicken-stir-fry', 'veggie-lasagna'] (P@5 0.40, R@10 1.00, RR 1.00)
 - `search-25` expected ['falafel-wrap', 'quinoa-bowl', 'tabbouleh'] → returned ['tabbouleh', 'falafel-wrap', 'shakshuka', 'lamb-kebab', 'chickpea-curry'] (P@5 0.40, R@10 0.67, RR 1.00)
 - `search-26` expected ['ceviche', 'fish-tacos'] → returned ['ceviche', 'thai-papaya-salad', 'fish-tacos', 'pad-thai', 'beef-pho', 'egg-salad-sandwich', 'caprese-salad', 'tuna-melt', 'veggie-sushi-roll', 'falafel-wrap'] (P@5 0.40, R@10 1.00, RR 1.00)

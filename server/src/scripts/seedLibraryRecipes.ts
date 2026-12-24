@@ -1,6 +1,7 @@
 /**
  * Seed the shared recipe library with the curated recipes in
- * `libraryRecipes.json` and `libraryRecipes2.json` (full records:
+ * `libraryRecipes.json`, `libraryRecipes2.json` and
+ * `libraryRecipes3.json` (full records:
  * ingredients with quantities, instructions, nutrition and a
  * Wikimedia Commons photo with credit). Pass `--file <name>` to
  * seed only one of them.
@@ -22,6 +23,12 @@
  * database copy is edited in the app like any other recipe, and a
  * re-seed must not undo those edits. Deliberate content updates are
  * made in the app (or by deleting the copy and re-seeding).
+ *
+ * `libraryRecipes3.json` (+30 vegan/vegetarian international recipes,
+ * Wikimedia Commons photos verified via the Commons API with HEAD
+ * checks, Dec 24, 2026) is prepared only: it is not in the live
+ * library until someone deliberately runs this script with `--apply`
+ * (use `--file libraryRecipes3.json` to seed just that batch).
  */
 import 'dotenv/config';
 import { existsSync, readFileSync } from 'node:fs';
@@ -30,7 +37,11 @@ import { z } from 'zod';
 import { Recipe, COMMUNITY_OWNER_ID, slugifyRecipeTitle } from '../models/Recipe';
 import { createRecipeSchema } from '../validators/recipeSchemas';
 
-export const LIBRARY_RECIPE_FILES = ['libraryRecipes.json', 'libraryRecipes2.json'] as const;
+export const LIBRARY_RECIPE_FILES = [
+  'libraryRecipes.json',
+  'libraryRecipes2.json',
+  'libraryRecipes3.json',
+] as const;
 
 // Beside this file under tsx (src/scripts); tsc does not copy JSON into
 // dist, so the built script falls back to the source-tree copy.

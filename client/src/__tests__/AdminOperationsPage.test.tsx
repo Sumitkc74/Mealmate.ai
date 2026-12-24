@@ -296,4 +296,59 @@ describe('AdminOperationsPage', () => {
       ).not.toBeInTheDocument()
     );
   });
+  it('shows AI availability, latency, failures and health history', async () => {
+    mockedGet.mockImplementation((url: string) => {
+      if (url === '/admin/ops-status') {
+        return Promise.resolve({ data: { status } });
+      }
+      if (url === '/admin/metrics-summary') {
+        return Promise.resolve({
+          data: {
+            metrics: {
+              available: true,
+              totalRequests: 120,
+              byStatusClass: { '2xx': 118, '5xx': 2 },
+              slowestRoutes: [],
+              uptimeSeconds: 3600,
+            },
+            ai: {
+              reachable: true,
+              checkedAt: '2026-12-24T10:00:00.000Z',
+              probeLatencyMs: 240,
+              llm: { available: true, provider: 'gemini', model: 'test' },
+              totalRequests: 100,
+              failedRequests: 2,
+              failureRate: 2,
+              slowestEndpoints: [
+                { endpoint: '/chat', requests: 42, failures: 2, meanSeconds: 2 },
+              ],
+              llmCalls: { total: 40, ok: 35, failed: 5, byOutcome: { ok: 35 } },
+              history: {
+                samples: 20,
+                availabilityPercent: 95,
+                lastFailureAt: '2026-12-24T09:00:00.000Z',
+                consecutiveFailures: 0,
+                meanProbeLatencyMs: 210,
+                p95ProbeLatencyMs: 480,
+                recent: [],
+              },
+            },
+          },
+        });
+      }
+      return Promise.reject(new Error(`unexpected GET ${url}`));
+    });
+    renderPage();
+    expect(await screen.findByText('AI service')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Answering \(240 ms health check\)/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/100 AI requests since it last started/)).toBeInTheDocument();
+    expect(screen.getByText(/model calls 35 ok \/ 5 failed/)).toBeInTheDocument();
+    expect(screen.getByText(/\/chat — 2\.000s average, 42 requests, 2 failed/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/95% answered \(20 checks since the server started\)/)
+    ).toBeInTheDocument();
+  });
+
 });

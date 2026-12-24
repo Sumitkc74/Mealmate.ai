@@ -32,7 +32,11 @@ import {
 import { applyChatActions } from '../services/chatActions';
 import { publicRecipe } from '../controllers/recipeController';
 import { findAllergyConflict, mergeAllergies } from '../utils/allergens';
-import { findDietaryConflict } from '../utils/dietary';
+import {
+  findDietaryConflict,
+  parseSearchIntent,
+  withinMaxTotalMinutes,
+} from '../utils/dietary';
 import { freshPantryNames, pantryMatchFor, type PantryEntryLike } from '../utils/pantryMatch';
 import { keywordRank } from '../utils/semanticFallback';
 import { logger } from '../config/logger';
@@ -225,6 +229,8 @@ router.post(
       ingredients: (r.ingredients || []).map((i) => i.name),
       tags: r.tags ?? [],
       instructions: r.instructions ?? [],
+      prep_time: r.prepTime,
+      cook_time: r.cookTime,
     }));
 
     // If completely empty (no pantry items, no dietary preferences, no liked recipes),
@@ -270,11 +276,10 @@ router.post(
             // Hard-exclude saved-allergy conflicts whatever the AI
             // service returned (title/matched ingredients are the
             // signal available for dataset-only recipes).
-            if (
-              allergies.length > 0 &&
-              findAllergyConflict([r.title, ...(r.matched_ingredients ?? [])], allergies)
-            )
-              return false;
+            const names = [r.title, ...(r.matched_ingredients ?? [])];
+            if (findAllergyConflict(names, allergies)) return false;
+            // Hard diets are mandatory too, not just allergies.
+            if (findDietaryConflict(names, prefs)) return false;
             if (dbSlugs.has(r.recipe_id)) return false;
             if (dbIds.has(r.recipe_id)) return false;
             if (dbTitles.has(r.title.toLowerCase().trim())) return false;
@@ -301,16 +306,16 @@ router.post(
       // Hard-exclude saved-allergy conflicts: hydration can resurrect a
       // recipe the database screen already removed, so re-check the
       // stored ingredients (title/matched for unhydrated results).
-      const screenedResults =
-        allergies.length === 0
-          ? result.results
-          : result.results.filter((r) => {
-              const item = hydrated.get(r.recipe_id);
-              const names = item
-                ? item.ingredientNames
-                : [r.title, ...(r.matched_ingredients ?? [])];
-              return !findAllergyConflict(names, allergies);
-            });
+      const screenedResults = result.results.filter((r) => {
+        const item = hydrated.get(r.recipe_id);
+        const names = item
+          ? item.ingredientNames
+          : [r.title, ...(r.matched_ingredients ?? [])];
+        return (
+          !findAllergyConflict(names, allergies) &&
+          !findDietaryConflict(names, prefs)
+        );
+      });
       const filtered = hasDbRecipes
         ? screenedResults.filter((r) => hydrated.has(r.recipe_id))
         : screenedResults;
@@ -494,7 +499,11 @@ function rankDbRecipes(
     return b.matched_ingredients.length - a.matched_ingredients.length;
   });
 
-  return scored.slice(0, topK);
+  // "From your pantry" must mean something: with a pantry to compare
+  // against, a 0%-availability recipe is not a pantry suggestion.
+  // (No pantry -> preference ranking may still surface recipes.)
+  const eligible = pantry.length > 0 ? scored.filter((r) => r.coverage > 0) : scored;
+  return eligible.slice(0, topK);
 }
 
 const similarSchema = z.object({
@@ -685,6 +694,9 @@ type SearchableRecipe = {
   cuisine?: string;
   tags?: string[];
   ingredients?: Array<string | { name: string }>;
+  prepTime?: number;
+  cookTime?: number;
+  totalTime?: number;
   [key: string]: unknown;
 };
 
@@ -706,18 +718,28 @@ router.post(
       dietary_preferences: bodyPrefs,
     } = req.body as z.infer<typeof semanticSearchSchema>;
     const allergies = await resolveAllergies(req, bodyAllergies);
-    const prefs = await resolveDietaryPreferences(req, bodyPrefs);
+    const savedPrefs = await resolveDietaryPreferences(req, bodyPrefs);
     const isAdmin = req.user?.role === 'admin';
+    // Constraints named in the query are hard filters too:
+    // "quick meatless dinner" excludes beef/chicken/fish and
+    // anything over 30 minutes total, before any ranking.
+    const intent = parseSearchIntent(query);
+    const prefs = [...savedPrefs, ...intent.dietaryPreferences];
 
     const visible = (await Recipe.find({ ...RECIPE_VISIBLE_FILTER }).lean()) as unknown as SearchableRecipe[];
     // Screened once, before either ranking path, so the keyword
-    // fallback honours allergies and hard diets exactly like the
-    // meaning search does.
-    const screened = visible.filter(
-      (r) =>
-        !findAllergyConflict(ingredientNames(r), allergies) &&
-        !findDietaryConflict(ingredientNames(r), prefs)
-    );
+    // fallback honours allergies, hard diets and query intent
+    // exactly like the meaning search does. Title is a screening
+    // name too ("Chicken ..." cannot slip past on generic
+    // ingredients).
+    const screened = visible.filter((r) => {
+      const names = [r.title, ...ingredientNames(r)];
+      return (
+        !findAllergyConflict(names, allergies) &&
+        !findDietaryConflict(names, prefs) &&
+        withinMaxTotalMinutes(r, intent.maxTotalMinutes)
+      );
+    });
     const byKey = new Map<string, SearchableRecipe>();
     for (const recipe of screened) {
       if (recipe.slug) byKey.set(recipe.slug, recipe);
@@ -741,6 +763,8 @@ router.post(
           cuisine: r.cuisine ?? '',
           ingredients: ingredientNames(r),
           tags: r.tags ?? [],
+          prep_time: r.prepTime,
+          cook_time: r.cookTime,
         })),
       });
       const items = result.results
@@ -751,7 +775,11 @@ router.post(
         .filter((item): item is NonNullable<typeof item> => item !== null);
       res.json({ success: true, mode: 'meaning', query, count: items.length, items });
     } catch {
-      const items = keywordRank(screened, query, top_k).map(({ recipe, score }) =>
+      const items = keywordRank(screened, query, top_k, {
+        allergies,
+        dietaryPreferences: prefs,
+        maxTotalMinutes: intent.maxTotalMinutes,
+      }).map(({ recipe, score }) =>
         toItem(recipe, score, 'Matches your words')
       );
       res.json({
@@ -878,13 +906,15 @@ router.post(
       // through the library (repeats across the week are expected with
       // ~10 recipes for 21 slots), never the same recipe in adjacent
       // slots when the pool allows, and never a recipe that conflicts
-      // with the user's allergies. Dietary preferences order the pool
-      // (tagged matches first) rather than hard-filtering it, since
-      // library tags are sparse.
+      // with the user's allergies or hard diets. Soft preferences
+      // only order the pool (tagged matches first).
       const mealConflicts = (recipeId: string): boolean => {
-        if (allergies.length === 0) return false;
         const item = hydrated.get(recipeId);
-        return item ? Boolean(findAllergyConflict(item.ingredientNames, allergies)) : false;
+        if (!item) return false;
+        return Boolean(
+          findAllergyConflict(item.ingredientNames, allergies) ||
+            findDietaryConflict(item.ingredientNames, prefs)
+        );
       };
       const needsSubstitution = plan.days.some((d) =>
         d.meals.some((m) => !hydrated.get(m.recipe_id)?._id || mealConflicts(m.recipe_id))
@@ -900,13 +930,13 @@ router.post(
         const library = await Recipe.find({ ...RECIPE_VISIBLE_FILTER }).select('_id slug title tags ingredients nutrition').lean();
         const prefSet = new Set(prefs.map((p) => p.toLowerCase().trim()));
         pool = library
-          .filter(
-            (r) =>
-              !findAllergyConflict(
-                (r.ingredients ?? []).map((i) => i.name),
-                allergies
-              )
-          )
+          .filter((r) => {
+            const names = [r.title, ...(r.ingredients ?? []).map((i) => i.name)];
+            return (
+              !findAllergyConflict(names, allergies) &&
+              !findDietaryConflict(names, prefs)
+            );
+          })
           .map((r) => ({
             _id: String(r._id),
             slug: r.slug,

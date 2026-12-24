@@ -36,6 +36,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 from ._text import allergen_term_matches, ingredient_names_match, stem_word, stemmed_tokens
 from .embeddings import LsaEmbedder
+from .dietary import parse_search_intent, violates_dietary, within_max_total_minutes
 from .knowledge_graph import get_knowledge_graph
 from .rwlock import ReadWriteLock
 
@@ -46,21 +47,6 @@ logger = logging.getLogger(__name__)
 # Helpers
 # ---------------------------------------------------------------------------
 
-MEAT_KEYWORDS = {
-    "chicken", "beef", "pork", "bacon", "turkey", "lamb", "steak",
-    "ham", "veal", "prosciutto", "pancetta", "sausage", "pepperoni",
-    "duck", "venison", "meat",
-}
-
-FISH_KEYWORDS = {
-    "salmon", "tuna", "shrimp", "fish", "cod", "tilapia", "crab",
-    "lobster", "anchovy", "halibut", "trout", "prawn", "squid", "scallop",
-}
-
-DAIRY_EGG_KEYWORDS = {
-    "egg", "eggs", "milk", "cheese", "butter", "yogurt", "cream",
-    "honey", "parmesan", "feta", "mozzarella", "cheddar", "ghee",
-}
 
 
 def _extract_ingredient_names(recipe: dict[str, Any]) -> list[str]:
@@ -166,38 +152,6 @@ def _contains_allergen(recipe: dict[str, Any], allergies: list[str]) -> bool:
             if _term_matches_ingredient(allergen, text):
                 return True
     return False
-
-
-def _is_vegetarian(recipe: dict[str, Any]) -> bool:
-    tags = [str(t).lower() for t in recipe.get("tags", [])]
-    if "vegetarian" in tags or "vegan" in tags:
-        return True
-    title = str(recipe.get("title", "")).lower()
-    ingredients = _extract_ingredient_names(recipe)
-    for meat in MEAT_KEYWORDS | FISH_KEYWORDS:
-        # Whole-word: "ham" must not match inside another word, and
-        # "egg" (below) must not match "eggplant".
-        if allergen_term_matches(meat, title) or any(
-            allergen_term_matches(meat, ing) for ing in ingredients
-        ):
-            return False
-    return True
-
-
-def _is_vegan(recipe: dict[str, Any]) -> bool:
-    tags = [str(t).lower() for t in recipe.get("tags", [])]
-    if "vegan" in tags:
-        return True
-    if not _is_vegetarian(recipe):
-        return False
-    title = str(recipe.get("title", "")).lower()
-    ingredients = _extract_ingredient_names(recipe)
-    for de in DAIRY_EGG_KEYWORDS:
-        if allergen_term_matches(de, title) or any(
-            allergen_term_matches(de, ing) for ing in ingredients
-        ):
-            return False
-    return True
 
 
 # ---------------------------------------------------------------------------
@@ -441,12 +395,18 @@ class RAGService:
             )
             safe_recipes = [r for r in retrieved if not _contains_allergen(r, expanded_allergies)]
 
-            # Filter dietary preferences
-            pref_lower = [p.lower() for p in clean_prefs]
-            if "vegan" in pref_lower:
-                safe_recipes = [r for r in safe_recipes if _is_vegan(r)]
-            elif "vegetarian" in pref_lower:
-                safe_recipes = [r for r in safe_recipes if _is_vegetarian(r)]
+            # Every hard diet (vegan/vegetarian/pescatarian/gluten-free/
+            # dairy-free/nut-free/...) excludes before ranking, checked
+            # on title + ingredients — a "vegetarian" tag on a chicken
+            # recipe does not override its ingredients.
+            safe_recipes = [
+                r
+                for r in safe_recipes
+                if not violates_dietary(
+                    [str(r.get("title", "")), *_extract_ingredient_names(r)],
+                    clean_prefs,
+                )
+            ]
 
             safe_recipes = safe_recipes[:top_k]
 
@@ -514,8 +474,25 @@ class RAGService:
                 else []
             )
 
+            # Constraints named in the question ("quick meatless
+            # dinner") are hard filters on every retrieval path below
+            # (catalogue, exact title, semantic), before ranking.
+            intent_prefs, max_total_minutes = parse_search_intent(question)
+
             def _is_safe(recipe: dict[str, Any]) -> bool:
-                return not _contains_allergen(recipe, expanded_allergies)
+                if _contains_allergen(recipe, expanded_allergies):
+                    return False
+                if violates_dietary(
+                    [str(recipe.get("title", "")), *_extract_ingredient_names(recipe)],
+                    intent_prefs,
+                ):
+                    return False
+                return within_max_total_minutes(
+                    recipe.get("prep_time") or recipe.get("prepTime"),
+                    recipe.get("cook_time") or recipe.get("cookTime"),
+                    [str(t) for t in recipe.get("tags", [])],
+                    max_total_minutes,
+                )
 
             all_titles = [
                 r.get("title", "")

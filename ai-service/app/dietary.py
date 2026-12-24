@@ -18,6 +18,8 @@ are dairy-free, and "tofu" never counts as fish. Mirror:
 
 from __future__ import annotations
 
+import re
+
 from ._text import allergen_term_matches, normalize
 
 _MEAT = (
@@ -25,12 +27,14 @@ _MEAT = (
     "bacon", "ham", "sausage", "salami", "pepperoni", "prosciutto",
     "chorizo", "meatball", "meatballs", "steak", "mince", "gelatin",
     "gelatine", "lard", "anchovy",  # anchovy also in _FISH; harmless dup
+    "meat", "poultry", "venison", "goat", "mutton", "rabbit", "bison",
 )
 _FISH = (
     "fish", "salmon", "tuna", "cod", "anchovy", "anchovies",
     "fish sauce", "tilapia", "trout", "shrimp", "prawn", "crab",
     "lobster", "clam", "mussel", "oyster", "scallop", "squid",
-    "calamari", "seafood",
+    "calamari", "seafood", "shellfish", "sardine", "mackerel",
+    "haddock", "halibut", "bass", "perch", "catfish",
 )
 _DAIRY = (
     "milk", "butter", "cheese", "yogurt", "yoghurt", "cream",
@@ -44,6 +48,20 @@ _GLUTEN = (
     "rye", "couscous", "bulgur", "soy sauce", "seitan", "semolina",
 )
 
+_NUTS = (
+    "almond", "walnut", "cashew", "pecan", "pistachio", "macadamia",
+    "hazelnut", "brazil nut", "pine nut", "chestnut", "peanut",
+    "peanut butter", "nut",
+)
+_SOY = ("soy", "soy sauce", "tofu", "tempeh", "edamame", "miso", "tamari")
+_SHELLFISH = (
+    "shrimp", "prawn", "crab", "lobster", "clam", "mussel", "oyster",
+    "scallop", "squid", "calamari", "shellfish",
+)
+_SESAME = ("sesame", "tahini")
+_SUGAR = ("sugar", "honey", "syrup", "molasses", "agave")
+_PORK = ("pork", "bacon", "ham", "prosciutto", "chorizo", "pepperoni", "lard")
+
 #: Preference name (normalised) -> ingredient terms that violate it.
 HARD_DIETARY_CONSTRAINTS: dict[str, tuple[str, ...]] = {
     "vegan": _MEAT + _FISH + _DAIRY + _EGG + ("honey",),
@@ -53,6 +71,23 @@ HARD_DIETARY_CONSTRAINTS: dict[str, tuple[str, ...]] = {
     "glutenfree": _GLUTEN,
     "dairy free": _DAIRY,
     "dairyfree": _DAIRY,
+    # Query-intent / saved aliases with the same unambiguous rules.
+    "meatless": _MEAT + _FISH,
+    "meat free": _MEAT + _FISH,
+    "no meat": _MEAT + _FISH,
+    "plant based": _MEAT + _FISH + _DAIRY + _EGG + ("honey",),
+    "pescetarian": tuple(t for t in _MEAT if t != "anchovy"),
+    "lactose free": _DAIRY,
+    "nut free": _NUTS,
+    "nutfree": _NUTS,
+    "peanut free": ("peanut", "peanut butter", "peanut oil"),
+    "egg free": _EGG,
+    "soy free": _SOY,
+    "shellfish free": _SHELLFISH,
+    "sesame free": _SESAME,
+    "wheat free": _GLUTEN,
+    "sugar free": _SUGAR,
+    "pork free": _PORK,
 }
 
 
@@ -94,3 +129,78 @@ def violates_dietary(
     preferences: list[str] | None,
 ) -> bool:
     return dietary_conflict(ingredient_names, preferences) is not None
+
+
+_INTENT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(pattern), pref)
+    for pattern, pref in (
+        (r"\b(meatless|meat free|no meat|without meat|veggie|vegetarian)\b", "vegetarian"),
+        (r"\b(vegan|plant based)\b", "vegan"),
+        (r"\b(pescatarian|pescetarian)\b", "pescatarian"),
+        (r"\b(gluten free|glutenfree|no gluten|without gluten|celiac|coeliac)\b", "gluten-free"),
+        (r"\b(dairy free|dairyfree|no dairy|without dairy|lactose free)\b", "dairy-free"),
+        (r"\b(nut free|nutfree|no nuts|without nuts)\b", "nut-free"),
+        (r"\b(peanut free|no peanuts|without peanuts)\b", "peanut-free"),
+        (r"\b(egg free|no eggs|without eggs)\b", "egg-free"),
+        (r"\b(soy free|no soy|without soy)\b", "soy-free"),
+        (r"\b(shellfish free|no shellfish|without shellfish)\b", "shellfish-free"),
+        (r"\b(sesame free|no sesame|without sesame)\b", "sesame-free"),
+        (r"\b(wheat free|no wheat|without wheat)\b", "wheat-free"),
+        (r"\b(sugar free|no sugar|without sugar)\b", "sugar-free"),
+        (r"\b(pork free|no pork|without pork)\b", "pork-free"),
+        (r"\b(no fish|without fish|fish free)\b", "vegetarian"),
+    )
+)
+
+
+def parse_search_intent(query: str) -> tuple[list[str], int | None]:
+    """Hard constraints named in a free-text query, so "quick meatless
+    dinner" is a filter, not just ranking words. Returns
+    ``(dietary_preferences, max_total_minutes)``: meatless/vegetarian/
+    vegan/gluten-free/dairy-free/nut-free (etc.) exclude conflicting
+    recipes before any ranking, and quick/fast caps total time at 30
+    minutes (an explicit "under 20 minutes" / "15-minute" cap wins
+    when smaller). Negated diets ("non-vegetarian") do not trigger.
+    Mirror: ``server/src/utils/dietary.ts`` parseSearchIntent.
+    """
+    text = " " + re.sub(r"[^a-z0-9 ]+", " ", query.lower().replace("-", " ").replace("_", " ")) + " "
+    text = re.sub(
+        r"\b(non|not|no longer)\s+(vegetarian|vegan|pescatarian|pescetarian|meatless)\b",
+        " ",
+        text,
+    )
+    prefs: list[str] = []
+    for pattern, pref in _INTENT_PATTERNS:
+        if pattern.search(text) and pref not in prefs:
+            prefs.append(pref)
+    max_total: int | None = None
+    explicit = re.search(
+        r"\b(?:under|within|less than|max(?:imum)?|in)?\s*(\d{1,3})\s*(?:min|mins|minute|minutes)\b",
+        text,
+    )
+    if explicit:
+        max_total = int(explicit.group(1))
+    if re.search(r"\b(quick|fast|speedy)\b", text):
+        max_total = 30 if max_total is None else min(max_total, 30)
+    return prefs, max_total
+
+
+def within_max_total_minutes(
+    prep_time: int | float | None,
+    cook_time: int | float | None,
+    tags: list[str] | tuple[str, ...] | None,
+    max_total_minutes: int | None,
+) -> bool:
+    """Hard total-time ceiling: a known total decides on its own (a
+    "quick" tag cannot rescue a 90-minute recipe); with no recorded
+    time, only an explicit quick/fast tag counts as evidence."""
+    if max_total_minutes is None:
+        return True
+    total = (prep_time or 0) + (cook_time or 0)
+    if total > 0:
+        return total <= max_total_minutes
+    return any(
+        t.strip().lower()
+        in {"quick", "fast", "15-minute", "15 minute", "30-minute", "30 minute"}
+        for t in (tags or ())
+    )

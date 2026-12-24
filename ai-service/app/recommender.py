@@ -45,7 +45,7 @@ from ._text import (
     query_text,
     stemmed_tokens,
 )
-from .dietary import violates_dietary
+from .dietary import parse_search_intent, violates_dietary, within_max_total_minutes
 from .collab import CollabFilter
 from .embeddings import LsaEmbedder
 from .knowledge_graph import get_knowledge_graph
@@ -366,7 +366,7 @@ class RecommenderService:
                     continue
                 # Hard diets exclude, exactly like allergies; only the
                 # remaining preferences act as the soft boost below.
-                if violates_dietary(list(recipe.ingredients), dietary_preferences):
+                if violates_dietary([recipe.title, *recipe.ingredients], dietary_preferences):
                     continue
 
                 # Pantry availability uses the same canonical
@@ -467,6 +467,11 @@ class RecommenderService:
         cleaned = _normalize(query)
         if not cleaned or top_k <= 0:
             return []
+        # Constraints named in the query are hard filters before
+        # ranking: "quick meatless dinner" excludes beef/chicken/fish
+        # and anything over 30 minutes total.
+        intent_prefs, max_total_minutes = parse_search_intent(query)
+        dietary_preferences = [*(dietary_preferences or []), *intent_prefs]
         with self._lock.read():
             if not self._loaded or self._vectorizer is None or self._matrix is None:
                 raise RuntimeError("Recommender is not loaded. Call load() first.")
@@ -504,7 +509,11 @@ class RecommenderService:
                     for ing in ing_set
                 ):
                     continue
-                if violates_dietary(list(recipe.ingredients), dietary_preferences):
+                if violates_dietary([recipe.title, *recipe.ingredients], dietary_preferences):
+                    continue
+                if not within_max_total_minutes(
+                    recipe.prep_time, recipe.cook_time, recipe.tags, max_total_minutes
+                ):
                     continue
 
                 matched = sorted(
@@ -622,7 +631,7 @@ class RecommenderService:
                     for ing in recipe.ingredients
                 ):
                     return False
-                return not violates_dietary(list(recipe.ingredients), dietary_preferences)
+                return not violates_dietary([recipe.title, *recipe.ingredients], dietary_preferences)
 
             scored = [
                 (float(sims[i]), self._recipes[i])
@@ -678,6 +687,8 @@ class RecommenderService:
                     ingredients=tuple(r.get("ingredients", [])),
                     tags=tuple(r.get("tags", [])),
                     cuisine=r.get("cuisine"),
+                    prep_time=r.get("prep_time") or r.get("prepTime"),
+                    cook_time=r.get("cook_time") or r.get("cookTime"),
                 )
             )
         return recipes

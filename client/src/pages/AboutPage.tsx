@@ -47,21 +47,23 @@ const decisions = [
   },
 ];
 
-// Measured by ai-service/eval/run_ai_eval.py over the labeled dataset
-// (30 search / 15 recommend / 15 similar cases, 64-recipe corpus);
-// update these only from a real run of that script.
+// Measured Dec 24, 2026 by ai-service/eval/run_ai_eval.py over the
+// labeled dataset (50 search / 30 recommend / 30 similar cases,
+// 64-recipe corpus) and ai-service/eval/eval_rag.py (8 scenarios, no
+// LLM key configured, so the local fallback suggestion text was
+// measured — not Gemini). Update these only from a real run.
 const measured = [
   {
-    title: 'Search by meaning (30 descriptions)',
-    line: 'Hit@5 0.97 (a right answer in the top five for 29 of 30 descriptions), MRR 0.88, precision@5 0.38, recall@10 0.91. Latency: median 2.0 ms, p95 8.5 ms per call.',
+    title: 'Search by meaning (50 descriptions)',
+    line: 'Hit@5 1.00 (a right answer in the top five for all 50 descriptions), MRR 0.88, precision@5 0.38, recall@10 0.87.',
   },
   {
-    title: 'Recommendations from your pantry (15 cases)',
-    line: 'Hit@5 1.00 (a right answer in the top five for all 15 pantry cases), MRR 1.00, precision@5 0.43, recall@10 0.94. Latency: median 2.9 ms, p95 18.0 ms per call.',
+    title: 'Recommendations from your pantry (30 cases)',
+    line: 'Hit@5 1.00 (a right answer in the top five for all 30 pantry cases), MRR 1.00, precision@5 0.39, recall@10 0.90.',
   },
   {
-    title: 'Similar recipes (15 seeds)',
-    line: 'Hit@5 0.93 (a right answer in the top five for 14 of 15 seed recipes), MRR 0.87, precision@5 0.41, recall@10 0.67. Latency: median 0.8 ms, p95 1.0 ms per call.',
+    title: 'Similar recipes (30 seeds)',
+    line: 'Hit@5 0.93 (a right answer in the top five for 28 of 30 seed recipes), MRR 0.87, precision@5 0.42, recall@10 0.72.',
   },
 ];
 
@@ -318,11 +320,11 @@ export function AboutPage() {
         </h2>
         <p className="text-sm text-ink-soft leading-relaxed">
           The search, recommendation, and similar-recipe features are scored
-          against a labeled test set (30 search descriptions, 15 pantry
-          cases, and 15 similar-recipe cases over the 64-recipe test
+          against a labeled test set (50 search descriptions, 30 pantry
+          cases, and 30 similar-recipe cases over the 64-recipe test
           collection), and the check reruns in continuous integration (CI)
-          on every push. The numbers below are from the latest measured run
-          of that test set, published in full with the code.
+          on every push. The numbers below are from the Dec 24, 2026
+          measured run of that test set, published in full with the code.
         </p>
         <div className="grid md:grid-cols-3 gap-4">
           {measured.map((item) => (
@@ -344,10 +346,25 @@ export function AboutPage() {
           looks low partly because each case labels only 1–4 right answers,
           so other sensible recipes count against it; recall@10 is the
           share of all labeled right answers found in the first ten.
-          Latency (how long one call takes) is the median (the middle
-          call) and p95 (95% of calls were this fast or faster), measured
-          inside the AI service on the test machine, so it excludes network
-          and sign-in time and is not a promise about live page speed.
+          Call latency is recorded in the published report, but it varies
+          by machine, excludes network and sign-in time, and is not a
+          promise about live page speed, so no latency figure is quoted
+          here.
+        </p>
+        <p className="text-sm text-ink-soft leading-relaxed">
+          Safety and grounding, measured the same day: across 12 dietary
+          test cases, 0 of 201 returned recipes contained a requested
+          allergen (a hard filter), while 1 of 49 vegan/vegetarian tag
+          checks returned a recipe without the requested tag. In 8
+          retrieval scenarios (including vegan and vegetarian requests),
+          every retrieved recipe shared a pantry ingredient, no retrieved
+          recipe contained a scenario allergen, and the suggestion named
+          a retrieved recipe every time with 0 hallucinated dish names
+          (dishes named that retrieval never supplied). That run had no
+          AI model key configured, so it measured the local fallback
+          suggestion text, not Gemini: it does not prove the model never
+          invents a dish, ingredient, or nutrition claim, and those prose
+          claims are not measured yet.
         </p>
         <p className="text-sm text-ink-soft leading-relaxed">
           Limits, plainly: the test collection is small (64 recipes) and

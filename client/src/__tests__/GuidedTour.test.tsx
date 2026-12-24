@@ -92,16 +92,22 @@ describe('GuidedTour', () => {
     );
 
     expect(screen.getByRole('dialog', { name: /how mealmate works/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Recipes' })).toBeInTheDocument();
+    // Workflow order: pantry first, then recipes, planner, grocery.
+    expect(screen.getByRole('heading', { name: 'Pantry' })).toBeInTheDocument();
     expect(screen.getByText(/1 of 5/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^next$/i }));
+    expect(screen.getByRole('heading', { name: 'Recipes' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^next$/i }));
     expect(screen.getByRole('heading', { name: 'Planner' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^next$/i }));
+    expect(screen.getByRole('heading', { name: 'Grocery' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^back$/i }));
-    expect(screen.getByRole('heading', { name: 'Recipes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Planner' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^next$/i }));
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 1; i++) {
       await user.click(screen.getByRole('button', { name: /^next$/i }));
     }
     expect(screen.getByRole('heading', { name: 'Nutrition' })).toBeInTheDocument();
@@ -131,7 +137,7 @@ describe('GuidedTour', () => {
       screen.getByRole('button', { name: /start guided tour/i })
     );
     expect(screen.getByRole('dialog', { name: /how mealmate works/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Recipes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pantry' })).toBeInTheDocument();
   });
 
   it('declining on the homepage is remembered and gives no page cards', async () => {
@@ -180,7 +186,7 @@ describe('GuidedTour', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /how it works/i }));
-    expect(screen.getByRole('heading', { name: 'Recipes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pantry' })).toBeInTheDocument();
   });
 
   it('does not show when the account already dismissed it', () => {

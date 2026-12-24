@@ -54,6 +54,9 @@ describe('usePlanSustainability', () => {
             portions: r.portions,
             ingredient_count: 3,
             fallback_ingredient_count: 1,
+            matched_ingredient_count: 2,
+            known_quantity_count: 2,
+            density_estimated_count: 1,
           })),
         },
       })
@@ -78,6 +81,12 @@ describe('usePlanSustainability', () => {
     expect(result.current.data?.summary.meals).toBe(3);
     expect(result.current.data?.summary.ingredient_count).toBe(9);
     expect(result.current.data?.summary.fallback_ingredient_count).toBe(3);
+    // Matched/known split summed per occurrence: 2 of 3 matched each time.
+    expect(result.current.data?.summary.matched_ingredient_count).toBe(6);
+    expect(result.current.data?.summary.matched_percent).toBe(66.7);
+    expect(result.current.data?.summary.known_quantity_count).toBe(6);
+    expect(result.current.data?.summary.estimated_quantity_count).toBe(3);
+    expect(result.current.data?.summary.density_estimated_count).toBe(3);
     // Eco weighted by portions: (1*1 + 0*4 + 0*4) / 9.
     expect(result.current.data?.summary.eco_score).toBeCloseTo(1 / 9);
   });

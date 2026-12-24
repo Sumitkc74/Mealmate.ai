@@ -1,0 +1,2907 @@
+[
+  {
+    "slug": "indian-chana-masala",
+    "title": "Indian Chana Masala",
+    "description": "Chickpeas simmered in a spiced tomato and onion sauce with ginger, green chili and garam masala, served with rice or flatbread.",
+    "ingredients": [
+      {
+        "name": "chickpeas, drained and rinsed",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, finely chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "fresh ginger, grated",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "green chili, finely chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground coriander",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "garam masala",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "turmeric",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "fresh cilantro, chopped",
+        "quantity": 0.25,
+        "unit": "cup"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Heat the oil in a large pan over medium heat and cook the onion for 8-10 minutes until golden.",
+      "Add the garlic, ginger and green chili and cook for 1 minute, then stir in the cumin, coriander, turmeric and half the garam masala.",
+      "Add the tomatoes and simmer for 8 minutes, mashing them into a thick sauce.",
+      "Stir in the chickpeas with 250 ml water and simmer for 15 minutes, lightly mashing a few chickpeas to thicken the sauce.",
+      "Season with salt, lemon juice and the remaining garam masala.",
+      "Scatter with cilantro and serve with rice or warm flatbread."
+    ],
+    "cuisine": "indian",
+    "tags": ["vegan", "curry", "gluten-free", "dinner"],
+    "prepTime": 15,
+    "cookTime": 30,
+    "servings": 4,
+    "nutrition": {
+      "calories": 420,
+      "protein": 15,
+      "carbs": 58,
+      "fat": 15,
+      "fiber": 14,
+      "sugar": 10,
+      "sodium": 720
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8e/Chana_masala.jpg/960px-Chana_masala.jpg",
+    "imageCredit": {
+      "title": "Chana masala.jpg",
+      "creator": "Simon Law (sfllaw) from Montréal, QC, Canada",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chana_masala.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "french-ratatouille",
+    "title": "French Ratatouille",
+    "description": "A Provençal stew of eggplant, zucchini, peppers and tomatoes cooked slowly with garlic, thyme and olive oil.",
+    "ingredients": [
+      {
+        "name": "eggplant, cut into chunks",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "zucchini, cut into half-moons",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "red bell pepper, sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "yellow onion, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "garlic, sliced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 4,
+        "unit": "tbsp"
+      },
+      {
+        "name": "fresh thyme leaves",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "bay leaves",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "sugar",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "fresh basil leaves",
+        "quantity": 0.25,
+        "unit": "cup"
+      }
+    ],
+    "instructions": [
+      "Salt the eggplant chunks, leave for 20 minutes, then rinse and pat dry.",
+      "Heat half the olive oil in a heavy pot and cook the onion and peppers for 8 minutes until soft.",
+      "Add the garlic, thyme and bay leaves and cook for 1 minute.",
+      "Stir in the tomatoes, sugar and salt and simmer for 10 minutes.",
+      "Add the eggplant and zucchini with the remaining oil, cover and cook on low for 30 minutes, stirring occasionally.",
+      "Remove the bay leaves, tear in the basil and serve warm or at room temperature with crusty bread."
+    ],
+    "cuisine": "french",
+    "tags": ["vegan", "stew", "gluten-free", "dinner"],
+    "prepTime": 25,
+    "cookTime": 45,
+    "servings": 4,
+    "nutrition": {
+      "calories": 260,
+      "protein": 6,
+      "carbs": 28,
+      "fat": 14,
+      "fiber": 9,
+      "sugar": 14,
+      "sodium": 480
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/3/37/Ratatouille_home_cooked.jpg",
+    "imageCredit": {
+      "title": "Ratatouille home cooked.jpg",
+      "creator": "Jack145945",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ratatouille_home_cooked.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "italian-eggplant-parmigiana",
+    "title": "Italian Eggplant Parmigiana",
+    "description": "Layers of baked eggplant, tomato sauce, mozzarella and Parmesan, baked until bubbling and golden.",
+    "ingredients": [
+      {
+        "name": "eggplant, sliced lengthways",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "mozzarella, sliced",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "Parmesan, grated",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "fresh basil leaves",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "dried oregano",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "sugar",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Heat the oven to 200°C. Salt the eggplant slices for 20 minutes, rinse and pat dry.",
+      "Brush the slices with olive oil and roast for 20 minutes, turning once, until tender.",
+      "Simmer the tomatoes with garlic, oregano, sugar, salt and pepper for 15 minutes; stir in half the basil.",
+      "Layer sauce, eggplant, mozzarella and Parmesan in a baking dish, repeating until used up.",
+      "Bake for 25-30 minutes until bubbling and golden on top.",
+      "Rest for 10 minutes, scatter with the remaining basil and serve."
+    ],
+    "cuisine": "italian",
+    "tags": ["vegetarian", "baked", "comfort-food", "dinner"],
+    "prepTime": 30,
+    "cookTime": 45,
+    "servings": 4,
+    "nutrition": {
+      "calories": 480,
+      "protein": 20,
+      "carbs": 32,
+      "fat": 29,
+      "fiber": 8,
+      "sugar": 14,
+      "sodium": 820
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/Parmigiana_di_melanzane.jpg/960px-Parmigiana_di_melanzane.jpg",
+    "imageCredit": {
+      "title": "Parmigiana di melanzane.jpg",
+      "creator": "Schellenberg",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Parmigiana_di_melanzane.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "spanish-tortilla-espanola",
+    "title": "Spanish Tortilla Española",
+    "description": "A thick Spanish omelette of potatoes and onion slowly cooked in olive oil, served warm or at room temperature in wedges.",
+    "ingredients": [
+      {
+        "name": "potatoes, peeled and thinly sliced",
+        "quantity": 700,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, thinly sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "eggs",
+        "quantity": 8,
+        "unit": "pcs"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 120,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "fresh parsley, chopped",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "smoked paprika",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Warm the olive oil in a non-stick frying pan over medium-low heat and add the potatoes and onion with half the salt.",
+      "Cook gently for 20-25 minutes, turning occasionally, until the potatoes are tender but not browned.",
+      "Drain the potatoes, reserving the oil, and fold them into the beaten eggs with the remaining salt and pepper. Rest 10 minutes.",
+      "Heat 2 tablespoons of the reserved oil in the pan, pour in the mixture and cook on low for 6-8 minutes until the edges set.",
+      "Slide onto a plate, invert back into the pan and cook 3-4 minutes more; the centre should stay slightly soft.",
+      "Rest 10 minutes, dust with paprika and parsley, and cut into wedges."
+    ],
+    "cuisine": "spanish",
+    "tags": ["vegetarian", "gluten-free", "snack", "dinner"],
+    "prepTime": 15,
+    "cookTime": 35,
+    "servings": 4,
+    "nutrition": {
+      "calories": 380,
+      "protein": 14,
+      "carbs": 34,
+      "fat": 21,
+      "fiber": 4,
+      "sugar": 4,
+      "sodium": 520
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/Tortilla_Espa%C3%B1ola.jpg/960px-Tortilla_Espa%C3%B1ola.jpg",
+    "imageCredit": {
+      "title": "Tortilla Española.jpg",
+      "creator": "Juan Emilio Prades Bel",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tortilla_Espa%C3%B1ola.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "levantine-falafel-with-pita",
+    "title": "Levantine Falafel with Pita",
+    "description": "Crisp herb-packed chickpea falafel served in warm pita with chopped salad and tahini sauce.",
+    "ingredients": [
+      {
+        "name": "dried chickpeas, soaked overnight and drained",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, roughly chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh parsley",
+        "quantity": 1,
+        "unit": "cup"
+      },
+      {
+        "name": "fresh cilantro",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "garlic",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground coriander",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "baking powder",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "all-purpose flour",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "vegetable oil for frying",
+        "quantity": 500,
+        "unit": "ml"
+      },
+      {
+        "name": "pita breads",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "tahini",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "tomatoes, chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "cucumber, chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Blend the soaked chickpeas with onion, herbs, garlic, spices and salt to a coarse, sandy mixture; do not puree smooth.",
+      "Stir in the flour and baking powder and chill for 30 minutes.",
+      "Whisk the tahini with lemon juice, a pinch of salt and enough cold water to make a pourable sauce.",
+      "Shape the mixture into 16 small balls or patties with wet hands.",
+      "Fry in hot oil at 175°C for 3-4 minutes until deep golden and crisp; drain on paper.",
+      "Fill warm pitas with falafel, tomato and cucumber and spoon over the tahini sauce."
+    ],
+    "cuisine": "levantine",
+    "tags": ["vegan", "street-food", "snack", "dinner"],
+    "prepTime": 30,
+    "cookTime": 20,
+    "servings": 4,
+    "nutrition": {
+      "calories": 540,
+      "protein": 18,
+      "carbs": 66,
+      "fat": 22,
+      "fiber": 14,
+      "sugar": 7,
+      "sodium": 760
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Falafel_1.JPG/960px-Falafel_1.JPG",
+    "imageCredit": {
+      "title": "Falafel 1.JPG",
+      "creator": "Miansari66",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Falafel_1.JPG"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "greek-gigantes-plaki",
+    "title": "Greek Gigantes Plaki",
+    "description": "Giant butter beans baked in a herbed tomato sauce with onion, carrots and celery until creamy.",
+    "ingredients": [
+      {
+        "name": "dried giant butter beans, soaked overnight",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "carrots, diced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "celery stalks, diced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 4,
+        "unit": "tbsp"
+      },
+      {
+        "name": "tomato paste",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "dried oregano",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "bay leaves",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "sugar",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "fresh parsley, chopped",
+        "quantity": 0.25,
+        "unit": "cup"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Drain the beans, cover with fresh water and simmer for 45-60 minutes until just tender; reserve some cooking liquid.",
+      "Heat the oven to 180°C. Cook the onion, carrots and celery in olive oil for 8 minutes.",
+      "Add garlic, tomato paste and oregano and cook for 1 minute, then add tomatoes, sugar, bay and salt.",
+      "Combine the beans and sauce in a baking dish with enough bean liquid to just cover.",
+      "Bake uncovered for 45 minutes until the sauce is thick and the beans are creamy.",
+      "Rest 10 minutes, scatter with parsley and serve with crusty bread."
+    ],
+    "cuisine": "greek",
+    "tags": ["vegan", "baked", "gluten-free", "dinner"],
+    "prepTime": 15,
+    "cookTime": 60,
+    "servings": 4,
+    "nutrition": {
+      "calories": 430,
+      "protein": 16,
+      "carbs": 62,
+      "fat": 12,
+      "fiber": 16,
+      "sugar": 13,
+      "sodium": 680
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Gigandes_plaki.jpg/960px-Gigandes_plaki.jpg",
+    "imageCredit": {
+      "title": "Gigandes plaki.jpg",
+      "creator": "Hevesli",
+      "license": "Public domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Gigandes_plaki.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "nigerian-akara",
+    "title": "Nigerian Akara",
+    "description": "Golden fried black-eyed pea fritters with onion and chili, crisp outside and soft inside.",
+    "ingredients": [
+      {
+        "name": "black-eyed peas, soaked and skins rubbed off",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, roughly chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "red chili pepper",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "bell pepper, chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "baking powder",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "vegetable oil for frying",
+        "quantity": 500,
+        "unit": "ml"
+      },
+      {
+        "name": "water",
+        "quantity": 120,
+        "unit": "ml"
+      },
+      {
+        "name": "ground crayfish substitute (smoked paprika)",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Blend the peeled peas with onion, chili, bell pepper and just enough water to a thick, smooth batter.",
+      "Whisk the batter for 2-3 minutes to lighten it, then stir in salt, paprika and baking powder.",
+      "Heat the oil to 175°C in a deep pan.",
+      "Drop spoonfuls of batter into the oil and fry for 3-4 minutes, turning once, until deep golden.",
+      "Drain on paper and repeat with the remaining batter.",
+      "Serve hot on their own or tucked into bread with a spicy sauce."
+    ],
+    "cuisine": "nigerian",
+    "tags": ["vegan", "snack", "gluten-free", "street-food"],
+    "prepTime": 25,
+    "cookTime": 20,
+    "servings": 4,
+    "nutrition": {
+      "calories": 340,
+      "protein": 13,
+      "carbs": 38,
+      "fat": 15,
+      "fiber": 9,
+      "sugar": 5,
+      "sodium": 540
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Kosai%28Akara%29.jpg/960px-Kosai%28Akara%29.jpg",
+    "imageCredit": {
+      "title": "Kosai(Akara).jpg",
+      "creator": "YusufuAM",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Kosai(Akara).jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "ghanaian-red-red",
+    "title": "Ghanaian Red Red",
+    "description": "Black-eyed peas stewed in a rich tomato and red palm oil sauce, served with fried ripe plantain.",
+    "ingredients": [
+      {
+        "name": "black-eyed peas, soaked overnight",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "ripe plantains, sliced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "red palm oil (or vegetable oil with paprika)",
+        "quantity": 4,
+        "unit": "tbsp"
+      },
+      {
+        "name": "ginger, grated",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "scotch bonnet chili, minced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "smoked paprika",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "vegetable oil for plantain",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Simmer the peas in water for 35-45 minutes until tender; drain, reserving some liquid.",
+      "Cook the onion in the palm oil for 8 minutes, then add ginger, garlic and chili for 1 minute.",
+      "Add tomatoes, paprika and salt and simmer 12 minutes into a thick sauce.",
+      "Stir in the peas with a splash of their liquid and simmer 10 minutes, mashing a few peas to thicken.",
+      "Fry the plantain slices in vegetable oil for 2-3 minutes per side until caramelised.",
+      "Serve the stew with the fried plantain alongside."
+    ],
+    "cuisine": "ghanaian",
+    "tags": ["vegan", "stew", "gluten-free", "dinner"],
+    "prepTime": 20,
+    "cookTime": 40,
+    "servings": 4,
+    "nutrition": {
+      "calories": 560,
+      "protein": 16,
+      "carbs": 72,
+      "fat": 23,
+      "fiber": 15,
+      "sugar": 18,
+      "sodium": 620
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5d/Ghanaian_Red-Red_cuisine_dish_food.jpg/960px-Ghanaian_Red-Red_cuisine_dish_food.jpg",
+    "imageCredit": {
+      "title": "Ghanaian Red-Red cuisine dish food.jpg",
+      "creator": "sshreeves",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ghanaian_Red-Red_cuisine_dish_food.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "south-african-chakalaka",
+    "title": "South African Chakalaka",
+    "description": "A spicy South African relish of peppers, carrots, cabbage and baked beans in tomato sauce.",
+    "ingredients": [
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "bell peppers, sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "carrots, grated",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "cabbage, shredded",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "canned baked beans in tomato sauce",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "fresh ginger, grated",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "curry powder",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "chili flakes",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Heat the oil and cook the onion and peppers for 6-8 minutes until softening.",
+      "Add garlic, ginger, curry powder and chili flakes and cook for 1 minute.",
+      "Stir in the carrots and cabbage and cook for 8 minutes until wilted.",
+      "Add the tomatoes and simmer for 10 minutes.",
+      "Fold in the baked beans and simmer 5 minutes more until thick and glossy.",
+      "Season with salt and serve warm with bread, pap or grilled vegetables."
+    ],
+    "cuisine": "south-african",
+    "tags": ["vegan", "spicy", "gluten-free", "side"],
+    "prepTime": 20,
+    "cookTime": 30,
+    "servings": 4,
+    "nutrition": {
+      "calories": 300,
+      "protein": 10,
+      "carbs": 42,
+      "fat": 9,
+      "fiber": 12,
+      "sugar": 16,
+      "sodium": 780
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Chakalaka.jpg/960px-Chakalaka.jpg",
+    "imageCredit": {
+      "title": "Chakalaka.jpg",
+      "creator": "philipp from cape town, south africa",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chakalaka.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "egyptian-ful-medames",
+    "title": "Egyptian Ful Medames",
+    "description": "Slow-cooked fava beans mashed with lemon, garlic and olive oil, topped with tomato and herbs.",
+    "ingredients": [
+      {
+        "name": "canned fava beans, drained",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 4,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, crushed",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 4,
+        "unit": "tbsp"
+      },
+      {
+        "name": "tomatoes, finely chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "red onion, finely chopped",
+        "quantity": 0.5,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh parsley, chopped",
+        "quantity": 0.25,
+        "unit": "cup"
+      },
+      {
+        "name": "chili flakes",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "warm pita breads",
+        "quantity": 4,
+        "unit": "pcs"
+      }
+    ],
+    "instructions": [
+      "Simmer the fava beans in a little water for 15 minutes until very tender.",
+      "Mash about half the beans in the pan, leaving the rest whole for texture.",
+      "Stir in lemon juice, garlic, cumin, salt and half the olive oil; simmer 5 minutes.",
+      "Spoon into bowls and top with tomato, red onion and parsley.",
+      "Drizzle with the remaining olive oil and chili flakes.",
+      "Serve with warm pita for scooping."
+    ],
+    "cuisine": "egyptian",
+    "tags": ["vegan", "breakfast", "gluten-free", "snack"],
+    "prepTime": 10,
+    "cookTime": 25,
+    "servings": 4,
+    "nutrition": {
+      "calories": 380,
+      "protein": 17,
+      "carbs": 48,
+      "fat": 13,
+      "fiber": 15,
+      "sugar": 6,
+      "sodium": 700
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Ful_Medames.JPG/960px-Ful_Medames.JPG",
+    "imageCredit": {
+      "title": "Ful Medames.JPG",
+      "creator": "Miansari66",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ful_Medames.JPG"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "israeli-shakshuka",
+    "title": "Israeli Shakshuka",
+    "description": "Eggs poached in a spiced tomato and pepper sauce, finished with herbs and served with bread for dipping.",
+    "ingredients": [
+      {
+        "name": "eggs",
+        "quantity": 8,
+        "unit": "pcs"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "red bell pepper, sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "yellow onion, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "smoked paprika",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "chili flakes",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "fresh cilantro, chopped",
+        "quantity": 0.25,
+        "unit": "cup"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "crusty bread, for serving",
+        "quantity": 4,
+        "unit": "pcs"
+      }
+    ],
+    "instructions": [
+      "Cook the onion and peppers in olive oil for 8 minutes until soft and sweet.",
+      "Add garlic, paprika, cumin and chili flakes and cook for 1 minute.",
+      "Pour in the tomatoes, season with salt and simmer 10 minutes until thick.",
+      "Make wells in the sauce and crack in the eggs; cover and cook 6-8 minutes until whites set and yolks stay soft.",
+      "Scatter with cilantro.",
+      "Serve straight from the pan with crusty bread."
+    ],
+    "cuisine": "israeli",
+    "tags": ["vegetarian", "gluten-free", "breakfast", "dinner"],
+    "prepTime": 10,
+    "cookTime": 25,
+    "servings": 4,
+    "nutrition": {
+      "calories": 340,
+      "protein": 16,
+      "carbs": 24,
+      "fat": 19,
+      "fiber": 6,
+      "sugar": 13,
+      "sodium": 640
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Shakshuka_by_Calliopejen1.jpg/960px-Shakshuka_by_Calliopejen1.jpg",
+    "imageCredit": {
+      "title": "Shakshuka by Calliopejen1.jpg",
+      "creator": "Calliopejen1",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Shakshuka_by_Calliopejen1.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "iranian-ash-reshteh",
+    "title": "Iranian Ash Reshteh",
+    "description": "A thick Persian noodle soup with beans, lentils, herbs and a tangy whey or yogurt topping.",
+    "ingredients": [
+      {
+        "name": "chickpeas, soaked overnight",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "kidney beans, soaked overnight",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "brown lentils",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "reshteh noodles or linguine, broken in half",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh parsley, chopped",
+        "quantity": 1,
+        "unit": "cup"
+      },
+      {
+        "name": "fresh cilantro, chopped",
+        "quantity": 1,
+        "unit": "cup"
+      },
+      {
+        "name": "fresh dill, chopped",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "spinach, chopped",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "turmeric",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "kashk or thick yogurt, thinned",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "dried mint",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Simmer the chickpeas and kidney beans in 2 litres of water for 45 minutes until nearly tender.",
+      "Fry the onion in oil until golden; stir in turmeric and add half to the pot.",
+      "Add the lentils and cook 20 minutes more.",
+      "Stir in the herbs and spinach and simmer 10 minutes.",
+      "Add the noodles and cook until tender, stirring so they do not stick; season with salt.",
+      "Serve topped with kashk or yogurt, the remaining fried onion and dried mint."
+    ],
+    "cuisine": "iranian",
+    "tags": ["vegetarian", "soup", "dinner", "comfort-food"],
+    "prepTime": 20,
+    "cookTime": 60,
+    "servings": 4,
+    "nutrition": {
+      "calories": 460,
+      "protein": 19,
+      "carbs": 68,
+      "fat": 12,
+      "fiber": 15,
+      "sugar": 8,
+      "sodium": 760
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Ash_reshteh.jpg/960px-Ash_reshteh.jpg",
+    "imageCredit": {
+      "title": "Ash reshteh.jpg",
+      "creator": "MRG90",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ash_reshteh.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "georgian-lobio",
+    "title": "Georgian Lobio",
+    "description": "Georgian kidney beans simmered with onion, walnuts, herbs and warm spices, served with cornbread.",
+    "ingredients": [
+      {
+        "name": "dried kidney beans, soaked overnight",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "walnuts, finely ground",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "ground coriander",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "dried summer savory or thyme",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "ajika or chili paste",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "red wine vinegar",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "fresh cilantro, chopped",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "pomegranate seeds",
+        "quantity": 0.25,
+        "unit": "cup"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Simmer the beans in water for 60-75 minutes until tender; reserve the cooking liquid.",
+      "Cook the onion in oil for 8 minutes, then add garlic, coriander, savory and ajika for 1 minute.",
+      "Add the beans with enough liquid to make a thick stew and simmer 15 minutes, mashing some beans.",
+      "Stir in the ground walnuts and vinegar and cook 5 minutes more.",
+      "Season with salt and fold in most of the cilantro.",
+      "Serve topped with pomegranate seeds and the remaining cilantro."
+    ],
+    "cuisine": "georgian",
+    "tags": ["vegan", "stew", "gluten-free", "dinner"],
+    "prepTime": 15,
+    "cookTime": 50,
+    "servings": 4,
+    "nutrition": {
+      "calories": 480,
+      "protein": 18,
+      "carbs": 58,
+      "fat": 19,
+      "fiber": 17,
+      "sugar": 7,
+      "sodium": 620
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/89/Lobio_with_summer_savory_and_ajika.jpg/960px-Lobio_with_summer_savory_and_ajika.jpg",
+    "imageCredit": {
+      "title": "Lobio with summer savory and ajika.jpg",
+      "creator": "Georgian Recipes at Georgia About",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lobio_with_summer_savory_and_ajika.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "ukrainian-vegetarian-borscht",
+    "title": "Ukrainian Vegetarian Borscht",
+    "description": "A ruby beetroot soup with cabbage, potato, carrot and beans, finished with dill and sour cream.",
+    "ingredients": [
+      {
+        "name": "beetroots, peeled and grated",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "cabbage, shredded",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "potatoes, diced",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "carrots, grated",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "canned kidney beans, drained",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "vegetable stock",
+        "quantity": 1500,
+        "unit": "ml"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "sugar",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "fresh dill, chopped",
+        "quantity": 0.25,
+        "unit": "cup"
+      },
+      {
+        "name": "sour cream, for serving",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Cook the onion and carrots in oil for 6 minutes, then add beetroot, tomatoes, lemon juice and sugar; simmer 15 minutes.",
+      "Bring the stock to a boil in a large pot and add the potatoes; cook 10 minutes.",
+      "Add the cabbage and beans and simmer 10 minutes.",
+      "Stir in the beetroot mixture and garlic and simmer 10 minutes more; season with salt.",
+      "Rest off the heat for 10 minutes so the colour deepens.",
+      "Serve with sour cream and plenty of dill."
+    ],
+    "cuisine": "ukrainian",
+    "tags": ["vegetarian", "soup", "gluten-free", "dinner"],
+    "prepTime": 25,
+    "cookTime": 50,
+    "servings": 4,
+    "nutrition": {
+      "calories": 320,
+      "protein": 11,
+      "carbs": 48,
+      "fat": 9,
+      "fiber": 11,
+      "sugar": 16,
+      "sodium": 720
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Borscht.jpg/960px-Borscht.jpg",
+    "imageCredit": {
+      "title": "Borscht.jpg",
+      "creator": "No machine-readable author provided. Karmosin~commonswiki assumed (based on copyright claims).",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Borscht.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "russian-potato-vareniki",
+    "title": "Russian Potato Vareniki",
+    "description": "Soft dumplings filled with mashed potato and fried onion, served with sour cream and dill.",
+    "ingredients": [
+      {
+        "name": "all-purpose flour",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "warm water",
+        "quantity": 250,
+        "unit": "ml"
+      },
+      {
+        "name": "egg",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "potatoes, peeled",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, finely chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "butter",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "name": "milk",
+        "quantity": 60,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "sour cream, for serving",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "fresh dill, chopped",
+        "quantity": 2,
+        "unit": "tbsp"
+      }
+    ],
+    "instructions": [
+      "Mix flour, egg, 1 teaspoon salt and warm water into a soft dough; knead 5 minutes and rest 30 minutes.",
+      "Boil the potatoes until tender, drain and mash with butter, milk, salt and pepper.",
+      "Fry the onion in a little butter until golden and fold half into the mash.",
+      "Roll the dough thin, cut 8 cm rounds, fill each with a spoonful of potato and pinch shut.",
+      "Boil in salted water until they float, then 2 minutes more; drain.",
+      "Serve with the remaining fried onion, sour cream and dill."
+    ],
+    "cuisine": "russian",
+    "tags": ["vegetarian", "dumplings", "comfort-food", "dinner"],
+    "prepTime": 45,
+    "cookTime": 25,
+    "servings": 4,
+    "nutrition": {
+      "calories": 520,
+      "protein": 13,
+      "carbs": 82,
+      "fat": 15,
+      "fiber": 7,
+      "sugar": 5,
+      "sodium": 680
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/21/Warenyky.jpg/960px-Warenyky.jpg",
+    "imageCredit": {
+      "title": "Warenyky.jpg",
+      "creator": "Kagor",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Warenyky.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "portuguese-caldo-verde-vegetarian",
+    "title": "Portuguese Caldo Verde (Vegetarian)",
+    "description": "A Portuguese potato and kale soup with garlic and olive oil, made without the usual sausage.",
+    "ingredients": [
+      {
+        "name": "potatoes, peeled and diced",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "kale or collard greens, finely shredded",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "vegetable stock",
+        "quantity": 1500,
+        "unit": "ml"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 4,
+        "unit": "tbsp"
+      },
+      {
+        "name": "smoked paprika",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "crusty bread, for serving",
+        "quantity": 4,
+        "unit": "pcs"
+      }
+    ],
+    "instructions": [
+      "Cook the onion in half the olive oil for 6 minutes; add garlic and paprika for 1 minute.",
+      "Add potatoes and stock and simmer 20 minutes until the potatoes collapse.",
+      "Blend or mash the soup until mostly smooth but still textured.",
+      "Stir in the shredded kale and simmer 5 minutes until bright green and tender.",
+      "Season with salt, pepper and lemon juice.",
+      "Serve with a drizzle of the remaining olive oil and crusty bread."
+    ],
+    "cuisine": "portuguese",
+    "tags": ["vegetarian", "soup", "gluten-free", "dinner"],
+    "prepTime": 15,
+    "cookTime": 35,
+    "servings": 4,
+    "nutrition": {
+      "calories": 300,
+      "protein": 8,
+      "carbs": 42,
+      "fat": 11,
+      "fiber": 7,
+      "sugar": 5,
+      "sodium": 640
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/69/Caldo_verde.jpg/960px-Caldo_verde.jpg",
+    "imageCredit": {
+      "title": "Caldo verde.jpg",
+      "creator": "Mateus Hidalgo",
+      "license": "CC BY-SA 2.5 br",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5/br/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Caldo_verde.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "jamaican-rice-and-peas",
+    "title": "Jamaican Rice and Peas",
+    "description": "Rice cooked in coconut milk with kidney beans, thyme, scallion and scotch bonnet.",
+    "ingredients": [
+      {
+        "name": "long-grain rice, rinsed",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "canned kidney beans, drained",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "coconut milk",
+        "quantity": 400,
+        "unit": "ml"
+      },
+      {
+        "name": "water",
+        "quantity": 400,
+        "unit": "ml"
+      },
+      {
+        "name": "scallions, chopped",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "fresh thyme sprigs",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "scotch bonnet chili, whole",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "ground allspice",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Combine coconut milk, water, beans, scallions, garlic, thyme, allspice, salt and pepper in a heavy pot.",
+      "Bring to a simmer and cook 5 minutes.",
+      "Stir in the rice, lay the whole scotch bonnet on top, cover and cook on the lowest heat for 20 minutes.",
+      "Turn off the heat and steam, covered, for 10 minutes.",
+      "Remove the chili and thyme stems and fluff with a fork.",
+      "Serve as a side or a main with steamed vegetables."
+    ],
+    "cuisine": "jamaican",
+    "tags": ["vegan", "gluten-free", "side", "dinner"],
+    "prepTime": 10,
+    "cookTime": 35,
+    "servings": 4,
+    "nutrition": {
+      "calories": 520,
+      "protein": 12,
+      "carbs": 82,
+      "fat": 16,
+      "fiber": 11,
+      "sugar": 5,
+      "sodium": 560
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Jamaican_rice_and_peas_1.jpg/960px-Jamaican_rice_and_peas_1.jpg",
+    "imageCredit": {
+      "title": "Jamaican rice and peas 1.jpg",
+      "creator": "Xaymacan",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Jamaican_rice_and_peas_1.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "japanese-vegetable-tempura",
+    "title": "Japanese Vegetable Tempura",
+    "description": "Crisp, light battered vegetables served with a warm soy and mirin dipping sauce.",
+    "ingredients": [
+      {
+        "name": "sweet potato, sliced into rounds",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "zucchini, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "eggplant, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "bell pepper, cut into strips",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "green beans",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "all-purpose flour",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "cornstarch",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "name": "ice-cold sparkling water",
+        "quantity": 300,
+        "unit": "ml"
+      },
+      {
+        "name": "vegetable oil for frying",
+        "quantity": 750,
+        "unit": "ml"
+      },
+      {
+        "name": "soy sauce",
+        "quantity": 60,
+        "unit": "ml"
+      },
+      {
+        "name": "mirin",
+        "quantity": 60,
+        "unit": "ml"
+      },
+      {
+        "name": "water for dipping sauce",
+        "quantity": 120,
+        "unit": "ml"
+      },
+      {
+        "name": "grated ginger",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Simmer soy sauce, mirin and water for 2 minutes; stir in ginger and set aside as the dipping sauce.",
+      "Heat the oil to 180°C.",
+      "Whisk flour, cornstarch, salt and ice-cold sparkling water briefly; lumps are fine and keep it cold.",
+      "Dip vegetables in batter a few at a time and fry 2-3 minutes until pale gold and crisp.",
+      "Drain on a rack and season lightly with salt.",
+      "Serve immediately with the warm dipping sauce."
+    ],
+    "cuisine": "japanese",
+    "tags": ["vegan", "fried", "snack", "dinner"],
+    "prepTime": 25,
+    "cookTime": 20,
+    "servings": 4,
+    "nutrition": {
+      "calories": 420,
+      "protein": 8,
+      "carbs": 52,
+      "fat": 20,
+      "fiber": 7,
+      "sugar": 9,
+      "sodium": 780
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Vegetable_Tempura_-_Siam_Siam_2024-07-31.jpg/960px-Vegetable_Tempura_-_Siam_Siam_2024-07-31.jpg",
+    "imageCredit": {
+      "title": "Vegetable Tempura - Siam Siam 2024-07-31.jpg",
+      "creator": "Andy Li",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Vegetable_Tempura_-_Siam_Siam_2024-07-31.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "thai-vegetarian-pad-thai",
+    "title": "Thai Vegetarian Pad Thai",
+    "description": "Rice noodles stir-fried with tofu, egg, bean sprouts and peanuts in a tamarind sauce.",
+    "ingredients": [
+      {
+        "name": "flat rice noodles",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "firm tofu, cubed",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "eggs",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "bean sprouts",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "scallions, cut into lengths",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "tamarind paste",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "soy sauce",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "brown sugar",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "roasted peanuts, crushed",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "name": "lime wedges",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "chili flakes",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Soak the noodles in warm water for 25 minutes until pliable; drain.",
+      "Mix tamarind, soy sauce, sugar and 3 tablespoons water.",
+      "Fry the tofu in oil until golden; push aside and scramble the eggs in the pan.",
+      "Add garlic, noodles and sauce; toss over high heat for 2-3 minutes until the noodles absorb the sauce.",
+      "Fold in bean sprouts and scallions for 1 minute.",
+      "Serve with peanuts, chili flakes and lime wedges."
+    ],
+    "cuisine": "thai",
+    "tags": ["vegetarian", "noodles", "stir-fry", "dinner"],
+    "prepTime": 20,
+    "cookTime": 15,
+    "servings": 4,
+    "nutrition": {
+      "calories": 560,
+      "protein": 21,
+      "carbs": 72,
+      "fat": 21,
+      "fiber": 7,
+      "sugar": 16,
+      "sodium": 980
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Pad_Thai_Vegetarian_-_Spicy_Noodle.jpg/960px-Pad_Thai_Vegetarian_-_Spicy_Noodle.jpg",
+    "imageCredit": {
+      "title": "Pad Thai Vegetarian - Spicy Noodle.jpg",
+      "creator": "avlxyz",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pad_Thai_Vegetarian_-_Spicy_Noodle.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "indonesian-gado-gado",
+    "title": "Indonesian Gado-Gado",
+    "description": "Blanched vegetables, tofu and tempeh under a spiced peanut sauce with crackers.",
+    "ingredients": [
+      {
+        "name": "potatoes, cubed",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "green beans, trimmed",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "cabbage, shredded",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "bean sprouts",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "firm tofu, cubed",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "tempeh, sliced",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "peanut butter",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "coconut milk",
+        "quantity": 200,
+        "unit": "ml"
+      },
+      {
+        "name": "soy sauce",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "brown sugar",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "lime juice",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 2,
+        "unit": "cloves"
+      },
+      {
+        "name": "red chili, minced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Boil the potatoes until tender; blanch beans, cabbage and sprouts briefly and drain.",
+      "Fry tofu and tempeh in oil until golden.",
+      "Simmer peanut butter, coconut milk, soy sauce, sugar, garlic, chili and salt, thinning with water to a pourable sauce.",
+      "Stir lime juice into the sauce.",
+      "Arrange vegetables, tofu and tempeh on a platter.",
+      "Spoon over plenty of peanut sauce and serve."
+    ],
+    "cuisine": "indonesian",
+    "tags": ["vegan", "salad", "gluten-free", "dinner"],
+    "prepTime": 25,
+    "cookTime": 20,
+    "servings": 4,
+    "nutrition": {
+      "calories": 540,
+      "protein": 24,
+      "carbs": 44,
+      "fat": 30,
+      "fiber": 11,
+      "sugar": 14,
+      "sodium": 720
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Gado-gado_in_Jakarta.JPG/960px-Gado-gado_in_Jakarta.JPG",
+    "imageCredit": {
+      "title": "Gado-gado in Jakarta.JPG",
+      "creator": "Sakurai Midori",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Gado-gado_in_Jakarta.JPG"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "filipino-laing",
+    "title": "Filipino Laing",
+    "description": "Taro leaves slowly simmered in coconut milk with ginger, garlic and chili.",
+    "ingredients": [
+      {
+        "name": "dried taro leaves",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "coconut milk",
+        "quantity": 800,
+        "unit": "ml"
+      },
+      {
+        "name": "yellow onion, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "ginger, sliced",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 5,
+        "unit": "cloves"
+      },
+      {
+        "name": "red chilies, sliced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "soy sauce",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "cooked rice, for serving",
+        "quantity": 600,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Cook onion, ginger and garlic in oil for 5 minutes; add chilies for 1 minute.",
+      "Pour in the coconut milk and bring to a gentle simmer.",
+      "Add the dried taro leaves without stirring at first; press them down as they soften.",
+      "Simmer on low for 30-35 minutes, stirring occasionally, until the leaves are tender and the sauce thickens and oils slightly.",
+      "Season with soy sauce and salt.",
+      "Serve over hot rice."
+    ],
+    "cuisine": "filipino",
+    "tags": ["vegan", "gluten-free", "dinner", "spicy"],
+    "prepTime": 15,
+    "cookTime": 40,
+    "servings": 4,
+    "nutrition": {
+      "calories": 430,
+      "protein": 9,
+      "carbs": 30,
+      "fat": 31,
+      "fiber": 8,
+      "sugar": 7,
+      "sodium": 680
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Natong_%28Laing%29.jpg/960px-Natong_%28Laing%29.jpg",
+    "imageCredit": {
+      "title": "Natong (Laing).jpg",
+      "creator": "MarvinBikolano",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Natong_(Laing).jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "nepali-aloo-tama",
+    "title": "Nepali Aloo Tama",
+    "description": "A tangy Nepali curry of potatoes, bamboo shoots and black-eyed peas with fenugreek and turmeric.",
+    "ingredients": [
+      {
+        "name": "potatoes, cubed",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "fermented bamboo shoots (tama), rinsed",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "black-eyed peas, soaked overnight",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "tomatoes, chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "ginger-garlic paste",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "fenugreek seeds",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "turmeric",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground coriander",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "mustard oil or vegetable oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "dried red chilies",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh cilantro, chopped",
+        "quantity": 0.25,
+        "unit": "cup"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Simmer the black-eyed peas for 25 minutes until nearly tender; drain.",
+      "Heat the oil and fry fenugreek seeds and dried chilies until dark and fragrant.",
+      "Add onion and cook 6 minutes, then ginger-garlic paste, turmeric, cumin and coriander for 1 minute.",
+      "Stir in potatoes, bamboo shoots, tomatoes, peas and 600 ml water.",
+      "Simmer 20 minutes until potatoes are tender and the curry is tangy and thick.",
+      "Season with salt, scatter cilantro and serve with rice."
+    ],
+    "cuisine": "nepali",
+    "tags": ["vegan", "curry", "gluten-free", "dinner"],
+    "prepTime": 15,
+    "cookTime": 35,
+    "servings": 4,
+    "nutrition": {
+      "calories": 400,
+      "protein": 13,
+      "carbs": 62,
+      "fat": 11,
+      "fiber": 13,
+      "sugar": 6,
+      "sodium": 640
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/Aloo_Tama.jpg/960px-Aloo_Tama.jpg",
+    "imageCredit": {
+      "title": "Aloo Tama.jpg",
+      "creator": "Gaurav Dhwaj Khadka",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Aloo_Tama.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "kenyan-sukuma-wiki-with-ugali",
+    "title": "Kenyan Sukuma Wiki with Ugali",
+    "description": "Collard greens sauteed with onion and tomato, served with firm maize ugali.",
+    "ingredients": [
+      {
+        "name": "collard greens or kale, finely shredded",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "tomatoes, chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "white maize flour",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "water for ugali",
+        "quantity": 1000,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "chili flakes",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 1,
+        "unit": "tbsp"
+      }
+    ],
+    "instructions": [
+      "Cook the onion in oil for 6 minutes; add garlic and chili flakes for 1 minute.",
+      "Add tomatoes and cook into a sauce, about 6 minutes.",
+      "Add the greens a handful at a time and cook 6-8 minutes until tender but still green; season with salt and lemon.",
+      "For ugali, bring the water and remaining salt to a boil and whisk in maize flour gradually.",
+      "Cook, stirring firmly, for 8-10 minutes until thick and pulling from the sides.",
+      "Turn the ugali onto a plate, shape, and serve with the greens."
+    ],
+    "cuisine": "kenyan",
+    "tags": ["vegan", "gluten-free", "dinner", "side"],
+    "prepTime": 15,
+    "cookTime": 30,
+    "servings": 4,
+    "nutrition": {
+      "calories": 480,
+      "protein": 11,
+      "carbs": 84,
+      "fat": 10,
+      "fiber": 10,
+      "sugar": 7,
+      "sodium": 520
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/4/48/Ugali_%26_Sukuma_Wiki.jpg",
+    "imageCredit": {
+      "title": "Ugali & Sukuma Wiki.jpg",
+      "creator": "Paresh Jai from Nairobi, Kenya",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ugali_%26_Sukuma_Wiki.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "german-kasespatzle",
+    "title": "German Käsespätzle",
+    "description": "Soft egg noodles layered with melted cheese and topped with crisp fried onions.",
+    "ingredients": [
+      {
+        "name": "all-purpose flour",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "eggs",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "milk",
+        "quantity": 180,
+        "unit": "ml"
+      },
+      {
+        "name": "grated Emmental or Gruyere",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onions, sliced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "butter",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "name": "salt",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "nutmeg, grated",
+        "quantity": 0.25,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "fresh chives, chopped",
+        "quantity": 2,
+        "unit": "tbsp"
+      }
+    ],
+    "instructions": [
+      "Beat flour, eggs, milk, 1 teaspoon salt and nutmeg into a thick, stretchy batter; rest 15 minutes.",
+      "Fry the onions in butter slowly until deep golden and crisp; set aside.",
+      "Press or scrape the batter through a colander into boiling salted water; cook until the spaetzle float, about 2 minutes.",
+      "Drain and layer in a warm dish with grated cheese, repeating until used up.",
+      "Cover for 3 minutes so the cheese melts, or bake 10 minutes at 190°C for a golden top.",
+      "Top with fried onions, pepper and chives."
+    ],
+    "cuisine": "german",
+    "tags": ["vegetarian", "comfort-food", "dinner", "baked"],
+    "prepTime": 25,
+    "cookTime": 25,
+    "servings": 4,
+    "nutrition": {
+      "calories": 640,
+      "protein": 26,
+      "carbs": 68,
+      "fat": 29,
+      "fiber": 4,
+      "sugar": 5,
+      "sodium": 820
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Berggasthof_Haldenhof_-_K%C3%A4skn%C3%B6pfle_%281%29.jpg/960px-Berggasthof_Haldenhof_-_K%C3%A4skn%C3%B6pfle_%281%29.jpg",
+    "imageCredit": {
+      "title": "Berggasthof Haldenhof - Käsknöpfle (1).jpg",
+      "creator": "© 1971markus",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Berggasthof_Haldenhof_-_K%C3%A4skn%C3%B6pfle_(1).jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "irish-colcannon",
+    "title": "Irish Colcannon",
+    "description": "Mashed potatoes folded with kale or cabbage, scallions, butter and milk.",
+    "ingredients": [
+      {
+        "name": "potatoes, peeled and quartered",
+        "quantity": 1000,
+        "unit": "g"
+      },
+      {
+        "name": "kale or cabbage, finely shredded",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "scallions, sliced",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "butter",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "name": "milk, warmed",
+        "quantity": 150,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "nutmeg, grated",
+        "quantity": 0.25,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Boil the potatoes in salted water for 15-18 minutes until tender; drain well.",
+      "Meanwhile simmer the kale in a little water for 5 minutes and drain; warm the scallions in the milk.",
+      "Mash the potatoes with butter and warm milk until fluffy.",
+      "Fold in the kale, scallions, salt, pepper and nutmeg.",
+      "Pile into a warm bowl with a knob of butter melting in the centre.",
+      "Serve as a side or a simple main."
+    ],
+    "cuisine": "irish",
+    "tags": ["vegetarian", "gluten-free", "side", "comfort-food"],
+    "prepTime": 15,
+    "cookTime": 25,
+    "servings": 4,
+    "nutrition": {
+      "calories": 380,
+      "protein": 9,
+      "carbs": 52,
+      "fat": 15,
+      "fiber": 7,
+      "sugar": 6,
+      "sodium": 560
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Colcannon.JPG/960px-Colcannon.JPG",
+    "imageCredit": {
+      "title": "Colcannon.JPG",
+      "creator": "Alison Cassidy",
+      "license": "Public domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Colcannon.JPG"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "peruvian-papa-a-la-huancaina",
+    "title": "Peruvian Papa a la Huancaína",
+    "description": "Boiled potatoes under a creamy, spicy cheese sauce with olives and egg.",
+    "ingredients": [
+      {
+        "name": "yellow potatoes",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "queso fresco or feta, crumbled",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "evaporated milk",
+        "quantity": 200,
+        "unit": "ml"
+      },
+      {
+        "name": "yellow chili paste (aji amarillo)",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "saltine crackers",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic",
+        "quantity": 1,
+        "unit": "cloves"
+      },
+      {
+        "name": "eggs, hard-boiled and halved",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "black olives",
+        "quantity": 12,
+        "unit": "pcs"
+      },
+      {
+        "name": "lettuce leaves",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Boil the potatoes in salted water until tender; cool slightly, peel and slice thickly.",
+      "Blend cheese, evaporated milk, chili paste, crackers, oil, garlic and salt into a smooth, pourable sauce.",
+      "Arrange lettuce on plates and top with potato slices.",
+      "Spoon the sauce generously over the potatoes.",
+      "Garnish with egg halves and olives.",
+      "Serve at room temperature as a starter or light main."
+    ],
+    "cuisine": "peruvian",
+    "tags": ["vegetarian", "gluten-free", "snack", "dinner"],
+    "prepTime": 15,
+    "cookTime": 25,
+    "servings": 4,
+    "nutrition": {
+      "calories": 480,
+      "protein": 16,
+      "carbs": 46,
+      "fat": 26,
+      "fiber": 6,
+      "sugar": 6,
+      "sodium": 780
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/74/Papa_a_la_huancaina.jpg/960px-Papa_a_la_huancaina.jpg",
+    "imageCredit": {
+      "title": "Papa a la huancaina.jpg",
+      "creator": "Feralbt",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Papa_a_la_huancaina.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "chilean-porotos-granados",
+    "title": "Chilean Porotos Granados",
+    "description": "A Chilean summer stew of cranberry beans, corn, squash and basil.",
+    "ingredients": [
+      {
+        "name": "fresh or frozen cranberry beans",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "butternut squash, cubed",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "corn kernels",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "smoked paprika",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "fresh basil leaves, torn",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "vegetable stock",
+        "quantity": 1000,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "chili flakes",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Cook the onion in oil for 6 minutes; add garlic, paprika, cumin and chili flakes for 1 minute.",
+      "Add beans and stock and simmer 20 minutes.",
+      "Stir in the squash and cook 15 minutes until tender.",
+      "Add the corn and simmer 8 minutes more; mash a little squash to thicken.",
+      "Season with salt and fold in the basil.",
+      "Serve hot in deep bowls."
+    ],
+    "cuisine": "chilean",
+    "tags": ["vegan", "stew", "gluten-free", "dinner"],
+    "prepTime": 20,
+    "cookTime": 45,
+    "servings": 4,
+    "nutrition": {
+      "calories": 460,
+      "protein": 17,
+      "carbs": 74,
+      "fat": 10,
+      "fiber": 16,
+      "sugar": 12,
+      "sodium": 620
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Porotos_granados_and_Chilean_salad.jpg/960px-Porotos_granados_and_Chilean_salad.jpg",
+    "imageCredit": {
+      "title": "Porotos granados and Chilean salad.jpg",
+      "creator": "User:Pachanka",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Porotos_granados_and_Chilean_salad.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "trinidadian-doubles",
+    "title": "Trinidadian Doubles",
+    "description": "Soft turmeric flatbreads filled with curried chickpeas and topped with cucumber and pepper sauce.",
+    "ingredients": [
+      {
+        "name": "all-purpose flour",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "turmeric",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "instant yeast",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "sugar",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "chickpeas, drained",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "curry powder",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 4,
+        "unit": "tbsp"
+      },
+      {
+        "name": "cucumber, grated",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "hot pepper sauce",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "warm water",
+        "quantity": 280,
+        "unit": "ml"
+      }
+    ],
+    "instructions": [
+      "Mix flour, 1 teaspoon turmeric, yeast, sugar and 1 teaspoon salt with warm water; knead and rise 1 hour.",
+      "Cook onion and garlic in oil, add curry powder, cumin and remaining turmeric, then chickpeas and 300 ml water; simmer 15 minutes and lightly mash.",
+      "Divide dough into 8 balls, rest 10 minutes, then stretch into thin rounds.",
+      "Fry each round in hot oil for about 30 seconds per side until puffed and soft.",
+      "Sandwich curried chickpeas between two flatbreads.",
+      "Top with grated cucumber and pepper sauce and eat immediately."
+    ],
+    "cuisine": "trinidadian",
+    "tags": ["vegan", "street-food", "snack", "dinner"],
+    "prepTime": 40,
+    "cookTime": 30,
+    "servings": 4,
+    "nutrition": {
+      "calories": 580,
+      "protein": 18,
+      "carbs": 84,
+      "fat": 18,
+      "fiber": 14,
+      "sugar": 8,
+      "sodium": 840
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3b/FOOD_Doubles_2.jpg/960px-FOOD_Doubles_2.jpg",
+    "imageCredit": {
+      "title": "FOOD Doubles 2.jpg",
+      "creator": "Grueslayer",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:FOOD_Doubles_2.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "bhutanese-ema-datshi",
+    "title": "Bhutanese Ema Datshi",
+    "description": "Bhutan's national dish of chilies simmered with onion, tomato and melted cheese, served with red rice.",
+    "ingredients": [
+      {
+        "name": "fresh green or red chilies, slit lengthways",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "tomatoes, chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "grated cheese (feta and mozzarella mix)",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "butter or vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "water",
+        "quantity": 250,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "cooked red or white rice, for serving",
+        "quantity": 600,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Combine chilies, onion, tomato, garlic, butter, water and salt in a pan.",
+      "Bring to a boil, cover and simmer 10 minutes until the chilies soften.",
+      "Lower the heat and scatter the cheese over the top.",
+      "Cover and cook 3-4 minutes without stirring until the cheese melts into a sauce.",
+      "Stir once gently; the sauce should be thick and glossy.",
+      "Serve over hot rice."
+    ],
+    "cuisine": "bhutanese",
+    "tags": ["vegetarian", "gluten-free", "spicy", "dinner"],
+    "prepTime": 10,
+    "cookTime": 20,
+    "servings": 4,
+    "nutrition": {
+      "calories": 360,
+      "protein": 14,
+      "carbs": 28,
+      "fat": 21,
+      "fiber": 5,
+      "sugar": 9,
+      "sodium": 720
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a3/Ema_datshi%28Dry_red_chilli_version%29.jpg",
+    "imageCredit": {
+      "title": "Ema datshi(Dry red chilli version).jpg",
+      "creator": "Rigzen Dema",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ema_datshi(Dry_red_chilli_version).jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "lebanese-tabbouleh",
+    "title": "Lebanese Tabbouleh",
+    "description": "A bright parsley and bulgur salad with tomato, mint, lemon and olive oil.",
+    "ingredients": [
+      {
+        "name": "fine bulgur wheat",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "name": "fresh parsley, finely chopped",
+        "quantity": 3,
+        "unit": "cups"
+      },
+      {
+        "name": "fresh mint, finely chopped",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "tomatoes, finely diced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "scallions, finely sliced",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 80,
+        "unit": "ml"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 60,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "romaine lettuce leaves, for serving",
+        "quantity": 8,
+        "unit": "pcs"
+      }
+    ],
+    "instructions": [
+      "Cover the bulgur with hot water for 10 minutes, then drain and squeeze dry.",
+      "Combine parsley, mint, tomatoes and scallions in a large bowl.",
+      "Whisk lemon juice, olive oil, salt and pepper.",
+      "Fold the bulgur and dressing through the herbs; the salad should be mostly green.",
+      "Rest 15 minutes for the flavours to mingle.",
+      "Serve with lettuce leaves for scooping."
+    ],
+    "cuisine": "lebanese",
+    "tags": ["vegan", "salad", "snack", "side"],
+    "prepTime": 20,
+    "cookTime": 10,
+    "servings": 4,
+    "nutrition": {
+      "calories": 280,
+      "protein": 7,
+      "carbs": 34,
+      "fat": 14,
+      "fiber": 8,
+      "sugar": 6,
+      "sodium": 480
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/Tabouleh_1.JPG/960px-Tabouleh_1.JPG",
+    "imageCredit": {
+      "title": "Tabouleh 1.JPG",
+      "creator": "Miansari66",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tabouleh_1.JPG"
+    },
+    "difficulty": "easy"
+  }
+]

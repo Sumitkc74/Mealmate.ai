@@ -136,17 +136,23 @@ describe('HomePage pantry preview', () => {
     renderHome();
     const collageLink = await screen.findByRole('link', { name: /tomato pasta/i });
     expect(collageLink).toHaveAttribute('href', '/recipes/r1');
-    expect(screen.getByRole('img', { name: /spinach pie/i })).toHaveAttribute('src', 'https://example.com/pie.jpg');
+    expect(screen.getByRole('link', { name: /spinach pie/i })).toHaveAttribute('href', '/recipes/r3');
     expect(screen.queryByRole('link', { name: /no photo soup/i })).not.toBeInTheDocument();
     const ai = screen.getByRole('heading', { name: /let ai help with planning/i });
     const demo = screen.getByText(/sample — try it/i);
     expect(demo.compareDocumentPosition(ai) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Two photos: equal tiles, neither spans both columns (no orphan row).
-    expect(collageLink.className).not.toContain('col-span-2');
+    // Two photos: featured spans two columns, second fills the side.
+    expect(collageLink.className).toContain('col-span-2');
+    expect(collageLink.className).toContain('row-span-2');
+    // AI is discoverable in the hero, and the pantry->grocery path too.
+    expect(screen.getByRole('navigation', { name: /ai features/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /ai fridge photo/i })).toHaveAttribute('href', '/pantry');
+    const workflow = screen.getByRole('navigation', { name: /mealmate workflow/i });
+    expect(workflow.compareDocumentPosition(demo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: /fill my week for me/i })).toHaveAttribute('href', '/planner');
   });
 
-  it('collage fills every row with five photos: first spans, four equal below', async () => {
+  it('collage is one featured photo plus two stacked, however many recipes load', async () => {
     const items = [1, 2, 3, 4, 5, 6].map((n) => ({
       id: `r${n}`, title: `Recipe ${n}`,
       imageUrl: `https://example.com/${n}.jpg`, ingredients: [],
@@ -157,10 +163,12 @@ describe('HomePage pantry preview', () => {
     renderHome();
     const first = await screen.findByRole('link', { name: /recipe 1/i });
     expect(first.className).toContain('col-span-2');
-    for (const n of [2, 3, 4, 5]) {
+    expect(first.className).toContain('row-span-2');
+    for (const n of [2, 3]) {
       expect(screen.getByRole('link', { name: new RegExp(`recipe ${n}`, 'i') }).className)
         .not.toContain('col-span-2');
     }
-    expect(screen.queryByRole('link', { name: /recipe 6/i })).not.toBeInTheDocument();
+    // Only three photos: a compact hero, not a tall tile stack.
+    expect(screen.queryByRole('link', { name: /recipe 4/i })).not.toBeInTheDocument();
   });
 });

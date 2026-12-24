@@ -109,6 +109,37 @@ export function useRunDeletionSweep() {
   });
 }
 
+export interface AiMonitoringSummary {
+  reachable: boolean;
+  checkedAt: string;
+  probeLatencyMs: number | null;
+  llm: { available: boolean | null; provider: string | null; model: string | null };
+  totalRequests: number | null;
+  failedRequests: number | null;
+  failureRate: number | null;
+  slowestEndpoints: Array<{
+    endpoint: string;
+    requests: number;
+    failures: number;
+    meanSeconds: number | null;
+  }>;
+  llmCalls: {
+    total: number;
+    ok: number;
+    failed: number;
+    byOutcome: Record<string, number>;
+  } | null;
+  history: {
+    samples: number;
+    availabilityPercent: number | null;
+    lastFailureAt: string | null;
+    consecutiveFailures: number;
+    meanProbeLatencyMs: number | null;
+    p95ProbeLatencyMs: number | null;
+    recent: Array<{ at: string; ok: boolean; latencyMs: number | null }>;
+  };
+}
+
 export interface MetricsSummary {
   available: boolean;
   totalRequests: number;
@@ -120,6 +151,8 @@ export interface MetricsSummary {
     meanSeconds: number;
   }>;
   uptimeSeconds: number;
+  /** AI-service availability/latency/failures (admin metrics summary). */
+  ai?: AiMonitoringSummary;
 }
 
 /** Request/latency summary from the server Prometheus registry (admin only). */
@@ -127,10 +160,11 @@ export function useMetricsSummary() {
   return useQuery({
     queryKey: ['admin', 'metrics-summary'],
     queryFn: async (): Promise<MetricsSummary> => {
-      const { data } = await api.get<{ metrics: MetricsSummary }>(
-        '/admin/metrics-summary'
-      );
-      return data.metrics;
+      const { data } = await api.get<{
+        metrics: MetricsSummary;
+        ai?: AiMonitoringSummary;
+      }>('/admin/metrics-summary');
+      return { ...data.metrics, ai: data.ai };
     },
     retry: false,
     staleTime: 60_000,

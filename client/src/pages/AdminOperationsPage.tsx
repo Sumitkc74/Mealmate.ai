@@ -167,6 +167,11 @@ export function AdminOperationsPage() {
               metrics={metricsQuery.data}
               isError={metricsQuery.isError}
             />
+            <AiMonitoringCard
+              ai={metricsQuery.data?.ai}
+              isError={metricsQuery.isError}
+              isPending={metricsQuery.isPending}
+            />
             <OpsJobList
               status={opsQuery.data}
               ragSyncPending={runRagSync.isPending}
@@ -378,6 +383,80 @@ function MetricsCard({
               ))}
             </ul>
           )}
+        </>
+      )}
+    </div>
+  );
+}
+
+
+function AiMonitoringCard({
+  ai,
+  isError,
+  isPending,
+}: {
+  ai: NonNullable<ReturnType<typeof useMetricsSummary>['data']>['ai'];
+  isError: boolean;
+  isPending: boolean;
+}) {
+  return (
+    <div className="mt-4 rounded-xl border border-line bg-canvas-soft px-4 py-4">
+      <p className="text-sm font-semibold text-ink">AI service</p>
+      <p className="mt-1 text-sm text-ink-soft">
+        Whether the AI service is answering, how fast, and how often it
+        fails. Counts restart when the AI service restarts.
+      </p>
+      {isPending ? (
+        <p className="mt-2 text-sm text-ink">Checking the AI service…</p>
+      ) : isError || !ai ? (
+        <p className="mt-2 text-sm text-ink">
+          Could not load AI service numbers.
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-ink">
+            {ai.reachable
+              ? `Answering${ai.probeLatencyMs !== null ? ` (${ai.probeLatencyMs} ms health check)` : ''}`
+              : 'Not answering right now (it may be asleep or down; the rest of the app keeps working)'}
+            {ai.llm.available !== null &&
+              ` · AI model ${ai.llm.available ? `available${ai.llm.provider ? ` via ${ai.llm.provider}` : ''}` : 'not available'}`}
+          </p>
+          {ai.totalRequests !== null && (
+            <p className="mt-1 text-sm text-ink-soft">
+              {ai.totalRequests} AI requests since it last started
+              {ai.failedRequests !== null &&
+                ` · ${ai.failedRequests} failed${ai.failureRate !== null ? ` (${ai.failureRate}%)` : ''}`}
+              {ai.llmCalls &&
+                ai.llmCalls.total > 0 &&
+                ` · model calls ${ai.llmCalls.ok} ok / ${ai.llmCalls.failed} failed`}
+            </p>
+          )}
+          {ai.slowestEndpoints.length > 0 && (
+            <ul className="mt-2 space-y-1 text-sm text-ink-soft">
+              {ai.slowestEndpoints.map((e) => (
+                <li key={e.endpoint}>
+                  {e.endpoint}
+                  {e.meanSeconds !== null &&
+                    ` — ${e.meanSeconds.toFixed(3)}s average`}
+                  , {e.requests} requests
+                  {e.failures > 0 && `, ${e.failures} failed`}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-sm text-ink-soft">
+            {ai.history.samples === 0
+              ? 'No health-check history yet in this server run.'
+              : `Recent health checks: ${ai.history.availabilityPercent ?? '—'}% answered (${ai.history.samples} checks since the server started)` +
+                (ai.history.meanProbeLatencyMs !== null
+                  ? ` · average ${ai.history.meanProbeLatencyMs} ms, p95 ${ai.history.p95ProbeLatencyMs ?? '—'} ms`
+                  : '') +
+                (ai.history.consecutiveFailures > 0
+                  ? ` · last ${ai.history.consecutiveFailures} check${ai.history.consecutiveFailures === 1 ? '' : 's'} failed`
+                  : ai.history.lastFailureAt
+                    ? ` · last failure ${formatDateTime(ai.history.lastFailureAt)}`
+                    : ' · no failures recorded')}
+          </p>
         </>
       )}
     </div>

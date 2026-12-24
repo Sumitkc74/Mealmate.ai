@@ -113,6 +113,14 @@ export interface SustainabilitySummary {
    * Absent when the footprint came from an older service response. */
   ingredient_count?: number;
   fallback_ingredient_count?: number;
+  /** Ingredients matched to sustainability data (vs generic default),
+   * and the known-quantity vs assumed-amount split. Absent when the
+   * footprint came from an older service response. */
+  matched_ingredient_count?: number;
+  matched_percent?: number;
+  known_quantity_count?: number;
+  estimated_quantity_count?: number;
+  density_estimated_count?: number;
 }
 
 export interface MealPlanResponse {
@@ -449,7 +457,15 @@ export interface IngredientFootprint {
   cost_usd: number;
   /** Mass counted after portions/servings scaling. */
   mass_kg?: number;
-  amount_source?: 'recipe_quantity' | 'assumed_piece_weight' | 'assumed_100g';
+  amount_source?:
+    | 'recipe_quantity'
+    | 'density_estimate'
+    | 'assumed_piece_weight'
+    | 'assumed_100g';
+  /** Matched the sustainability table (false = generic default factor). */
+  matched?: boolean;
+  /** Density (g/ml) used to convert a spoon/cup volume, when applicable. */
+  density_g_per_ml?: number | null;
 }
 
 export interface RecipeFootprintResponse {
@@ -465,6 +481,11 @@ export interface RecipeFootprintResponse {
   portions?: number;
   ingredient_count?: number;
   fallback_ingredient_count?: number;
+  matched_ingredient_count?: number;
+  matched_percent?: number;
+  known_quantity_count?: number;
+  estimated_quantity_count?: number;
+  density_estimated_count?: number;
 }
 
 export function useRecipeFootprint(slug: string | undefined) {
@@ -585,7 +606,11 @@ export function usePlanSustainability(meals: PlannedMealFootprintInput[]) {
       let portionsTotal = 0;
       let ingredientCount = 0;
       let fallbackCount = 0;
+      let matchedCount = 0;
+      let knownQuantityCount = 0;
+      let densityCount = 0;
       let countsKnown = true;
+      let qualityKnown = true;
       for (const { meal, footprint: f } of scored) {
         co2 += f.co2_kg;
         cost += f.cost_usd;
@@ -598,6 +623,19 @@ export function usePlanSustainability(meals: PlannedMealFootprintInput[]) {
         } else {
           ingredientCount += f.ingredient_count;
           fallbackCount += f.fallback_ingredient_count;
+        }
+        // Matched/known split is newer; an older service response
+        // still gets its fallback counts shown, just without these.
+        if (
+          f.matched_ingredient_count == null ||
+          f.known_quantity_count == null ||
+          f.density_estimated_count == null
+        ) {
+          qualityKnown = false;
+        } else {
+          matchedCount += f.matched_ingredient_count;
+          knownQuantityCount += f.known_quantity_count;
+          densityCount += f.density_estimated_count;
         }
         const day = dayTotals.get(meal.day) ?? { co2_kg: 0, cost_usd: 0 };
         day.co2_kg += f.co2_kg;
@@ -614,6 +652,18 @@ export function usePlanSustainability(meals: PlannedMealFootprintInput[]) {
             ? {
                 ingredient_count: ingredientCount,
                 fallback_ingredient_count: fallbackCount,
+              }
+            : {}),
+          ...(countsKnown && qualityKnown
+            ? {
+                matched_ingredient_count: matchedCount,
+                matched_percent:
+                  ingredientCount > 0
+                    ? Math.round((1000 * matchedCount) / ingredientCount) / 10
+                    : 0,
+                known_quantity_count: knownQuantityCount,
+                estimated_quantity_count: fallbackCount,
+                density_estimated_count: densityCount,
               }
             : {}),
         },

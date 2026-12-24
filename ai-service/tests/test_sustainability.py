@@ -7,6 +7,7 @@ from app.sustainability import (
     FootprintIngredient,
     compute_footprint,
     compute_recipe_footprint,
+    ingredient_density_g_per_ml,
     summarize_week,
 )
 
@@ -66,8 +67,8 @@ def test_summarize_week_handles_empty() -> None:
 
 def test_actual_quantities_scale_by_portions_over_servings() -> None:
     # 500 g beef + 1 tbsp sugar in a 4-serving recipe, cooking 2
-    # portions: half the amounts count (250 g beef, ~7.4 g sugar),
-    # not a flat 100 g per ingredient.
+    # portions: half the amounts count (250 g beef, ~6.3 g sugar at
+    # sugar's 0.85 g/ml density), not a flat 100 g per ingredient.
     fp = compute_footprint(
         "stew",
         [
@@ -80,7 +81,9 @@ def test_actual_quantities_scale_by_portions_over_servings() -> None:
     by_name = {item.name: item for item in fp.breakdown}
     assert by_name["beef"].mass_kg == 0.25
     assert by_name["beef"].amount_source == "recipe_quantity"
-    assert abs(by_name["sugar"].mass_kg - 0.0074) < 0.0001
+    assert abs(by_name["sugar"].mass_kg - 0.00628) < 0.0001
+    assert by_name["sugar"].amount_source == "density_estimate"
+    assert by_name["sugar"].density_g_per_ml == 0.85
     assert fp.fallback_ingredient_count == 0
     # Cooking the full recipe (portions defaults to servings) counts
     # the amounts exactly as written.
@@ -138,3 +141,68 @@ def test_two_vs_three_servings_scale_proportionally() -> None:
         assert abs(item.co2_kg - two_by_name[item.name].co2_kg * 1.5) < 1e-9
     # Eco score is per portion, so it does not change with servings.
     assert three.eco_score == two.eco_score
+
+
+def test_volume_uses_ingredient_density_not_blanket_15g() -> None:
+    # 1 tbsp each: flour ~7.7 g, sugar ~12.6 g, oil ~13.6 g,
+    # honey ~21 g, rice (1 cup) ~201 g. None is the old blanket
+    # 14.8 g (1 ml = 1 g), and each is labelled a density estimate
+    # with a known recipe quantity.
+    fp = compute_footprint(
+        "densities",
+        [
+            FootprintIngredient("all-purpose flour", 1, "tbsp"),
+            FootprintIngredient("sugar", 1, "tbsp"),
+            FootprintIngredient("olive oil", 1, "tbsp"),
+            FootprintIngredient("honey", 1, "tbsp"),
+            FootprintIngredient("rice", 1, "cup"),
+            FootprintIngredient("powdered sugar", 1, "tbsp"),
+        ],
+    )
+    by_name = {item.name: item for item in fp.breakdown}
+    assert abs(by_name["all-purpose flour"].mass_kg - 0.00769) < 0.0002
+    assert abs(by_name["sugar"].mass_kg - 0.01257) < 0.0002
+    assert abs(by_name["olive oil"].mass_kg - 0.01346) < 0.0002
+    assert abs(by_name["honey"].mass_kg - 0.02100) < 0.0002
+    assert abs(by_name["rice"].mass_kg - 0.20110) < 0.0005
+    # Most specific density wins: powdered sugar is not granulated.
+    assert by_name["powdered sugar"].density_g_per_ml == 0.50
+    assert all(
+        item.amount_source == "density_estimate" for item in fp.breakdown
+    )
+    assert fp.known_quantity_count == 6
+    assert fp.density_estimated_count == 6
+    assert fp.fallback_ingredient_count == 0
+    assert ingredient_density_g_per_ml("rolled oats") == 0.38
+    # Unknown volume ingredient: water-like default, still labelled.
+    mystery = compute_footprint(
+        "mystery", [FootprintIngredient("fictional unicorn juice", 1, "tbsp")]
+    )
+    assert mystery.breakdown[0].density_g_per_ml == 1.0
+    assert mystery.breakdown[0].amount_source == "density_estimate"
+
+
+def test_matched_percent_and_known_vs_estimated_split() -> None:
+    fp = compute_footprint(
+        "mixed",
+        [
+            FootprintIngredient("beef", 500, "g"),          # matched, known
+            FootprintIngredient("sugar", 1, "tbsp"),        # matched, density
+            FootprintIngredient("fictional_unicorn_meat", 100, "g"),  # unmatched
+            FootprintIngredient("salt"),                    # matched, assumed
+        ],
+    )
+    by_name = {item.name: item for item in fp.breakdown}
+    assert by_name["beef"].matched is True
+    assert by_name["fictional_unicorn_meat"].matched is False
+    payload = fp.to_dict()
+    assert payload["ingredient_count"] == 4
+    assert payload["matched_ingredient_count"] == 3
+    assert payload["matched_percent"] == 75.0
+    assert payload["known_quantity_count"] == 3
+    assert payload["estimated_quantity_count"] == 1
+    assert payload["density_estimated_count"] == 1
+    assert payload["fallback_ingredient_count"] == 1
+    breakdown = {item["name"]: item for item in payload["breakdown"]}
+    assert breakdown["sugar"]["density_g_per_ml"] == 0.85
+    assert breakdown["fictional_unicorn_meat"]["matched"] is False

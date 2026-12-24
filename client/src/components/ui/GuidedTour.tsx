@@ -24,24 +24,24 @@ const pageTourHintKey = (id: string) => `page-tour:${id}`;
 
 const STEPS = [
   {
+    target: '/pantry',
+    title: 'Pantry',
+    line: 'Start here: add what you already have at home. Next, recipes are matched against it.',
+  },
+  {
     target: '/recipes',
     title: 'Recipes',
-    line: 'Start here — pick what to cook, or add your own.',
+    line: 'Pick what to cook — suggestions show why they match your pantry — or add your own.',
   },
   {
     target: '/planner',
     title: 'Planner',
-    line: 'Plan the next 7 days, then turn your plan into a grocery list.',
-  },
-  {
-    target: '/pantry',
-    title: 'Pantry',
-    line: 'What you already have at home — grocery lists mark it “In pantry”.',
+    line: 'Put your picks into the next 7 days, then turn the plan into a grocery list.',
   },
   {
     target: '/grocery',
     title: 'Grocery',
-    line: 'Your shopping list from the planner — check items off, then add them to your pantry.',
+    line: 'Shop only for what is missing — pantry items stay marked \u201cIn pantry\u201d. Check items off, then add them to your pantry.',
   },
   {
     target: '/nutrition',
@@ -140,11 +140,11 @@ function findTarget(path: string): DOMRect | null {
 }
 
 /**
- * Guided tour: highlights each navbar section in order, starting at
- * Recipes, with one short line instead of description paragraphs on
+ * Guided tour: highlights each navbar section in workflow order
+ * (pantry, recipes, planner, grocery, nutrition), with one short line instead of description paragraphs on
  * every page. Since the homepage exists, a new visitor is asked
  * there (non-modal prompt, so the pantry preview stays usable)
- * whether they want the tour; accepting goes to Recipes and starts
+ * whether they want the tour; accepting starts it
  * it, declining is remembered. It can also be replayed any time
  * from the footer's "How it works". Existing users (tour already
  * seen/dismissed) get no prompt. Shown once (localStorage, plus the
@@ -254,8 +254,8 @@ export function GuidedTour() {
     } else {
       storageSet(PAGE_TOURS_KEY, '1');
       // Page cards wait for the main tour. The new account is asked
-      // on the homepage like any new visitor; accepting starts the
-      // tour at Recipes. "How it works" also replays it.
+      // on the homepage like any new visitor. "How it works" also
+      // replays it.
       setPageEligible(false);
       setPromptAnswered(false);
       setPromptForNewAccount(true);
@@ -454,13 +454,13 @@ export function GuidedTour() {
       <div
         role="region"
         aria-label="Guided tour offer"
-        className="fixed inset-x-4 top-20 z-40 mx-auto max-w-md rounded-2xl border border-line bg-card p-4 shadow-soft"
+        className="fixed inset-x-4 top-20 z-40 mx-auto max-h-[calc(100dvh-6rem)] max-w-md overflow-y-auto rounded-2xl border border-line bg-card p-4 shadow-soft"
       >
         <h2 className="font-serif text-lg font-semibold text-ink">
           Want a guided tour?
         </h2>
         <p className="mt-1 text-sm text-ink-soft">
-          A quick look at Recipes, Planner, Pantry, Grocery and Nutrition.
+          A quick look at Pantry, Recipes, Planner, Grocery and Nutrition — in the order you use them.
           We'll start from the homepage.
         </p>
         <div className="mt-4 flex items-center justify-end gap-2">
@@ -515,7 +515,7 @@ export function GuidedTour() {
       <div
         ref={cardRef}
         tabIndex={-1}
-        className="fixed rounded-2xl border border-line bg-card p-4 shadow-soft outline-none"
+        className="fixed max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-2xl border border-line bg-card p-4 shadow-soft outline-none"
         style={cardStyle}
       >
         {children}

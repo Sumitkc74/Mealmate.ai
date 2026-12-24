@@ -85,11 +85,45 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
 
     expect(await screen.findByText('Garlic Butter Spaghetti')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /suggested for you/i })).toBeInTheDocument();
-    expect(screen.getByText(/garlic, pasta/i)).toBeInTheDocument();
+    expect(screen.getByText(/why this:/i)).toBeInTheDocument();
+    expect(screen.getByText(/matches garlic & pasta from your pantry/i)).toBeInTheDocument();
     expect(screen.getByText('Match 95%')).toBeInTheDocument();
     expect(screen.getByText('In pantry 50%')).toBeInTheDocument();
     expect(screen.getByText(/Not finding what you want\?/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /create a recipe with ai/i })).toBeInTheDocument();
+  });
+
+  it('excludes 0%-availability recipes from From your pantry', async () => {
+    mockedPost.mockResolvedValueOnce({
+      data: {
+        success: true,
+        count: 2,
+        strategy: 'database',
+        results: [
+          {
+            recipe_id: 'garlic-pasta',
+            title: 'Garlic Pasta',
+            score: 0.5,
+            availability_score: 0.5,
+            matched_ingredients: ['garlic'],
+            reason: '',
+          },
+          {
+            recipe_id: 'beef-stew',
+            title: 'Beef Stew',
+            score: 0,
+            availability_score: 0,
+            coverage: 0,
+            matched_ingredients: [],
+            reason: 'None of its ingredients are in your pantry yet',
+          },
+        ],
+      },
+    });
+    renderWithClient(<SuggestedRecipes />);
+    expect(await screen.findByText('Garlic Pasta')).toBeInTheDocument();
+    expect(screen.queryByText('Beef Stew')).not.toBeInTheDocument();
+    expect(screen.queryByText('In pantry 0%')).not.toBeInTheDocument();
   });
 
   it('shows 3 suggestions by default and reveals the rest with Show all', async () => {

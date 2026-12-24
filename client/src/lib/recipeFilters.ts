@@ -1,5 +1,6 @@
 import type { Recipe } from '@/types';
 import { findAllergyConflict } from '@/lib/allergens';
+import { findDietaryConflict, hardDietaryTerms } from '@/lib/dietary';
 
 /**
  * Client-side recipe filters for the Recipes page. The page loads the
@@ -56,12 +57,6 @@ export function matchesMealType(
   return meal.tags.some((t) => tags.includes(t));
 }
 
-const MEAT_TERMS = [
-  'beef', 'pork', 'chicken', 'turkey', 'lamb', 'duck', 'bacon', 'ham',
-  'sausage', 'salami', 'pepperoni', 'prosciutto', 'mince', 'meatball',
-  'steak', 'veal', 'venison', 'goat',
-];
-const SEAFOOD_TERMS = ['fish', 'shellfish'];
 
 /**
  * True when the recipe fits one dietary preference id (the ids saved
@@ -72,30 +67,23 @@ const SEAFOOD_TERMS = ['fish', 'shellfish'];
  * 'eggplant' does not break a vegan check. Other diets are tag-only.
  */
 export function matchesDietary(
-  recipe: Pick<Recipe, 'tags' | 'ingredients'>,
+  recipe: Pick<Recipe, 'tags' | 'ingredients'> & { title?: string },
   dietId: string
 ): boolean {
   const diet = dietId.trim().toLowerCase();
   if (!diet) return true;
-  if (normalizedTags(recipe).includes(diet)) return true;
-
-  const names = (recipe.ingredients ?? []).map((i) => i.name);
-  const has = (terms: string[]) => findAllergyConflict(names, terms) !== null;
-
-  switch (diet) {
-    case 'vegetarian':
-      return !has([...MEAT_TERMS, ...SEAFOOD_TERMS]);
-    case 'vegan':
-      return !has([...MEAT_TERMS, ...SEAFOOD_TERMS, 'dairy', 'eggs', 'honey']);
-    case 'pescatarian':
-      return !has(MEAT_TERMS);
-    case 'gluten-free':
-      return !has(['gluten']);
-    case 'dairy-free':
-      return !has(['dairy']);
-    default:
-      return false;
+  // Hard diets are checked on title + ingredients and a matching tag
+  // never overrides a conflicting ingredient (a "vegetarian"-tagged
+  // chicken recipe is not vegetarian). Soft/tag-only diets (keto,
+  // halal, ...) still match on tags only.
+  if (hardDietaryTerms([diet]).size > 0) {
+    const names = [
+      ...(recipe.title ? [recipe.title] : []),
+      ...(recipe.ingredients ?? []).map((i) => i.name),
+    ];
+    return findDietaryConflict(names, [diet]) === null;
   }
+  return normalizedTags(recipe).includes(diet);
 }
 
 /** True when no ingredient clashes with the saved allergies. */

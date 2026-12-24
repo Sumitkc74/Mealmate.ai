@@ -22,11 +22,12 @@ describe('AboutPage', () => {
     expect(screen.getAllByText(/GitHub Actions/).length).toBeGreaterThan(0);
     // Measured AI numbers with plain-English explanations and limits.
     expect(screen.getByRole('heading', { name: /how the ai is measured/i })).toBeInTheDocument();
-    expect(screen.getByText(/30 search descriptions, 15 pantry/)).toBeInTheDocument();
-    expect(screen.getByText(/Hit@5 0\.97/)).toBeInTheDocument();
-    expect(screen.getByText(/Hit@5 1\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/50 search descriptions, 30 pantry/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Hit@5 1\.00/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/0 hallucinated dish names/)).toBeInTheDocument();
+    expect(screen.getByText(/0 of 201 returned recipes/)).toBeInTheDocument();
     expect(screen.getByText(/Hit@5 0\.93/)).toBeInTheDocument();
-    expect(screen.getByText(/median 2\.0 ms, p95 8\.5 ms/)).toBeInTheDocument();
+    expect(screen.getByText(/no latency figure is quoted/)).toBeInTheDocument();
     expect(screen.getByText(/how often a right answer appears in the/)).toBeInTheDocument();
     expect(screen.getByText(/not as live user results/)).toBeInTheDocument();
     expect(screen.getByText(/Sumit K C, Thao Bui/)).toBeInTheDocument();

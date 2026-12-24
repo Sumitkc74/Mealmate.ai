@@ -230,6 +230,8 @@ def create_app() -> FastAPI:
                         ingredients=tuple(r.ingredients),
                         tags=tuple(r.tags),
                         cuisine=r.cuisine,
+                        prep_time=r.prep_time,
+                        cook_time=r.cook_time,
                     )
                     for r in db_recipes
                 ]
@@ -273,6 +275,8 @@ def create_app() -> FastAPI:
                         ingredients=tuple(r.ingredients),
                         tags=tuple(r.tags),
                         cuisine=r.cuisine,
+                        prep_time=r.prep_time,
+                        cook_time=r.cook_time,
                     )
                     for r in db_recipes
                 ]
@@ -437,6 +441,8 @@ def create_app() -> FastAPI:
                     ingredients=tuple(r.ingredients),
                     tags=tuple(r.tags),
                     cuisine=r.cuisine,
+                    prep_time=r.prep_time,
+                    cook_time=r.cook_time,
                 )
                 for r in payload.recipes
             ]

@@ -34,11 +34,12 @@ function Probe() {
 
 function renderProbe() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <Probe />
     </QueryClientProvider>
   );
+  return { ...view, qc };
 }
 
 describe('useMe session restore', () => {
@@ -63,4 +64,29 @@ describe('useMe session restore', () => {
     expect(mockedGet).toHaveBeenCalledTimes(1);
     expect(useAuthStore.getState().user).toBeNull();
   });
+  it('adopts a different cookie account and drops the previous identity cache', async () => {
+    const other: User = { ...testUser, id: 'u2', email: 'other@example.com' };
+    useAuthStore.setState({ user: testUser });
+    mockedGet.mockResolvedValue({
+      data: { user: other, scheduledDeletion: null },
+    });
+    const { qc } = renderProbe();
+    qc.setQueryData(['recipes', 'mine'], [{ id: 'from-u1' }]);
+    await waitFor(() => expect(useAuthStore.getState().user).toEqual(other));
+    // The previous account's cached queries must not leak to the new one.
+    expect(qc.getQueryData(['recipes', 'mine'])).toBeUndefined();
+  });
+
+  it('keeps the cache when the cookie account is the same user', async () => {
+    useAuthStore.setState({ user: testUser });
+    mockedGet.mockResolvedValue({
+      data: { user: testUser, scheduledDeletion: null },
+    });
+    const { qc } = renderProbe();
+    qc.setQueryData(['recipes', 'mine'], [{ id: 'from-u1' }]);
+    await waitFor(() => expect(mockedGet).toHaveBeenCalledWith('/auth/me'));
+    await waitFor(() => expect(screen.getByText('done')).toBeInTheDocument());
+    expect(qc.getQueryData(['recipes', 'mine'])).toEqual([{ id: 'from-u1' }]);
+  });
+
 });

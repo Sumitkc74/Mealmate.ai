@@ -662,4 +662,71 @@ describe('GroceryDetailPage', () => {
       i2: 6.5,
     });
   });
+  it('shows BLS reference prices with source label and a use-price action', async () => {
+    get.mockResolvedValue({ data: { list: sampleList } });
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        referencePrices: {
+          available: true,
+          currency: 'USD',
+          source: 'U.S. Bureau of Labor Statistics',
+          sourceUrl: 'https://www.bls.gov/cpi/',
+          retrievedAt: '2026-12-23T12:00:00.000Z',
+          prices: [
+            {
+              key: 'milk',
+              label: 'Milk',
+              price: 4.0,
+              unit: 'gallon',
+              currency: 'USD',
+              period: '2026-11',
+              seriesId: 'APU0000709112',
+            },
+          ],
+        },
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      renderAt('g1');
+      // Milk line is 1 l, so the estimate is about $1.06 at $4.00/gallon.
+      expect(
+        await screen.findByText(/Online reference prices for items on this list/i)
+      ).toBeInTheDocument();
+      expect(screen.getByText(/about \$1\.06 \(\$4\.00 per gallon\)/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Source: U\.S\. Bureau of Labor Statistics/)
+      ).toBeInTheDocument();
+      expect(screen.getByText(/November 2026 prices/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Use this price' })).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/grocery/reference-prices?currency=USD'),
+        expect.objectContaining({ credentials: 'include' })
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('falls back plainly when reference prices cannot load', async () => {
+    get.mockResolvedValue({ data: { list: sampleList } });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('offline');
+      })
+    );
+    try {
+      renderAt('g1');
+      expect(
+        await screen.findByText(
+          /Online reference prices are not available right now\. You can still enter your own prices\./i
+        )
+      ).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
 });

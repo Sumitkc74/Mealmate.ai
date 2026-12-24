@@ -136,9 +136,17 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
   const isLoading = isExisting ? isLoadingDb : isLoadingAi;
   const isError = isExisting ? isErrorDb : isErrorAi;
   const error = isExisting ? dbError : aiError;
-  const visibleResults = showAll
-    ? (data?.results ?? [])
-    : (data?.results ?? []).slice(0, COMPACT_COUNT);
+  // "From your pantry" excludes 0%-availability recipes (server does
+  // this too; guard here so a stale/other response cannot show them).
+  // Null availability (not computed) is not 0% and stays.
+  const allResults = (data?.results ?? []).filter(
+    (r) =>
+      !isExisting ||
+      pantryEmpty ||
+      (r.availability_score ?? r.coverage) == null ||
+      (r.availability_score ?? r.coverage)! > 0
+  );
+  const visibleResults = showAll ? allResults : allResults.slice(0, COMPACT_COUNT);
   const switchMode = (mode: 'existing' | 'ai_option') => {
     setViewMode(mode);
     setShowAll(false);
@@ -213,8 +221,9 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
           <div className="inline-flex rounded border border-line bg-canvas p-0.5">
             <button
               type="button"
+              aria-pressed={isExisting}
               onClick={() => switchMode('existing')}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+              className={`min-h-[44px] rounded px-3 py-1 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 isExisting
                   ? 'bg-ink text-canvas font-semibold'
                   : 'text-text-muted hover:text-text'
@@ -224,8 +233,9 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             </button>
             <button
               type="button"
+              aria-pressed={!isExisting}
               onClick={handleLookIntoAiIdeas}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+              className={`min-h-[44px] rounded px-3 py-1 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 !isExisting
                   ? 'bg-ink text-canvas font-semibold'
                   : 'text-text-muted hover:text-text'
@@ -309,7 +319,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Link
                   to="/pantry"
-                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-brand-700"
+                  className="inline-flex min-h-[44px] items-center rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   Update pantry
                 </Link>
@@ -319,7 +329,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                     <Link
                       key={ing}
                       to={`/recipes?q=${encodeURIComponent(ing)}`}
-                      className="rounded-full bg-card px-2 py-0.5 text-[11px] text-brand-800 shadow-xs ring-1 ring-brand-200 hover:bg-brand-100"
+                      className="inline-flex min-h-[44px] items-center rounded-full bg-card px-3 py-0.5 text-[11px] text-brand-800 shadow-xs ring-1 ring-brand-200 hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                     >
                       {ing}
                     </Link>
@@ -329,7 +339,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             </div>
           )}
 
-          {!isLoading && !isError && (!data || data.results.length === 0) && (
+          {!isLoading && !isError && allResults.length === 0 && (
             <div className="rounded-xl border border-dashed border-brand-200 bg-card p-6 text-center text-xs text-ink-soft">
               <p className="font-medium text-brand-900">No recipes match your pantry yet.</p>
               <p className="mt-1 text-ink-mute">
@@ -339,7 +349,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
           )}
 
           {/* Database Recipe Cards — compact: title, score, one meta line, one pantry line */}
-          {data && data.results.length > 0 && (
+          {allResults.length > 0 && (
             <div>
               <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleResults.map((r) => {
@@ -353,7 +363,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                       key={r.recipe_id}
                       className="group relative rounded-xl border border-brand-200 bg-card p-3 shadow-xs transition hover:border-brand-400 hover:shadow-md"
                     >
-                      <Link to={linkTarget} className="block focus:outline-none">
+                      <Link to={linkTarget} className="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card">
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="font-semibold text-sm text-ink transition-colors group-hover:text-brand-700">
                             {r.title}
@@ -372,16 +382,18 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                             <span className="capitalize text-ink-mute"> · {r.difficulty}</span>
                           )}
                         </p>
-                        {(matched.length > 0 || missing.length > 0) && (
-                          <p className="mt-1.5 truncate text-[11px] text-text-muted">
-                            {matched.length > 0 && (
-                              <span>
-                                + {matched.slice(0, 2).join(', ')}
-                                {matched.length > 2 ? ` +${matched.length - 2} more` : ''}
-                              </span>
-                            )}
-                            {matched.length > 0 && missing.length > 0 && <span> · </span>}
-                            {missing.length > 0 && <span>need {missing.length} more</span>}
+                        <p className="mt-1.5 text-xs leading-relaxed text-text-muted">
+                          <span className="font-semibold text-ink-soft">Why this: </span>
+                          {r.reason?.trim()
+                            ? r.reason
+                            : matched.length > 0
+                              ? `Uses ${matched.slice(0, 3).join(', ')}${matched.length > 3 ? ` and ${matched.length - 3} more` : ''} from your pantry.`
+                              : 'Matched to your pantry and preferences.'}
+                        </p>
+                        {missing.length > 0 && (
+                          <p className="mt-1 text-xs text-text-muted">
+                            <span className="font-medium text-brand-700">Still need: </span>
+                            {missing.join(', ')}
                           </p>
                         )}
                       </Link>
@@ -389,13 +401,13 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                   );
                 })}
               </ul>
-              {data.results.length > COMPACT_COUNT && (
+              {allResults.length > COMPACT_COUNT && (
                 <button
                   type="button"
                   onClick={() => setShowAll((v) => !v)}
-                  className="mt-2 text-xs font-medium text-brand-700 hover:underline"
+                  className="mt-1 inline-flex min-h-[44px] items-center rounded text-xs font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
-                  {showAll ? 'Show fewer' : `Show all ${data.results.length} suggestions`}
+                  {showAll ? 'Show fewer' : `Show all ${allResults.length} suggestions`}
                 </button>
               )}
             </div>
@@ -408,14 +420,14 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
               <button
                 type="button"
                 onClick={handleLookIntoAiIdeas}
-                className="rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-text hover:bg-canvas transition"
+                className="inline-flex min-h-[44px] items-center rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-text hover:bg-canvas transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 Explore AI ideas
               </button>
               <button
                 type="button"
                 onClick={() => handleOpenAiGenerator()}
-                className="shrink-0 inline-flex items-center gap-1.5 rounded bg-ink px-3.5 py-1.5 text-xs font-semibold text-canvas transition hover:bg-terracotta"
+                className="shrink-0 inline-flex min-h-[44px] items-center gap-1.5 rounded bg-ink px-3.5 py-1.5 text-xs font-semibold text-canvas transition hover:bg-terracotta focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 <span>Create a recipe with AI</span>
               </button>
@@ -440,7 +452,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
               <button
                 type="button"
                 onClick={() => switchMode('existing')}
-                className="text-xs font-medium text-terracotta hover:underline shrink-0"
+                className="inline-flex min-h-[44px] shrink-0 items-center rounded px-1 text-xs font-medium text-terracotta hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 {pantryEmpty ? 'Back' : 'Back to pantry matches'}
               </button>
@@ -483,15 +495,20 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                           />
                         </div>
 
-                        {r.reason && (
-                          <p className="mt-1.5 text-xs text-text-muted">{r.reason}</p>
-                        )}
+                        <p className="mt-1.5 text-xs leading-relaxed text-text-muted">
+                          <span className="font-semibold text-ink-soft">Why this: </span>
+                          {r.reason?.trim()
+                            ? r.reason
+                            : (r.matched_ingredients ?? []).length > 0
+                              ? `Uses ${(r.matched_ingredients ?? []).slice(0, 3).join(', ')} from your pantry.`
+                              : 'Matched to your pantry and preferences.'}
+                        </p>
 
                         <div className="mt-2 flex justify-end border-t border-line pt-2">
                           <button
                             type="button"
                             onClick={() => handleOpenAiGenerator(r.title)}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-terracotta hover:underline"
+                            className="inline-flex min-h-[44px] items-center gap-1 rounded px-1 text-xs font-semibold text-terracotta hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                           >
                             <span>Generate</span>
                           </button>
@@ -500,13 +517,13 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                     );
                   })}
                 </ul>
-                {data.results.length > COMPACT_COUNT && (
+                {allResults.length > COMPACT_COUNT && (
                   <button
                     type="button"
                     onClick={() => setShowAll((v) => !v)}
-                    className="mt-2 text-xs font-medium text-brand-700 hover:underline"
+                    className="mt-1 inline-flex min-h-[44px] items-center rounded text-xs font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                   >
-                    {showAll ? 'Show fewer' : `Show all ${data.results.length} suggestions`}
+                    {showAll ? 'Show fewer' : `Show all ${allResults.length} suggestions`}
                   </button>
                 )}
               </div>
@@ -523,7 +540,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                     key={dish}
                     type="button"
                     onClick={() => handleOpenAiGenerator(dish)}
-                    className="inline-flex items-center rounded border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-text hover:border-text transition-colors"
+                    className="inline-flex min-h-[44px] items-center rounded border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-text hover:border-text transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                   >
                     <span>{dish}</span>
                   </button>
@@ -543,7 +560,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
               />
               <button
                 type="submit"
-                className="rounded bg-ink px-4 py-2 text-xs sm:text-sm font-semibold text-canvas hover:bg-terracotta transition-colors flex items-center justify-center shrink-0"
+                className="min-h-[44px] rounded bg-ink px-4 py-2 text-xs sm:text-sm font-semibold text-canvas hover:bg-terracotta transition-colors flex items-center justify-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 <span>Create recipe with AI</span>
               </button>

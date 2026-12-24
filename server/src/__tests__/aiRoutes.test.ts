@@ -237,13 +237,11 @@ describe('AI routes', () => {
       expect(res.body.strategy).toBe('database');
       const results = res.body.results as Array<{ title: string; score: number }>;
       const tomatoSoup = results.find((r) => r.title === 'Tomato Soup')?.score;
-      const plainRice = results.find((r) => r.title === 'Plain Rice')?.score;
-      expect(tomatoSoup).toBeDefined();
-      expect(plainRice).toBeDefined();
-      // Score IS the shared pantry percent: 1 of 2 ingredients = 50%,
-      // none = 0% — the same percent the recipe card would show.
+      // Score IS the shared pantry percent: 1 of 2 ingredients = 50%.
+      // A 0%-availability recipe is not a "From your pantry"
+      // suggestion and is excluded entirely.
       expect(tomatoSoup).toBe(0.5);
-      expect(plainRice).toBe(0);
+      expect(results.map((r) => r.title)).not.toContain('Plain Rice');
       expect(mockedRecommend).not.toHaveBeenCalled();
     });
 
@@ -560,6 +558,41 @@ describe('AI routes', () => {
       expect(res.body.mode).toBe('keyword-fallback');
       expect(res.body.items[0].title).toBe('Spicy Noodle Soup');
       expect(res.body.note).toMatch(/keyword matches/);
+    });
+
+    it('"quick meatless dinner" hard-excludes meat/fish/slow before ranking and in fallback', async () => {
+      const mk = (title: string, slug: string, ing: string, prepTime: number, cookTime: number) => ({
+        title, slug, ingredients: [{ name: ing }], instructions: ['cook'],
+        prepTime, cookTime, servings: 2, difficulty: 'easy', tags: ['dinner'],
+      });
+      await Recipe.create([
+        mk('Beef Dinner', 'beef-dinner', 'beef', 5, 10),
+        mk('Chicken Dinner', 'chicken-dinner', 'chicken breast', 5, 10),
+        mk('Salmon Dinner', 'salmon-dinner', 'salmon', 5, 10),
+        mk('Slow Tofu Dinner', 'slow-tofu-dinner', 'tofu', 40, 50),
+        mk('Tofu Dinner', 'tofu-dinner', 'tofu', 10, 15),
+      ]);
+      mockedSearch.mockResolvedValueOnce({
+        success: true, count: 0, query: 'quick meatless dinner', results: [],
+      });
+      const res = await request(app)
+        .post('/api/ai/recipes/search')
+        .send({ query: 'quick meatless dinner' });
+      expect(res.status).toBe(200);
+      const sent = mockedSearch.mock.calls[0]?.[0];
+      const sentIds = (sent?.recipes as Array<{ id: string }>).map((r) => r.id);
+      expect(sentIds).toEqual(['tofu-dinner']);
+      expect(sent?.dietary_preferences).toContain('vegetarian');
+
+      // Keyword fallback applies the same hard filters.
+      mockedSearch.mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
+      const fallback = await request(app)
+        .post('/api/ai/recipes/search')
+        .send({ query: 'quick meatless dinner' });
+      expect(fallback.body.mode).toBe('keyword-fallback');
+      expect(fallback.body.items.map((i: { title: string }) => i.title)).toEqual([
+        'Tofu Dinner',
+      ]);
     });
 
     it('rejects an empty query with a plain message', async () => {

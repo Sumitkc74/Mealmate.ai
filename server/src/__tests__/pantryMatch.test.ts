@@ -57,4 +57,29 @@ describe('shared pantry percent (server mirror of client formula)', () => {
     expect(assess(recipe)?.percent).toBe(100);
     expect(assess(recipe)?.percent).toBe(0);
   });
+  it('mixed expired+fresh stock matches the client grocery split (40%)', () => {
+    const now = new Date('2026-12-24T12:00:00Z');
+    const match = pantryMatchFor(
+      { ingredients: [{ name: 'milk', quantity: 500, unit: 'ml' }] },
+      [
+        { ingredient: 'milk', quantity: '400', unit: 'ml', expiresAt: '2026-12-20T00:00:00Z' },
+        { ingredient: 'milk', quantity: '200', unit: 'ml', expiresAt: '2026-12-30T00:00:00Z' },
+      ],
+      now
+    );
+    expect(match?.percent).toBe(40);
+    expect(match?.cookable).toBe(false);
+    expect(match?.details[0]?.amounts).toEqual([
+      { required: 500, pantry: 200, remaining: 300, unit: 'ml' },
+    ]);
+
+    const atExpiry = pantryMatchFor(
+      { ingredients: [{ name: 'milk', quantity: 500, unit: 'ml' }] },
+      [{ ingredient: 'milk', quantity: '1000', unit: 'ml', expiresAt: now.toISOString() }],
+      now
+    );
+    expect(atExpiry?.percent).toBe(0);
+    expect(atExpiry?.details[0]?.status).toBe('expired');
+  });
+
 });

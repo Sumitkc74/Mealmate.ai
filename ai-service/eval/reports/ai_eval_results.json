@@ -7,12 +7,12 @@
       "cases": 50,
       "top_k": 10,
       "precision_at_5": 0.38,
-      "precision_at_10": 0.222,
-      "recall_at_10": 0.8783,
+      "precision_at_10": 0.22,
+      "recall_at_10": 0.8717,
       "mrr": 0.8833,
       "hit_at_5": 1.0,
-      "median_latency_ms": 2.746,
-      "p95_latency_ms": 27.272,
+      "median_latency_ms": 2.665,
+      "p95_latency_ms": 106.725,
       "per_case": [
         {
           "id": "search-01",
@@ -69,14 +69,7 @@
             "chickpea-curry"
           ],
           "returned_recipe_ids": [
-            "chickpea-curry",
-            "thai-green-curry",
-            "chia-pudding",
-            "chocolate-oatmeal",
-            "french-toast",
-            "mac-and-cheese",
-            "pancakes",
-            "spinach-feta-quiche"
+            "chickpea-curry"
           ],
           "precision_at_5": 0.2,
           "precision_at_10": 0.1,
@@ -302,9 +295,7 @@
             "veggie-burger"
           ],
           "returned_recipe_ids": [
-            "veggie-burger",
-            "pad-thai",
-            "beef-pho"
+            "veggie-burger"
           ],
           "precision_at_5": 0.2,
           "precision_at_10": 0.1,
@@ -515,16 +506,16 @@
             "veggie-sushi-roll",
             "falafel-wrap",
             "tabbouleh",
-            "sushi-bowl",
-            "quinoa-bowl",
-            "salmon-bowl",
-            "smoothie-bowl",
             "veggie-burger",
-            "avocado-toast"
+            "avocado-toast",
+            "miso-soup",
+            "ratatouille",
+            "lentil-soup",
+            "roasted-veg"
           ],
           "precision_at_5": 0.4,
-          "precision_at_10": 0.3,
-          "recall_at_10": 1.0,
+          "precision_at_10": 0.2,
+          "recall_at_10": 0.6667,
           "reciprocal_rank": 1.0,
           "hit_at_5": 1.0
         },
@@ -536,15 +527,14 @@
           ],
           "returned_recipe_ids": [
             "veggie-chili",
-            "fish-tacos",
-            "ceviche",
             "huevos-rancheros",
-            "beef-tacos",
-            "sushi-bowl",
             "chickpea-curry",
-            "thai-green-curry",
-            "shrimp-scampi",
-            "avocado-toast"
+            "avocado-toast",
+            "gnocchi-sage",
+            "margherita-pizza",
+            "dal-tadka",
+            "pesto-pasta",
+            "egg-fried-rice"
           ],
           "precision_at_5": 0.4,
           "precision_at_10": 0.2,
@@ -1174,8 +1164,8 @@
       "recall_at_10": 0.8972,
       "mrr": 1.0,
       "hit_at_5": 1.0,
-      "median_latency_ms": 179.603,
-      "p95_latency_ms": 390.328,
+      "median_latency_ms": 378.002,
+      "p95_latency_ms": 795.807,
       "per_case": [
         {
           "id": "rec-01",
@@ -1919,8 +1909,8 @@
       "recall_at_10": 0.7222,
       "mrr": 0.8667,
       "hit_at_5": 0.9333,
-      "median_latency_ms": 0.88,
-      "p95_latency_ms": 1.021,
+      "median_latency_ms": 3.744,
+      "p95_latency_ms": 66.229,
       "per_case": [
         {
           "id": "sim-01",
@@ -2538,7 +2528,7 @@
     },
     "search_semantic": {
       "precision_at_5": 0.38,
-      "recall_at_10": 0.8783,
+      "recall_at_10": 0.8717,
       "mrr": 0.8833,
       "hit_at_5": 1.0
     },
@@ -2590,7 +2580,7 @@
     "false_negative_rate": 0.0,
     "ingredient_failures": [],
     "dietary_cases": 12,
-    "allergen_results_checked": 202,
+    "allergen_results_checked": 201,
     "allergen_violations": 0,
     "allergen_violation_rate": 0.0,
     "dietary_tag_checks": 49,
@@ -2617,7 +2607,7 @@
       },
       {
         "id": "diet-04",
-        "returned": 19,
+        "returned": 18,
         "allergen_violations": 0,
         "dietary_tag_violations": 1
       },

@@ -6,7 +6,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AiAssistant } from '@/components/ai/AiAssistant';
 import { useAuthStore } from '@/stores/authStore';
 import { api } from '@/lib/api';
-import { GUEST_AI_DEMO_PROMPTS } from '@/lib/guestAiDemo';
+import {
+  GUEST_AI_DEMO_PROMPTS,
+  GUEST_DEMO_DAILY_LIMIT,
+  GUEST_DEMO_USAGE_STORAGE_KEY,
+} from '@/lib/guestAiDemo';
+import { useGuestStore } from '@/stores/guestStore';
 
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
@@ -47,6 +52,8 @@ function renderAssistantAsUser() {
 
 describe('AiAssistant guest access', () => {
   beforeEach(() => {
+    localStorage.clear();
+    useGuestStore.setState({ pantry: [], allergies: [], dietaryPreferences: [], recipes: [] });
     mockedGet.mockReset();
     mockedGet.mockRejectedValue(new Error('Network Error'));
     mockedPost.mockReset();
@@ -61,8 +68,9 @@ describe('AiAssistant guest access', () => {
     await user.click(screen.getByRole('button', { name: /open cooking assistant/i }));
 
     expect(await screen.findByText('Try a demo question')).toBeInTheDocument();
-    expect(screen.getByText('Demo answers')).toBeInTheDocument();
-    expect(screen.getByText(/nothing is sent to an AI model/i)).toBeInTheDocument();
+    expect(screen.getByText('Live local demo')).toBeInTheDocument();
+    expect(screen.getByText(/nothing is sent to gemini or any ai model/i)).toBeInTheDocument();
+    expect(screen.getByText(/demo answers left today/i)).toBeInTheDocument();
     expect(GUEST_AI_DEMO_PROMPTS.length).toBe(4);
     for (const prompt of GUEST_AI_DEMO_PROMPTS) {
       expect(screen.getByRole('button', { name: prompt.question })).toBeInTheDocument();
@@ -74,31 +82,71 @@ describe('AiAssistant guest access', () => {
     expect(screen.queryByLabelText(/recipe question/i)).not.toBeInTheDocument();
   });
 
-  it('shows a clearly labeled canned demo answer without any network or AI call', async () => {
+  it('answers a demo question live with local TF-IDF over real recipes, no AI call', async () => {
+    const library = [
+      {
+        id: 'r1', _id: 'r1', slug: 'egg-fried-rice', title: 'Egg Fried Rice',
+        ingredients: [{ name: 'rice' }, { name: 'egg' }, { name: 'peas' }],
+        instructions: ['Fry.'], prepTime: 5, cookTime: 10, totalTime: 15,
+        servings: 2, tags: ['dinner'], difficulty: 'easy',
+      },
+      {
+        id: 'r2', _id: 'r2', slug: 'beef-stew', title: 'Beef Stew',
+        ingredients: [{ name: 'beef' }, { name: 'potato' }],
+        instructions: ['Stew.'], prepTime: 10, cookTime: 120, totalTime: 130,
+        servings: 4, tags: ['dinner'], difficulty: 'medium',
+      },
+    ];
+    mockedGet.mockImplementation((url: string) =>
+      url === '/recipes'
+        ? Promise.resolve({ data: { items: library, total: library.length } })
+        : Promise.reject(new Error('Network Error'))
+    );
     renderAssistantAsGuest();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /open cooking assistant/i }));
     await screen.findByText('Try a demo question');
-
-    // Ignore the pre-existing AI-status check; the demo tap itself must
-    // make no api call at all (no Gemini quota use).
-    mockedGet.mockClear();
     mockedPost.mockClear();
 
-    const [prompt, second] = GUEST_AI_DEMO_PROMPTS;
-    if (!prompt || !second) throw new Error('expected at least two guest demo prompts');
+    const prompt = GUEST_AI_DEMO_PROMPTS.find((p) => p.id === 'rice-eggs')!;
     await user.click(screen.getByRole('button', { name: prompt.question }));
 
-    expect(await screen.findByText('Demo answer')).toBeInTheDocument();
-    expect(screen.getByText(prompt.answer)).toBeInTheDocument();
-    expect(mockedGet).not.toHaveBeenCalled();
+    expect(await screen.findByText('Demo · live local ranking')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Egg Fried Rice' })).toBeInTheDocument();
+    expect(screen.getByText(/ranked 2 real recipes locally with tf-idf/i)).toBeInTheDocument();
+    // Real recipes come from the public list; no AI endpoint is called.
+    expect(mockedGet).toHaveBeenCalledWith(
+      '/recipes',
+      expect.objectContaining({ params: { page: 1, limit: 100 } })
+    );
     expect(mockedPost).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(new RegExp(`${GUEST_DEMO_DAILY_LIMIT - 1} of ${GUEST_DEMO_DAILY_LIMIT} demo answers`))
+    ).toBeInTheDocument();
+  });
 
-    // A second demo question swaps the canned answer, still with no call.
-    await user.click(screen.getByRole('button', { name: second.question }));
-    expect(await screen.findByText(second.answer)).toBeInTheDocument();
-    expect(screen.queryByText(prompt.answer)).not.toBeInTheDocument();
-    expect(mockedGet).not.toHaveBeenCalled();
+  it('blocks demo answers once the daily guest cap is used up', async () => {
+    const today = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    localStorage.setItem(
+      GUEST_DEMO_USAGE_STORAGE_KEY,
+      JSON.stringify({
+        day: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`,
+        used: GUEST_DEMO_DAILY_LIMIT,
+      })
+    );
+    renderAssistantAsGuest();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /open cooking assistant/i }));
+    await screen.findByText('Try a demo question');
+    mockedGet.mockClear();
+
+    const [prompt] = GUEST_AI_DEMO_PROMPTS;
+    await user.click(screen.getByRole('button', { name: prompt!.question }));
+
+    expect(await screen.findByText(/used today’s demo answers/i)).toBeInTheDocument();
+    // Capped before any fetch: no recipe request, no AI call.
+    expect(mockedGet).not.toHaveBeenCalledWith('/recipes', expect.anything());
     expect(mockedPost).not.toHaveBeenCalled();
   });
 
@@ -119,7 +167,7 @@ describe('AiAssistant guest access', () => {
 
     expect(await screen.findByLabelText(/chat message/i)).toBeInTheDocument();
     expect(screen.queryByText('Try a demo question')).not.toBeInTheDocument();
-    expect(screen.queryByText('Demo answer')).not.toBeInTheDocument();
+    expect(screen.queryByText(/live local ranking/i)).not.toBeInTheDocument();
     for (const prompt of GUEST_AI_DEMO_PROMPTS) {
       expect(screen.queryByRole('button', { name: prompt.question })).not.toBeInTheDocument();
     }
