@@ -112,6 +112,23 @@ export function PantryPage() {
     }
   }
 
+  async function handleUpdatePantryItem(idx: number, item: PantryItem) {
+    const next = pantry.map((existing, i) => (i === idx ? item : existing));
+    if (!user) {
+      guestSetPantry(next);
+      flashSaved();
+      return;
+    }
+    setError(null);
+    try {
+      await update.mutateAsync({ pantry: next });
+      flashSaved();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Could not save your changes'));
+      throw err;
+    }
+  }
+
   async function handleClearAllPantry() {
     if (!user) {
       guestClearPantry();
@@ -240,6 +257,7 @@ export function PantryPage() {
         onAddMany={handleAddManyPantryItems}
         recipes={recipeLibrary.data?.items ?? []}
         onRemove={handleRemovePantryItem}
+        onUpdate={handleUpdatePantryItem}
         onClearAll={handleClearAllPantry}
         isUpdating={update.isPending}
         knownNames={knownIngredientNames}

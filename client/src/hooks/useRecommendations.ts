@@ -35,6 +35,8 @@ export interface RecommendResponse {
 
 export interface RecommendParams {
   ingredients?: string[];
+  /** Full guest pantry entries for the quantity-aware pantry percent. */
+  pantry?: Array<{ ingredient: string; quantity?: string; unit?: string; expiresAt?: string }>;
   dietary_preferences?: string[];
   allergies?: string[];
   top_k?: number;
@@ -52,6 +54,7 @@ export function useRecommendations(params: RecommendParams = {}, enabled = true)
     strategy: params.strategy ?? 'hybrid',
     ...(params.scope ? { scope: params.scope } : {}),
     ...(params.ingredients ? { ingredients: params.ingredients } : {}),
+    ...(params.pantry ? { pantry: params.pantry } : {}),
     ...(params.dietary_preferences ? { dietary_preferences: params.dietary_preferences } : {}),
     ...(params.allergies ? { allergies: params.allergies } : {}),
     ...(params.liked_recipe_ids ? { liked_recipe_ids: params.liked_recipe_ids } : {}),

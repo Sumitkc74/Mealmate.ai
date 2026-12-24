@@ -202,6 +202,9 @@ export interface GroceryItem {
   inPantry?: boolean;
   /** Pantry match that is not enough: too little, or only expired stock. */
   pantryStatus?: 'insufficient' | 'expired';
+  /** Shared pantry formula percent/credit for this line (transient). */
+  pantryPercent?: number;
+  pantryCredit?: number;
   sources?: GroceryItemSource[];
 }
 

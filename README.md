@@ -315,15 +315,15 @@ On the bundled seed corpus the lexical signal saturates Recall, so TF-IDF and th
 
 ### 🔎 Semantic search + labeled AI evaluation
 
-"Search by meaning" on the Recipes page ranks the library with the same TF-IDF + LSA index (no LLM call, guests included, keyword fallback if the AI service is down). `ai-service/eval/run_ai_eval.py` scores search, hybrid recommendation, and similar-recipe lookup against a labeled dataset (`ai-service/eval/datasets/ai_eval_dataset.json`: 20 search queries, 10 recommendation cases, 10 similar cases over the 64-recipe bundled corpus; labels written from corpus contents, so defensible-but-unlabeled recipes count against precision). Measured locally:
+"Search by meaning" on the Recipes page ranks the library with the same TF-IDF + LSA index (no LLM call, guests included, keyword fallback if the AI service is down). `ai-service/eval/run_ai_eval.py` scores search, hybrid recommendation, and similar-recipe lookup against a labeled dataset (`ai-service/eval/datasets/ai_eval_dataset.json`: 30 search queries, 15 recommendation cases, 15 similar cases over the 64-recipe bundled corpus; labels written from corpus contents before running, so defensible-but-unlabeled recipes count against precision). Measured locally (latest run, in-process after one warm-up call per task):
 
-| Task | Cases | Precision@5 | Recall@10 | MRR | Hit@5 | Median latency |
-|---|---:|---:|---:|---:|---:|---:|
-| Semantic search | 20 | 0.32 | 0.89 | 0.86 | 0.95 | ~2.1 ms |
-| Recommend (hybrid) | 10 | 0.48 | 0.94 | 1.00 | 1.00 | ~2.9 ms |
-| Similar (TF-IDF) | 10 | 0.38 | 0.61 | 0.80 | 0.90 | ~0.8 ms |
+| Task | Cases | Precision@5 | Recall@10 | MRR | Hit@5 | Median latency | p95 latency |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Semantic search | 30 | 0.38 | 0.91 | 0.88 | 0.97 | 2.0 ms | 8.5 ms |
+| Recommend (hybrid) | 15 | 0.43 | 0.94 | 1.00 | 1.00 | 2.9 ms | 18.0 ms |
+| Similar (TF-IDF) | 15 | 0.41 | 0.67 | 0.87 | 0.93 | 0.8 ms | 1.0 ms |
 
-Full methodology, per-case detail, and limitations are in `ai-service/eval/reports/ai_eval_report.md`; CI reruns the evaluation on every push and uploads the reports.
+How to read these: Hit@5 (how often a labeled right answer appears in the first five results — 29/30 search, 15/15 recommend, 14/15 similar) is the headline reliability number; MRR (mean reciprocal rank, rewarding a higher first right answer; 1.00 = first every time); Precision@5 (share of the first five slots labeled right — held down because each case labels only 1–4 right answers); Recall@10 (share of all labeled right answers found in the first ten); median latency (the middle call) and p95 latency (95% of calls this fast or faster), measured inside the AI service and excluding HTTP, auth, and database time, so not a live-page-speed promise. Limitations: small, clean 64-recipe corpus (absolute numbers do not transfer to production), one author labeler, and no real user interaction data — treat the numbers as a regression signal between changes, not an absolute quality claim. Full methodology, per-case detail, and limitations are in `ai-service/eval/reports/ai_eval_report.md`; CI reruns the evaluation on every push and uploads the reports.
 
 ---
 

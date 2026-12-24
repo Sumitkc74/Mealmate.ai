@@ -31,7 +31,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Iterable, Literal, Union
 
-from ._text import Recipe, normalize
+from ._text import Recipe, normalize, stemmed_tokens
 
 METADATA_PATH = Path(__file__).resolve().parent.parent / "data" / "ingredient_metadata.json"
 
@@ -119,11 +119,26 @@ def _lookup_ingredient(name: str) -> tuple[str, float, float, float]:
 
     entry = ingredients.get(norm)
     if entry is None:
-        # Try a more forgiving match: substring contains.
+        # Forgiving match on whole words only, longest key first, so
+        # "egg" never matches "eggplant" (or vice versa) while
+        # "chicken" still matches "chicken breast".
+        norm_tokens = stemmed_tokens(norm)
+        best: tuple[int, dict] | None = None
         for key, value in ingredients.items():
-            if key in norm or norm in key:
-                entry = value
-                break
+            key_tokens = stemmed_tokens(key)
+            if not key_tokens:
+                continue
+            short, long = (
+                (key_tokens, norm_tokens)
+                if len(key_tokens) <= len(norm_tokens)
+                else (norm_tokens, key_tokens)
+            )
+            n = len(short)
+            if any(long[i : i + n] == short for i in range(len(long) - n + 1)):
+                if best is None or len(key_tokens) > best[0]:
+                    best = (len(key_tokens), value)
+        if best is not None:
+            entry = best[1]
 
     if entry is None:
         return (
@@ -236,16 +251,16 @@ def _piece_kg(name: str, unit: str) -> float:
     """Typical mass of one counted piece, mirroring the nutrition estimator."""
     if unit in ("pinch", "pinches", "dash", "dashes"):
         return 0.0005
-    if unit in ("clove", "cloves") or "garlic" in name:
+    if unit in ("clove", "cloves") or "garlic" in stemmed_tokens(name):
         return 0.004
     if unit in ("can", "cans", "tin", "tins"):
         return 0.4
     norm = normalize(name)
-    if "egg" in norm:
+    if "egg" in stemmed_tokens(norm):
         return 0.05
-    if any(word in norm for word in ("onion", "tomato", "potato", "avocado", "banana", "apple", "orange", "mango", "pepper")):
+    if any(word in stemmed_tokens(norm) for word in ("onion", "tomato", "potato", "avocado", "banana", "apple", "orange", "mango", "pepper")):
         return 0.15
-    if "lemon" in norm or "lime" in norm:
+    if "lemon" in stemmed_tokens(norm) or "lime" in stemmed_tokens(norm):
         return 0.1
     return 0.1
 

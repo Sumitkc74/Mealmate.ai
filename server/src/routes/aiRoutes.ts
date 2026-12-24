@@ -32,6 +32,8 @@ import {
 import { applyChatActions } from '../services/chatActions';
 import { publicRecipe } from '../controllers/recipeController';
 import { findAllergyConflict, mergeAllergies } from '../utils/allergens';
+import { pantryMatchFor, type PantryEntryLike } from '../utils/pantryMatch';
+import { keywordRank } from '../utils/semanticFallback';
 import { logger } from '../config/logger';
 import { aiCostLimiter } from '../middleware/aiCostLimiter';
 import { MEAL_PLAN_SLOTS, MAX_RECIPES_PER_SLOT, type MealPlanSlot } from '../models/MealPlan';
@@ -43,6 +45,19 @@ const OBJECTIVES = ['balanced', 'eco', 'budget', 'pantry'] as const;
 
 const recommendSchema = z.object({
   ingredients: z.array(z.string().trim().min(1)).optional(),
+  // Full pantry entries (guest local pantry) so database suggestions
+  // use the same quantity-aware pantry percent as the recipe card.
+  pantry: z
+    .array(
+      z.object({
+        ingredient: z.string().trim().min(1).max(100),
+        quantity: z.union([z.string().trim().max(50), z.number()]).optional(),
+        unit: z.string().trim().max(50).optional(),
+        expiresAt: z.string().trim().max(50).optional(),
+      })
+    )
+    .max(200)
+    .optional(),
   dietary_preferences: z.array(z.string().trim()).optional(),
   // Guests keep allergies locally and send them explicitly; signed-in
   // callers may omit this and their profile allergies are used instead.
@@ -96,6 +111,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const {
       ingredients,
+      pantry: bodyPantry,
       dietary_preferences,
       allergies: bodyAllergies,
       top_k,
@@ -112,6 +128,11 @@ router.post(
     }
 
     let ings = ingredients ?? [];
+    // Quantity-aware pantry for the shared percent formula; bare
+    // ingredient names are unknown-quantity entries (name-only credit,
+    // exactly as the card treats a pantry item with no quantity).
+    let pantryItems: PantryEntryLike[] =
+      bodyPantry ?? ings.map((ingredient) => ({ ingredient }));
     let prefs = dietary_preferences;
     let allergies: string[] = bodyAllergies ?? [];
 
@@ -122,6 +143,14 @@ router.post(
       const user = await User.findById(req.user.sub);
       if (ings.length === 0 && usePantry) {
         ings = user?.pantry?.map((p) => p.ingredient) ?? [];
+        if (!bodyPantry) {
+          pantryItems = (user?.pantry ?? []).map((p) => ({
+            ingredient: p.ingredient,
+            quantity: p.quantity,
+            unit: p.unit,
+            expiresAt: p.expiresAt,
+          }));
+        }
       }
       prefs = prefs ?? user?.dietaryPreferences ?? [];
       allergies = mergeAllergies(user?.allergies, bodyAllergies);
@@ -163,7 +192,7 @@ router.post(
       // every recipe low (guests have no pantry; a signed-in user with an
       // empty pantry is in the same boat). Show the popular starters
       // instead, matching the non-database branch below.
-      if (ings.length === 0 && !hasPrefs && !hasLikes) {
+      if (ings.length === 0 && pantryItems.length === 0 && !hasPrefs && !hasLikes) {
         const starters = starterResults(dbRecipes, top_k);
         res.json({
           success: true,
@@ -173,7 +202,7 @@ router.post(
         });
         return;
       }
-      const topItems = rankDbRecipes(dbRecipes, ings, top_k);
+      const topItems = rankDbRecipes(dbRecipes, pantryItems, top_k);
       res.json({
         success: true,
         count: topItems.length,
@@ -194,7 +223,7 @@ router.post(
 
     // If completely empty (no pantry items, no dietary preferences, no liked recipes),
     // deliver popular starter recipes from MongoDB rather than failing with 400.
-    if (ings.length === 0 && !hasPrefs && !hasLikes && strategy !== 'collab') {
+    if (ings.length === 0 && pantryItems.length === 0 && !hasPrefs && !hasLikes && strategy !== 'collab') {
       if (dbRecipes.length > 0) {
         const starters = starterResults(dbRecipes, top_k);
         res.json({
@@ -232,6 +261,14 @@ router.post(
       if (scope === 'ai') {
         const newOnly = result.results
           .filter((r) => {
+            // Hard-exclude saved-allergy conflicts whatever the AI
+            // service returned (title/matched ingredients are the
+            // signal available for dataset-only recipes).
+            if (
+              allergies.length > 0 &&
+              findAllergyConflict([r.title, ...(r.matched_ingredients ?? [])], allergies)
+            )
+              return false;
             if (dbSlugs.has(r.recipe_id)) return false;
             if (dbIds.has(r.recipe_id)) return false;
             if (dbTitles.has(r.title.toLowerCase().trim())) return false;
@@ -254,10 +291,23 @@ router.post(
       const hydrated = await hydrateBySlug(result.results.map((r) => r.recipe_id));
       const hasDbRecipes = dbRecipes.length > 0;
 
-      // Filter to database recipes only if scope !== 'ai' and recipes exist
+      // Filter to database recipes only if scope !== 'ai' and recipes exist.
+      // Hard-exclude saved-allergy conflicts: hydration can resurrect a
+      // recipe the database screen already removed, so re-check the
+      // stored ingredients (title/matched for unhydrated results).
+      const screenedResults =
+        allergies.length === 0
+          ? result.results
+          : result.results.filter((r) => {
+              const item = hydrated.get(r.recipe_id);
+              const names = item
+                ? item.ingredientNames
+                : [r.title, ...(r.matched_ingredients ?? [])];
+              return !findAllergyConflict(names, allergies);
+            });
       const filtered = hasDbRecipes
-        ? result.results.filter((r) => hydrated.has(r.recipe_id))
-        : result.results;
+        ? screenedResults.filter((r) => hydrated.has(r.recipe_id))
+        : screenedResults;
 
       const enriched = filtered.map((r) => {
         const item = hydrated.get(r.recipe_id);
@@ -276,7 +326,7 @@ router.post(
 
       // If scope is not 'ai' and no DB matches found, fallback to database pantry comparison
       if (hasDbRecipes && enriched.length === 0) {
-        const topItems = rankDbRecipes(dbRecipes, ings, top_k);
+        const topItems = rankDbRecipes(dbRecipes, pantryItems, top_k);
         res.json({
           success: true,
           count: topItems.length,
@@ -291,7 +341,7 @@ router.post(
       // Infallible fallback: If recipes exist in MongoDB, rank and return them
       // so users never see an AI outage error when database recipes are available.
       if (dbRecipes.length > 0) {
-        const topItems = rankDbRecipes(dbRecipes, ings, top_k);
+        const topItems = rankDbRecipes(dbRecipes, pantryItems, top_k);
         res.json({
           success: true,
           count: topItems.length,
@@ -305,42 +355,6 @@ router.post(
   })
 );
 
-function normalizeIngredientName(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/[,/()]/g, ' ')
-    .replace(
-      /\b(fresh|dried|chopped|diced|minced|sliced|cooked|raw|boneless|skinless|ground|cloves?|pinch|bunch|tbsp|tsp|cup|cups|oz|grams?|kg|ml|tablespoon|teaspoon|can|cans|package|packages)\b/g,
-      ''
-    )
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function doesIngredientMatch(pantryItem: string, recipeItem: string): boolean {
-  const pNorm = normalizeIngredientName(pantryItem);
-  const rNorm = normalizeIngredientName(recipeItem);
-  if (!pNorm || !rNorm) return false;
-
-  // Exact or direct inclusion
-  if (pNorm === rNorm || rNorm.includes(pNorm) || pNorm.includes(rNorm)) {
-    return true;
-  }
-
-  // Plural / singular stem match (e.g., "tomatoes" and "tomato")
-  const pStem = pNorm.replace(/e?s$/, '');
-  const rStem = rNorm.replace(/e?s$/, '');
-  if (pStem.length >= 3 && (pStem === rStem || rNorm.includes(pStem) || pNorm.includes(rStem))) {
-    return true;
-  }
-
-  // Word token intersection
-  const pWords = pNorm.split(' ').filter((w) => w.length >= 3);
-  const rWords = rNorm.split(' ').filter((w) => w.length >= 3);
-  return pWords.some((pw) =>
-    rWords.some((rw) => pw === rw || rw.startsWith(pw) || pw.startsWith(rw))
-  );
-}
 
 /**
  * Minimal shape of a lean Recipe document used for pantry ranking.
@@ -360,68 +374,65 @@ interface PantryRankRecipe {
   difficulty: 'easy' | 'medium' | 'hard';
 }
 
-function compareRecipeWithPantry(recipe: PantryRankRecipe, pantryIngredients: string[]) {
-  const recipeIngs: string[] = (recipe.ingredients || [])
-    .map((i: string | IRecipeIngredient) => (typeof i === 'string' ? i : i.name || '').trim())
-    .filter((n: string) => n.length > 0);
+function compareRecipeWithPantry(recipe: PantryRankRecipe, pantry: PantryEntryLike[]) {
+  const ingredients = (recipe.ingredients || [])
+    .map((i: string | IRecipeIngredient) =>
+      typeof i === 'string'
+        ? { name: i.trim() }
+        : { name: (i.name || '').trim(), quantity: i.quantity, unit: i.unit }
+    )
+    .filter((i) => i.name.length > 0);
 
-  if (recipeIngs.length === 0) {
+  if (ingredients.length === 0) {
     return {
-      matchedIngredients: [],
-      missingIngredients: [],
+      matchedIngredients: [] as string[],
+      missingIngredients: [] as string[],
       coverage: 0,
-      score: 0.5,
+      score: 0,
       reason: 'From the recipe library',
     };
   }
 
-  const matchedIngredients: string[] = [];
-  const missingIngredients: string[] = [];
-
-  for (const rIng of recipeIngs) {
-    const isMatched = pantryIngredients.some((pItem) => doesIngredientMatch(pItem, rIng));
-    if (isMatched) {
-      matchedIngredients.push(rIng);
-    } else {
-      missingIngredients.push(rIng);
-    }
-  }
-
-  const coverage = matchedIngredients.length / recipeIngs.length;
-  const matchPct = Math.round(coverage * 100);
-  // Score blends a base relevance (every recipe in the library is a real
-  // suggestion) with pantry coverage, so a recipe that matches an ingredient
-  // scores clearly above one that matches none. The old 0.2 floor collapsed
-  // every recipe to the same 20% whenever the pantry was small.
-  const score = Math.min(
-    0.99,
-    0.3 + coverage * 0.6 + Math.min(0.1, matchedIngredients.length * 0.02)
-  );
+  // The one shared pantry formula (utils/pantryMatch, mirroring the
+  // client card/detail/cookable calculation): quantity-aware partial
+  // credit, exact canonical matching — no substring/token matching
+  // (egg must not match eggplant here either).
+  const match = pantryMatchFor({ ingredients }, pantry);
+  const matchedIngredients = (match?.details ?? [])
+    .filter((d) => d.status === 'full' || d.status === 'name-only')
+    .map((d) => d.name);
+  const missingIngredients = (match?.details ?? [])
+    .filter((d) => d.status !== 'full' && d.status !== 'name-only')
+    .map((d) => d.name);
+  const percent = match?.percent ?? 0;
+  const coverage = percent / 100;
 
   let reason = '';
-  if (matchedIngredients.length === recipeIngs.length) {
-    reason = `All ${recipeIngs.length} ingredients are available in your pantry!`;
-  } else if (matchedIngredients.length > 0) {
+  if (match?.cookable) {
+    reason = `Pantry match ${percent}% — every ingredient is in your pantry.`;
+  } else if (percent > 0) {
     const missingPreview = missingIngredients.slice(0, 2).join(', ');
     const moreCount = missingIngredients.length - 2;
     const moreSuffix = moreCount > 0 ? ` (+${moreCount} more)` : '';
-    reason = `You have ${matchedIngredients.length} of ${recipeIngs.length} ingredients (${matchPct}%). Missing: ${missingPreview}${moreSuffix}`;
+    reason = `Pantry match ${percent}%. Still need: ${missingPreview}${moreSuffix}`;
   } else {
-    reason = `None of its ${recipeIngs.length} ingredients are in your pantry yet`;
+    reason = `None of its ${ingredients.length} ingredients are in your pantry yet`;
   }
 
   return {
     matchedIngredients,
     missingIngredients,
     coverage,
-    score: Number(score.toFixed(2)),
+    // Score IS the pantry coverage for database suggestions, so the
+    // percent shown here equals the card/detail percent.
+    score: coverage,
     reason,
   };
 }
 
-function rankDbRecipes(recipes: PantryRankRecipe[], pantryIngredients: string[], topK: number) {
+function rankDbRecipes(recipes: PantryRankRecipe[], pantry: PantryEntryLike[], topK: number) {
   const scored = recipes.map((r) => {
-    const comparison = compareRecipeWithPantry(r, pantryIngredients);
+    const comparison = compareRecipeWithPantry(r, pantry);
     return {
       _id: String(r._id),
       recipe_id: r.slug || String(r._id),
@@ -621,33 +632,6 @@ function ingredientNames(recipe: SearchableRecipe): string[] {
   return (recipe.ingredients ?? []).map((i) => (typeof i === 'string' ? i : i.name));
 }
 
-/**
- * Plain keyword ranking, used only when the AI service is unreachable
- * so meaning search degrades to ordinary search instead of failing.
- */
-function keywordRank(recipes: SearchableRecipe[], query: string, topK: number) {
-  const tokens = query.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
-  if (tokens.length === 0) return [];
-  const scored = recipes.map((recipe) => {
-    const title = recipe.title.toLowerCase();
-    const tagsCuisine = `${recipe.cuisine ?? ''} ${(recipe.tags ?? []).join(' ')}`.toLowerCase();
-    const ingredients = ingredientNames(recipe).join(' ').toLowerCase();
-    const description = (recipe.description ?? '').toLowerCase();
-    let score = 0;
-    for (const token of tokens) {
-      if (title.includes(token)) score += 3;
-      if (tagsCuisine.includes(token)) score += 2;
-      if (ingredients.includes(token)) score += 1;
-      if (description.includes(token)) score += 1;
-    }
-    return { recipe, score };
-  });
-  return scored
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score || a.recipe.title.localeCompare(b.recipe.title))
-    .slice(0, topK);
-}
-
 // Read-only and LLM-free (TF-IDF + LSA in the AI service), so guests
 // can use it and it does not spend the AI cost budget.
 router.post(
@@ -828,8 +812,13 @@ router.post(
       // with the user's allergies. Dietary preferences order the pool
       // (tagged matches first) rather than hard-filtering it, since
       // library tags are sparse.
+      const mealConflicts = (recipeId: string): boolean => {
+        if (allergies.length === 0) return false;
+        const item = hydrated.get(recipeId);
+        return item ? Boolean(findAllergyConflict(item.ingredientNames, allergies)) : false;
+      };
       const needsSubstitution = plan.days.some((d) =>
-        d.meals.some((m) => !hydrated.get(m.recipe_id)?._id)
+        d.meals.some((m) => !hydrated.get(m.recipe_id)?._id || mealConflicts(m.recipe_id))
       );
       let pool: Array<{
         _id: string;
@@ -867,7 +856,9 @@ router.post(
       let lastRecipeId: string | undefined;
       const enrichedDays = plan.days.map((d) => {
         const meals = d.meals.map((m) => {
-          const existingId = hydrated.get(m.recipe_id)?._id;
+          const existingId = mealConflicts(m.recipe_id)
+            ? undefined
+            : hydrated.get(m.recipe_id)?._id;
           if (existingId) {
             lastRecipeId = existingId;
             return { ...m, _id: existingId };

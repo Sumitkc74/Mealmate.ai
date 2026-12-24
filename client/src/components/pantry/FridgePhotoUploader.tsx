@@ -6,6 +6,7 @@ import {
 } from '@/hooks/useAiPlanner';
 import { extractErrorMessage } from '@/lib/api';
 import type { PantryItem } from '@/types';
+import { importedPantryItem } from '@/lib/pantryItems';
 
 interface Props {
   /** Existing pantry - we de-dupe by ingredient name. */
@@ -79,11 +80,7 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
         const name = p.ingredient.trim().toLowerCase();
         if (!name || have.has(name)) continue;
         have.add(name);
-        merged.push({
-          ingredient: name,
-          quantity: p.quantity ?? undefined,
-          unit: p.unit ?? undefined,
-        });
+        merged.push(importedPantryItem(name, p.quantity ?? undefined, p.unit ?? undefined));
       }
       await onAdd(merged);
       setPreview([]);
@@ -235,7 +232,7 @@ function ManualEntryFallback({
       const hasQty = parts[0] && !isNaN(Number(parts[0]));
       const quantity: string | undefined = hasQty ? parts[0] : undefined;
       const unit: string | undefined = hasQty ? parts.slice(1).join(' ') || undefined : undefined;
-      merged.push({ ingredient: name, quantity, unit });
+      merged.push(importedPantryItem(name, quantity, unit));
     }
 
     setAdding(true);

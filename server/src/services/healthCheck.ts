@@ -54,7 +54,13 @@ async function probeAi(): Promise<boolean> {
     timeout: PROBE_TIMEOUT_MS,
     validateStatus: () => true,
   });
-  return res.status === 200;
+  if (res.status !== 200) return false;
+  // A 200 whose body says the model is not loaded (or success is
+  // false) is not healthy: recommend/search would fail. Bodies
+  // without those fields (older deployments) still count as ok.
+  const body = res.data as { success?: unknown; model_loaded?: unknown } | undefined;
+  if (body && (body.success === false || body.model_loaded === false)) return false;
+  return true;
 }
 
 const defaultProbes: HealthProbes = { mongo: probeMongo, ai: probeAi };

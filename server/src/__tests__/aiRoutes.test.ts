@@ -240,11 +240,98 @@ describe('AI routes', () => {
       const plainRice = results.find((r) => r.title === 'Plain Rice')?.score;
       expect(tomatoSoup).toBeDefined();
       expect(plainRice).toBeDefined();
-      // The recipe matching a pantry ingredient must score clearly above
-      // one matching none — the old 0.2 floor collapsed both to 20%.
-      expect(tomatoSoup).toBeGreaterThan(plainRice as number);
-      expect(tomatoSoup).toBeGreaterThan(0.5);
+      // Score IS the shared pantry percent: 1 of 2 ingredients = 50%,
+      // none = 0% — the same percent the recipe card would show.
+      expect(tomatoSoup).toBe(0.5);
+      expect(plainRice).toBe(0);
       expect(mockedRecommend).not.toHaveBeenCalled();
+    });
+
+    it('database suggestions use quantity-aware partial credit (same % as card)', async () => {
+      await Recipe.create({
+        title: 'Rice Salt Egg',
+        slug: 'rice-salt-egg',
+        ingredients: [
+          { name: 'rice', quantity: 500, unit: 'g' },
+          { name: 'salt', quantity: 1, unit: 'tsp' },
+          { name: 'egg', quantity: 2, unit: 'pcs' },
+        ],
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 2,
+        difficulty: 'easy',
+      });
+      const res = await request(app)
+        .post('/api/ai/recipes/recommend')
+        .send({
+          scope: 'database',
+          pantry: [
+            { ingredient: 'rice', quantity: '200', unit: 'g' },
+            { ingredient: 'salt', quantity: '2', unit: 'tsp' },
+          ],
+        });
+      expect(res.status).toBe(200);
+      // (200/500 + 1 + 0) / 3 = 47% — identical to pantryMatchFor.
+      expect(res.body.results[0].coverage).toBe(0.47);
+      expect(res.body.results[0].score).toBe(0.47);
+      expect(res.body.results[0].reason).toContain('47%');
+    });
+
+    it('hard-excludes allergy conflicts returned by the AI recommender', async () => {
+      const token = await authedToken();
+      await User.findOneAndUpdate(
+        { email: 'eve@example.com' },
+        { $set: { allergies: ['peanuts'] } }
+      );
+      await Recipe.create({
+        title: 'Peanut Noodles',
+        slug: 'peanut-noodles',
+        ingredients: [{ name: 'peanut butter' }, { name: 'noodles' }],
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 2,
+        difficulty: 'easy',
+      });
+      const safe = await Recipe.create({
+        title: 'Rice Bowl',
+        slug: 'rice-bowl',
+        ingredients: [{ name: 'rice' }],
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 2,
+        difficulty: 'easy',
+      });
+      mockedRecommend.mockResolvedValueOnce({
+        success: true,
+        count: 2,
+        strategy: 'hybrid',
+        results: [
+          {
+            recipe_id: 'peanut-noodles',
+            title: 'Peanut Noodles',
+            score: 0.99,
+            matched_ingredients: ['noodles'],
+            reason: 'matches',
+          },
+          {
+            recipe_id: 'rice-bowl',
+            title: 'Rice Bowl',
+            score: 0.8,
+            matched_ingredients: ['rice'],
+            reason: 'matches',
+          },
+        ],
+      });
+      const res = await request(app)
+        .post('/api/ai/recipes/recommend')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ingredients: ['rice'] });
+      expect(res.status).toBe(200);
+      expect(res.body.results.map((r: { title: string }) => r.title)).toEqual(['Rice Bowl']);
+      expect(res.body.results[0]._id).toBe(String(safe._id));
     });
 
     it('falls back to user pantry when no ingredients provided', async () => {
@@ -808,6 +895,55 @@ describe('AI routes', () => {
         expect(meal._id).toBe(String(safe._id));
         expect(meal.title).toBe('Rice Bowl');
       }
+    });
+
+    it('replaces a hydrated AI meal that conflicts with saved allergies', async () => {
+      const token = await authedToken();
+      await User.findOneAndUpdate(
+        { email: 'eve@example.com' },
+        { $set: { allergies: ['peanut'] } }
+      );
+      await Recipe.create({
+        title: 'Peanut Noodles',
+        slug: 'peanut-noodles',
+        ingredients: [{ name: 'peanut butter' }, { name: 'noodles' }],
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 2,
+        difficulty: 'easy',
+      });
+      const safe = await Recipe.create({
+        title: 'Rice Bowl',
+        slug: 'rice-bowl',
+        ingredients: [{ name: 'rice' }],
+        instructions: ['cook'],
+        prepTime: 5,
+        cookTime: 5,
+        servings: 2,
+        difficulty: 'easy',
+      });
+      // AI service returns the allergen recipe itself (hydrated) —
+      // the server must not pass it through to the plan.
+      mockedWeek.mockResolvedValueOnce({
+        success: true,
+        strategy: 'heuristic',
+        days: [
+          {
+            day: 'monday',
+            meals: [
+              { slot: 'dinner', recipe_id: 'peanut-noodles', title: 'Peanut Noodles', tags: [] },
+            ],
+          },
+        ],
+      });
+      const res = await request(app)
+        .post('/api/ai/plan/week')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ useProfile: true });
+      expect(res.status).toBe(200);
+      expect(res.body.days[0].meals[0]._id).toBe(String(safe._id));
+      expect(res.body.days[0].meals[0].title).toBe('Rice Bowl');
     });
 
     it('adds no snacks or drinks by default, and fills them from the library when opted in', async () => {

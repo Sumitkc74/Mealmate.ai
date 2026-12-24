@@ -5,6 +5,10 @@ import { Alert } from '@/components/ui/Alert';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useDeleteRecipe, useRecipe, useRecipeLifecycle, type RecipeLifecycleAction } from '@/hooks/useRecipes';
 import { recipeLifecycleNotice } from '@/lib/recipeLifecycleNotice';
+import {
+  CORE_NUTRITION_FIELDS,
+  incompleteNutritionLabel,
+} from '@/lib/nutritionCompleteness';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore, isGuestId, newGuestId } from '@/stores/guestStore';
 import { api, extractErrorMessage, resolveImageUrl } from '@/lib/api';
@@ -773,32 +777,62 @@ export function RecipeDetailPage() {
         </section>
       )}
 
-      {/* Nutrition (per serving) */}
-      {recipe.nutrition && (
-        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">Nutrition (per serving)</h2>
-            {currentServings !== baseServings && (
-              <span className="text-xs text-gray-500">
-                Total for {currentServings} servings available
-              </span>
-            )}
-          </div>
-          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            {Object.entries(recipe.nutrition).map(([k, v]) => {
-              if (v == null) return null;
-              const unit =
-                k === 'calories'
-                  ? 'kcal'
-                  : k === 'sodium'
-                    ? 'mg'
-                    : 'g';
+      {/* Nutrition (per serving) — missing core fields are labelled
+          incomplete, never silently dropped or shown as zero. */}
+      <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-gray-900">Nutrition (per serving)</h2>
+          {recipe.nutrition && currentServings !== baseServings && (
+            <span className="text-xs text-gray-500">
+              Total for {currentServings} servings available
+            </span>
+          )}
+        </div>
+        {incompleteNutritionLabel(recipe.nutrition) && (
+          <p
+            role="status"
+            className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+          >
+            {incompleteNutritionLabel(recipe.nutrition)}
+          </p>
+        )}
+        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          {CORE_NUTRITION_FIELDS.map((k) => {
+            const v = recipe.nutrition?.[k];
+            const unit = k === 'calories' ? 'kcal' : 'g';
+            return (
+              <div key={k} className="rounded-md bg-gray-50 p-3">
+                <dt className="text-xs uppercase text-gray-500">{k}</dt>
+                <dd className="text-base font-semibold text-gray-900">
+                  {typeof v === 'number' && Number.isFinite(v) ? (
+                    <>
+                      {v} {unit}
+                      {currentServings !== baseServings && (
+                        <span className="block text-[11px] font-normal text-gray-500">
+                          Total: {Math.round(v * currentServings)} {unit}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-sm font-normal text-amber-800">
+                      Not available
+                    </span>
+                  )}
+                </dd>
+              </div>
+            );
+          })}
+          {(['fiber', 'sugar', 'sodium'] as const)
+            .filter((k) => typeof recipe.nutrition?.[k] === 'number')
+            .map((k) => {
+              const v = recipe.nutrition![k]!;
+              const unit = k === 'sodium' ? 'mg' : 'g';
               return (
                 <div key={k} className="rounded-md bg-gray-50 p-3">
                   <dt className="text-xs uppercase text-gray-500">{k}</dt>
                   <dd className="text-base font-semibold text-gray-900">
                     {v} {unit}
-                    {currentServings !== baseServings && typeof v === 'number' && (
+                    {currentServings !== baseServings && (
                       <span className="block text-[11px] font-normal text-gray-500">
                         Total: {Math.round(v * currentServings)} {unit}
                       </span>
@@ -807,9 +841,8 @@ export function RecipeDetailPage() {
                 </div>
               );
             })}
-          </dl>
-        </section>
-      )}
+        </dl>
+      </section>
 
       <div className="print:hidden">
         <MedicalDisclaimerBanner compact />
@@ -943,7 +976,7 @@ export function RecipeDetailPage() {
                   </button>
                 </div>
                 <span className="font-mono text-xs text-text-muted">
-                  {formatConvertedQuantity(ing.quantity, ing.unit, unitSystem)}
+                  {formatConvertedQuantity(ing.quantity, ing.unit, unitSystem, ing.name)}
                 </span>
               </li>
             ))}

@@ -51,6 +51,13 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
+        // Offline navigation fallback: opening or reloading any app
+        // route with no connection serves the precached shell (which
+        // then shows the offline notice) instead of the browser's
+        // offline error page. API/static requests are never answered
+        // with HTML.
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//, /^\/static\//],
         // Heavy on-demand chunks (PDF export, recipe import, nutrition
         // charts, AI assistant) are not precached; they runtime-cache
         // below after first use, so offline still works for features

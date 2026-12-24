@@ -56,12 +56,14 @@ describe('AiAssistant guest access', () => {
   it('shows guests fixed demo questions with a sign-in note, no free-form chat', async () => {
     renderAssistantAsGuest();
     const user = userEvent.setup();
+    // The guest launcher itself says it is a demo, before opening.
+    expect(screen.getByText('AI demo')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /open cooking assistant/i }));
 
     expect(await screen.findByText('Try a demo question')).toBeInTheDocument();
     expect(screen.getByText('Demo answers')).toBeInTheDocument();
-    expect(GUEST_AI_DEMO_PROMPTS.length).toBeGreaterThanOrEqual(3);
-    expect(GUEST_AI_DEMO_PROMPTS.length).toBeLessThanOrEqual(4);
+    expect(screen.getByText(/nothing is sent to an AI model/i)).toBeInTheDocument();
+    expect(GUEST_AI_DEMO_PROMPTS.length).toBe(4);
     for (const prompt of GUEST_AI_DEMO_PROMPTS) {
       expect(screen.getByRole('button', { name: prompt.question })).toBeInTheDocument();
     }

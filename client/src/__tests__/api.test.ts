@@ -154,3 +154,36 @@ describe('extractErrorMessage', () => {
     expect(extractErrorMessage(err)).toContain('could not reach MealMate');
   });
 });
+
+describe('AI reliability: plain 503 message + AI timeout floor', () => {
+  function httpError(status: number, message?: string) {
+    return new AxiosError(
+      `Request failed with status code ${status}`,
+      'ERR_BAD_RESPONSE',
+      undefined,
+      undefined,
+      { status, data: message ? { message } : {}, statusText: '', headers: {}, config: {} as never }
+    );
+  }
+
+  it('503/502/504 get plain messages, never raw status text', () => {
+    for (const status of [502, 503, 504]) {
+      const msg = extractErrorMessage(httpError(status, `Request failed with status code ${status}`));
+      expect(msg).not.toContain(String(status));
+      expect(msg.toLowerCase()).toContain('try again');
+    }
+    expect(extractErrorMessage(httpError(503))).toContain('unavailable right now');
+  });
+
+  it('AI paths get a timeout floor so the client outlasts server wake/retry', async () => {
+    let seenTimeout: number | undefined;
+    const adapter: AxiosAdapter = async (config) => {
+      seenTimeout = config.timeout;
+      return { data: {}, status: 200, statusText: 'OK', headers: {}, config };
+    };
+    await api.post('/ai/recipes/search', { query: 'soup' }, { adapter });
+    expect(seenTimeout).toBeGreaterThanOrEqual(70_000);
+    await api.get('/recipes', { adapter });
+    expect(seenTimeout).toBe(15_000);
+  });
+});

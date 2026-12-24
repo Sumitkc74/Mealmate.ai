@@ -157,3 +157,43 @@ def test_capabilities_advertises_semantic_search() -> None:
     resp = client.get("/capabilities")
     assert resp.status_code == 200
     assert resp.json()["features"]["semantic_search"] is True
+
+
+def test_search_plural_stemming_and_synonym_ranking() -> None:
+    # "pastas" (plural) must find pasta; noodle dishes are related,
+    # not identical, so they rank below real pasta.
+    s = _make_service()
+    results = s.search("pastas", top_k=5)
+    assert results
+    assert "pasta" in results[0].recipe_id or results[0].recipe_id in {
+        "carbonara", "veggie-lasagna", "mac-and-cheese", "gnocchi-sage",
+    }
+
+
+def test_search_healthy_concept() -> None:
+    s = _make_service()
+    results = s.search("healthy", top_k=5)
+    assert results
+    healthyish = {
+        "greek-salad", "caprese-salad", "quinoa-bowl", "buddha-bowl",
+        "tabbouleh", "thai-papaya-salad", "cobb-salad", "lentil-soup",
+        "roasted-veg", "salmon-bowl", "veggie-sushi-roll", "minestrone",
+        "chickpea-curry", "smoothie-bowl", "chia-pudding", "dal-tadka",
+        "falafel-wrap", "veggie-burger", "tofu-stir-fry", "ceviche",
+    }
+    assert results[0].recipe_id in healthyish
+    assert "beef-tacos" not in {r.recipe_id for r in results[:2]}
+
+
+def test_search_warm_comforting_concept() -> None:
+    s = _make_service()
+    results = s.search("warm comforting", top_k=5)
+    assert results
+    comfort = {
+        "tomato-soup", "chicken-noodle-soup", "pumpkin-soup",
+        "lentil-soup", "miso-soup", "minestrone", "beef-pho", "ramen",
+        "mac-and-cheese", "veggie-lasagna", "beef-bourguignon",
+        "butter-chicken", "veggie-chili",
+    }
+    assert results[0].recipe_id in comfort
+    assert "greek-salad" not in {r.recipe_id for r in results[:2]}

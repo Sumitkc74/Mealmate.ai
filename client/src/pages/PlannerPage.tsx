@@ -63,7 +63,7 @@ import {
   slotItems,
   slotRecipes,
 } from '@/lib/mealPlanSlots';
-import { copyDayIntoDays, lockKey, toggleLock } from '@/lib/plannerCopyLock';
+import { copyDayIntoDays, excludeMealsFromDay, lockKey, toggleLock } from '@/lib/plannerCopyLock';
 import {
   buildWeekTemplate,
   loadWeekTemplate,
@@ -264,6 +264,30 @@ export function PlannerPage() {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Bulk copy/template source with saved-allergy conflicts removed.
+   * Bulk actions are automated: conflicts are hard-excluded and
+   * counted, unlike a single manual add's warn-and-confirm.
+   */
+  async function allergyScreenedSourceDay(
+    sourceDay: MealPlanDay | undefined
+  ): Promise<{ day: MealPlanDay | undefined; excluded: number }> {
+    const allergies = isAuthed ? userAllergies : guestAllergies;
+    if (!sourceDay || allergies.length === 0) return { day: sourceDay, excluded: 0 };
+    const conflictIds = new Set<string>();
+    for (const slot of SLOTS) {
+      for (const item of slotItems(sourceDay[slot])) {
+        const id = slotItemId(item);
+        if (!id || conflictIds.has(id)) continue;
+        const recipe = slotRecipes([item])[0] ?? (await resolveGuestRecipe(id));
+        if (recipe && findGuestRecipeAllergyConflict(recipe, allergies)) {
+          conflictIds.add(id);
+        }
+      }
+    }
+    return excludeMealsFromDay(sourceDay, conflictIds);
   }
 
   /** Items currently in one box of the loaded plan (empty if no plan). */
@@ -489,13 +513,18 @@ export function PlannerPage() {
     setError(null);
     try {
       const target = await ensurePlan(targetDateIso);
+      const screened = await allergyScreenedSourceDay(sourceDay);
       // Group by stored plan (one target day = one bucket) so the
       // versioned save happens once, like clear-week.
       const byPlan = new Map<string, { target: MealPlan; days: MealPlanDay[]; copied: number }>();
-      const result = copyDayIntoDays(sourceDay, normalizeMealPlan(target).days, targetDay);
+      const result = copyDayIntoDays(screened.day, normalizeMealPlan(target).days, targetDay);
       byPlan.set(target.id, { target, days: result.days, copied: result.copied });
       if (result.copied === 0) {
-        setError('Nothing copied — those meals are already on that day, or its boxes are full.');
+        setError(
+          screened.excluded > 0
+            ? 'Nothing copied — the meals on that day conflict with your saved allergies, or are already on the target day.'
+            : 'Nothing copied — those meals are already on that day, or its boxes are full.'
+        );
         return;
       }
       for (const bucket of byPlan.values()) {
@@ -515,7 +544,7 @@ export function PlannerPage() {
               guestAssignSlot(bucket.target.id, targetDay, slot, recipe);
               // Servings to cook copy with newly copied meals only.
               const id = slotItemId(item);
-              const portions = id ? sourceDay?.portions?.[slot]?.[id] : undefined;
+              const portions = id ? screened.day?.portions?.[slot]?.[id] : undefined;
               if (id && portions !== undefined && !already.has(id)) {
                 guestSetSlotPortions(bucket.target.id, targetDay, slot, id, portions);
               }
@@ -526,7 +555,10 @@ export function PlannerPage() {
         }
       }
       setAiNote(
-        `Copied ${result.copied} ${result.copied === 1 ? 'meal' : 'meals'} to ${targetDay}. Meals already there stayed.`
+        `Copied ${result.copied} ${result.copied === 1 ? 'meal' : 'meals'} to ${targetDay}. Meals already there stayed.` +
+          (screened.excluded > 0
+            ? ` ${screened.excluded} ${screened.excluded === 1 ? 'meal was' : 'meals were'} left out because of your saved allergies.`
+            : '')
       );
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not copy that day. Please try again.'));
@@ -572,6 +604,7 @@ export function PlannerPage() {
       let added = 0;
       let skipped = 0;
       let pastSkipped = 0;
+      let allergyExcluded = 0;
       for (const { dateIso, day } of displayedDays) {
         const sourceDay = templateDayAsMealPlanDay(weekTemplate, day);
         const wanted = SLOTS.reduce((n, slot) => n + slotItems(sourceDay[slot]).length, 0);
@@ -586,7 +619,9 @@ export function PlannerPage() {
           bucket = { target, days: normalizeMealPlan(target).days, added: 0 };
           byPlan.set(target.id, bucket);
         }
-        const result = copyDayIntoDays(sourceDay, bucket.days, day);
+        const screened = await allergyScreenedSourceDay(sourceDay);
+        allergyExcluded += screened.excluded;
+        const result = copyDayIntoDays(screened.day, bucket.days, day);
         bucket.days = result.days;
         bucket.added += result.copied;
         added += result.copied;
@@ -637,6 +672,10 @@ export function PlannerPage() {
       if (unresolved > 0) notes.push(`${unresolved} could not be found anymore`);
       if (skipped > 0) notes.push(`${skipped} skipped (already there or box full)`);
       if (pastSkipped > 0) notes.push('past days were left alone');
+      if (allergyExcluded > 0)
+        notes.push(
+          `${allergyExcluded} left out because of your saved allergies`
+        );
       setAiNote(
         `Template applied: added ${placed} ${placed === 1 ? 'meal' : 'meals'}, and meals already there stayed.` +
           (notes.length > 0 ? ` Note: ${notes.join('; ')}.` : '')
@@ -1184,7 +1223,7 @@ export function PlannerPage() {
                   days alone.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -1255,14 +1294,16 @@ export function PlannerPage() {
             ) : (
               <>
                 {/* Days as rows, meals as columns, so each box is
-                    wider. Mobile keeps the horizontal scroll. */}
-                <div className="overflow-x-auto lg:overflow-visible">
-                    <div className="grid min-w-[640px] grid-cols-[88px_repeat(4,minmax(120px,1fr))] gap-2 lg:min-w-0 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))] lg:gap-1.5">
+                    wider. On phones the grid fits the screen (narrow
+                    day column, meal boxes shrink) instead of forcing
+                    a 640px horizontal scroll to reach Dinner. */}
+                <div className="overflow-x-auto sm:overflow-x-auto lg:overflow-visible">
+                    <div className="grid grid-cols-[52px_repeat(4,minmax(0,1fr))] gap-1.5 sm:min-w-[640px] sm:grid-cols-[88px_repeat(4,minmax(120px,1fr))] sm:gap-2 lg:min-w-0 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))] lg:gap-1.5">
                       <div />
                       {SLOTS.map((slot) => (
                         <div
                           key={slot}
-                          className="min-w-0 text-center text-xs font-semibold uppercase tracking-wide text-ink-mute"
+                          className="min-w-0 truncate text-center text-[10px] font-semibold uppercase tracking-tight text-ink-mute sm:text-xs sm:tracking-wide"
                         >
                           {slot}
                         </div>

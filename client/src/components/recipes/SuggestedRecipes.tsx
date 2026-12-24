@@ -58,6 +58,14 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
   // Guests keep their pantry locally, so send it explicitly; a signed-in
   // user's pantry is read server-side.
   const guestIngredients = isAuthed ? undefined : guestPantry.map((p) => p.ingredient);
+  const guestPantryItems = isAuthed
+    ? undefined
+    : guestPantry.map((p) => ({
+        ingredient: p.ingredient,
+        quantity: p.quantity,
+        unit: p.unit,
+        expiresAt: p.expiresAt,
+      }));
   // Guests keep allergies locally too — send them so suggestions are
   // screened the same way a signed-in profile's allergies are.
   const guestAllergyList = isAuthed ? undefined : guestAllergies;
@@ -72,7 +80,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
     isError: isErrorDb,
     error: dbError,
   } = useRecommendations(
-    { top_k: 6, scope: 'database', ingredients: guestIngredients, allergies: guestAllergyList },
+    { top_k: 6, scope: 'database', ingredients: guestIngredients, pantry: guestPantryItems, allergies: guestAllergyList },
     !pantryEmpty
   );
 
@@ -314,12 +322,16 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                           <h3 className="font-semibold text-sm text-ink transition-colors group-hover:text-brand-700">
                             {r.title}
                           </h3>
-                          {r.score !== null && (
+                          {(r.coverage != null || r.score !== null) && (
                             <span
                               className="shrink-0 rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900 border border-emerald-200"
-                              title="Share of ingredients already in your pantry"
+                              title={
+                                r.coverage != null
+                                  ? 'Pantry match — same calculation as the recipe card'
+                                  : 'Recommendation match score'
+                              }
                             >
-                              {Math.round(r.score * 100)}%
+                              {Math.round((r.coverage ?? r.score ?? 0) * 100)}%
                             </span>
                           )}
                         </div>

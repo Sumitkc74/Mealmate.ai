@@ -149,3 +149,22 @@ describe('allergy warning wording', () => {
     expect(message).not.toMatch(/safe|guarantee/i);
   });
 });
+
+describe('false ingredient matches (whole-word allergens)', () => {
+  it('does not match eggplant/peanut/licorice substrings', () => {
+    expect(findAllergyConflict(['eggplant'], ['eggs'])).toBeNull();
+    expect(findAllergyConflict(['peanut'], ['pea'])).toBeNull();
+    expect(findAllergyConflict(['licorice'], ['rice'])).toBeNull();
+  });
+
+  it('peanut butter is not dairy butter; almond flour is not gluten flour', () => {
+    expect(findAllergyConflict(['peanut butter'], ['dairy'])).toBeNull();
+    expect(findAllergyConflict(['almond flour'], ['gluten'])).toBeNull();
+  });
+
+  it('real compounds still match: buttermilk is dairy, egg white is egg', () => {
+    expect(findAllergyConflict(['buttermilk'], ['dairy'])).not.toBeNull();
+    expect(findAllergyConflict(['egg white'], ['eggs'])).not.toBeNull();
+    expect(findAllergyConflict(['peanut butter'], ['peanuts'])).not.toBeNull();
+  });
+});

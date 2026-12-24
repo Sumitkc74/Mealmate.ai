@@ -48,7 +48,7 @@ from collections import Counter
 from typing import Any, Mapping
 
 from . import gemini
-from ._text import Recipe, normalize, normalize_list
+from ._text import Recipe, allergen_term_matches, normalize, normalize_list
 from .knowledge_graph import get_knowledge_graph
 from .recommender import RecommenderService
 from .schemas import (
@@ -174,20 +174,11 @@ def _strip_plant_milks(text: str) -> str:
 
 
 def _term_matches_ingredient(term: str, ingredient: str) -> bool:
-    """Substring match of an allergen term against one (lowercased)
-    ingredient, except a bare "milk" term never matches a plant milk.
-    A saved plural term ("sulfites") also matches its singular form
-    ("sulfite"), mirroring the client/server whole-word stemmer — but
-    only at a word boundary, so "nuts" -> "nut" does not match inside
-    "coconut"."""
-    if term == "milk":
-        return "milk" in _strip_plant_milks(ingredient)
-    if term in ingredient:
-        return True
-    if term.endswith("s") and len(term) > 3:
-        singular = term[:-1]
-        return re.search(r"\b" + re.escape(singular) + r"\b", ingredient) is not None
-    return False
+    """Whole-word allergen match (see app._text.allergen_term_matches):
+    "egg" does not match "eggplant", "pea" does not match "peanut",
+    a bare "milk" never matches a plant milk, and "butter" never
+    matches peanut butter."""
+    return allergen_term_matches(term, ingredient)
 
 
 def _violates_allergy(recipe: Recipe, allergies: list[str]) -> bool:

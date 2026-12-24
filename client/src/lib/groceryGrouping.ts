@@ -43,6 +43,15 @@ const G_UNITS = new Set(['g', 'gram', 'grams', 'gm', 'gms']);
 const SPOONABLE =
   /\b(sugar|sesame|salt|paprika|cumin|coriander|turmeric|cinnamon|nutmeg|cardamom|cayenne|chilli|chili|oregano|thyme|rosemary|spice|seasoning|masala|curry powder|baking powder|baking soda|yeast|cocoa|cornflour|cornstarch|flour|chia|flax|poppy|mustard|honey|syrup|vanilla|seeds?|powder)\b/i;
 
+/**
+ * True for ingredients normally measured by spoon or cup, never in ml:
+ * sugar, sesame seeds, spices, flour… Shared by the grocery list and
+ * the recipe page so both read the same way.
+ */
+export function isSpoonableIngredient(ingredient?: string): boolean {
+  return Boolean(ingredient && SPOONABLE.test(ingredient));
+}
+
 /** True when `quantity` is an exact multiple of `step` (float-safe). */
 function isCleanMultiple(quantity: number, step: number): boolean {
   const ratio = quantity / step;
@@ -51,9 +60,13 @@ function isCleanMultiple(quantity: number, step: number): boolean {
 
 /** Spoon amount rounded to the nearest quarter, "~" when that rounds. */
 function formatSpoon(ml: number): string {
-  // Teaspoons while they stay small and exact (20 ml = 4 tsp reads
-  // better than 1.25 tbsp); tablespoons above that.
-  const useTsp = ml < 15 || (ml <= 30 && isCleanMultiple(ml, 5));
+  // Teaspoons while small, or when tablespoons would not be a clean
+  // quarter (20 ml = 4 tsp reads better than 1.25 tbsp); tablespoons
+  // otherwise (30 ml = 2 tbsp, not 6 tsp).
+  const tbspExact = ml / 15;
+  const useTsp =
+    ml < 15 ||
+      (ml <= 30 && Math.abs(tbspExact * 4 - Math.round(tbspExact * 4)) > 1e-9);
   const exact = useTsp ? ml / 5 : ml / 15;
   const rounded = Math.round(exact * 4) / 4;
   const amount = String(Math.round(rounded * 100) / 100);

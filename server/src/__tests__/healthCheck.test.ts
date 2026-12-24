@@ -98,4 +98,23 @@ describe('getDeepHealth default probes + cache', () => {
       nowSpy.mockRestore();
     }
   });
+
+  it('reports AI unreachable when /health body says model not loaded', async () => {
+    mockedAxiosGet.mockResolvedValue({
+      status: 200,
+      data: { success: false, model_loaded: false },
+    });
+    const result = await getDeepHealth();
+    expect(result).toEqual({
+      status: 'degraded',
+      checks: { mongo: 'ok', ai: 'unreachable' },
+    });
+  });
+
+  it('reports AI unreachable on a 503 from /health (waking or model down)', async () => {
+    mockedAxiosGet.mockResolvedValue({ status: 503, data: { success: false } });
+    const result = await getDeepHealth();
+    expect(result.checks.ai).toBe('unreachable');
+    expect(result.status).toBe('degraded');
+  });
 });

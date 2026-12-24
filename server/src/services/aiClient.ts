@@ -6,6 +6,116 @@ import { logger } from '../config/logger';
 
 let client: AxiosInstance | undefined;
 
+// ---------------------------------------------------------------------------
+// Wake/retry for the sleeping free-tier AI service.
+//
+// Render answers the first call to a slept service with a fast 503 (or
+// drops the connection) while it spins up. Retrying that call once or
+// twice with backoff turns a user-visible failure into a slightly slow
+// success. Bounds that keep this from hanging the UX or duplicating
+// work:
+// - only transient failures retry: 503 (waking), 502/504 on read-only
+//   calls, and fast network errors. 4xx (including 429 quota and 404
+//   "not in dataset") never retry.
+// - at most two retries, after 0.8s and 2.5s.
+// - an overall deadline (attempt timeout + 15s, capped at 65s) caps
+//   the whole sequence; a retry only starts if it can still finish.
+// - a long attempt that already timed out does not retry (the service
+//   had its chance); short-timeout calls (footprint, interactions)
+//   may, since 4s is not a wake-up allowance.
+// ---------------------------------------------------------------------------
+
+export const AI_RETRY_DELAYS_MS = [800, 2500] as const;
+const AI_MAX_TOTAL_MS = 65_000;
+
+interface AiRetryConfig {
+  __aiRetryCount?: number;
+  __aiDeadline?: number;
+  timeout?: number;
+  method?: string;
+  url?: string;
+}
+
+const READ_ONLY_PATHS = [
+  '/recommend',
+  '/similar/',
+  '/search',
+  '/capabilities',
+  '/knowledge/',
+  '/experiments',
+  '/recipes/verify',
+  '/recipes/estimate-nutrition',
+  '/rag/query',
+  '/rag/suggest',
+];
+
+export function isRetryableAiError(err: unknown, config?: AiRetryConfig): boolean {
+  const e = err as { response?: { status?: number }; code?: string };
+  const status = e.response?.status;
+  if (status !== undefined) {
+    if (status === 503) return true;
+    if (status === 502 || status === 504) {
+      const method = (config?.method ?? 'get').toLowerCase();
+      const url = config?.url ?? '';
+      return method === 'get' || READ_ONLY_PATHS.some((p) => url.startsWith(p));
+    }
+    return false;
+  }
+  if (
+    e.code &&
+    ['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ERR_NETWORK', 'ETIMEDOUT'].includes(
+      e.code
+    )
+  ) {
+    return true;
+  }
+  // Axios timeout: retry only short-timeout calls, where the attempt
+  // was never given a fair wake-up window.
+  if (e.code === 'ECONNABORTED') return (config?.timeout ?? 30_000) <= 10_000;
+  return false;
+}
+
+let sleepImpl: (ms: number) => Promise<void> = (ms) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Test hook: replace the backoff sleep so retry tests run instantly. */
+export function setAiRetrySleepForTests(fn: ((ms: number) => Promise<void>) | null): void {
+  sleepImpl = fn ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+}
+
+function installRetryInterceptor(instance: AxiosInstance): void {
+  instance.interceptors.request.use((config) => {
+    const cfg = config as typeof config & AiRetryConfig;
+    if (cfg.__aiDeadline === undefined) {
+      const attemptTimeout = cfg.timeout ?? 30_000;
+      cfg.__aiDeadline = Date.now() + Math.min(AI_MAX_TOTAL_MS, attemptTimeout + 15_000);
+      cfg.__aiRetryCount = 0;
+    }
+    return config;
+  });
+  instance.interceptors.response.use(
+    (res) => res,
+    async (err: unknown) => {
+      const config = (err as { config?: AiRetryConfig & Record<string, unknown> }).config;
+      if (!config || !isRetryableAiError(err, config)) throw err;
+      const attempt = config.__aiRetryCount ?? 0;
+      if (attempt >= AI_RETRY_DELAYS_MS.length) throw err;
+      const delay = AI_RETRY_DELAYS_MS[attempt]!;
+      const remaining = (config.__aiDeadline ?? 0) - Date.now() - delay;
+      // Only retry if the next attempt still has a usable window.
+      if (remaining < 2_000) throw err;
+      config.__aiRetryCount = attempt + 1;
+      config.timeout = Math.min(config.timeout ?? 30_000, remaining);
+      logger.warn(
+        { attempt: attempt + 1, url: config.url },
+        'AI service unavailable (likely waking); retrying'
+      );
+      await sleepImpl(delay);
+      return instance.request(config as never);
+    }
+  );
+}
+
 function getClient(): AxiosInstance {
   if (!client) {
     client = axios.create({
@@ -21,6 +131,7 @@ function getClient(): AxiosInstance {
         ...(env.AI_SERVICE_KEY ? { 'X-AI-Service-Key': env.AI_SERVICE_KEY } : {}),
       },
     });
+    installRetryInterceptor(client);
   }
   return client;
 }

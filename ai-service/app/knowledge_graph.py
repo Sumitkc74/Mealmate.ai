@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
 
+from ._text import allergen_term_matches
+
 
 @dataclass(frozen=True)
 class Substitution:
@@ -234,22 +236,11 @@ _PLANT_MILK_QUALIFIERS = (
 
 
 def _term_matches(term: str, ingredient: str) -> bool:
-    """Allergen term vs one lowercased ingredient name, mirroring
-    planner._term_matches_ingredient: a bare "milk" term never matches
-    a plant milk; a saved plural also matches its singular at a word
-    boundary."""
-    if term == "milk":
-        stripped = re.sub(
-            r"\b(?:" + "|".join(_PLANT_MILK_QUALIFIERS) + r")[-\s]+milks?\b",
-            " ",
-            ingredient,
-        )
-        return "milk" in stripped
-    if term in ingredient:
-        return True
-    if term.endswith("s") and len(term) > 3:
-        return re.search(r"\b" + re.escape(term[:-1]) + r"\b", ingredient) is not None
-    return False
+    """Whole-word allergen match (see app._text.allergen_term_matches):
+    "egg" does not match "eggplant", "pea" does not match "peanut",
+    a bare "milk" never matches a plant milk, and "butter" never
+    matches peanut butter."""
+    return allergen_term_matches(term, ingredient)
 
 
 class CulinaryKnowledgeGraph:

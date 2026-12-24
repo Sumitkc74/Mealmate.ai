@@ -476,9 +476,10 @@ function getMultiplier(quantity?: number, unit?: string, ingName = ''): number {
   if (['fl oz', 'floz', 'fluid ounce', 'fluid ounces'].includes(u)) return (qty * 29.57) / 100;
   if (['clove', 'cloves'].includes(u)) return (qty * 4) / 100;
 
-  if (ingName.includes('egg')) return (qty * 50) / 100;
-  if (ingName.includes('garlic')) return (qty * 4) / 100;
-  if (ingName.includes('onion') || ingName.includes('tomato') || ingName.includes('potato')) return (qty * 150) / 100;
+  // Whole word: an eggplant is not a 50 g egg.
+  if (/(^|[^a-z])eggs?([^a-z]|$)/.test(ingName.toLowerCase())) return (qty * 50) / 100;
+  if (/(^|[^a-z])garlic([^a-z]|$)/.test(ingName.toLowerCase())) return (qty * 4) / 100;
+  if (/(^|[^a-z])(onions?|tomatoes?|potatoes?)([^a-z]|$)/.test(ingName.toLowerCase())) return (qty * 150) / 100;
 
   return (qty * 100) / 100;
 }

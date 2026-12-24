@@ -117,3 +117,24 @@ def test_eco_score_is_per_portion_not_per_batch() -> None:
     four = compute_footprint("dal", ingredients, servings=4, portions=4)
     assert four.co2_kg == one.co2_kg * 4
     assert four.eco_score == one.eco_score
+
+
+def test_two_vs_three_servings_scale_proportionally() -> None:
+    # Regression: CO2 and cost use actual quantities and scale with
+    # servings cooked — 3 servings is exactly 1.5x 2 servings of the
+    # same 4-serving recipe, per-ingredient and in total.
+    ingredients = [
+        FootprintIngredient("beef", 500, "g"),
+        FootprintIngredient("rice", 2, "cup"),
+        FootprintIngredient("egg", 4, "pcs"),
+    ]
+    two = compute_footprint("stew", ingredients, servings=4, portions=2)
+    three = compute_footprint("stew", ingredients, servings=4, portions=3)
+    assert abs(three.co2_kg - two.co2_kg * 1.5) < 1e-9
+    assert abs(three.cost_usd - two.cost_usd * 1.5) < 1e-9
+    two_by_name = {item.name: item for item in two.breakdown}
+    for item in three.breakdown:
+        assert abs(item.mass_kg - two_by_name[item.name].mass_kg * 1.5) < 1e-9
+        assert abs(item.co2_kg - two_by_name[item.name].co2_kg * 1.5) < 1e-9
+    # Eco score is per portion, so it does not change with servings.
+    assert three.eco_score == two.eco_score

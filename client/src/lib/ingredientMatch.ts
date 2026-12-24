@@ -127,6 +127,9 @@ for (const [units, base, mul] of [
   [['tbsp', 'tbs', 'tbsps', 'tablespoon', 'tablespoons'], 'ml', 15],
   [['tsp', 'tsps', 'teaspoon', 'teaspoons'], 'ml', 5],
   [['fl oz', 'floz', 'fluid ounce', 'fluid ounces'], 'ml', 29.5735],
+  [['pint', 'pints', 'pt'], 'ml', 473.176],
+  [['quart', 'quarts', 'qt'], 'ml', 946.353],
+  [['gallon', 'gallons', 'gal'], 'ml', 3785.41],
   [['g', 'gram', 'grams', 'gm', 'gms', 'gramme', 'grammes'], 'g', 1],
   [['kg', 'kilogram', 'kilograms', 'kgs'], 'g', 1000],
   [['oz', 'ounce', 'ounces', 'ozs'], 'g', 28.3495],
@@ -173,7 +176,10 @@ export function parsePantryQuantity(raw?: string): number {
     const value = Math.abs(whole) + (UNICODE_FRACTIONS[match[2]!] ?? 0);
     return whole < 0 ? -value : value;
   }
-  return Number(text);
+  // Trailing unit text ("500g", "1/2 cup" handled above): the leading
+  // number is the quantity, same as the grocery assessor parses it.
+  const leading = text.match(/^-?\d+(?:\.\d+)?/);
+  return leading ? Number(leading[0]) : NaN;
 }
 
 /**
@@ -297,6 +303,23 @@ export interface PantryIngredientMatch {
   missingUnit?: string;
   /** 0..1 credit toward the match percent (partial = have / need). */
   credit: number;
+  /** Comparable required/pantry/remaining split per base unit (grocery). */
+  amounts?: Array<{ required: number; pantry: number; remaining: number; unit?: string }>;
+  /** Some need could not be quantity-checked (unknown/incomparable). */
+  unchecked?: boolean;
+}
+
+/**
+ * THE pantry compatibility formula, shared by every surface (recipe
+ * card, recipe detail, cookable filter, planner/grocery lines and —
+ * mirrored in server/src/utils/pantryMatch.ts — database suggestions):
+ * each ingredient group earns 0..1 credit (full/name-only = 1, partial
+ * = have/need per comparable unit averaged with any unchecked need at
+ * 1, missing/expired = 0); the percent is the mean credit × 100.
+ */
+export function pantryCoveragePercent(credits: readonly number[]): number {
+  if (credits.length === 0) return 0;
+  return Math.round((credits.reduce((a, b) => a + b, 0) / credits.length) * 100);
 }
 
 export interface PantryMatch {
@@ -315,6 +338,16 @@ export interface PantryMatch {
   /** True when nothing is missing or partial. Name-only counts, labeled. */
   cookable: boolean;
 }
+
+/** Grocery amount labels keep the plural spelling grocery lines used. */
+const GROCERY_UNIT_LABELS: Record<string, string> = {
+  '': 'pcs', clove: 'cloves', bunch: 'bunches', head: 'heads',
+  stalk: 'stalks', sprig: 'sprigs', slice: 'slices', can: 'cans',
+  package: 'packages', bag: 'bags', box: 'boxes', bottle: 'bottles',
+  jar: 'jars', carton: 'cartons', loaf: 'loaves', fillet: 'fillets',
+  stick: 'sticks', sheet: 'sheets', drop: 'drops', pinch: 'pinches',
+  dash: 'dashes', scoop: 'scoops', serving: 'servings',
+};
 
 function formatAmount(quantity: number, unit?: string): string {
   const rounded = Math.round(quantity * 100) / 100;
@@ -340,7 +373,23 @@ export function pantryMatchFor(
   pantry: PantryItem[] | undefined | null,
   now: Date = new Date()
 ): PantryMatch | null {
-  if (!pantry || pantry.length === 0) return null;
+  return createPantryMatchAssessor(pantry, now)(recipe.ingredients ?? []);
+}
+
+/**
+ * Allocating version of the same formula for planner/grocery, where
+ * several lines draw on one pantry: comparable stock counted toward
+ * one line is deducted before the next, so the same 100 g cannot make
+ * two lines (or two planned recipes) both look covered. A single
+ * call with one recipe's ingredients returns exactly pantryMatchFor.
+ */
+export function createPantryMatchAssessor(
+  pantry: PantryItem[] | undefined | null,
+  now: Date = new Date()
+): (
+  ingredients: Array<{ name: string; quantity?: number; unit?: string }>
+) => PantryMatch | null {
+  if (!pantry || pantry.length === 0) return () => null;
 
   interface Stock {
     present: boolean;
@@ -371,13 +420,14 @@ export function pantryMatchFor(
     const base = toBase(Math.max(qty, 0), entry.unit);
     s.byBaseUnit.set(base.unit, (s.byBaseUnit.get(base.unit) ?? 0) + base.quantity);
   }
-  if (stock.size === 0) return null;
+  if (stock.size === 0) return () => null;
 
+  return (ingredients) => {
   // Group recipe lines by food; needs add up per base unit, keeping the
   // first written unit so remainders read in the recipe's own terms.
   interface Need { baseQty: number; displayUnit?: string; displayMul: number }
   const groups = new Map<string, { name: string; needs: Map<string, Need>; hasAmountless: boolean }>();
-  for (const ing of recipe.ingredients ?? []) {
+  for (const ing of ingredients ?? []) {
     const canonical = canonicalIngredientName(ing.name ?? '');
     if (!canonical) continue;
     let group = groups.get(canonical);
@@ -419,60 +469,92 @@ export function pantryMatchFor(
       const anyPositive = s.unknownQty || [...s.byBaseUnit.values()].some((v) => v > 0);
       details.push(
         anyPositive
-          ? { name: group.name, status: 'name-only', credit: 1 }
+          ? { name: group.name, status: 'name-only', credit: 1, unchecked: true }
           : { name: group.name, status: 'missing', credit: 0 }
       );
       continue;
     }
-    // Compare each needed unit against comparable stock.
+    if (s.unknownQty) {
+      // Unknown pantry quantity: the name matched but the amount could
+      // not be checked (it may cover the need). No allocation — the
+      // stock amount is unknown.
+      details.push({ name: group.name, status: 'name-only', credit: 1, unchecked: true });
+      continue;
+    }
+    // Compare each needed unit against comparable stock, allocating
+    // the counted share so later lines cannot reuse it.
     let creditSum = 0;
+    let creditUnits = 0;
     const shortfalls: Array<{ need: Need; shortBase: number }> = [];
+    const amounts: NonNullable<PantryIngredientMatch['amounts']> = [];
     let incomparable = false;
     for (const [unit, need] of group.needs) {
       const have = s.byBaseUnit.get(unit);
       if (have === undefined) {
+        // Unchecked need: full name-only credit for this unit, averaged
+        // with any comparable partial credit — never inflating a
+        // known shortfall back to 100%.
         incomparable = true;
+        creditSum += 1;
+        creditUnits += 1;
         continue;
       }
-      creditSum += Math.min(have, need.baseQty) / need.baseQty;
+      const counted = Math.min(have, need.baseQty);
+      s.byBaseUnit.set(unit, have - counted);
+      creditSum += counted / need.baseQty;
+      creditUnits += 1;
+      amounts.push({
+        required: need.baseQty,
+        pantry: counted,
+        remaining: need.baseQty - counted > 1e-9 ? need.baseQty - counted : 0,
+        unit: GROCERY_UNIT_LABELS[unit] ?? unit,
+      });
       if (have + 1e-9 < need.baseQty) shortfalls.push({ need, shortBase: need.baseQty - have });
     }
-    if (shortfalls.length === 0 && !incomparable && !group.hasAmountless) {
-      details.push({ name: group.name, status: 'full', credit: 1 });
-    } else if (shortfalls.length > 0 && !s.unknownQty && !incomparable) {
+    if (group.hasAmountless) {
+      creditSum += 1;
+      creditUnits += 1;
+    }
+    const credit = creditUnits > 0 ? creditSum / creditUnits : 0;
+    const unchecked = incomparable || group.hasAmountless;
+    if (shortfalls.length === 0) {
+      details.push({
+        name: group.name,
+        status: unchecked ? 'name-only' : 'full',
+        credit: 1,
+        ...(amounts.length > 0 ? { amounts } : {}),
+        ...(unchecked ? { unchecked: true } : {}),
+      });
+    } else {
       const first = shortfalls[0]!;
       const missingQuantity = Math.round((first.shortBase / first.need.displayMul) * 100) / 100;
       details.push({
         name: group.name,
-        status: creditSum > 0 ? 'partial' : 'missing',
-        credit: group.needs.size > 0 ? creditSum / group.needs.size : 0,
+        status: credit > 0 ? 'partial' : 'missing',
+        credit,
         missingAmount: shortfalls
           .map((sf) => formatAmount(sf.shortBase / sf.need.displayMul, sf.need.displayUnit))
           .join(' + '),
         missingQuantity,
         missingUnit: first.need.displayUnit,
+        ...(amounts.length > 0 ? { amounts } : {}),
+        ...(unchecked ? { unchecked: true } : {}),
       });
-    } else {
-      // Unknown pantry quantity or incomparable units: the name matched
-      // but the amount could not be checked. Comparable stock that
-      // already covers every comparable need still earns full credit
-      // for those; the label says the rest was not checked.
-      details.push({ name: group.name, status: 'name-only', credit: 1 });
     }
   }
 
   const total = details.length;
   const matched = details.filter((d) => d.status === 'full' || d.status === 'name-only').length;
-  const credit = details.reduce((sum, d) => sum + d.credit, 0);
   return {
     matched,
     total,
-    percent: Math.round((credit / total) * 100),
+    percent: pantryCoveragePercent(details.map((d) => d.credit)),
     missing: details.filter((d) => d.status === 'missing' || d.status === 'expired').map((d) => d.name),
     partial: details.filter((d) => d.status === 'partial'),
     nameOnly: details.filter((d) => d.status === 'name-only').map((d) => d.name),
     details,
     cookable: details.every((d) => d.status === 'full' || d.status === 'name-only'),
+  };
   };
 }
 

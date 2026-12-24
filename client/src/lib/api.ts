@@ -161,6 +161,13 @@ export class AccountSwitchedError extends Error {
 api.interceptors.request.use((config) => {
   const method = (config.method ?? 'get').toLowerCase();
   const url = config.url ?? '';
+  // AI calls ride out a sleeping free-tier service plus the server's
+  // bounded wake/retry (up to ~65s). The 15s default (and older 30s
+  // call-site timeouts) would give up before that finishes, turning a
+  // slow success into a failure, so AI paths get a 70s floor.
+  if (/(^|\/)ai\//.test(url.split('?')[0] ?? '')) {
+    config.timeout = Math.max(config.timeout ?? 0, 70_000);
+  }
   if (!isIdentityExempt(url, method)) {
     const tabUserId = useAuthStore.getState().user?.id ?? null;
     if (persistedIdentityDiffers(tabUserId)) {
@@ -209,6 +216,9 @@ const STATUS_MESSAGES: Record<number, string> = {
   409: 'That changed while you were working. Please reload and try again.',
   413: 'That file is too large. Please try a smaller one.',
   429: 'Too many requests right now. Please wait a moment and try again.',
+  502: 'That feature is unavailable right now. Please try again in a moment.',
+  503: 'That feature is unavailable right now. Please try again in a moment.',
+  504: 'That took too long. Please try again in a moment.',
 };
 
 /** Server text that is technical, not a plain message for the user. */

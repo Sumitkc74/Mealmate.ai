@@ -59,3 +59,31 @@ export function copyDayIntoDays(
   }
   return { days, copied, skipped };
 }
+
+/**
+ * Remove meals whose recipe id is in `excludedIds` from a source day
+ * before a bulk copy/template apply. Bulk actions are automated, so
+ * saved-allergy conflicts are hard-excluded (and counted for the
+ * note) rather than warn-and-confirmed one by one like a manual add.
+ */
+export function excludeMealsFromDay(
+  sourceDay: MealPlanDay | undefined,
+  excludedIds: ReadonlySet<string>
+): { day: MealPlanDay | undefined; excluded: number } {
+  if (!sourceDay || excludedIds.size === 0) return { day: sourceDay, excluded: 0 };
+  let excluded = 0;
+  const day = { ...sourceDay };
+  for (const slot of MEAL_SLOTS) {
+    const items = slotItems(sourceDay[slot]);
+    const kept = items.filter((item) => {
+      const id = slotItemId(item);
+      if (id && excludedIds.has(id)) {
+        excluded += 1;
+        return false;
+      }
+      return true;
+    });
+    day[slot] = kept as MealPlanDay[typeof slot];
+  }
+  return { day, excluded };
+}

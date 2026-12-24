@@ -79,7 +79,7 @@ export function MealSlot({
       data-testid={`slot-${day}-${slot}`}
       aria-label={`${day} ${slotLabel[slot]}`}
       className={cn(
-        'flex min-h-[72px] min-w-0 flex-col rounded-xl border p-2 text-xs transition lg:min-h-[64px] lg:p-1.5',
+        'flex min-h-[72px] min-w-0 flex-col rounded-xl border p-1.5 text-xs transition sm:p-2 lg:min-h-[64px] lg:p-1.5',
         filled
           ? 'border-brand-200 bg-brand-50/60'
           : 'border-dashed border-line-strong bg-canvas',
@@ -121,7 +121,7 @@ export function MealSlot({
                     className="flex min-w-0 flex-1 flex-col rounded-sm outline-none transition hover:bg-canvas focus-visible:ring-2 focus-visible:ring-brand-400"
                     aria-label={`Open recipe ${title}`}
                   >
-                    <p className="line-clamp-2 break-words text-[13px] font-medium leading-tight text-ink hover:text-brand-700 lg:text-[11px]">
+                    <p className="line-clamp-2 break-words text-xs font-medium leading-tight text-ink hover:text-brand-700 sm:text-[13px] lg:text-[11px]">
                       {title}
                     </p>
                     <p className="text-[10px] text-ink-soft">
@@ -129,7 +129,7 @@ export function MealSlot({
                     </p>
                   </Link>
                 ) : (
-                  <p className="min-w-0 flex-1 break-words text-[13px] font-medium leading-tight text-ink lg:text-[11px]">
+                  <p className="min-w-0 flex-1 break-words text-xs font-medium leading-tight text-ink sm:text-[13px] lg:text-[11px]">
                     {title}
                   </p>
                 )}
@@ -138,7 +138,7 @@ export function MealSlot({
                     onClick={() => onRemove(id)}
                     disabled={disabled}
                     aria-label={`Remove ${title} from ${slot} on ${day}`}
-                    className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base leading-none text-ink-mute transition hover:bg-card hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed lg:h-6 lg:w-6"
+                    className="-mr-1 flex h-7 w-7 shrink-0 sm:h-8 sm:w-8 items-center justify-center rounded-full text-base leading-none text-ink-mute transition hover:bg-card hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed lg:h-6 lg:w-6"
                   >
                     ×
                   </button>
@@ -146,7 +146,7 @@ export function MealSlot({
                 </div>
                 {id && servingsToCook !== null && (
                   <div
-                    className="flex items-center gap-1 text-[10px] text-ink-soft"
+                    className="flex flex-wrap items-center gap-1 text-[10px] text-ink-soft"
                     role="group"
                     aria-label={`Servings to cook for ${title} on ${day}`}
                   >

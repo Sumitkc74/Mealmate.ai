@@ -47,6 +47,24 @@ const decisions = [
   },
 ];
 
+// Measured by ai-service/eval/run_ai_eval.py over the labeled dataset
+// (30 search / 15 recommend / 15 similar cases, 64-recipe corpus);
+// update these only from a real run of that script.
+const measured = [
+  {
+    title: 'Search by meaning (30 descriptions)',
+    line: 'Hit@5 0.97 (a right answer in the top five for 29 of 30 descriptions), MRR 0.88, precision@5 0.38, recall@10 0.91. Latency: median 2.0 ms, p95 8.5 ms per call.',
+  },
+  {
+    title: 'Recommendations from your pantry (15 cases)',
+    line: 'Hit@5 1.00 (a right answer in the top five for all 15 pantry cases), MRR 1.00, precision@5 0.43, recall@10 0.94. Latency: median 2.9 ms, p95 18.0 ms per call.',
+  },
+  {
+    title: 'Similar recipes (15 seeds)',
+    line: 'Hit@5 0.93 (a right answer in the top five for 14 of 15 seed recipes), MRR 0.87, precision@5 0.41, recall@10 0.67. Latency: median 0.8 ms, p95 1.0 ms per call.',
+  },
+];
+
 const team = ['Sumit K C', 'Thao Bui', 'Vishal Krishna Kumar'];
 
 // Shared team work only: no per-member split is stated in the project
@@ -219,15 +237,43 @@ export function AboutPage() {
         </h2>
         <p className="text-sm text-ink-soft leading-relaxed">
           The search, recommendation, and similar-recipe features are scored
-          against a labeled test set (20 search descriptions, 10 pantry
-          cases, and 10 similar-recipe cases over the 64-recipe test
+          against a labeled test set (30 search descriptions, 15 pantry
+          cases, and 15 similar-recipe cases over the 64-recipe test
           collection), and the check reruns in continuous integration (CI)
-          on every push. In the latest measured run, meaning search put a
-          right answer in the top five for 95% of descriptions (mean
-          reciprocal rank 0.86), recommendations for 100% of pantry cases
-          (1.00), and similar recipes for 90% of seeds (0.80). These are
-          small, hand-labeled test numbers, not live user results — the full
-          method and limits are published with the code.
+          on every push. The numbers below are from the latest measured run
+          of that test set, published in full with the code.
+        </p>
+        <div className="grid md:grid-cols-3 gap-4">
+          {measured.map((item) => (
+            <div
+              key={item.title}
+              className="border border-line rounded-xl p-4 bg-card space-y-1"
+            >
+              <h3 className="font-semibold text-ink text-sm">{item.title}</h3>
+              <p className="text-xs text-ink-soft leading-relaxed">{item.line}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-sm text-ink-soft leading-relaxed">
+          How to read these: hit@5 (how often a right answer appears in the
+          first five results) is the headline reliability number; mean
+          reciprocal rank (MRR) rewards putting the first right answer
+          higher (1.00 means it was first every time); precision@5 is the
+          share of the first five slots that were labeled right, and it
+          looks low partly because each case labels only 1–4 right answers,
+          so other sensible recipes count against it; recall@10 is the
+          share of all labeled right answers found in the first ten.
+          Latency (how long one call takes) is the median (the middle
+          call) and p95 (95% of calls were this fast or faster), measured
+          inside the AI service on the test machine, so it excludes network
+          and sign-in time and is not a promise about live page speed.
+        </p>
+        <p className="text-sm text-ink-soft leading-relaxed">
+          Limits, plainly: the test collection is small (64 recipes) and
+          cleaner than the live library, one person labeled the right
+          answers, and no real user clicks or cooking outcomes are
+          involved. Treat these as a regression check (a way to spot if a
+          change makes things worse), not as live user results.
         </p>
       </section>
 

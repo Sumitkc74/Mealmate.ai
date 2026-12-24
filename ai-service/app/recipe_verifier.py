@@ -18,6 +18,7 @@ import re
 from typing import Any
 
 from . import gemini
+from ._text import stemmed_tokens
 from .logging_config import logger
 from .schemas import (
     EstimateNutritionRequest,
@@ -648,11 +649,11 @@ def _get_quantity_multiplier(quantity: float, unit: str, ing_name: str) -> float
         return (qty * 4.0) / 100.0
 
     # Piece / units / items
-    if "egg" in ing_name:
+    if "egg" in stemmed_tokens(ing_name):
         return (qty * 50.0) / 100.0
-    if "garlic" in ing_name:
+    if "garlic" in stemmed_tokens(ing_name):
         return (qty * 4.0) / 100.0
-    if "onion" in ing_name or "tomato" in ing_name or "potato" in ing_name:
+    if any(w in stemmed_tokens(ing_name) for w in ("onion", "tomato", "potato")):
         return (qty * 150.0) / 100.0
 
     return (qty * 100.0) / 100.0

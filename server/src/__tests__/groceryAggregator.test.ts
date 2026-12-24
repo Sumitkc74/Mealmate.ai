@@ -17,6 +17,17 @@ describe('groceryAggregator', () => {
     expect(categorize('Spaghetti')).toBe('pantry');
     expect(categorize('Salmon fillet')).toBe('seafood');
     expect(categorize('Some weird thing')).toBe('other');
+    // Expanded map, mirrored with the client: no protein/fridge
+    // category exists, so tofu sits with dairy (refrigerated aisle).
+    expect(categorize('Tofu')).toBe('dairy');
+    expect(categorize('Quinoa')).toBe('pantry');
+    expect(categorize('Frozen peas')).toBe('frozen');
+    expect(categorize('Ice cream')).toBe('frozen');
+    expect(categorize('Coconut milk')).toBe('pantry');
+    expect(categorize('Eggplant')).toBe('produce');
+    // Word matching: short keywords must not fire inside other words.
+    expect(categorize('Champagne')).toBe('beverages');
+    expect(categorize('Donut')).toBe('bakery');
   });
 
   it('merges duplicate ingredients with compatible units', () => {

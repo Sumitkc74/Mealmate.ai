@@ -3,6 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
+import { useGuestStore } from '@/stores/guestStore';
+import { findAllergyConflict } from '@/lib/allergens';
 import ReactMarkdown from 'react-markdown';
 
 import {
@@ -49,6 +51,8 @@ export function AiAssistant() {
   const [subLoading, setSubLoading] = useState(false);
   const [subError, setSubError] = useState<string | null>(null);
   const isAuthed = useAuthStore((s) => Boolean(s.user));
+  const userAllergies = useAuthStore((s) => s.user?.allergies);
+  const guestAllergies = useGuestStore((s) => s.allergies);
 
   async function searchSubstitutes(ing: string) {
     const clean = ing.trim();
@@ -62,14 +66,27 @@ export function AiAssistant() {
       const res = await api.get<{ substitutions?: Array<{ target: string; substitute: string; ratio: string; context: string; notes: string }> }>(
         '/ai/knowledge/substitutes',
         {
-          params: { ingredient: clean },
+          // Guests send local allergies so swaps are screened the same
+          // way a signed-in profile's are (server merges profile ones).
+          params: {
+            ingredient: clean,
+            ...(!isAuthed && guestAllergies.length > 0
+              ? { allergies: guestAllergies.join(',') }
+              : {}),
+          },
           // 30s so the call can outlast a sleeping free-tier AI service waking up.
           timeout: 30_000,
         },
       );
       const data = res.data;
-      setSubResults(data.substitutions || []);
-      if (!data.substitutions || data.substitutions.length === 0) {
+      // Hard-exclude any swap conflicting with saved allergies,
+      // whatever the service returned.
+      const saved = isAuthed ? (userAllergies ?? []) : guestAllergies;
+      const screened = (data.substitutions || []).filter(
+        (sub) => saved.length === 0 || !findAllergyConflict([sub.substitute], saved)
+      );
+      setSubResults(screened);
+      if (screened.length === 0) {
         setSubError(`No swaps found for "${clean}". Try a common ingredient like buttermilk, egg, butter, or soy sauce.`);
       }
     } catch (err) {
@@ -232,10 +249,10 @@ export function AiAssistant() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={open ? 'Close cooking assistant' : 'Open cooking assistant'}
+        aria-label={open ? 'Close cooking assistant' : isAuthed ? 'Open cooking assistant' : 'Open cooking assistant demo'}
         className="fixed bottom-24 right-4 z-40 flex h-12 md:bottom-6 md:right-6 px-4 items-center justify-center gap-1.5 rounded-full bg-brand-600 text-sm font-semibold text-white border border-brand-700 shadow-sm hover:bg-brand-700 transition"
       >
-        <span aria-hidden>{open ? 'Close' : 'Assistant'}</span>
+        <span aria-hidden>{open ? 'Close' : isAuthed ? 'Assistant' : 'AI demo'}</span>
       </button>
 
       <AnimatePresence>
@@ -636,7 +653,8 @@ function GuestAiDemo() {
         <p className="font-medium text-gray-800 mb-1">Try a demo question</p>
         <p className="text-xs text-gray-500">
           These are fixed demo answers, so they do not use your pantry or plan.
-          Sign in to chat with AI for real.
+          No account is needed, and nothing is sent to an AI model. Sign in
+          to chat with AI for real.
         </p>
         <div className="mt-2 flex flex-wrap gap-1">
           {GUEST_AI_DEMO_PROMPTS.map((prompt) => (

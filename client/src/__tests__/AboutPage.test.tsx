@@ -20,6 +20,15 @@ describe('AboutPage', () => {
     expect(screen.getAllByText(/FastAPI/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/MongoDB Atlas/).length).toBeGreaterThan(0);
     expect(screen.getByText(/GitHub Actions/)).toBeInTheDocument();
+    // Measured AI numbers with plain-English explanations and limits.
+    expect(screen.getByRole('heading', { name: /how the ai is measured/i })).toBeInTheDocument();
+    expect(screen.getByText(/30 search descriptions, 15 pantry/)).toBeInTheDocument();
+    expect(screen.getByText(/Hit@5 0\.97/)).toBeInTheDocument();
+    expect(screen.getByText(/Hit@5 1\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/Hit@5 0\.93/)).toBeInTheDocument();
+    expect(screen.getByText(/median 2\.0 ms, p95 8\.5 ms/)).toBeInTheDocument();
+    expect(screen.getByText(/how often a right answer appears in the/)).toBeInTheDocument();
+    expect(screen.getByText(/not as live user results/)).toBeInTheDocument();
     expect(screen.getByText(/Sumit K C, Thao Bui/)).toBeInTheDocument();
     // Architecture diagram boxes, abbreviations spelled out, decisions.
     expect(screen.getByRole('figure', { name: /architecture diagram/i })).toBeInTheDocument();

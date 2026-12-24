@@ -14,7 +14,7 @@ from . import rag as rag_mod
 from .rag import init_rag, get_rag
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -159,7 +159,18 @@ def create_app() -> FastAPI:
         s: Annotated[Settings, Depends(get_settings)],
         rec: Annotated[RecommenderService, Depends(get_recommender)],
     ) -> HealthResponse:
-        return HealthResponse(env=s.env, model_loaded=rec.is_loaded)
+        # Accurate, not just "process up": if the recommender model is
+        # not loaded, recommend/search cannot work, so report failure
+        # (503) instead of success. Wake-up pings still reach Render
+        # either way; the server probe reads this as AI degraded.
+        if not rec.is_loaded:
+            return JSONResponse(
+                status_code=503,
+                content=HealthResponse(
+                    success=False, env=s.env, model_loaded=False
+                ).model_dump(),
+            )
+        return HealthResponse(env=s.env, model_loaded=True)
 
     @app.get("/capabilities", tags=["meta"])
     def capabilities() -> dict[str, object]:

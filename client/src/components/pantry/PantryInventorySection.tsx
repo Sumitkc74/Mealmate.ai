@@ -13,10 +13,13 @@ import {
   getCategoryMeta,
 } from './pantryMeta';
 import {
+  applyPantryEdit,
   expiryStatus,
   findPantryDuplicate,
   knownIngredientNames,
   suggestPantryCategory,
+  validatePantryEdit,
+  type PantryEditDraft,
 } from '@/lib/pantryItems';
 import { parseBulkPantryLines } from '@/lib/pantryBulk';
 
@@ -42,6 +45,8 @@ interface Props {
   /** Recipe library, for recipes using expiring ingredients. */
   recipes?: Recipe[];
   onRemove: (index: number) => Promise<void> | void;
+  /** Save an edited item (name/quantity/unit/category/expiry). */
+  onUpdate?: (index: number, item: PantryItem) => Promise<void> | void;
   onClearAll?: () => Promise<void> | void;
   isUpdating?: boolean;
   /** Extra known ingredient names (e.g. from the recipe library). */
@@ -54,6 +59,7 @@ export function PantryInventorySection({
   onAddMany,
   recipes = [],
   onRemove,
+  onUpdate,
   onClearAll,
   isUpdating = false,
   knownNames = [],
@@ -77,6 +83,48 @@ export function PantryInventorySection({
   const [bulkText, setBulkText] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const bulkItems = useMemo(() => parseBulkPantryLines(bulkText), [bulkText]);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState<PantryEditDraft>({
+    ingredient: '', quantity: '', unit: '', category: 'other', expiryDate: '',
+  });
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+
+  function startEdit(index: number) {
+    const item = items[index];
+    if (!item) return;
+    setEditingIndex(index);
+    setEditError(null);
+    setEditDraft({
+      ingredient: item.ingredient,
+      quantity: item.quantity ?? '',
+      unit: item.unit ?? '',
+      category: (item.category || 'other').toLowerCase(),
+      expiryDate: item.expiresAt ? item.expiresAt.slice(0, 10) : '',
+    });
+  }
+
+  async function saveEdit(e: FormEvent) {
+    e.preventDefault();
+    if (editingIndex === null || !onUpdate) return;
+    const problem = validatePantryEdit(editDraft);
+    if (problem) {
+      setEditError(problem);
+      return;
+    }
+    const original = items[editingIndex];
+    if (!original) return;
+    setEditBusy(true);
+    try {
+      await onUpdate(editingIndex, applyPantryEdit(original, editDraft));
+      setEditingIndex(null);
+      setEditError(null);
+    } catch {
+      setEditError('Could not save your changes. Please try again.');
+    } finally {
+      setEditBusy(false);
+    }
+  }
 
   // Compute summary stats & list of expiring/expired items
   const { stats, expiringItems } = useMemo(() => {
@@ -628,6 +676,91 @@ export function PantryInventorySection({
         </section>
       )}
 
+      {/* ─── Edit item ─── */}
+      {editingIndex !== null && onUpdate && (
+        <form
+          onSubmit={saveEdit}
+          aria-label={`Edit ${items[editingIndex]?.ingredient ?? 'pantry item'}`}
+          className="mt-4 rounded border border-line bg-canvas p-3.5"
+        >
+          <h3 className="font-serif text-sm font-semibold text-text">
+            Edit item
+          </h3>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Input
+              aria-label="Edit ingredient name"
+              placeholder="Ingredient name"
+              value={editDraft.ingredient}
+              onChange={(e) => setEditDraft((d) => ({ ...d, ingredient: e.target.value }))}
+              className="bg-card flex-1"
+            />
+            <Input
+              aria-label="Edit quantity"
+              placeholder="Qty"
+              value={editDraft.quantity}
+              onChange={(e) => setEditDraft((d) => ({ ...d, quantity: e.target.value }))}
+              className="bg-card sm:w-24"
+            />
+            <Input
+              aria-label="Edit unit"
+              placeholder="Unit"
+              value={editDraft.unit}
+              onChange={(e) => setEditDraft((d) => ({ ...d, unit: e.target.value }))}
+              className="bg-card sm:w-28"
+            />
+            <select
+              aria-label="Edit category"
+              value={editDraft.category}
+              onChange={(e) => setEditDraft((d) => ({ ...d, category: e.target.value }))}
+              className="h-11 rounded border border-line bg-card px-3 text-base sm:text-sm text-text focus:border-terracotta focus:outline-none"
+            >
+              <option value="produce">Produce</option>
+              <option value="dairy">Dairy</option>
+              <option value="meat">Meat</option>
+              <option value="seafood">Seafood</option>
+              <option value="bakery">Bakery</option>
+              <option value="pantry">Pantry</option>
+              <option value="frozen">Frozen</option>
+              <option value="other">Other</option>
+            </select>
+            <label className="flex items-center gap-1.5 text-xs text-text-muted">
+              Expires
+              <input
+                type="date"
+                aria-label="Edit expiry date"
+                value={editDraft.expiryDate}
+                onChange={(e) => setEditDraft((d) => ({ ...d, expiryDate: e.target.value }))}
+                className="h-11 rounded border border-line bg-card px-2 text-base sm:text-sm text-text focus:border-terracotta focus:outline-none"
+              />
+            </label>
+          </div>
+          <p className="mt-1.5 text-[11px] text-text-muted">
+            Leave the expiry date blank if the item keeps for a long time.
+          </p>
+          {editError && (
+            <p role="alert" className="mt-2 text-xs text-terracotta">
+              {editError}
+            </p>
+          )}
+          <div className="mt-3 flex items-center gap-2">
+            <Button
+              type="submit"
+              loading={editBusy || isUpdating}
+              className="h-9 px-4 text-xs shrink-0 bg-ink hover:bg-terracotta text-canvas"
+            >
+              Save changes
+            </Button>
+            <button
+              type="button"
+              onClick={() => { setEditingIndex(null); setEditError(null); }}
+              className="text-xs text-text-muted hover:text-text px-1"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
       {/* ─── Items Display: Clean Interactive Chips Grouped by Category ─── */}
       <div className="mt-5">
         {items.length === 0 ? (
@@ -717,6 +850,16 @@ export function PantryInventorySection({
                           </span>
                         ) : null}
 
+                        {onUpdate && (
+                          <button
+                            type="button"
+                            onClick={() => startEdit(originalIndex)}
+                            aria-label={`Edit ${item.ingredient}`}
+                            className="ml-1 rounded px-1 text-text-muted hover:text-terracotta hover:bg-canvas transition text-[11px] underline"
+                          >
+                            Edit
+                          </button>
+                        )}
                         {/* Remove Action Button */}
                         <button
                           type="button"
@@ -785,6 +928,16 @@ export function PantryInventorySection({
                         )}
                       </td>
                       <td className="px-3 py-2 text-right">
+                        {onUpdate && (
+                          <button
+                            type="button"
+                            onClick={() => startEdit(originalIndex)}
+                            aria-label={`Edit ${item.ingredient}`}
+                            className="text-text-muted hover:text-terracotta px-2 py-0.5 text-xs rounded hover:bg-canvas underline"
+                          >
+                            Edit
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onRemove(originalIndex)}

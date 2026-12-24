@@ -12,7 +12,7 @@ PlannerObjective = Literal["balanced", "eco", "budget", "pantry"]
 class HealthResponse(BaseModel):
     success: bool = True
     service: str = "mealmate-ai-service"
-    version: str = "0.2.0"
+    version: str = "0.3.0"
     env: str
     model_loaded: bool
 
@@ -41,7 +41,7 @@ class RecommendRequest(BaseModel):
     dietary_preferences: list[str] = Field(default_factory=list)
     allergies: list[str] = Field(
         default_factory=list,
-        description="Recipes containing any allergen substring will be excluded.",
+        description="Recipes containing any allergen (whole-word match) will be excluded.",
     )
     top_k: int = Field(default=5, ge=1, le=50)
     strategy: Strategy = Field(
@@ -123,7 +123,7 @@ class SemanticSearchRequest(BaseModel):
     top_k: int = Field(default=10, ge=1, le=50)
     allergies: list[str] = Field(
         default_factory=list,
-        description="Recipes containing any allergen substring will be excluded.",
+        description="Recipes containing any allergen (whole-word match) will be excluded.",
     )
     recipes: list[RecommendRecipeInput] | None = Field(
         default=None,

@@ -5,7 +5,7 @@ import {
   knownIngredientNames,
   mergePantryItem,
 } from '@/lib/pantryItems';
-import { copyDayIntoDays, lockKey, toggleLock } from '@/lib/plannerCopyLock';
+import { copyDayIntoDays, excludeMealsFromDay, lockKey, toggleLock } from '@/lib/plannerCopyLock';
 import type { MealPlanDay } from '@/types';
 
 const day = (over: Partial<MealPlanDay>): MealPlanDay => ({
@@ -77,5 +77,15 @@ describe('plannerCopyLock', () => {
     const tuesday = result.days.find((d) => d.day === 'Tuesday')!;
     expect(tuesday.breakfast).toEqual(['r1']);
     expect(tuesday.dinner).toEqual(['r2', 'r3']);
+  });
+
+  it('bulk copy source hard-excludes allergy-conflicting meals', () => {
+    const source = day({ breakfast: ['safe'], dinner: ['peanut-recipe', 'safe-2'] });
+    const screened = excludeMealsFromDay(source, new Set(['peanut-recipe']));
+    expect(screened.excluded).toBe(1);
+    const result = copyDayIntoDays(screened.day, [day({ day: 'Tuesday' })], 'Tuesday');
+    const tuesday = result.days.find((d) => d.day === 'Tuesday')!;
+    expect(tuesday.dinner).toEqual(['safe-2']);
+    expect(result.copied).toBe(2);
   });
 });

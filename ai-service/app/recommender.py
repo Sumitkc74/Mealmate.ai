@@ -32,7 +32,16 @@ import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from ._text import Recipe, doc_text, normalize, normalize_list, query_text
+from ._text import (
+    Recipe,
+    allergen_term_matches,
+    doc_text,
+    expand_search_query,
+    normalize,
+    normalize_list,
+    query_text,
+    stemmed_tokens,
+)
 from .collab import CollabFilter
 from .embeddings import LsaEmbedder
 from .knowledge_graph import get_knowledge_graph
@@ -106,20 +115,11 @@ def _strip_plant_milks(text: str) -> str:
 
 
 def _term_matches_ingredient(term: str, ingredient: str) -> bool:
-    """Substring match of an allergen term against one (lowercased)
-    ingredient, except a bare "milk" term never matches a plant milk.
-    A saved plural term ("sulfites") also matches its singular form
-    ("sulfite"), mirroring the client/server whole-word stemmer — but
-    only at a word boundary, so "nuts" -> "nut" does not match inside
-    "coconut"."""
-    if term == "milk":
-        return "milk" in _strip_plant_milks(ingredient)
-    if term in ingredient:
-        return True
-    if term.endswith("s") and len(term) > 3:
-        singular = term[:-1]
-        return re.search(r"\b" + re.escape(singular) + r"\b", ingredient) is not None
-    return False
+    """Whole-word allergen match (see app._text.allergen_term_matches):
+    "egg" does not match "eggplant", "pea" does not match "peanut",
+    a bare "milk" never matches a plant milk, and "butter" never
+    matches peanut butter."""
+    return allergen_term_matches(term, ingredient)
 
 
 def _safe_min_max(arr: np.ndarray) -> np.ndarray:
@@ -350,7 +350,7 @@ class RecommenderService:
                 ing_set = {_normalize(i) for i in recipe.ingredients}
                 tag_set = {_normalize(t) for t in recipe.tags}
 
-                # Hard filter: drop any recipe containing an allergen substring.
+                # Hard filter: drop any recipe containing an allergen (whole-word).
                 # A bare "milk" term never matches a plant milk (see
                 # _term_matches_ingredient); a saved "soy" allergy still
                 # catches "soy milk" via the "soy" term itself.
@@ -438,8 +438,12 @@ class RecommenderService:
                 raise RuntimeError("Recommender is not loaded. Call load() first.")
 
             record_recommender_call("search")
-            tfidf_raw = self._signal_tfidf(cleaned)
-            lsa_raw = np.clip(self._signal_lsa(cleaned), 0.0, None)
+            # Stem + synonym expansion ("pastas" -> pasta/noodle,
+            # "warm comforting" -> soup/stew/comfort): exact terms are
+            # repeated so they dominate the related terms.
+            expanded = expand_search_query(cleaned)
+            tfidf_raw = self._signal_tfidf(expanded)
+            lsa_raw = np.clip(self._signal_lsa(expanded), 0.0, None)
             blended = (
                 SEARCH_WEIGHTS["tfidf"] * tfidf_raw
                 + SEARCH_WEIGHTS["lsa"] * lsa_raw
@@ -448,7 +452,7 @@ class RecommenderService:
             norm_allergies = set(
                 _normalize_list(get_knowledge_graph().expand_allergens(allergies or []))
             )
-            query_terms = set(cleaned.split())
+            query_terms = set(stemmed_tokens(cleaned))
 
             scored: list[tuple[float, Recipe, list[str], int]] = []
             for idx, base_score in enumerate(blended):
@@ -468,7 +472,7 @@ class RecommenderService:
                     continue
 
                 matched = sorted(
-                    ing for ing in ing_set if query_terms & set(ing.split())
+                    ing for ing in ing_set if query_terms & set(stemmed_tokens(ing))
                 )
                 scored.append((score, recipe, matched, idx))
 

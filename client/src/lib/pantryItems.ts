@@ -134,3 +134,95 @@ export function suggestPantryCategory(name: string): string | null {
   if (cat === 'spices' || cat === 'snacks' || cat === 'beverages') return 'pantry';
   return cat === 'other' ? null : cat;
 }
+
+/** Shelf-life estimate (days) per pantry category, for imported items. */
+const IMPORT_SHELF_LIFE_DAYS: Record<string, number> = {
+  produce: 5,
+  dairy: 7,
+  meat: 3,
+  seafood: 2,
+  bakery: 5,
+  pantry: 90,
+  frozen: 180,
+  other: 14,
+};
+
+/**
+ * Pantry item built from an imported name (smart paste, fridge photo,
+ * manual list): category suggested from the name and an expiry from
+ * that category's shelf life, same as the add form and bulk paste.
+ * Imported items used to land with no category at all ("Other").
+ */
+export function importedPantryItem(
+  name: string,
+  quantity?: string,
+  unit?: string
+): PantryItem {
+  const ingredient = name.trim().toLowerCase();
+  const category = suggestPantryCategory(ingredient) ?? 'other';
+  const days = IMPORT_SHELF_LIFE_DAYS[category] ?? 14;
+  return {
+    ingredient,
+    quantity: quantity?.trim() || undefined,
+    unit: unit?.trim().toLowerCase() || undefined,
+    category,
+    addedAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+  };
+}
+
+export interface PantryEditDraft {
+  ingredient: string;
+  quantity: string;
+  unit: string;
+  category: string;
+  /** Date input value (yyyy-mm-dd), '' for no expiry. */
+  expiryDate: string;
+}
+
+const EDITABLE_CATEGORIES = new Set([
+  'produce', 'dairy', 'meat', 'seafood', 'bakery', 'pantry', 'frozen', 'other',
+]);
+
+/**
+ * Plain-English validation for the pantry edit form. Returns the first
+ * problem, or null when the draft can be saved.
+ */
+export function validatePantryEdit(draft: PantryEditDraft): string | null {
+  if (!draft.ingredient.trim()) return 'Please enter an ingredient name.';
+  const quantity = draft.quantity.trim();
+  if (quantity) {
+    const numeric = /^(\d+(\.\d+)?|\d+\s*\/\s*\d+|\d+\s+\d+\s*\/\s*\d+)$/.test(quantity);
+    if (!numeric) {
+      return 'Quantity must be a number, like 2, 0.5, or 1/2. Leave it blank if you are not sure.';
+    }
+    const value = quantity.includes('/')
+      ? quantity
+          .split(/\s+/)
+          .reduce((sum, part) => {
+            const [a, b] = part.split('/').map(Number);
+            return sum + (b === undefined ? a! : a! / b);
+          }, 0)
+      : Number(quantity);
+    if (!(value > 0)) return 'Quantity must be above zero.';
+  }
+  if (!EDITABLE_CATEGORIES.has(draft.category)) return 'Please choose a category.';
+  if (draft.expiryDate && Number.isNaN(Date.parse(draft.expiryDate))) {
+    return 'That expiry date does not look right. Pick a date or leave it blank.';
+  }
+  return null;
+}
+
+/** Edited item from a validated draft, keeping the original added date. */
+export function applyPantryEdit(original: PantryItem, draft: PantryEditDraft): PantryItem {
+  return {
+    ...original,
+    ingredient: draft.ingredient.trim().toLowerCase(),
+    quantity: draft.quantity.trim() || undefined,
+    unit: draft.unit.trim().toLowerCase() || undefined,
+    category: draft.category,
+    expiresAt: draft.expiryDate
+      ? new Date(`${draft.expiryDate}T23:59:59`).toISOString()
+      : undefined,
+  };
+}

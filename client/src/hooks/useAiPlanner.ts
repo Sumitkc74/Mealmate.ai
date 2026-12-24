@@ -277,7 +277,7 @@ export async function streamAssistantChat(
   });
 
   if (!response.ok || !response.body) {
-    throw new Error(`Stream request failed: ${response.status}`);
+    throw new Error('The assistant is unavailable right now. Please try again in a moment.');
   }
 
   const reader = response.body.getReader();
@@ -318,7 +318,9 @@ export async function streamAssistantChat(
       }
     }
     if (!sawDone) {
-      callbacks.onError(new Error('Chat stream ended without a reply'));
+      callbacks.onError(
+        new Error('The assistant is unavailable right now. Please try again in a moment.')
+      );
     }
   } catch (err) {
     callbacks.onError(err);

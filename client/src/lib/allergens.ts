@@ -124,20 +124,75 @@ function normaliseForMatch(text: string): string {
     .replace(/[^a-z0-9]+/g, ' ')
     .split(' ')
     .filter(Boolean)
-    .map((w) => (w.length > 2 && w.endsWith('s') ? w.slice(0, -1) : w));
+    .map((w) => {
+      // Light plural stemming: berries->berry, tomatoes->tomato,
+      // eggs->egg. Never truncates into a different food
+      // (eggplant/peanut/licorice stay whole).
+      if (w.length > 4 && w.endsWith('ies')) return `${w.slice(0, -3)}y`;
+      if (w.endsWith('oes')) return w.slice(0, -2);
+      if (/(?:ses|xes|zes|ches|shes)$/.test(w)) return w.slice(0, -2);
+      if (w.length > 2 && w.endsWith('s') && !/(?:ss|us|is)$/.test(w)) return w.slice(0, -1);
+      return w;
+    });
   return ` ${words.join(' ')} `;
+}
+
+const NON_DAIRY_BUTTER_QUALIFIERS = [
+  'peanut', 'almond', 'cashew', 'hazelnut', 'cocoa', 'shea',
+  'sunflower', 'apple',
+];
+const NON_WHEAT_FLOUR_QUALIFIERS = [
+  'almond', 'rice', 'coconut', 'oat', 'chickpea', 'corn', 'tapioca',
+  'cassava', 'buckwheat', 'quinoa', 'sorghum', 'potato', 'soy',
+];
+// Compound foods that genuinely contain the allergen inside a longer
+// word (buttermilk is dairy; eggplant is not egg).
+const COMPOUND_ALLERGEN_WORDS: Record<string, string[]> = {
+  milk: ['buttermilk'],
+  egg: ['eggnog'],
+  cheese: ['cheesecake'],
+  bread: ['breadcrumb'],
+};
+
+function stripQualified(
+  normalisedIngredient: string,
+  qualifiers: readonly string[],
+  head: string
+): string {
+  let stripped = normalisedIngredient;
+  for (const qualifier of qualifiers) {
+    stripped = stripped.split(` ${qualifier} ${head} `).join(' ');
+  }
+  return stripped;
 }
 
 /** True when the ingredient name contains the allergen term as a whole word or phrase. */
 function ingredientMatches(ingredientName: string, term: string): boolean {
-  const normalisedIngredient = normaliseForMatch(ingredientName);
+  let normalisedIngredient = normaliseForMatch(ingredientName);
   const normalisedTerm = normaliseForMatch(term);
-  // A bare 'milk' term never matches a plant milk; other terms
-  // (e.g. 'soy', 'soy milk') match as before.
-  if (normalisedTerm.trim() === 'milk') {
-    return stripPlantMilks(normalisedIngredient).includes(normalisedTerm);
+  const bareTerm = normalisedTerm.trim();
+  // Qualified heads that are not the allergen food: a bare 'milk'
+  // never matches a plant milk, 'butter' never matches peanut
+  // butter, 'flour' never matches almond flour. Other terms
+  // (e.g. 'soy', 'soy milk', 'peanut') match as before.
+  if (bareTerm === 'milk') {
+    normalisedIngredient = stripPlantMilks(normalisedIngredient);
+  } else if (bareTerm === 'butter') {
+    normalisedIngredient = stripQualified(
+      normalisedIngredient,
+      NON_DAIRY_BUTTER_QUALIFIERS,
+      'butter'
+    );
+  } else if (bareTerm === 'flour') {
+    normalisedIngredient = stripQualified(
+      normalisedIngredient,
+      NON_WHEAT_FLOUR_QUALIFIERS,
+      'flour'
+    );
   }
-  return normalisedIngredient.includes(normalisedTerm);
+  if (normalisedIngredient.includes(normalisedTerm)) return true;
+  const compounds = COMPOUND_ALLERGEN_WORDS[bareTerm] ?? [];
+  return compounds.some((word) => normalisedIngredient.includes(` ${word} `));
 }
 
 export interface AllergyConflict {

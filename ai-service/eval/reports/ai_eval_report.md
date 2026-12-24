@@ -11,9 +11,9 @@
 
 | Task | Cases | P@5 | P@10 | Recall@10 | MRR | Hit@5 | Median ms | p95 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| search | 20 | 0.3200 | 0.1900 | 0.8875 | 0.8579 | 0.9500 | 2.1410 | 61.9790 |
-| recommend | 10 | 0.4800 | 0.2800 | 0.9417 | 1.0000 | 1.0000 | 2.9160 | 3.0700 |
-| similar | 10 | 0.3800 | 0.1900 | 0.6083 | 0.8000 | 0.9000 | 0.7720 | 0.8340 |
+| search | 30 | 0.3800 | 0.2200 | 0.9139 | 0.8831 | 0.9667 | 2.0150 | 8.4760 |
+| recommend | 15 | 0.4267 | 0.2533 | 0.9389 | 1.0000 | 1.0000 | 2.8890 | 18.0220 |
+| similar | 15 | 0.4133 | 0.2067 | 0.6667 | 0.8667 | 0.9333 | 0.7660 | 0.9830 |
 
 Note: precision@10 for similar is computed over a top-5 list, so its ceiling is 0.5; hit@5 and precision@5 are the meaningful similar-task numbers. Precision denominators are the cut-off k even when fewer results are returned.
 
@@ -48,6 +48,16 @@ Note: precision@10 for similar is computed over a top-5 list, so its ceiling is 
 - `search-18` expected ['buddha-bowl', 'falafel-wrap', 'quinoa-bowl'] → returned ['falafel-wrap', 'bbq-chicken-wrap', 'chickpea-curry', 'egg-salad-sandwich', 'caprese-salad', 'tuna-melt', 'ceviche', 'veggie-sushi-roll', 'tabbouleh', 'cobb-salad'] (P@5 0.20, R@10 0.33, RR 1.00)
 - `search-19` expected ['mac-and-cheese', 'veggie-lasagna'] → returned ['pesto-pasta', 'mac-and-cheese', 'minestrone', 'tomato-pasta', 'tomato-soup', 'pumpkin-soup', 'veggie-lasagna', 'beef-bourguignon', 'chicken-noodle-soup', 'butter-chicken'] (P@5 0.20, R@10 1.00, RR 0.50)
 - `search-20` expected ['salmon-bowl', 'salmon-en-papillote'] → returned ['salmon-en-papillote', 'salmon-bowl', 'gnocchi-sage', 'pesto-pasta', 'lamb-kebab', 'shrimp-scampi', 'avocado-toast', 'tabbouleh', 'buddha-bowl', 'quinoa-bowl'] (P@5 0.40, R@10 1.00, RR 1.00)
+- `search-21` expected ['chicken-noodle-soup', 'minestrone', 'pumpkin-soup', 'tomato-soup'] → returned ['tomato-soup', 'pumpkin-soup', 'lentil-soup', 'miso-soup', 'chicken-noodle-soup', 'minestrone', 'ramen', 'beef-pho'] (P@5 0.60, R@10 1.00, RR 1.00)
+- `search-22` expected ['buddha-bowl', 'quinoa-bowl', 'veggie-sushi-roll'] → returned ['buddha-bowl', 'veggie-sushi-roll', 'falafel-wrap', 'tabbouleh', 'sushi-bowl', 'quinoa-bowl', 'salmon-bowl', 'smoothie-bowl', 'veggie-burger', 'avocado-toast'] (P@5 0.40, R@10 1.00, RR 1.00)
+- `search-23` expected ['huevos-rancheros', 'veggie-chili'] → returned ['veggie-chili', 'huevos-rancheros', 'beef-tacos', 'fish-tacos', 'ceviche', 'sushi-bowl', 'margherita-pizza', 'gnocchi-sage', 'tomato-pasta', 'dal-tadka'] (P@5 0.40, R@10 1.00, RR 1.00)
+- `search-24` expected ['miso-soup', 'tofu-stir-fry'] → returned ['tofu-stir-fry', 'miso-soup', 'salmon-bowl', 'lentil-soup', 'tomato-soup', 'mushroom-risotto', 'pumpkin-soup', 'minestrone', 'chicken-stir-fry', 'veggie-lasagna'] (P@5 0.40, R@10 1.00, RR 1.00)
+- `search-25` expected ['falafel-wrap', 'quinoa-bowl', 'tabbouleh'] → returned ['tabbouleh', 'falafel-wrap', 'shakshuka', 'lamb-kebab', 'chickpea-curry'] (P@5 0.40, R@10 0.67, RR 1.00)
+- `search-26` expected ['ceviche', 'fish-tacos'] → returned ['ceviche', 'thai-papaya-salad', 'fish-tacos', 'pad-thai', 'beef-pho', 'egg-salad-sandwich', 'caprese-salad', 'tuna-melt', 'veggie-sushi-roll', 'falafel-wrap'] (P@5 0.40, R@10 1.00, RR 1.00)
+- `search-27` expected ['egg-salad-sandwich', 'tuna-melt'] → returned ['tuna-melt', 'sushi-bowl', 'egg-salad-sandwich', 'cobb-salad', 'egg-fried-rice', 'carbonara', 'french-toast', 'kimchi-fried-rice', 'korean-bibimbap', 'pancakes'] (P@5 0.40, R@10 1.00, RR 1.00)
+- `search-28` expected ['banana-bread', 'french-toast', 'pancakes'] → returned ['buddha-bowl', 'roasted-veg', 'french-toast', 'pancakes', 'banana-bread', 'avocado-toast', 'veggie-omelette', 'chocolate-oatmeal', 'chia-pudding', 'shakshuka'] (P@5 0.60, R@10 1.00, RR 0.33)
+- `search-29` expected ['beef-bourguignon', 'ratatouille', 'salmon-en-papillote', 'spinach-feta-quiche'] → returned ['ratatouille', 'beef-bourguignon', 'salmon-en-papillote', 'spinach-feta-quiche', 'french-toast'] (P@5 0.80, R@10 1.00, RR 1.00)
+- `search-30` expected ['caprese-salad', 'chicken-caesar', 'cobb-salad', 'greek-salad'] → returned ['caprese-salad', 'cobb-salad', 'greek-salad', 'thai-papaya-salad', 'ceviche', 'veggie-omelette', 'salmon-en-papillote', 'egg-salad-sandwich', 'tabbouleh', 'chicken-caesar'] (P@5 0.60, R@10 1.00, RR 1.00)
 
 ### recommend
 
@@ -61,6 +71,11 @@ Note: precision@10 for similar is computed over a top-5 list, so its ceiling is 
 - `rec-08` expected ['dal-tadka', 'lentil-soup'] → returned ['lentil-soup', 'dal-tadka', 'veggie-burger', 'veggie-chili', 'falafel-wrap', 'chickpea-curry', 'minestrone', 'roasted-veg', 'tabbouleh', 'quinoa-bowl'] (P@5 0.40, R@10 1.00, RR 1.00)
 - `rec-09` expected ['ceviche', 'shrimp-scampi'] → returned ['shrimp-scampi', 'gnocchi-sage', 'ceviche', 'chicken-caesar', 'pad-thai', 'salmon-en-papillote', 'butter-chicken', 'mushroom-risotto', 'pesto-pasta', 'lamb-kebab'] (P@5 0.40, R@10 1.00, RR 1.00)
 - `rec-10` expected ['banana-bread', 'chocolate-oatmeal', 'pancakes', 'smoothie-bowl'] → returned ['chocolate-oatmeal', 'smoothie-bowl', 'chia-pudding', 'french-toast', 'pancakes', 'spinach-feta-quiche', 'banana-bread', 'veggie-burger', 'avocado-toast', 'veggie-omelette'] (P@5 0.60, R@10 1.00, RR 1.00)
+- `rec-11` expected ['beef-pho', 'korean-bibimbap'] → returned ['beef-pho', 'ramen', 'pad-thai', 'thai-green-curry', 'chicken-noodle-soup', 'chicken-stir-fry', 'salmon-bowl', 'tofu-stir-fry', 'korean-bibimbap', 'beef-bourguignon'] (P@5 0.20, R@10 1.00, RR 1.00)
+- `rec-12` expected ['buddha-bowl', 'tofu-stir-fry', 'veggie-sushi-roll'] → returned ['tofu-stir-fry', 'roasted-veg', 'ratatouille', 'veggie-chili', 'stuffed-peppers', 'miso-soup', 'chickpea-curry', 'shakshuka', 'veggie-sushi-roll', 'chicken-stir-fry'] (P@5 0.20, R@10 0.67, RR 1.00)
+- `rec-13` expected ['pumpkin-soup', 'roasted-veg'] → returned ['roasted-veg', 'buddha-bowl', 'pumpkin-soup', 'ratatouille', 'chickpea-curry', 'veggie-chili', 'tomato-soup', 'veggie-burger', 'lentil-soup', 'falafel-wrap'] (P@5 0.40, R@10 1.00, RR 1.00)
+- `rec-14` expected ['butter-chicken', 'lamb-kebab'] → returned ['lamb-kebab', 'butter-chicken', 'tomato-pasta', 'dal-tadka', 'stuffed-peppers', 'shakshuka', 'carbonara', 'cobb-salad', 'beef-tacos', 'huevos-rancheros'] (P@5 0.40, R@10 1.00, RR 1.00)
+- `rec-15` expected ['pesto-pasta', 'tomato-pasta'] → returned ['pesto-pasta', 'tomato-pasta', 'gnocchi-sage', 'caprese-salad', 'egg-salad-sandwich', 'egg-fried-rice', 'chocolate-oatmeal', 'smoothie-bowl', 'kimchi-fried-rice', 'minestrone'] (P@5 0.40, R@10 1.00, RR 1.00)
 
 ### similar
 
@@ -74,3 +89,8 @@ Note: precision@10 for similar is computed over a top-5 list, so its ceiling is 
 - `sim-08` expected ['butter-chicken', 'dal-tadka', 'thai-green-curry'] → returned ['dal-tadka', 'thai-green-curry', 'butter-chicken', 'stuffed-peppers', 'tomato-soup'] (P@5 0.60, R@10 1.00, RR 1.00)
 - `sim-09` expected ['huevos-rancheros', 'shakshuka', 'spinach-feta-quiche'] → returned ['mushroom-risotto', 'shakshuka', 'spinach-feta-quiche', 'korean-bibimbap', 'cobb-salad'] (P@5 0.40, R@10 0.67, RR 0.50)
 - `sim-10` expected ['carbonara', 'gnocchi-sage', 'veggie-lasagna'] → returned ['tuna-melt', 'bbq-chicken-wrap', 'pancakes', 'spinach-feta-quiche', 'banana-bread'] (P@5 0.00, R@10 0.00, RR 0.00)
+- `sim-11` expected ['caprese-salad', 'margherita-pizza', 'tomato-pasta', 'veggie-lasagna'] → returned ['tomato-pasta', 'gnocchi-sage', 'margherita-pizza', 'caprese-salad', 'ratatouille'] (P@5 0.60, R@10 0.75, RR 1.00)
+- `sim-12` expected ['chicken-stir-fry', 'egg-fried-rice', 'thai-green-curry'] → returned ['chicken-stir-fry', 'roasted-veg', 'egg-fried-rice', 'kimchi-fried-rice', 'salmon-bowl'] (P@5 0.40, R@10 0.67, RR 1.00)
+- `sim-13` expected ['chicken-noodle-soup', 'lentil-soup', 'minestrone', 'tomato-soup'] → returned ['tomato-soup', 'minestrone', 'lentil-soup', 'mushroom-risotto', 'chicken-noodle-soup'] (P@5 0.80, R@10 1.00, RR 1.00)
+- `sim-14` expected ['butter-chicken', 'falafel-wrap'] → returned ['falafel-wrap', 'shakshuka', 'tabbouleh', 'veggie-burger', 'veggie-chili'] (P@5 0.20, R@10 0.50, RR 1.00)
+- `sim-15` expected ['bbq-chicken-wrap', 'egg-salad-sandwich'] → returned ['egg-salad-sandwich', 'mac-and-cheese', 'bbq-chicken-wrap', 'sushi-bowl', 'cobb-salad'] (P@5 0.40, R@10 1.00, RR 1.00)

@@ -870,8 +870,11 @@ describe('PlannerPage', () => {
       );
       expect(grid).not.toBeNull();
       expect(grid).toHaveClass('lg:min-w-0');
-      // Mobile keeps its scrollable minimum width.
-      expect(grid).toHaveClass('min-w-[640px]');
+      // Phones fit all 4 meal columns without horizontal scroll
+      // (narrow day column); the 640px minimum only applies from sm up.
+      expect(grid).toHaveClass('grid-cols-[52px_repeat(4,minmax(0,1fr))]');
+      expect(grid).toHaveClass('sm:min-w-[640px]');
+      expect(grid).not.toHaveClass('min-w-[640px]');
       expect(grid?.parentElement).toHaveClass('lg:overflow-visible');
     });
 

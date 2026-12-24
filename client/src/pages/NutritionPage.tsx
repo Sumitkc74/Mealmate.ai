@@ -27,6 +27,7 @@ import {
   nutritionRangeStart,
   type NutritionRangeKind,
 } from '@/lib/nutritionRange';
+import { missingNutritionFields } from '@/lib/nutritionCompleteness';
 
 export function NutritionPage() {
   usePageMetadata({
@@ -114,9 +115,7 @@ export function NutritionPage() {
                   })
                 : undefined;
             const n = recipe?.nutrition;
-            const missingFields = (
-              ['calories', 'protein', 'carbs', 'fat'] as const
-            ).filter((field) => typeof n?.[field] !== 'number' || !Number.isFinite(n[field]));
+            const missingFields = missingNutritionFields(n);
             if (missingFields.length > 0) {
               missingMeals.push({
                 title: recipe?.title?.trim() || 'Unnamed planned meal',
@@ -299,6 +298,8 @@ export function NutritionPage() {
           <p className="text-sm text-ink-soft">
             Averages are per planned day ({nutrition.plannedDays} of 7 days
             planned), for all servings cooked that day.
+            {nutrition.mealsMissingNutrition > 0 &&
+              ' These averages are incomplete — see the missing meals below.'}
           </p>
           {nutrition.mealsMissingNutrition > 0 && (
             <div
@@ -326,6 +327,12 @@ export function NutritionPage() {
             {Math.round(nutrition.total.protein)} g protein ·{' '}
             {Math.round(nutrition.total.carbs)} g carbs ·{' '}
             {Math.round(nutrition.total.fat)} g fat
+            {nutrition.mealsMissingNutrition > 0 && (
+              <span className="font-semibold text-amber-800">
+                {' '}
+                (incomplete — missing values count as zero)
+              </span>
+            )}
           </p>
 
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>

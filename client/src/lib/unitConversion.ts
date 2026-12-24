@@ -1,9 +1,13 @@
 import { formatQuantity } from '@/lib/recipeScaler';
+import { isSpoonableIngredient } from '@/lib/groceryGrouping';
 
 /**
  * Metric/imperial conversion for ingredient quantities on the recipe
  * page. Only weight and volume units convert; counts and vague units
- * (pcs, cloves, pinch, can…) are shown as written.
+ * (pcs, cloves, pinch, can…) are shown as written. Dry spoonable
+ * ingredients (sugar, sesame seeds, spices…) read as tsp/tbsp/cup in
+ * both systems — nobody measures sugar in ml — matching the grocery
+ * list's display (see groceryGrouping).
  */
 
 export type UnitSystem = 'metric' | 'imperial';
@@ -89,7 +93,8 @@ export interface ConvertedQuantity {
 export function convertQuantity(
   quantity: number | undefined | null,
   unit: string | undefined | null,
-  system: UnitSystem
+  system: UnitSystem,
+  ingredient?: string
 ): ConvertedQuantity {
   if (quantity == null || !unit) {
     return { quantity: quantity ?? undefined, unit: unit ?? undefined };
@@ -98,6 +103,35 @@ export function convertQuantity(
   if (!entry) return { quantity, unit };
   const [kind, perUnit] = entry;
   const base = quantity * perUnit; // grams or millilitres
+
+  if (kind === 'volume' && isSpoonableIngredient(ingredient) && base > 0) {
+    // Already written as spoons/cups: keep the author's measure.
+    const written = unit.trim().toLowerCase();
+    if (['tsp', 'teaspoon', 'teaspoons'].includes(written)) {
+      return { quantity, unit: 'tsp' };
+    }
+    if (['tbsp', 'tablespoon', 'tablespoons'].includes(written)) {
+      return { quantity, unit: 'tbsp' };
+    }
+    if (['cup', 'cups'].includes(written)) {
+      return { quantity, unit: quantity === 1 ? 'cup' : 'cups' };
+    }
+    // ml/l amounts use the kitchen convention (1 tbsp = 15 ml,
+    // 1 tsp = 5 ml, 1 cup = 240 ml), same as the grocery list.
+    // Spoon/cup amounts, same thresholds as the grocery list: tsp
+    // while small, tbsp above that, cups from half a cup up. Rounded
+    // to the nearest quarter spoon/cup.
+    if (base >= 120) {
+      const cups = Math.round((base / 240) * 4) / 4;
+      return { quantity: cups, unit: cups === 1 ? 'cup' : 'cups' };
+    }
+    const tbspExact = base / 15;
+    const useTsp =
+      base < 15 ||
+      (base <= 30 && Math.abs(tbspExact * 4 - Math.round(tbspExact * 4)) > 1e-9);
+    const spoons = Math.round((useTsp ? base / 5 : base / 15) * 4) / 4;
+    return { quantity: spoons, unit: useTsp ? 'tsp' : 'tbsp' };
+  }
 
   if (system === 'metric') {
     if (kind === 'weight') {
@@ -132,11 +166,13 @@ export function convertQuantity(
 export function formatConvertedQuantity(
   quantity: number | undefined | null,
   unit: string | undefined | null,
-  system: UnitSystem
+  system: UnitSystem,
+  ingredient?: string
 ): string {
-  const converted = convertQuantity(quantity, unit, system);
+  const converted = convertQuantity(quantity, unit, system, ingredient);
+  const spoonOrCup = ['tsp', 'tbsp', 'cup', 'cups'].includes(converted.unit ?? '');
   const amount =
-    system === 'imperial'
+    system === 'imperial' || spoonOrCup
       ? formatQuantity(converted.quantity)
       : converted.quantity == null
         ? ''

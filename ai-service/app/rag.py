@@ -34,6 +34,7 @@ import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+from ._text import allergen_term_matches, ingredient_names_match, stem_word, stemmed_tokens
 from .embeddings import LsaEmbedder
 from .knowledge_graph import get_knowledge_graph
 from .rwlock import ReadWriteLock
@@ -135,20 +136,11 @@ def _strip_plant_milks(text: str) -> str:
 
 
 def _term_matches_ingredient(term: str, ingredient: str) -> bool:
-    """Substring match of an allergen term against one (lowercased)
-    ingredient, except a bare "milk" term never matches a plant milk.
-    A saved plural term ("sulfites") also matches its singular form
-    ("sulfite"), mirroring the client/server whole-word stemmer — but
-    only at a word boundary, so "nuts" -> "nut" does not match inside
-    "coconut"."""
-    if term == "milk":
-        return "milk" in _strip_plant_milks(ingredient)
-    if term in ingredient:
-        return True
-    if term.endswith("s") and len(term) > 3:
-        singular = term[:-1]
-        return re.search(r"\b" + re.escape(singular) + r"\b", ingredient) is not None
-    return False
+    """Whole-word allergen match (see app._text.allergen_term_matches):
+    "egg" does not match "eggplant", "pea" does not match "peanut",
+    a bare "milk" never matches a plant milk, and "butter" never
+    matches peanut butter."""
+    return allergen_term_matches(term, ingredient)
 
 
 def _contains_allergen(recipe: dict[str, Any], allergies: list[str]) -> bool:
@@ -183,7 +175,11 @@ def _is_vegetarian(recipe: dict[str, Any]) -> bool:
     title = str(recipe.get("title", "")).lower()
     ingredients = _extract_ingredient_names(recipe)
     for meat in MEAT_KEYWORDS | FISH_KEYWORDS:
-        if meat in title or any(meat in ing for ing in ingredients):
+        # Whole-word: "ham" must not match inside another word, and
+        # "egg" (below) must not match "eggplant".
+        if allergen_term_matches(meat, title) or any(
+            allergen_term_matches(meat, ing) for ing in ingredients
+        ):
             return False
     return True
 
@@ -197,7 +193,9 @@ def _is_vegan(recipe: dict[str, Any]) -> bool:
     title = str(recipe.get("title", "")).lower()
     ingredients = _extract_ingredient_names(recipe)
     for de in DAIRY_EGG_KEYWORDS:
-        if de in title or any(de in ing for ing in ingredients):
+        if allergen_term_matches(de, title) or any(
+            allergen_term_matches(de, ing) for ing in ingredients
+        ):
             return False
     return True
 
@@ -592,25 +590,24 @@ class RAGService:
                         keyword_in_meta = False
                         keyword_in_ingredients = False
 
+                        title_tokens = set(stemmed_tokens(title))
+                        meta_tokens = set(stemmed_tokens(cuisine)) | {
+                            tok for t in tags for tok in stemmed_tokens(t)
+                        }
+                        ingredient_tokens = [
+                            set(stemmed_tokens(ing)) for ing in ingredients
+                        ]
                         for kw in search_keywords:
-                            kw_stem = kw.rstrip("s") if len(kw) > 3 else kw
-
-                            if kw in title or kw_stem in title:
+                            # Whole-word stemmed match: "egg" does not
+                            # match "eggplant", "pastas" matches "pasta".
+                            kw_stem = stem_word(kw)
+                            if kw_stem in title_tokens:
                                 keyword_in_title = True
-                            if kw in cuisine or kw_stem in cuisine or any(kw in t or kw_stem in t for t in tags):
+                            if kw_stem in meta_tokens:
                                 keyword_in_meta = True
-
-                            for ing in ingredients:
-                                ing_stem = ing.rstrip("s") if len(ing) > 3 else ing
-                                if (
-                                    kw in ing
-                                    or ing in kw
-                                    or kw_stem in ing
-                                    or ing_stem in kw
-                                ):
-                                    keyword_in_ingredients = True
-                                    matched_ingredient_name = kw
-                                    break
+                            if any(kw_stem in toks for toks in ingredient_tokens):
+                                keyword_in_ingredients = True
+                                matched_ingredient_name = kw
 
                         if keyword_in_title or keyword_in_meta or keyword_in_ingredients:
                             matched_items.append(r)
@@ -827,8 +824,10 @@ class RAGService:
         # Fallback: structured plain-text suggestion
         top = recipes[0]
         ingredients = _extract_ingredient_names(top)
-        pantry_set = {p.lower() for p in pantry}
-        have = [i for i in ingredients if any(p in i or i in p for p in pantry_set)]
+        have = [
+            i for i in ingredients
+            if any(ingredient_names_match(p, i) for p in pantry)
+        ]
         missing = [i for i in ingredients if i not in have]
 
         lines = [
