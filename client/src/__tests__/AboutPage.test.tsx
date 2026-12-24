@@ -60,8 +60,27 @@ describe('AboutPage', () => {
     expect(screen.getByText('The AI service')).toBeInTheDocument();
     expect(screen.getByText('Testing and delivery')).toBeInTheDocument();
     expect(screen.getByText(/built and reviewed as shared team work/)).toBeInTheDocument();
+    // Sumit's contribution is stated exactly as on his portfolio; the
+    // other members keep the shared areas, with no invented roles.
     expect(
-      screen.getByText(/Individual contribution details are available on request/)
+      screen.getByText(
+        /Sumit's contribution: the RAG service, API connections, React pantry interface, and assistant integration/
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Apart from Sumit's contribution above, these areas were/)
+    ).toBeInTheDocument();
+    // Dated coverage snapshot with the exact reproduce commands.
+    expect(
+      screen.getByText(
+        /Test coverage measured on Dec 23, 2026: the website \(client, excluding test files\) was 83\.31% lines, 83\.31% statements, 75\.53% functions, and 80\.45% branches; the server was 83\.83% lines, 80\.76% statements, 85\.34% functions, and 67\.16% branches/
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/cd client && npm run test:coverage -- --minWorkers=1 --maxWorkers=1/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/cd server && npm run test:coverage -- --runInBand/)
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
       'href',

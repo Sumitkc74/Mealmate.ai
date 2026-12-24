@@ -327,15 +327,15 @@ docker compose down -v   # -v also wipes the Mongo volume
 
 **CI status:** the badge at the top of this README shows the latest `main` run of [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (server typecheck/lint/tests/build, client typecheck/lint/tests/build, AI pytest + RAG/recommender/labeled-AI evaluations with report artifacts, then Docker image builds). Test counts move as features land, so they are not frozen here — run the commands above for current totals, and treat the badge (not a number in this file) as the pass/fail source of truth.
 
-**Coverage:** not uploaded by CI, so measure it locally per layer (each command runs that layer's full suite with coverage):
+**Coverage:** not uploaded by CI, so it is measured locally per layer (each command runs that layer's full suite with coverage). Measured on **Dec 23, 2026** (client: 86 test files, 706 tests passed; server: 54 suites, 730 tests passed):
 
-| Layer | Coverage command |
-|---|---|
-| Client | `cd client && npm run test:coverage` (Vitest + v8 coverage) |
-| Server | `cd server && npm run test:coverage` (Jest coverage) |
-| AI service | `cd ai-service && pytest --cov=app` (pytest-cov, in `requirements-dev.txt`) |
+| Layer | Lines | Statements | Functions | Branches | Exact command |
+|---|---:|---:|---:|---:|---|
+| Client | 83.31% | 83.31% | 75.53% | 80.45% | `cd client && npm run test:coverage -- --minWorkers=1 --maxWorkers=1` (Vitest + v8 coverage) |
+| Server | 83.83% | 80.76% | 85.34% | 67.16% | `cd server && npm run test:coverage -- --runInBand` (Jest coverage) |
+| AI service | — | — | — | — | `cd ai-service && pytest --cov=app` (pytest-cov, in `requirements-dev.txt`; not measured in this snapshot) |
 
-Coverage percentages are deliberately not quoted in this README: a stale percentage is worse than none, and the commands above reproduce the current figure on demand.
+These are a dated snapshot and will drift as code changes; rerun the commands for current figures. The server figures are Jest's reported "All files" totals (`collectCoverageFrom: src/**/*.ts`, excluding `src/server.ts` and declaration files; test files are not counted). The client figures are derived from the v8 run's `coverage/lcov.info` excluding test files (`src/__tests__/`, `*.test.*`), the test setup, and `.eslintrc.cjs`, because the configured client reporter counts test files in its "All files" total (88.91% lines/statements, 77.7% functions, 83.8% branches in the same run), which would flatter the result. The same client and server figures are shown on the About page.
 
 The server suite covers auth, recipes CRUD + search/filter, meal plans (with realtime broadcasts), grocery aggregation, nutrition rollups, and the AI proxy routes (recommend / similar / plan-week / chat / pantry-parse / pantry-vision / footprint / interactions / capabilities) with the Python service mocked at the `aiClient` boundary. The AI suite covers TF-IDF + LSA + collab training, hybrid recommendation ranking, similar-recipe lookup, both heuristic and LLM-fallback paths of the week-planner (across all four objectives), sustainability scoring, TTL-LRU cache invariants, the cooking-assistant chat (Gemini mocked), the smart pantry parser, the pantry-vision graceful-degradation path, and the capabilities probe.
 
@@ -381,7 +381,7 @@ How to read these: Hit@5 (how often a labeled right answer appears in the first 
 
 MealMate is a CS628 (Software Architecture) masters project (Team T03) at City University of Seattle, built by **Sumit K C**, **Thao Bui**, and **Vishal Krishna Kumar** (instructor: Prof. Sivakumar Visweswaran).
 
-The work was built and reviewed as shared team work across four areas — the website and guest experience; the server, data, and realtime updates; the AI service (recommendations, assistant, planner, verification, vision, fallbacks); and testing, CI, hosting, and documentation. No per-member split is stated here because the project records do not attribute these areas to individuals; individual contribution details are available on request. The same structure is shown on the live [About page](https://mealmate-ai.sumitkc74.com.np/about).
+Sumit's contribution: the RAG service, API connections, React pantry interface, and assistant integration. Apart from that, the work was built and reviewed as shared team work across four areas — the website and guest experience; the server, data, and realtime updates; the AI service (recommendations, assistant, planner, verification, vision, fallbacks); and testing, CI, hosting, and documentation. Those shared areas are not attributed to individual members. The same structure is shown on the live [About page](https://mealmate-ai.sumitkc74.com.np/about).
 
 ---
 

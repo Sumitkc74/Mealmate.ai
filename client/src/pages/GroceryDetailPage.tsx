@@ -57,6 +57,13 @@ import {
   type GroceryPrices,
 } from '@/lib/groceryPrices';
 import {
+  fetchRegionalReferencePrices,
+  formatReferenceUnitPrice,
+  regionalPriceSourceLabel,
+  regionalPriceSuggestions,
+  type RegionalPriceResult,
+} from '@/lib/regionalPrices';
+import {
   buildGroceryTemplate,
   loadGroceryTemplate,
   missingTemplateItems,
@@ -406,6 +413,31 @@ export function GroceryDetailPage() {
   const priceTotals = useMemo(
     () => groceryPriceTotals(assessedItems, prices),
     [assessedItems, prices]
+  );
+
+  // Online regional reference prices for the chosen currency (USD:
+  // BLS averages via the server; NPR/EUR: none wired up yet). These
+  // only suggest prices — they never overwrite entered ones, and any
+  // failure falls back to entered prices with a plain-English note.
+  const [referencePrices, setReferencePrices] =
+    useState<RegionalPriceResult | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setReferencePrices(null);
+    void fetchRegionalReferencePrices(priceCurrency).then((result) => {
+      if (!cancelled) setReferencePrices(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [priceCurrency]);
+
+  const priceSuggestions = useMemo(
+    () =>
+      referencePrices?.available
+        ? regionalPriceSuggestions(assessedItems, referencePrices.prices)
+        : [],
+    [assessedItems, referencePrices]
   );
 
   // Queued offline edits for items/lists that no longer exist would
@@ -1112,11 +1144,70 @@ export function GroceryDetailPage() {
           </div>
           <p className="mt-1 text-sm text-ink-soft">
             Add a price to any item to see section totals and the full
-            total. Enter your local prices — MealMate does not estimate
-            regional prices, and changing the currency only relabels
-            amounts, it does not convert them. Prices are saved only in
-            this browser.
+            total. Changing the currency only relabels amounts you
+            entered, it does not convert them. Prices you enter are
+            saved only in this browser.
           </p>
+          {referencePrices === null ? (
+            <p className="mt-1 text-sm text-ink-soft">
+              Checking for online reference prices…
+            </p>
+          ) : referencePrices.available ? (
+            <div className="mt-2">
+              <p className="text-sm text-ink-soft">
+                {priceSuggestions.length > 0
+                  ? 'Online reference prices for items on this list. Use one as a starting point, or enter your own price.'
+                  : 'Online reference prices are loaded, but none of the items on this list match them yet. You can still enter your own prices.'}
+              </p>
+              {priceSuggestions.length > 0 && (
+                <ul className="mt-1.5 space-y-1">
+                  {priceSuggestions.map(({ item, reference, estimatedLinePrice }) => (
+                    <li
+                      key={item._id}
+                      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft"
+                    >
+                      <span className="capitalize text-ink">{item.ingredient}</span>
+                      <span>
+                        {estimatedLinePrice != null
+                          ? `about ${formatGroceryPriceIn(estimatedLinePrice, priceCurrency)} (${formatReferenceUnitPrice(reference)})`
+                          : formatReferenceUnitPrice(reference)}
+                      </span>
+                      {estimatedLinePrice != null &&
+                        prices[item._id] !== estimatedLinePrice && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handlePriceChange(item, estimatedLinePrice)
+                            }
+                            className="rounded-full border border-line bg-card px-2.5 py-1 text-xs font-semibold text-ink hover:bg-canvas transition"
+                          >
+                            Use this price
+                          </button>
+                        )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-1.5 text-xs text-ink-mute">
+                {regionalPriceSourceLabel(referencePrices)}{' '}
+                {referencePrices.sourceUrl && (
+                  <a
+                    href={referencePrices.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-ink underline"
+                  >
+                    About this source
+                  </a>
+                )}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-ink-soft">
+              {referencePrices.message ??
+                'Online reference prices are not available right now. You can still enter your own prices.'}
+            </p>
+          )}
           {priceTotals.pricedCount > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {CATEGORY_ORDER.filter((c) => priceTotals.byCategory.has(c)).map((c) => (

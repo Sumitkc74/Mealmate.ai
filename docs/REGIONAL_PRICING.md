@@ -1,0 +1,67 @@
+# Regional grocery reference prices
+
+MealMate shows online reference prices on the grocery list (Prices
+section) as suggestions next to the prices the user enters. Entered
+prices are never overwritten; a suggestion is only applied when the
+user taps "Use this price". When no online source can serve the
+chosen currency, the UI says so in plain English and entered prices
+keep working exactly as before. The sustainability panel's cost stays
+the existing approximate estimate and points to the grocery list for
+item-by-item sourced prices.
+
+Research date: December 23, 2026.
+
+## Chosen source: U.S. Bureau of Labor Statistics (USD)
+
+- CPI Average Price Data: monthly average retail prices for selected
+  foods, U.S. city average, in USD per lb / dozen / gallon.
+  Item list: https://www.bls.gov/cpi/additional-resources/average-price-publication-list.htm
+- Public Data API: https://www.bls.gov/developers/api_faqs.htm
+  - Version 1 needs **no key or registration**: 25 queries/day,
+    25 series/query, 10 years/query.
+  - Version 2 uses a free registration key: 500 queries/day,
+    50 series/query. MealMate reads it from the optional server
+    environment variable `BLS_API_KEY` (never sent to the browser,
+    never required). Without it, version 1 is used.
+- Terms: BLS data is U.S. government data; the API terms ask users to
+  cite the retrieval date and note that BLS cannot vouch for data
+  after retrieval. The UI therefore always shows the source, the
+  price month, and the retrieval date, and says stores may differ.
+- Reliability: official statistics, monthly cadence, stable series
+  ids (`APU0000` + item code). Weaknesses: only ~24 staple foods are
+  wired up (the full published list is larger, but one no-key query
+  caps at 25 series), some series have missing months, and a national
+  average is not a local store price. Lines whose amount cannot be
+  converted into the reference unit (e.g. cups of flour) show the
+  per-unit price only — no line total is invented.
+
+Implementation: `server/src/services/regionalPrices.ts` (provider
+interface + BLS provider + 24-hour in-memory cache with stale-on-error
+and a 1-hour failure cache, so the free quota is not burned),
+`GET /api/grocery/reference-prices?currency=USD|NPR|EUR` (public,
+read-only), and `client/src/lib/regionalPrices.ts` (ingredient
+matching, unit conversion, source/date labeling).
+
+## Researched and not used
+
+| Source | Coverage | Free / key | Why not used |
+| --- | --- | --- | --- |
+| Open Prices (Open Food Facts) — https://openfoodfacts.github.io/openfoodfacts-server/api/tutorials/product-prices/ , data under ODbL (https://huggingface.co/datasets/openfoodfacts/open-prices) | Worldwide in principle, crowdsourced by barcode + store | Free, no key for reads | Coverage is thin and heavily skewed to France; prices attach to barcoded products, not generic ingredients like "rice", so most grocery lines would not match. A possible future EU provider behind the same interface. |
+| Eurostat HICP / Statistics API — https://ec.europa.eu/eurostat/web/user-guides/data-browser/api-data-access/api-introduction , reuse policy https://ec.europa.eu/eurostat/help/copyright-notice | EU member states | Free, no key, attribution required | Publishes price **indices** (change over time), not absolute prices per item, so it cannot price a grocery line without a base price from elsewhere. |
+| WFP food prices on HDX — https://centre.humdata.org/wfp-showcases-hunger-data-on-hdx/ (CC BY-IGO) | ~76 low/middle-income countries incl. Nepal, market staple prices, monthly | Free dataset downloads | Bulk CSV per country, staple commodities at monitored markets rather than retail grocery items; no small query API suited to a per-list lookup. Best candidate for a future NPR provider via a scheduled import. |
+| World Bank Real Time Food Prices (Nepal) — https://microdata.worldbank.org/catalog/8666 | Nepal, 42 markets, ~19 staple products, monthly estimates | Open data download | Model-estimated (partly machine-learned) staple prices as bulk downloads, not a query API; same future-import shape as WFP. |
+| FAO FPMA / GIEWS — https://data.apps.fao.org/catalog/dataset/domestic-market-prices-fpma , https://www.fao.org/prices/en/ | ~90 countries, monthly retail/wholesale staple prices | Free tool/downloads | Download/tool oriented, staple commodities; no lightweight per-item API. |
+| Numbeo Supermarket / Cost of Living API — https://www.numbeo.com/api/supermarket-prices-api , https://www.numbeo.com/api/cost-of-living-api | Worldwide cities/countries incl. Nepal and EU, generic groceries | **Paid** API plans, key required | Paid — excluded by the no-paid-APIs rule, despite good coverage. |
+| Spoonacular Food API — https://spoonacular.com/food-api/pricing , https://spoonacular.com/food-api/faq | US-centric estimated ingredient costs | Free tier is tiny/point-based, key required, paid plans from $29/month | Key-required with a very limited free tier and estimated (not regional) costs; not a regional price source. |
+| Grocery Charts API — https://grocerycharts.com/api/ | US averages (republished BLS/USDA) | Free, no key | A third-party republication of the same BLS data; using BLS directly is more reliable and traceable. |
+
+## Adding a provider (NPR / EUR)
+
+Implement `RegionalPriceProvider` in
+`server/src/services/regionalPrices.ts` (one currency, dated
+per-unit prices with a source name and URL, `null` when nothing
+usable), register it in `registerDefaultRegionalPriceProviders`,
+extend the client keyword matching if its item keys differ, and keep
+the same rules: label source + price date + retrieval date in the
+UI, never overwrite entered prices, never invent a price, and fall
+back plainly when the source is down.

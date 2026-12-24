@@ -106,10 +106,19 @@ const demoSteps = [
   },
 ];
 
-const team = ['Sumit K C', 'Thao Bui', 'Vishal Krishna Kumar'];
+const team = [
+  {
+    name: 'Sumit K C',
+    // Wording as stated on Sumit's portfolio.
+    contribution:
+      "Sumit's contribution: the RAG service, API connections, React pantry interface, and assistant integration",
+  },
+  { name: 'Thao Bui', contribution: null },
+  { name: 'Vishal Krishna Kumar', contribution: null },
+];
 
-// Shared team work only: no per-member split is stated in the project
-// README or docs, so these areas are not attributed to individuals.
+// Apart from Sumit's contribution above, the areas below are shared
+// team work and are not attributed to individual members.
 const sharedAreas = [
   {
     title: 'The website and guest experience',
@@ -406,9 +415,16 @@ export function AboutPage() {
               >
                 GitHub Actions
               </a>
-              . Test coverage can be measured locally for each layer;
-              the exact commands are in the project README, next to the
-              CI status badge.
+              . Test coverage measured on Dec 23, 2026: the website
+              (client, excluding test files) was 83.31% lines, 83.31%
+              statements, 75.53% functions, and 80.45% branches; the
+              server was 83.83% lines, 80.76% statements, 85.34%
+              functions, and 67.16% branches. Reproduce it with{' '}
+              <code>cd client &amp;&amp; npm run test:coverage -- --minWorkers=1 --maxWorkers=1</code>{' '}
+              and{' '}
+              <code>cd server &amp;&amp; npm run test:coverage -- --runInBand</code>.
+              It is a dated snapshot, so it will drift as code changes;
+              the project README lists the same figures.
             </p>
           </div>
         </div>
@@ -422,15 +438,20 @@ export function AboutPage() {
           and Vishal Krishna Kumar.
         </p>
         <div className="grid gap-4 sm:grid-cols-3">
-          {team.map((name) => (
+          {team.map((member) => (
             <div
-              key={name}
+              key={member.name}
               className="border border-line rounded-xl p-4 bg-card space-y-1"
             >
-              <h3 className="font-semibold text-ink text-sm">{name}</h3>
+              <h3 className="font-semibold text-ink text-sm">{member.name}</h3>
               <p className="text-xs text-ink-soft leading-relaxed">
                 CS628 Team T03 · City University of Seattle
               </p>
+              {member.contribution ? (
+                <p className="text-xs text-ink-soft leading-relaxed">
+                  {member.contribution}
+                </p>
+              ) : null}
             </div>
           ))}
         </div>
@@ -449,9 +470,8 @@ export function AboutPage() {
           ))}
         </div>
         <p className="text-sm text-ink-soft leading-relaxed">
-          These areas were built and reviewed as shared team work.
-          Individual contribution details are available on request. The
-          source code is on{' '}
+          Apart from Sumit&apos;s contribution above, these areas were
+          built and reviewed as shared team work. The source code is on{' '}
           <a
             href="https://github.com/Sumitkc74/Mealmate.ai"
             target="_blank"

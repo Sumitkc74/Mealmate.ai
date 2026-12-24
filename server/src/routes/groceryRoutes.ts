@@ -9,6 +9,7 @@ import {
   transferCheckedToPantry,
   deleteGroceryList,
 } from '../controllers/groceryController';
+import { getReferencePrices } from '../controllers/regionalPriceController';
 import { protect } from '../middleware/authMiddleware';
 import { validate } from '../middleware/validate';
 import {
@@ -20,6 +21,12 @@ import {
 } from '../validators/grocerySchemas';
 
 const router = Router();
+
+// Public, read-only online reference prices — guests price their
+// lists too, and the data is public statistics. Must stay above
+// `protect` and above `/:id` so it is not read as a list id.
+router.get('/reference-prices', getReferencePrices);
+
 router.use(protect);
 
 router.get('/', listGroceryLists);

@@ -50,6 +50,10 @@ const EnvSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+  // Optional free BLS Public Data API registration key for online U.S.
+  // grocery reference prices. Without it the no-key API (25 queries a
+  // day) is used; results are cached either way. Server env only.
+  BLS_API_KEY: z.string().optional(),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

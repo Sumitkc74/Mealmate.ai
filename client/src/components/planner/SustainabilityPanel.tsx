@@ -230,7 +230,9 @@ export function SustainabilityPanel({
             </a>{' '}
             — rounded to typical values per ingredient type, not exact
             measurements for your specific ingredients. It is a rough
-            guide, not an exact measure. {rateNote}
+            guide, not an exact measure. {rateNote} For item-by-item
+            online U.S. reference prices with their source and date,
+            see Prices on your grocery list.
           </p>
 
           {days && days.length > 0 && (
