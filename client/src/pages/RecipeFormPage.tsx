@@ -57,6 +57,10 @@ interface FormState {
   cookTime: string;
   servings: string;
   imageUrl: string;
+  imageCreditCreator: string;
+  imageCreditLicense: string;
+  imageCreditLicenseUrl: string;
+  imageCreditSourceUrl: string;
   calories: string;
   protein: string;
   carbs: string;
@@ -75,6 +79,10 @@ const initialState: FormState = {
   cookTime: '20',
   servings: '2',
   imageUrl: '',
+  imageCreditCreator: '',
+  imageCreditLicense: '',
+  imageCreditLicenseUrl: '',
+  imageCreditSourceUrl: '',
   calories: '',
   protein: '',
   carbs: '',
@@ -171,6 +179,10 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
         cookTime: String(existing.cookTime),
         servings: String(existing.servings),
         imageUrl: existing.imageUrl ?? '',
+        imageCreditCreator: existing.imageCredit?.creator ?? '',
+        imageCreditLicense: existing.imageCredit?.license ?? '',
+        imageCreditLicenseUrl: existing.imageCredit?.licenseUrl ?? '',
+        imageCreditSourceUrl: existing.imageCredit?.sourceUrl ?? '',
         calories: existing.nutrition?.calories?.toString() ?? '',
         protein: existing.nutrition?.protein?.toString() ?? '',
         carbs: existing.nutrition?.carbs?.toString() ?? '',
@@ -247,6 +259,50 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       setError('Please add an image URL — recipes without images are not accepted.');
       return null;
     }
+    for (const creditUrl of [form.imageCreditLicenseUrl, form.imageCreditSourceUrl]) {
+      if (creditUrl.trim()) {
+        let isHttps = false;
+        try {
+          isHttps = new URL(creditUrl.trim()).protocol === 'https:';
+        } catch {
+          isHttps = false;
+        }
+        if (!isHttps) {
+          setError('Image credit links must start with https://.');
+          return null;
+        }
+      }
+    }
+
+    const enteredCredit = {
+      creator: form.imageCreditCreator.trim() || undefined,
+      license: form.imageCreditLicense.trim() || undefined,
+      licenseUrl: form.imageCreditLicenseUrl.trim() || undefined,
+      sourceUrl: form.imageCreditSourceUrl.trim() || undefined,
+    };
+    const hasEnteredCredit = Object.values(enteredCredit).some(Boolean);
+    const imageUnchanged =
+      Boolean(existing) && form.imageUrl.trim() === (existing?.imageUrl ?? '');
+    // Credit belongs to the old file: if the image changed and the
+    // credit fields still hold the old file's credit untouched, drop
+    // it instead of attaching it to the new image. Edited fields are
+    // the user's credit for the new image and are kept.
+    const creditUntouched =
+      Boolean(existing?.imageCredit) &&
+      enteredCredit.creator === (existing?.imageCredit?.creator ?? undefined) &&
+      enteredCredit.license === (existing?.imageCredit?.license ?? undefined) &&
+      enteredCredit.licenseUrl === (existing?.imageCredit?.licenseUrl ?? undefined) &&
+      enteredCredit.sourceUrl === (existing?.imageCredit?.sourceUrl ?? undefined);
+    const imageCredit =
+      hasEnteredCredit && (imageUnchanged || !creditUntouched)
+        ? {
+            // The stored file title only fits the same image.
+            ...(imageUnchanged && existing?.imageCredit?.title
+              ? { title: existing.imageCredit.title }
+              : {}),
+            ...enteredCredit,
+          }
+        : undefined;
 
     const nutrition = {
       calories: toNum(form.calories),
@@ -269,11 +325,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       cookTime: toNum(form.cookTime) ?? 0,
       servings: toNum(form.servings) ?? 1,
       imageUrl: form.imageUrl.trim() || undefined,
-      // Credit belongs to the existing file only; changing the URL drops it.
-      imageCredit:
-        existing && form.imageUrl.trim() === (existing.imageUrl ?? '')
-          ? existing.imageCredit
-          : undefined,
+      imageCredit,
       ingredients,
       instructions,
       nutrition: hasNutrition ? nutrition : undefined,
@@ -663,6 +715,42 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
           placeholder="https://…"
           required
         />
+        {form.imageUrl.trim() && (
+          <>
+            <p className="text-sm text-gray-600 sm:col-span-2">
+              If this photo is not yours, credit the photographer here.
+              Leave these blank for your own photo.
+            </p>
+            <Input
+              label="Image creator (optional)"
+              name="imageCreditCreator"
+              value={form.imageCreditCreator}
+              onChange={(e) => update_('imageCreditCreator', e.target.value)}
+              placeholder="Photographer's name"
+            />
+            <Input
+              label="Image license (optional)"
+              name="imageCreditLicense"
+              value={form.imageCreditLicense}
+              onChange={(e) => update_('imageCreditLicense', e.target.value)}
+              placeholder="CC BY 4.0"
+            />
+            <Input
+              label="Image license URL (optional)"
+              name="imageCreditLicenseUrl"
+              value={form.imageCreditLicenseUrl}
+              onChange={(e) => update_('imageCreditLicenseUrl', e.target.value)}
+              placeholder="https://…"
+            />
+            <Input
+              label="Image source URL (optional)"
+              name="imageCreditSourceUrl"
+              value={form.imageCreditSourceUrl}
+              onChange={(e) => update_('imageCreditSourceUrl', e.target.value)}
+              placeholder="https://…"
+            />
+          </>
+        )}
       </section>
 
       <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">

@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import type { ImageCredit } from '../types';
 
 export interface ParsedIngredient {
   name: string;
@@ -28,6 +29,8 @@ export interface ParsedRecipe {
   tags: string[];
   /** Required https image URL — recipes without images are not accepted. */
   imageUrl: string;
+  /** Optional photo credit, from the imageCredit columns when present. */
+  imageCredit?: ImageCredit;
   nutrition?: ParsedNutrition;
 }
 
@@ -187,6 +190,44 @@ export function parseRecipeSpreadsheet(buffer: ArrayBuffer): RecipeImportParseRe
   // Identify column headers from first row
   const headerRow = (rawRows[0] || []).map((h) => String(h || '').trim().toLowerCase());
 
+  // Credit columns are matched first so "Image Creator" / "Image Source
+  // URL" are never mistaken for the image URL column. Headers are
+  // compared with spaces/punctuation removed, so imageCreditCreator,
+  // image_credit_creator and "Image Creator" all match.
+  const normalizedHeaders = headerRow.map((h) => h.replace(/[^a-z0-9]/g, ''));
+  const creditCol = {
+    creator: normalizedHeaders.findIndex(
+      (h) =>
+        h.endsWith('creator') ||
+        h === 'photographer' ||
+        h === 'imagecredit' ||
+        h === 'photocredit' ||
+        h === 'credit'
+    ),
+    licenseUrl: normalizedHeaders.findIndex(
+      (h) =>
+        h.includes('licenseurl') ||
+        h.includes('licenceurl') ||
+        ((h.includes('license') || h.includes('licence')) &&
+          (h.includes('link') || h.endsWith('url')))
+    ),
+    license: normalizedHeaders.findIndex(
+      (h) =>
+        (h.includes('license') || h.includes('licence')) &&
+        !h.includes('url') &&
+        !h.includes('link')
+    ),
+    sourceUrl: normalizedHeaders.findIndex(
+      (h) =>
+        h.includes('sourceurl') ||
+        h === 'imagesource' ||
+        h === 'photosource' ||
+        h === 'source' ||
+        (h.includes('source') && (h.includes('link') || h.includes('page')))
+    ),
+  };
+  const creditColIndexes = new Set(Object.values(creditCol).filter((i) => i >= 0));
+
   const colMap = {
     title: headerRow.findIndex((h) => h === 'title' || h === 'recipe' || h === 'name' || h === 'recipe name'),
     description: headerRow.findIndex((h) => h.includes('desc') || h.includes('summary')),
@@ -199,7 +240,9 @@ export function parseRecipeSpreadsheet(buffer: ArrayBuffer): RecipeImportParseRe
     instructions: headerRow.findIndex((h) => h.includes('instruct') || h.includes('step') || h.includes('method') || h.includes('direction')),
     tags: headerRow.findIndex((h) => h.includes('tag') || h.includes('categor')),
     imageUrl: headerRow.findIndex(
-      (h) => h.includes('image') || h.includes('photo') || h.includes('picture')
+      (h, i) =>
+        !creditColIndexes.has(i) &&
+        (h.includes('image') || h.includes('photo') || h.includes('picture'))
     ),
     calories: headerRow.findIndex((h) => h.includes('calor') || h === 'kcal'),
     protein: headerRow.findIndex((h) => h.includes('protein')),
@@ -268,6 +311,31 @@ export function parseRecipeSpreadsheet(buffer: ArrayBuffer): RecipeImportParseRe
       }
     }
 
+    // Optional photo credit (creator / license / license URL / source URL)
+    const imageCredit: ImageCredit = {
+      creator: getVal(creditCol.creator) || undefined,
+      license: getVal(creditCol.license) || undefined,
+      licenseUrl: getVal(creditCol.licenseUrl) || undefined,
+      sourceUrl: getVal(creditCol.sourceUrl) || undefined,
+    };
+    for (const [label, creditUrl] of [
+      ['Image license URL', imageCredit.licenseUrl],
+      ['Image source URL', imageCredit.sourceUrl],
+    ] as const) {
+      if (creditUrl) {
+        let isHttps = false;
+        try {
+          isHttps = new URL(creditUrl).protocol === 'https:';
+        } catch {
+          isHttps = false;
+        }
+        if (!isHttps) {
+          errors.push(`${label} must be an https URL`);
+        }
+      }
+    }
+    const hasImageCredit = Object.values(imageCredit).some(Boolean);
+
     // Difficulty
     let difficulty: 'easy' | 'medium' | 'hard' = 'medium';
     const diffRaw = getVal(colMap.difficulty).toLowerCase();
@@ -318,6 +386,7 @@ export function parseRecipeSpreadsheet(buffer: ArrayBuffer): RecipeImportParseRe
           instructions,
           tags,
           imageUrl,
+          imageCredit: hasImageCredit ? imageCredit : undefined,
           nutrition,
         }
       : null;
@@ -356,6 +425,10 @@ export const SAMPLE_TEMPLATE_ROWS = [
     'Instructions',
     'Tags',
     'Image URL',
+    'Image Creator',
+    'Image License',
+    'Image License URL',
+    'Image Source URL',
     'Calories',
     'Protein',
     'Carbs',
@@ -373,6 +446,10 @@ export const SAMPLE_TEMPLATE_ROWS = [
     '1. Preheat oven to 450°F (230°C).\n2. Stretch dough into a 12-inch round.\n3. Spread tomato sauce evenly and top with mozzarella.\n4. Bake for 12-15 minutes until crust is golden.\n5. Garnish with fresh basil and drizzle with olive oil.',
     'dinner, vegetarian, italian',
     'https://example.com/images/margherita-pizza.jpg',
+    'Photographer name (optional)',
+    'CC BY 4.0 (optional)',
+    'https://creativecommons.org/licenses/by/4.0/',
+    'https://example.com/photos/margherita-pizza',
     '650',
     '24',
     '78',
@@ -390,6 +467,10 @@ export const SAMPLE_TEMPLATE_ROWS = [
     '1. Whisk lemon juice, olive oil, garlic, oregano, and salt in a bowl.\n2. Coat chicken breasts and marinate for 15 minutes.\n3. Preheat grill or grill pan to medium-high.\n4. Grill chicken for 6-8 minutes per side until cooked through.\n5. Rest for 5 minutes before slicing.',
     'dinner, high-protein, gluten-free, healthy',
     'https://example.com/images/lemon-herb-chicken.jpg',
+    '',
+    '',
+    '',
+    '',
     '320',
     '44',
     '3',
@@ -407,6 +488,10 @@ export const SAMPLE_TEMPLATE_ROWS = [
     '1. Add banana, berries, avocado, and almond milk to a blender.\n2. Blend on high until thick and smooth.\n3. Pour into bowls and top with chia seeds, fresh berries, and granola.',
     'breakfast, vegan, quick, high-fiber',
     'https://example.com/images/berry-smoothie-bowl.jpg',
+    '',
+    '',
+    '',
+    '',
     '280',
     '5',
     '38',
@@ -455,6 +540,10 @@ export function downloadSampleExcelTemplate(): void {
     { wch: 50 }, // Instructions
     { wch: 30 }, // Tags
     { wch: 45 }, // Image URL
+    { wch: 24 }, // Image Creator
+    { wch: 18 }, // Image License
+    { wch: 40 }, // Image License URL
+    { wch: 40 }, // Image Source URL
     { wch: 10 }, // Calories
     { wch: 10 }, // Protein
     { wch: 10 }, // Carbs

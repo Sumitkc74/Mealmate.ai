@@ -247,6 +247,82 @@ describe('recipeImportParser', () => {
       expect(result.results[2]!.recipe?.imageUrl).toBe('https://example.com/soup.jpg');
     });
 
+    it('parses image credit columns into imageCredit', () => {
+      const wb = XLSX.utils.book_new();
+      const data = [
+        ['Title', 'Ingredients', 'Instructions', 'Image Creator', 'Image License', 'Image License URL', 'Image Source URL', 'Image URL'],
+        [
+          'Credited Soup',
+          '1 cup water',
+          '1. Boil',
+          'Jane Co',
+          'CC BY 4.0',
+          'https://creativecommons.org/licenses/by/4.0/',
+          'https://commons.wikimedia.org/wiki/File:Soup.jpg',
+          'https://upload.wikimedia.org/soup.jpg',
+        ],
+        ['Own Photo Soup', '1 cup water', '1. Boil', '', '', '', '', 'https://example.com/own.jpg'],
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      XLSX.utils.book_append_sheet(wb, ws, 'Credits');
+      const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+
+      const result = parseRecipeSpreadsheet(buf);
+      expect(result.validCount).toBe(2);
+      // The creator column sits before Image URL and must not be read as it.
+      expect(result.results[0]!.recipe?.imageUrl).toBe('https://upload.wikimedia.org/soup.jpg');
+      expect(result.results[0]!.recipe?.imageCredit).toEqual({
+        creator: 'Jane Co',
+        license: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Soup.jpg',
+      });
+      expect(result.results[1]!.recipe?.imageCredit).toBeUndefined();
+    });
+
+    it('accepts flexible credit header spellings', () => {
+      const wb = XLSX.utils.book_new();
+      const data = [
+        ['Title', 'Ingredients', 'Instructions', 'Image URL', 'imageCreditCreator', 'licence', 'license_url', 'sourceUrl'],
+        [
+          'Flex Soup',
+          '1 cup water',
+          '1. Boil',
+          'https://example.com/flex.jpg',
+          'Sam',
+          'CC0',
+          'https://creativecommons.org/publicdomain/zero/1.0/',
+          'https://example.com/photos/flex',
+        ],
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      XLSX.utils.book_append_sheet(wb, ws, 'Flex');
+      const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+
+      const result = parseRecipeSpreadsheet(buf);
+      expect(result.results[0]!.recipe?.imageCredit).toEqual({
+        creator: 'Sam',
+        license: 'CC0',
+        licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+        sourceUrl: 'https://example.com/photos/flex',
+      });
+    });
+
+    it('rejects non-https image credit links', () => {
+      const wb = XLSX.utils.book_new();
+      const data = [
+        ['Title', 'Ingredients', 'Instructions', 'Image URL', 'Image Source URL'],
+        ['Bad Link Soup', '1 cup water', '1. Boil', 'https://example.com/a.jpg', 'http://example.com/photo'],
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      XLSX.utils.book_append_sheet(wb, ws, 'BadLinks');
+      const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+
+      const result = parseRecipeSpreadsheet(buf);
+      expect(result.validCount).toBe(0);
+      expect(result.results[0]!.errors).toContain('Image source URL must be an https URL');
+    });
+
     it('parses the default SAMPLE_TEMPLATE_ROWS cleanly', () => {
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(SAMPLE_TEMPLATE_ROWS);
@@ -261,6 +337,12 @@ describe('recipeImportParser', () => {
       expect(
         result.results.every((r) => r.recipe?.imageUrl.startsWith('https://'))
       ).toBe(true);
+      // The template shows the optional credit columns on the first row.
+      expect(SAMPLE_TEMPLATE_ROWS[0]).toContain('Image Creator');
+      expect(result.results[0]!.recipe?.imageCredit?.licenseUrl).toBe(
+        'https://creativecommons.org/licenses/by/4.0/'
+      );
+      expect(result.results[1]!.recipe?.imageCredit).toBeUndefined();
     });
   });
 

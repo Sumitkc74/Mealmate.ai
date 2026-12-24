@@ -92,6 +92,125 @@ describe('RecipeFormPage', () => {
   });
 });
 
+describe('RecipeFormPage image credit fields', () => {
+  beforeEach(() => {
+    mockedPost.mockReset();
+    mockedGet.mockReset();
+    mockedPatch.mockReset();
+    useAuthStore.setState({ user: SIGNED_IN_USER });
+  });
+
+  afterEach(() => {
+    useAuthStore.setState({ user: null });
+  });
+
+  it('shows credit fields once an image URL is present and saves them', async () => {
+    mockedPost.mockImplementation(async (url: string) => {
+      if (url === '/recipes/verify') return verifyResponse;
+      if (url === '/recipes') {
+        return { data: { success: true, recipe: { id: 'new1', title: 'Momo' }, warnings: [] } };
+      }
+      throw new Error(`unexpected POST ${url}`);
+    });
+    renderPage();
+    const user = userEvent.setup();
+
+    expect(screen.queryByLabelText('Image creator (optional)')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Title'), 'Momo');
+    await user.type(screen.getByLabelText('Ingredient 1 name'), 'flour');
+    await user.type(screen.getByLabelText('Step 1'), 'Mix and steam');
+    await user.type(screen.getByLabelText('Image URL'), 'https://example.com/momo.jpg');
+
+    await user.type(screen.getByLabelText('Image creator (optional)'), 'Jane Co');
+    await user.type(screen.getByLabelText('Image license (optional)'), 'CC BY 4.0');
+    await user.type(
+      screen.getByLabelText('Image license URL (optional)'),
+      'https://creativecommons.org/licenses/by/4.0/'
+    );
+    await user.type(
+      screen.getByLabelText('Image source URL (optional)'),
+      'https://example.com/photos/momo'
+    );
+    await user.click(screen.getByRole('button', { name: /create recipe/i }));
+    await user.click(await screen.findByRole('button', { name: /confirm & publish/i }));
+
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith(
+        '/recipes',
+        expect.objectContaining({
+          imageCredit: {
+            creator: 'Jane Co',
+            license: 'CC BY 4.0',
+            licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+            sourceUrl: 'https://example.com/photos/momo',
+          },
+        })
+      )
+    );
+  });
+
+  it('prefills stored credit on edit and drops it untouched when the image changes', async () => {
+    const existingRecipe = {
+      id: 'r1',
+      title: 'Thukpa',
+      description: '',
+      cuisine: '',
+      tags: [],
+      difficulty: 'medium',
+      prepTime: 10,
+      cookTime: 20,
+      servings: 2,
+      imageUrl: 'https://example.com/thukpa.jpg',
+      imageCredit: {
+        title: 'File:Thukpa.jpg',
+        creator: 'Jane Co',
+        license: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        sourceUrl: 'https://example.com/photos/thukpa',
+      },
+      ingredients: [{ name: 'noodles', quantity: 200, unit: 'g' }],
+      instructions: ['Boil'],
+      nutrition: {},
+    };
+    mockedGet.mockResolvedValue({ data: { recipe: existingRecipe } });
+    mockedPost.mockImplementation(async (url: string) => {
+      if (url === '/recipes/verify') return verifyResponse;
+      throw new Error(`unexpected POST ${url}`);
+    });
+    mockedPatch.mockResolvedValue({ data: { success: true, recipe: existingRecipe } });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter
+          initialEntries={['/recipes/r1/edit']}
+          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        >
+          <Routes>
+            <Route path="/recipes/:id/edit" element={<RecipeFormPage mode="edit" />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const user = userEvent.setup();
+
+    expect(await screen.findByDisplayValue('Jane Co')).toBeInTheDocument();
+    expect(screen.getByLabelText('Image license (optional)')).toHaveValue('CC BY 4.0');
+
+    // Swap the photo without touching the credit: the old credit must
+    // not ride onto the new image.
+    const imageInput = screen.getByLabelText('Image URL');
+    await user.clear(imageInput);
+    await user.type(imageInput, 'https://example.com/new-thukpa.jpg');
+    await user.click(screen.getByRole('button', { name: /send suggestion/i }));
+    await user.click(await screen.findByRole('button', { name: /send to admin/i }));
+
+    await waitFor(() => expect(mockedPatch).toHaveBeenCalled());
+    const payload = mockedPatch.mock.calls[0]![1] as { imageCredit?: unknown };
+    expect(payload.imageCredit).toBeUndefined();
+  });
+});
+
 describe('RecipeFormPage duplicate handling (signed in)', () => {
   beforeEach(() => {
     mockedPost.mockReset();

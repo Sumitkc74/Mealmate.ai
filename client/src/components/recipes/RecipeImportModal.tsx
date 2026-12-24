@@ -160,7 +160,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
             <div>
               <p className="font-semibold text-sm">Need a spreadsheet template to get started?</p>
               <p className="mt-0.5 text-ink-soft leading-relaxed">
-                Download a ready-made template. It has columns for the title, ingredients, steps, image link (required — replace the example links), prep time, and nutrition.
+                Download a ready-made template. It has columns for the title, ingredients, steps, image link (required — replace the example links), optional photo credit, prep time, and nutrition.
               </p>
             </div>
             <div className="flex items-center gap-2">
