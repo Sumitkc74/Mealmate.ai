@@ -20,8 +20,18 @@ export function AppLayout() {
   }, [location.pathname, location.hash]);
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-canvas"
+      >
+        Skip to main content
+      </a>
       <Navbar />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 sm:px-6 sm:py-10 md:pb-10">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 focus:outline-none sm:px-6 sm:py-8 md:pb-10"
+      >
         <ScheduledDeletionBanner />
         <UserNotices />
         <OfflineSyncNotice />

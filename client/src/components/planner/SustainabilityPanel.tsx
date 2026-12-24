@@ -22,6 +22,9 @@ interface Props {
   /** Meals in the plan, scored or not — drives the empty state. */
   mealsPlanned: number;
   isLoading?: boolean;
+  /** Footprint request failed (e.g. AI service waking/unavailable). */
+  isError?: boolean;
+  onRetry?: () => void;
   /**
    * Start of the displayed rolling 7-day range, ISO date `YYYY-MM-DD`
    * — keys and labels the history snapshot, so it matches the days
@@ -58,6 +61,8 @@ export function SustainabilityPanel({
   objective,
   mealsPlanned,
   isLoading,
+  isError,
+  onRetry,
   weekStartIso,
 }: Props) {
   const [currency, setCurrency] = useState<SustainabilityCurrency>(
@@ -137,13 +142,24 @@ export function SustainabilityPanel({
       </div>
 
       {!summary ? (
-        <p className="mt-3 text-sm text-text-muted">
-          {mealsPlanned === 0
-            ? 'Nothing planned yet. Add meals to see the estimated climate impact.'
-            : isLoading
-              ? 'Working out the estimated climate impact…'
-              : 'Climate impact is not available right now.'}
-        </p>
+        <div className="mt-3">
+          <p className="text-sm text-text-muted">
+            {mealsPlanned === 0
+              ? 'Nothing planned yet. Add meals to see the estimated climate impact.'
+              : isLoading
+                ? 'Working out the estimated climate impact…'
+                : 'Climate impact is not available right now. Your plan is saved either way.'}
+          </p>
+          {mealsPlanned > 0 && !isLoading && isError && onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-2 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-text hover:bg-canvas transition"
+            >
+              Try again
+            </button>
+          )}
+        </div>
       ) : (
         <>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -213,9 +229,8 @@ export function SustainabilityPanel({
               Our World in Data
             </a>{' '}
             — rounded to typical values per ingredient type, not exact
-            measurements for your specific ingredients. Costs are
-            approximate US prices. It is a rough guide, not an exact measure.
-            {rateNote && <> {rateNote}</>}
+            measurements for your specific ingredients. It is a rough
+            guide, not an exact measure. {rateNote}
           </p>
 
           {days && days.length > 0 && (

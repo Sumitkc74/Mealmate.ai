@@ -51,7 +51,7 @@ describe('sustainability currency', () => {
   });
 
   it('labels non-USD rates approximate and not live', () => {
-    expect(staticRateNote('USD')).toBeNull();
+    expect(staticRateNote('USD')).toContain('approximate US prices');
     expect(staticRateNote('NPR')).toContain('1 USD ≈ 133 NPR');
     expect(staticRateNote('NPR')).toContain('approximate, not a live');
     expect(staticRateNote('EUR')).toContain('1 USD ≈ 0.92 EUR');

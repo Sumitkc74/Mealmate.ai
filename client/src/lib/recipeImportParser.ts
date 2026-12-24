@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { ImageCredit } from '../types';
+import { validateRecipeData } from './recipeValidation';
 
 export interface ParsedIngredient {
   name: string;
@@ -265,7 +266,7 @@ export function parseRecipeSpreadsheet(buffer: ArrayBuffer): RecipeImportParseRe
     const getVal = (colIdx: number): string => (colIdx >= 0 && row[colIdx] !== undefined ? String(row[colIdx]).trim() : '');
     const getNum = (colIdx: number): number | undefined => {
       if (colIdx < 0) return undefined;
-      const str = getVal(colIdx).replace(/[^\d.]/g, '');
+      const str = getVal(colIdx).replace(/[^\d.-]/g, '');
       const parsed = parseFloat(str);
       return isNaN(parsed) ? undefined : parsed;
     };
@@ -369,6 +370,20 @@ export function parseRecipeSpreadsheet(buffer: ArrayBuffer): RecipeImportParseRe
     let nutrition: ParsedNutrition | undefined = undefined;
     if (calories !== undefined || protein !== undefined || carbs !== undefined || fat !== undefined) {
       nutrition = { calories, protein, carbs, fat };
+    }
+
+    // Same checks as the recipe form: impossible nutrition and
+    // free-from tags contradicted by the ingredients block the row;
+    // macro/calorie mismatches warn only.
+    const check = validateRecipeData({
+      tags,
+      ingredientNames: ingredients.map((i) => i.name),
+      nutrition,
+    });
+    errors.push(...check.errors);
+    warnings.push(...check.warnings);
+    if (prepTime < 0 || cookTime < 0) {
+      errors.push('Prep and cook times cannot be negative');
     }
 
     const isValid = errors.length === 0;

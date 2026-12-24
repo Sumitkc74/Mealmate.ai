@@ -10,6 +10,7 @@ import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { useRecipes } from '@/hooks/useRecipes';
 import { resolveImageUrl } from '@/lib/api';
 import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
+import { buttonClasses } from '@/components/ui/Button';
 
 interface InteractiveRecipe {
   id: string;
@@ -160,37 +161,36 @@ export function HomePage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-12 sm:space-y-16">
-      <header className="pb-2 pt-4 md:pt-10">
+    <div className="mx-auto max-w-5xl space-y-8 sm:space-y-10">
+      <header className="pt-2 md:pt-6">
         <div className={collage.length > 0 ? 'grid items-center gap-8 lg:grid-cols-2' : undefined}>
         <div>
         <p className="mm-eyebrow">Meal planning without the guesswork</p>
-        <h1 className="mt-4 max-w-3xl font-serif text-4xl leading-tight tracking-tight text-ink md:text-6xl">
+        <h1 className="mt-3 max-w-3xl font-serif text-4xl leading-tight tracking-tight text-ink md:text-5xl">
           From what&apos;s in your kitchen to a week of meals.
         </h1>
-        <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-soft md:text-lg">
+        <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-soft md:text-lg">
           Add your pantry, choose recipes, plan the week, and shop only for
           what&apos;s missing.
         </p>
 
-        <div className="mt-8 flex flex-wrap items-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           <Link
             to={isAuthed ? '/planner' : '/pantry'}
-            className="inline-flex min-h-[48px] items-center rounded-full bg-ink px-6 py-3 text-sm font-semibold text-canvas shadow-soft transition-colors hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            className={buttonClasses('primary', 'lg', 'font-semibold')}
           >
             {isAuthed ? 'Plan my week' : 'Start with my pantry'}
           </Link>
           <Link
             to="/recipes"
-            className="inline-flex min-h-[48px] items-center rounded-full border border-line-strong bg-card px-6 py-3 text-sm font-semibold text-ink transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            className={buttonClasses('secondary', 'lg', 'font-semibold')}
           >
             Browse recipes
           </Link>
         </div>
         {!isAuthed && (
           <p className="mt-3 text-sm text-ink-mute">
-            Use MealMate without an account. Sign in only for AI
-            features and syncing across devices.
+            No account needed. Sign in only for AI and syncing.
           </p>
         )}
         </div>
@@ -234,7 +234,7 @@ export function HomePage() {
 
       <section
         aria-label="Interactive pantry matching demo"
-        className="rounded-2xl border border-line bg-card p-5 shadow-soft sm:p-6 md:p-8"
+        className="rounded-2xl border border-line bg-card p-5 shadow-soft sm:p-6"
       >
         <div className="flex flex-col gap-2 border-b border-line pb-4 md:flex-row md:items-end md:justify-between">
           <div>
@@ -246,8 +246,7 @@ export function HomePage() {
             </h2>
           </div>
           <p className="max-w-sm text-sm text-ink-soft">
-            Sample recipes: tap the ingredients you have. MealMate updates
-            each recipe and shows what you still need.
+            Tap what you have. See what you can cook and what is missing.
           </p>
         </div>
 
@@ -277,7 +276,7 @@ export function HomePage() {
           </div>
         </div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {DEMO_RECIPES.map((recipe) => {
             const matches = recipe.required.filter((i) =>
               selectedIngredients.includes(i)
@@ -418,7 +417,7 @@ export function HomePage() {
         )}
       </section>
 
-      <section aria-labeledby="ai-features-heading" className="border-t border-line pt-10">
+      <section aria-labeledby="ai-features-heading" className="border-t border-line pt-8">
         <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
           With AI
         </span>
@@ -428,7 +427,7 @@ export function HomePage() {
         <p className="mt-1 max-w-2xl text-sm text-ink-soft">
           AI features need a free account. Everything else works as a guest.
         </p>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
+        <div className="mt-5 grid gap-3 md:grid-cols-3">
           <Link to="/planner" className="rounded-2xl border border-line bg-card p-5 transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
             <p className="text-sm font-semibold text-brand-700">AI week planner</p>
             <h3 className="mt-2 font-serif text-lg font-semibold text-ink">Fill my week for me</h3>
@@ -453,11 +452,11 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="border-t border-line pt-10">
+      <section className="border-t border-line pt-8">
         <SuggestedRecipes />
       </section>
 
-      <section className="border-t border-line pt-12">
+      <section className="border-t border-line pt-8">
         <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
           Why it helps
         </span>
@@ -492,16 +491,14 @@ export function HomePage() {
               Buy only the gaps
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              Ingredients are combined across meals. Anything already in
-              your pantry stays on the list labeled “In pantry” and
-              doesn’t count toward what’s left to buy — use the “Still
-              to buy” view when you shop.
+              Ingredients are combined across meals. What you already
+              have stays labeled “In pantry”, so you only buy the gaps.
             </p>
           </div>
         </div>
       </section>
 
-      <section className="border-t border-line pb-4 pt-10">
+      <section className="border-t border-line pb-2 pt-8">
         <div className="rounded-2xl border border-line bg-canvas-soft p-6 text-center">
           <p className="mx-auto max-w-2xl font-serif text-lg italic text-ink">
             Built as an applied research project on practical, transparent

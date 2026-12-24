@@ -21,7 +21,10 @@ export interface SimilarRecipe {
   recipe_id: string;
   title: string;
   score: number;
+  relevance_score?: number | null;
+  availability_score?: number | null;
   matched_ingredients: string[];
+  missing_ingredients?: string[];
   reason: string;
   signals?: SignalContribution[];
   /** Mongo _id when the recipe has been seeded into the local DB. */
@@ -47,19 +50,26 @@ export function useSimilarRecipes(
 ) {
   const isAuthed = useAuthStore((s) => Boolean(s.user));
   const guestAllergies = useGuestStore((s) => s.allergies);
-  // Guests send local allergies for screening; signed-in profiles are
-  // read server-side.
+  const guestPrefs = useGuestStore((s) => s.dietaryPreferences);
+  // Guests send local allergies/preferences for screening; signed-in
+  // profiles are read server-side.
   const allergies = isAuthed ? undefined : guestAllergies;
+  const dietaryPreferences = isAuthed ? undefined : guestPrefs;
   return useQuery({
-    queryKey: ['similar', slug, topK, strategy, allergies],
+    queryKey: ['similar', slug, topK, strategy, allergies, dietaryPreferences],
     enabled: Boolean(slug),
-    retry: false,
+    retry: 1,
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<SimilarResponse> => {
       try {
         const { data } = await api.post<SimilarResponse>(
           `/ai/recipes/${encodeURIComponent(slug ?? '')}/similar`,
-          { top_k: topK, strategy, ...(allergies ? { allergies } : {}) }
+          {
+            top_k: topK,
+            strategy,
+            ...(allergies ? { allergies } : {}),
+            ...(dietaryPreferences ? { dietary_preferences: dietaryPreferences } : {}),
+          }
         );
         return data;
       } catch (err) {
@@ -187,9 +197,17 @@ export interface AppliedAction {
   message?: string;
 }
 
+export interface RecipeReference {
+  id: string;
+  slug?: string;
+  title: string;
+}
+
 export interface ChatResponse {
   success: boolean;
   reply: string;
+  /** Library recipes named in the reply, for linking. */
+  recipe_references?: RecipeReference[];
   strategy: 'llm' | 'fallback';
   suggestions: ChatSuggestion[];
   /** Server-applied side-effects (e.g. recipes added to the plan). */
@@ -453,7 +471,8 @@ export function useRecipeFootprint(slug: string | undefined) {
   return useQuery({
     queryKey: ['ai', 'footprint', slug],
     enabled: Boolean(slug),
-    retry: false,
+    retry: 1,
+    retryDelay: 3000,
     staleTime: 60 * 60_000,
     queryFn: async (): Promise<RecipeFootprintResponse | null> => {
       try {
@@ -524,7 +543,10 @@ export function usePlanSustainability(meals: PlannedMealFootprintInput[]) {
   return useQuery({
     queryKey: ['ai', 'plan-footprint', signature],
     enabled: uniqueList.length > 0,
-    retry: false,
+    // One retry: the free-tier AI service may be waking up; a second
+    // failure shows the panel's plain unavailable message + Retry.
+    retry: 1,
+    retryDelay: 3000,
     staleTime: 60 * 60_000,
     queryFn: async (): Promise<PlanSustainability | null> => {
       const byVariant = new Map<string, RecipeFootprintResponse>();

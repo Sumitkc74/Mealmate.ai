@@ -662,11 +662,12 @@ async function upsertGroceryListForPlan(
     );
     if (!populated) return;
     const planVersion = populated.__v ?? 0;
+    const user = await User.findById(userId);
     const recipes = collectRecipesFromPlan(
-      populated.days as unknown as Parameters<typeof collectRecipesFromPlan>[0]
+      populated.days as unknown as Parameters<typeof collectRecipesFromPlan>[0],
+      user?.householdSize
     );
     if (recipes.length === 0) return;
-    const user = await User.findById(userId);
     const pantry = user?.pantry ?? [];
     const freshItems = aggregateGroceryItems(recipes, { pantry });
     if (!(await MealPlan.exists({ _id: mealPlanId, __v: planVersion }))) continue;

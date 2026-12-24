@@ -59,6 +59,24 @@ export function expiryStatus(
   return { status: 'fresh', label: `${daysLeft}d left`, daysLeft };
 }
 
+/**
+ * Ingredient names safe to feed recommendations: expired stock is
+ * excluded (a fresh row of the same ingredient still counts once).
+ * Mirror of the server's freshPantryNames.
+ */
+export function freshPantryNames(items: PantryItem[], now: number = Date.now()): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (expiryStatus(item.expiresAt, now).status === 'expired') continue;
+    const name = item.ingredient.trim();
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    names.push(name);
+  }
+  return names;
+}
+
 function numericQuantity(quantity?: string): number | null {
   if (quantity === undefined) return null;
   const clean = quantity.trim();
@@ -118,6 +136,70 @@ export function mergePantryItem(
         : i
     ),
   };
+}
+
+export interface PantryDuplicateGroup {
+  /** Normalised ingredient name shared by the group. */
+  ingredient: string;
+  items: PantryItem[];
+  /** True when every entry shares one unit and a numeric quantity, so
+   *  the group can be merged into a single row in one tap. */
+  mergeable: boolean;
+}
+
+/**
+ * Groups of existing pantry rows with the same ingredient name (case
+ * ignored) — duplicates that slipped in via imports or edits, which
+ * the add-form warning cannot prevent after the fact.
+ */
+export function findPantryDuplicateGroups(items: PantryItem[]): PantryDuplicateGroup[] {
+  const byName = new Map<string, PantryItem[]>();
+  for (const item of items) {
+    const name = item.ingredient.trim().toLowerCase();
+    if (!name) continue;
+    byName.set(name, [...(byName.get(name) ?? []), item]);
+  }
+  return [...byName.entries()]
+    .filter(([, group]) => group.length > 1)
+    .map(([ingredient, group]) => ({
+      ingredient,
+      items: group,
+      mergeable:
+        group.every((i) => sameUnit(i.unit, group[0]!.unit)) &&
+        group.every((i) => numericQuantity(i.quantity) !== null),
+    }))
+    .sort((a, b) => a.ingredient.localeCompare(b.ingredient));
+}
+
+/**
+ * Merge every mergeable duplicate group into one row (quantities added,
+ * latest expiry kept). Groups with mixed units or non-numeric
+ * quantities are left untouched — guessing a conversion would corrupt
+ * the stock. Used by the duplicate banner and after bulk imports.
+ */
+export function mergeAllPantryDuplicates(items: PantryItem[]): {
+  items: PantryItem[];
+  mergedGroups: number;
+} {
+  let next = items;
+  let mergedGroups = 0;
+  for (const group of findPantryDuplicateGroups(items)) {
+    if (!group.mergeable) continue;
+    const [first, ...rest] = group.items;
+    let merged = first!;
+    for (const extra of rest) {
+      merged = mergePantryItem([merged], extra).items[0]!;
+    }
+    let placed = false;
+    next = next.flatMap((item) => {
+      if (!group.items.includes(item)) return [item];
+      if (placed) return [];
+      placed = true;
+      return [merged];
+    });
+    mergedGroups += 1;
+  }
+  return { items: next, mergedGroups };
 }
 
 /**

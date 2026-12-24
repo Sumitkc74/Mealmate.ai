@@ -12,6 +12,7 @@
  */
 
 import type { PantryItem } from '@/types';
+import { KITCHEN_UNIT_TO_BASE } from '@/lib/units';
 
 const DESCRIPTOR_WORDS = new Set([
   'fresh', 'chopped', 'diced', 'minced', 'sliced', 'grated', 'peeled',
@@ -118,25 +119,8 @@ export function normalizeUnit(unit?: string): string {
   return u.replace(/s$/, '');
 }
 
-/** Convertible units to their base (ml / g), mirroring the server. */
-const UNIT_TO_BASE: Record<string, { base: string; mul: number }> = {};
-for (const [units, base, mul] of [
-  [['ml', 'milliliter', 'milliliters', 'millilitre', 'millilitres', 'mls'], 'ml', 1],
-  [['l', 'liter', 'liters', 'litre', 'litres', 'ltr', 'ltrs'], 'ml', 1000],
-  [['cup', 'cups'], 'ml', 240],
-  [['tbsp', 'tbs', 'tbsps', 'tablespoon', 'tablespoons'], 'ml', 15],
-  [['tsp', 'tsps', 'teaspoon', 'teaspoons'], 'ml', 5],
-  [['fl oz', 'floz', 'fluid ounce', 'fluid ounces'], 'ml', 29.5735],
-  [['pint', 'pints', 'pt'], 'ml', 473.176],
-  [['quart', 'quarts', 'qt'], 'ml', 946.353],
-  [['gallon', 'gallons', 'gal'], 'ml', 3785.41],
-  [['g', 'gram', 'grams', 'gm', 'gms', 'gramme', 'grammes'], 'g', 1],
-  [['kg', 'kilogram', 'kilograms', 'kgs'], 'g', 1000],
-  [['oz', 'ounce', 'ounces', 'ozs'], 'g', 28.3495],
-  [['lb', 'lbs', 'pound', 'pounds'], 'g', 453.592],
-] as Array<[string[], string, number]>) {
-  for (const u of units) UNIT_TO_BASE[u] = { base, mul };
-}
+/** Convertible units to their base (ml / g), from lib/units. */
+const UNIT_TO_BASE = KITCHEN_UNIT_TO_BASE;
 
 function toBase(
   quantity: number,

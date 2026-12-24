@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { UndoToast, useUndoToast } from '@/components/ui/UndoToast';
 import { ExportGroceryPdfButton } from '@/components/grocery/ExportGroceryPdfButton';
 import { extractErrorMessage } from '@/lib/api';
 import {
@@ -44,13 +45,24 @@ import {
   type AssessedGroceryItem,
 } from '@/lib/groceryPantry';
 import {
-  formatGroceryPrice,
+  GROCERY_PRICE_CURRENCIES,
+  formatGroceryPriceIn,
   groceryPriceTotals,
+  loadGroceryPriceCurrency,
   loadGroceryPrices,
   parseGroceryPrice,
+  saveGroceryPriceCurrency,
   saveGroceryPrices,
+  type GroceryPriceCurrency,
   type GroceryPrices,
 } from '@/lib/groceryPrices';
+import {
+  buildGroceryTemplate,
+  loadGroceryTemplate,
+  missingTemplateItems,
+  saveGroceryTemplate,
+  type GroceryTemplate,
+} from '@/lib/groceryTemplate';
 
 const CATEGORY_LABELS: Record<GroceryCategory, { label: string; icon: string }> = {
   produce: { label: 'Produce', icon: '' },
@@ -307,6 +319,7 @@ export function GroceryDetailPage() {
   const guestAddItem = useGuestStore((s) => s.addGroceryItem);
   const guestPantry = useGuestStore((s) => s.pantry);
   const authPantry = useAuthStore((s) => s.user?.pantry);
+  const userId = useAuthStore((s) => s.user?.id);
   const list = isAuthed ? serverList : guestList;
   const isLoading = isAuthed ? serverLoading : false;
   const isError = isAuthed ? serverError : false;
@@ -352,11 +365,20 @@ export function GroceryDetailPage() {
   const [portionView, setPortionView] = useState<GroceryPortionView>('total');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const undo = useUndoToast();
   const [prices, setPrices] = useState<GroceryPrices>({});
+  const [priceCurrency, setPriceCurrency] = useState<GroceryPriceCurrency>('USD');
+  const [groceryTemplate, setGroceryTemplate] = useState<GroceryTemplate | null>(null);
+  const [templateMsg, setTemplateMsg] = useState<string | null>(null);
+  const [templateBusy, setTemplateBusy] = useState(false);
+  useEffect(() => {
+    setGroceryTemplate(loadGroceryTemplate(userId));
+  }, [userId]);
 
   // Manual prices live in this browser only, one map per list.
   useEffect(() => {
     setPrices(id ? loadGroceryPrices(id) : {});
+    setPriceCurrency(id ? loadGroceryPriceCurrency(id) : 'USD');
   }, [id]);
 
   function handlePriceChange(item: GroceryItem, price: number | null) {
@@ -423,6 +445,68 @@ export function GroceryDetailPage() {
       setTimeout(() => setTransferMsg(null), 5000);
     } catch (err) {
       setActionError(extractErrorMessage(err, 'Could not add those items to your pantry.'));
+    }
+  }
+
+  function handleSaveTemplate() {
+    const template = buildGroceryTemplate(assessedItems);
+    if (template.items.length === 0) {
+      setTemplateMsg('Add at least one item first, then save the template.');
+      return;
+    }
+    if (!saveGroceryTemplate(userId, template)) {
+      setActionError('This browser could not save the template. Storage may be full or blocked.');
+      return;
+    }
+    setGroceryTemplate(template);
+    setTemplateMsg(
+      `Template saved in this browser (${template.items.length} ${template.items.length === 1 ? 'item' : 'items'}). Apply it on any list to add the items that list is missing.`
+    );
+  }
+
+  async function handleApplyTemplate() {
+    if (!id || !groceryTemplate || templateBusy) return;
+    const missing = missingTemplateItems(groceryTemplate, assessedItems);
+    if (missing.length === 0) {
+      setTemplateMsg('Nothing added — this list already has every template item.');
+      return;
+    }
+    setTemplateBusy(true);
+    setActionError(null);
+    try {
+      for (const item of missing) {
+        if (!isAuthed) {
+          guestAddItem(id, {
+            _id: newGuestId(),
+            ingredient: item.ingredient,
+            quantity: item.quantity,
+            unit: item.unit,
+            portions: 1,
+            plannedPortions: 0,
+            manualExtraPortions: 1,
+            portionAmounts:
+              item.quantity !== undefined
+                ? [{ quantity: item.quantity, unit: item.unit }]
+                : undefined,
+            category: item.category,
+            checked: false,
+          });
+        } else {
+          await addItem.mutateAsync({
+            listId: id,
+            ingredient: item.ingredient,
+            quantity: item.quantity,
+            unit: item.unit,
+          });
+        }
+      }
+      setTemplateMsg(
+        `Template applied: added ${missing.length} ${missing.length === 1 ? 'item' : 'items'} this list was missing.`
+      );
+    } catch (err) {
+      setActionError(extractErrorMessage(err, 'Could not apply the template. Please try again.'));
+    } finally {
+      setTemplateBusy(false);
     }
   }
 
@@ -532,11 +616,17 @@ export function GroceryDetailPage() {
 
   function toggle(item: GroceryItem) {
     if (!id) return;
-    if (!isAuthed) {
-      guestUpdateItem(id, item._id, { checked: !item.checked });
-      return;
-    }
-    update.mutate({ listId: id, itemId: item._id, patch: { checked: !item.checked } });
+    const apply = (checked: boolean) => {
+      if (!isAuthed) guestUpdateItem(id, item._id, { checked });
+      else update.mutate({ listId: id, itemId: item._id, patch: { checked } });
+    };
+    apply(!item.checked);
+    undo.showUndo(
+      item.checked
+        ? `Unchecked ${item.ingredient}`
+        : `Checked off ${item.ingredient}`,
+      () => apply(item.checked)
+    );
   }
 
   function applyPortions(item: GroceryItem, portions: number) {
@@ -647,6 +737,33 @@ export function GroceryDetailPage() {
 
   function setAll(checked: boolean) {
     if (!id) return;
+    const previousChecked = new Map(assessedItems.map((it) => [it._id, it.checked]));
+    const restore = () => {
+      if (!isAuthed) {
+        const state = useGuestStore.getState();
+        useGuestStore.setState({
+          groceryLists: state.groceryLists.map((l) =>
+            l.id === id
+              ? {
+                  ...l,
+                  items: l.items.map((it) => ({
+                    ...it,
+                    checked: previousChecked.get(it._id) ?? it.checked,
+                  })),
+                }
+              : l
+          ),
+        });
+      } else {
+        for (const it of assessedItems) {
+          const was = previousChecked.get(it._id);
+          if (was !== undefined && was !== checked) {
+            update.mutate({ listId: id, itemId: it._id, patch: { checked: was } });
+          }
+        }
+      }
+    };
+    undo.showUndo(checked ? 'Checked off everything' : 'Unchecked everything', restore);
     if (!isAuthed) {
       // Select-all skips In pantry lines; deselect-all clears everything.
       // Use the same assessed flags the page shows.
@@ -696,6 +813,7 @@ export function GroceryDetailPage() {
 
   return (
     <div className="space-y-6">
+      <UndoToast toast={undo.toast} onDismiss={undo.dismiss} />
       {confirmingDelete && (
         <ConfirmDialog
           title="Delete grocery list?"
@@ -736,6 +854,28 @@ export function GroceryDetailPage() {
               Add {done} checked to pantry
             </Button>
           )}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleSaveTemplate}
+            title="Save this list's items as a reusable template in this browser"
+          >
+            Save as template
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={templateBusy}
+            disabled={!groceryTemplate}
+            onClick={() => void handleApplyTemplate()}
+            title={
+              groceryTemplate
+                ? 'Add the saved template items this list is missing'
+                : 'Save a template first'
+            }
+          >
+            Apply template
+          </Button>
           <ExportGroceryPdfButton items={flatSortedItems} title="Grocery list" portionView={portionView} />
           <Button variant="ghost" size="sm" loading={del.isPending} onClick={() => setConfirmingDelete(true)} className="text-brand-800 hover:bg-brand-50">
             Delete
@@ -743,6 +883,11 @@ export function GroceryDetailPage() {
         </div>
       </header>
 
+      {templateMsg && (
+        <div role="status" className="rounded border border-line bg-canvas p-4 text-sm text-text">
+          {templateMsg}
+        </div>
+      )}
       {transferMsg && (
         <div className="flex items-center justify-between rounded border border-line bg-canvas p-4 text-sm text-text animate-fadeIn">
           <div className="flex items-center gap-2">
@@ -940,14 +1085,37 @@ export function GroceryDetailPage() {
               Prices
             </span>
             <span className="text-sm font-medium text-ink">
-              Total {formatGroceryPrice(priceTotals.total)}
+              Total {formatGroceryPriceIn(priceTotals.total, priceCurrency)}
             </span>
             <span className="text-sm text-ink-soft">
               ({priceTotals.pricedCount} of {total} priced)
             </span>
+            <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+              Currency
+              <select
+                aria-label="Currency for entered prices"
+                value={priceCurrency}
+                onChange={(e) => {
+                  const code = e.target.value as GroceryPriceCurrency;
+                  setPriceCurrency(code);
+                  if (id) saveGroceryPriceCurrency(id, code);
+                }}
+                className="h-9 rounded-full border border-line bg-card px-2 text-sm text-ink focus:border-brand-500 focus:outline-none"
+              >
+                {GROCERY_PRICE_CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
           <p className="mt-1 text-sm text-ink-soft">
-            Add a price to any item to see section totals and the full total. Prices are saved only in this browser.
+            Add a price to any item to see section totals and the full
+            total. Enter your local prices — MealMate does not estimate
+            regional prices, and changing the currency only relabels
+            amounts, it does not convert them. Prices are saved only in
+            this browser.
           </p>
           {priceTotals.pricedCount > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -957,7 +1125,7 @@ export function GroceryDetailPage() {
                   className="inline-flex items-center rounded-md bg-canvas-soft px-2 py-0.5 text-[11px] font-medium text-ink-soft"
                 >
                   {CATEGORY_LABELS[c].label}:{' '}
-                  {formatGroceryPrice(priceTotals.byCategory.get(c)?.subtotal ?? 0)}
+                  {formatGroceryPriceIn(priceTotals.byCategory.get(c)?.subtotal ?? 0, priceCurrency)}
                 </span>
               ))}
             </div>
@@ -1071,7 +1239,7 @@ export function GroceryDetailPage() {
                   <span className="text-xs font-medium text-ink-mute">
                     {categoryChecked}/{items.length}
                     {categorySubtotal &&
-                      ` · ${formatGroceryPrice(categorySubtotal.subtotal)}`}
+                      ` · ${formatGroceryPriceIn(categorySubtotal.subtotal, priceCurrency)}`}
                   </span>
                 </header>
                 <ul>

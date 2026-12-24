@@ -61,15 +61,18 @@ export function normalizeDayPortions(
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** Servings to cook for one planned item (explicit, else recipe servings). */
+/** Servings to cook for one planned item: explicit portions, else the
+ *  household size when set, else the recipe's own servings. */
 export function effectivePortions(
   day: MealPlanDay | undefined,
   slot: Slot,
-  item: SlotItem
+  item: SlotItem,
+  householdSize?: number | null
 ): number {
   const id = slotItemId(item);
   const explicit = id ? day?.portions?.[slot]?.[id] : undefined;
   if (isValidPortions(explicit)) return explicit;
+  if (isValidPortions(householdSize)) return householdSize;
   const servings = typeof item === 'string' ? undefined : item.servings;
   return servings && servings > 0 ? servings : 1;
 }

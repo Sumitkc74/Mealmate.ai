@@ -21,12 +21,15 @@ interface MealSlotProps {
   onRemove: (recipeId: string) => void;
   /** Explicit servings to cook per recipe id in this box (sparse). */
   portions?: Record<string, number>;
+  /** Default servings to cook when no explicit portions (household). */
+  householdSize?: number;
   /** Set servings to cook (1-8) for one recipe in this box. */
   onPortionsChange?: (recipeId: string, portions: number) => void;
   onPickRequest: () => void;
   disabled?: boolean;
   /** Past day: view only, no add/remove controls. */
   readOnly?: boolean;
+  className?: string;
 }
 
 const slotLabel: Record<Slot, string> = {
@@ -44,10 +47,12 @@ export function MealSlot({
   onAssign,
   onRemove,
   portions,
+  householdSize,
   onPortionsChange,
   onPickRequest,
   disabled,
   readOnly,
+  className,
 }: MealSlotProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [{ isOver, canDrop }, drop] = useDrop<
@@ -84,10 +89,15 @@ export function MealSlot({
           ? 'border-brand-200 bg-brand-50/60'
           : 'border-dashed border-line-strong bg-canvas',
         isOver && canDrop && 'ring-2 ring-brand-400 ring-offset-1',
-        disabled && 'opacity-60'
+        disabled && 'opacity-60',
+        className
       )}
     >
-      {/* No meal label inside the box: the column/row header says it. */}
+      {/* Meal label inside the box on phones only: the mobile daily
+          view has no column headers. Wider screens use the header. */}
+      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-mute sm:hidden">
+        {slotLabel[slot]}
+      </p>
       {filled && (
         <div className="mb-1 flex items-center justify-end text-[10px] font-semibold text-ink-mute">
           <span className="shrink-0">
@@ -108,9 +118,11 @@ export function MealSlot({
             const explicit = id ? portions?.[id] : undefined;
             const servingsToCook = isValidPortions(explicit)
               ? explicit
-              : recipe?.servings && recipe.servings > 0
-                ? recipe.servings
-                : null;
+              : isValidPortions(householdSize)
+                ? householdSize
+                : recipe?.servings && recipe.servings > 0
+                  ? recipe.servings
+                  : null;
             return (
               <li key={id ?? title} className="flex min-w-0 flex-col gap-0.5">
                 <div className="flex min-w-0 items-start gap-0.5">

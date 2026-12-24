@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Router } from 'express';
-import { protect, optionalProtect } from '../middleware/authMiddleware';
+import { protect, optionalProtect, requireRole } from '../middleware/authMiddleware';
 import { validate } from '../middleware/validate';
 import { asyncHandler } from '../utils/asyncHandler';
 import { AppError } from '../utils/AppError';
@@ -32,7 +32,8 @@ import {
 import { applyChatActions } from '../services/chatActions';
 import { publicRecipe } from '../controllers/recipeController';
 import { findAllergyConflict, mergeAllergies } from '../utils/allergens';
-import { pantryMatchFor, type PantryEntryLike } from '../utils/pantryMatch';
+import { findDietaryConflict } from '../utils/dietary';
+import { freshPantryNames, pantryMatchFor, type PantryEntryLike } from '../utils/pantryMatch';
 import { keywordRank } from '../utils/semanticFallback';
 import { logger } from '../config/logger';
 import { aiCostLimiter } from '../middleware/aiCostLimiter';
@@ -91,6 +92,8 @@ function starterResults(
     title: d.title,
     // No match was computed for starters: null, not a placeholder score.
     score: null,
+    relevance_score: null,
+    availability_score: null,
     matched_ingredients: [] as string[],
     reason: 'Popular in the recipe library',
     imageUrl: d.imageUrl,
@@ -142,7 +145,7 @@ router.post(
     if (req.user) {
       const user = await User.findById(req.user.sub);
       if (ings.length === 0 && usePantry) {
-        ings = user?.pantry?.map((p) => p.ingredient) ?? [];
+        ings = freshPantryNames(user?.pantry);
         if (!bodyPantry) {
           pantryItems = (user?.pantry ?? []).map((p) => ({
             ingredient: p.ingredient,
@@ -165,16 +168,19 @@ router.post(
     // raw-substring regex matched none of those presets, and whole-word
     // matching avoids egg->eggplant / milk->coconut milk over-matches.
     const allDbRecipes = await Recipe.find({ ...RECIPE_VISIBLE_FILTER }).lean();
-    const dbRecipes =
-      allergies.length === 0
-        ? allDbRecipes
-        : allDbRecipes.filter(
-            (r) =>
-              !findAllergyConflict(
-                (r.ingredients ?? []).map((i) => (typeof i === 'string' ? i : i.name)),
-                allergies
-              )
-          );
+    // Allergies and hard diets (vegan/vegetarian/pescatarian/
+    // gluten-free/dairy-free) both hard-exclude; other preferences
+    // only rank. Screening here covers database, AI-constrained and
+    // fallback results alike.
+    const dbRecipes = allDbRecipes.filter((r) => {
+      const names = (r.ingredients ?? []).map((i) =>
+        typeof i === 'string' ? i : i.name
+      );
+      return (
+        !findAllergyConflict(names, allergies) &&
+        !findDietaryConflict(names, prefs)
+      );
+    });
 
     // ─── Scope: Database ───
     // Directly suggest recipes present in database by comparing user pantry and recipe ingredients list
@@ -202,7 +208,7 @@ router.post(
         });
         return;
       }
-      const topItems = rankDbRecipes(dbRecipes, pantryItems, top_k);
+      const topItems = rankDbRecipes(dbRecipes, pantryItems, top_k, prefs);
       res.json({
         success: true,
         count: topItems.length,
@@ -311,8 +317,19 @@ router.post(
 
       const enriched = filtered.map((r) => {
         const item = hydrated.get(r.recipe_id);
+        // Availability from the same quantity-aware pantry formula
+        // the recipe card uses; relevance stays the AI match score.
+        const match = item
+          ? pantryMatchFor(
+              { ingredients: item.ingredientNames.map((name) => ({ name })) },
+              pantryItems
+            )
+          : null;
         return {
           ...r,
+          relevance_score: r.relevance_score ?? r.score,
+          availability_score:
+            pantryItems.length > 0 && match ? match.percent / 100 : null,
           _id: item?._id,
           imageUrl: item?.imageUrl,
           prepTime: item?.prepTime,
@@ -326,7 +343,7 @@ router.post(
 
       // If scope is not 'ai' and no DB matches found, fallback to database pantry comparison
       if (hasDbRecipes && enriched.length === 0) {
-        const topItems = rankDbRecipes(dbRecipes, pantryItems, top_k);
+        const topItems = rankDbRecipes(dbRecipes, pantryItems, top_k, prefs);
         res.json({
           success: true,
           count: topItems.length,
@@ -341,7 +358,7 @@ router.post(
       // Infallible fallback: If recipes exist in MongoDB, rank and return them
       // so users never see an AI outage error when database recipes are available.
       if (dbRecipes.length > 0) {
-        const topItems = rankDbRecipes(dbRecipes, pantryItems, top_k);
+        const topItems = rankDbRecipes(dbRecipes, pantryItems, top_k, prefs);
         res.json({
           success: true,
           count: topItems.length,
@@ -371,6 +388,7 @@ interface PantryRankRecipe {
   cookTime: number;
   servings: number;
   cuisine?: string;
+  tags?: string[];
   difficulty: 'easy' | 'medium' | 'hard';
 }
 
@@ -430,14 +448,30 @@ function compareRecipeWithPantry(recipe: PantryRankRecipe, pantry: PantryEntryLi
   };
 }
 
-function rankDbRecipes(recipes: PantryRankRecipe[], pantry: PantryEntryLike[], topK: number) {
+function rankDbRecipes(
+  recipes: PantryRankRecipe[],
+  pantry: PantryEntryLike[],
+  topK: number,
+  prefs?: string[]
+) {
+  const prefSet = new Set((prefs ?? []).map((x) => x.toLowerCase().trim()).filter(Boolean));
   const scored = recipes.map((r) => {
     const comparison = compareRecipeWithPantry(r, pantry);
+    // Relevance for database suggestions is preference-tag fit;
+    // availability is pantry coverage. Separate numbers, never one
+    // blended percent. No preferences -> relevance not computed.
+    const tags = new Set((r.tags ?? []).map((t) => t.toLowerCase()));
+    const relevance =
+      prefSet.size === 0
+        ? null
+        : [...prefSet].filter((pref) => tags.has(pref)).length / prefSet.size;
     return {
       _id: String(r._id),
       recipe_id: r.slug || String(r._id),
       title: r.title,
       score: comparison.score,
+      relevance_score: relevance,
+      availability_score: comparison.coverage,
       coverage: comparison.coverage,
       matched_ingredients: comparison.matchedIngredients,
       missing_ingredients: comparison.missingIngredients,
@@ -469,7 +503,22 @@ const similarSchema = z.object({
   // Guests send their local allergies; signed-in callers may omit them
   // and their profile allergies are used.
   allergies: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  dietary_preferences: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
+
+/**
+ * Dietary preferences for a request: guests send their local list;
+ * signed-in callers get their profile list merged in (payload can
+ * only add). Hard diets in the list hard-exclude conflicting recipes.
+ */
+async function resolveDietaryPreferences(
+  req: { user?: { sub: string } },
+  explicit?: string[]
+): Promise<string[]> {
+  if (!req.user) return explicit ?? [];
+  const user = await User.findById(req.user.sub).select('dietaryPreferences').lean();
+  return mergeAllergies(user?.dietaryPreferences, explicit);
+}
 
 /**
  * Allergies for a request: guests use their explicit list; signed-in
@@ -556,27 +605,37 @@ router.post(
   asyncHandler(async (req, res) => {
     const slug = req.params.slug;
     if (!slug) throw AppError.badRequest('Please choose a recipe first.');
-    const { top_k, strategy, allergies: bodyAllergies } = req.body as z.infer<typeof similarSchema>;
+    const {
+      top_k,
+      strategy,
+      allergies: bodyAllergies,
+      dietary_preferences: bodyPrefs,
+    } = req.body as z.infer<typeof similarSchema>;
     const allergies = await resolveAllergies(req, bodyAllergies);
+    const prefs = await resolveDietaryPreferences(req, bodyPrefs);
 
     try {
       // Over-fetch when screening so filtering conflicts can still fill top_k.
-      const fetchK = allergies.length > 0 ? Math.min(top_k * 3, 20) : top_k;
-      const result = await getSimilarRecipes(slug, fetchK, strategy as RecommendStrategy);
+      const fetchK =
+        allergies.length > 0 || prefs.length > 0 ? Math.min(top_k * 3, 20) : top_k;
+      const result = await getSimilarRecipes(slug, fetchK, strategy as RecommendStrategy, {
+        allergies,
+        dietary_preferences: prefs,
+      });
       const hydrated = await hydrateBySlug(result.results.map((r) => r.recipe_id));
       // Drop results that conflict with the caller's allergies: library
       // recipes by their stored ingredients, AI-dataset-only results by
       // title/matched ingredients (all the signal available for them).
-      const screened =
-        allergies.length === 0
-          ? result.results
-          : result.results.filter((r) => {
-              const item = hydrated.get(r.recipe_id);
-              const names = item
-                ? item.ingredientNames
-                : [r.title, ...(r.matched_ingredients ?? [])];
-              return !findAllergyConflict(names, allergies);
-            });
+      const screened = result.results.filter((r) => {
+        const item = hydrated.get(r.recipe_id);
+        const names = item
+          ? item.ingredientNames
+          : [r.title, ...(r.matched_ingredients ?? [])];
+        return (
+          !findAllergyConflict(names, allergies) &&
+          !findDietaryConflict(names, prefs)
+        );
+      });
       // Attach Mongo _id and rich metadata when the recipe exists in Mongo.
       const enriched = screened.slice(0, top_k).map((r) => {
         const item = hydrated.get(r.recipe_id);
@@ -615,6 +674,7 @@ const semanticSearchSchema = z.object({
   // Guests send their local allergies; signed-in callers may omit them
   // and their profile allergies are used.
   allergies: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  dietary_preferences: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 
 type SearchableRecipe = {
@@ -639,17 +699,25 @@ router.post(
   optionalProtect,
   validate({ body: semanticSearchSchema }),
   asyncHandler(async (req, res) => {
-    const { query, top_k, allergies: bodyAllergies } = req.body as z.infer<
-      typeof semanticSearchSchema
-    >;
+    const {
+      query,
+      top_k,
+      allergies: bodyAllergies,
+      dietary_preferences: bodyPrefs,
+    } = req.body as z.infer<typeof semanticSearchSchema>;
     const allergies = await resolveAllergies(req, bodyAllergies);
+    const prefs = await resolveDietaryPreferences(req, bodyPrefs);
     const isAdmin = req.user?.role === 'admin';
 
     const visible = (await Recipe.find({ ...RECIPE_VISIBLE_FILTER }).lean()) as unknown as SearchableRecipe[];
-    const screened =
-      allergies.length === 0
-        ? visible
-        : visible.filter((r) => !findAllergyConflict(ingredientNames(r), allergies));
+    // Screened once, before either ranking path, so the keyword
+    // fallback honours allergies and hard diets exactly like the
+    // meaning search does.
+    const screened = visible.filter(
+      (r) =>
+        !findAllergyConflict(ingredientNames(r), allergies) &&
+        !findDietaryConflict(ingredientNames(r), prefs)
+    );
     const byKey = new Map<string, SearchableRecipe>();
     for (const recipe of screened) {
       if (recipe.slug) byKey.set(recipe.slug, recipe);
@@ -666,6 +734,7 @@ router.post(
         query,
         top_k,
         allergies,
+        dietary_preferences: prefs,
         recipes: screened.map((r) => ({
           id: r.slug || String(r._id),
           title: r.title,
@@ -740,7 +809,7 @@ router.post(
     const allergies = mergeAllergies(user?.allergies, body.allergies);
 
     if (body.useProfile) {
-      if (ings.length === 0) ings = user?.pantry?.map((p) => p.ingredient) ?? [];
+      if (ings.length === 0) ings = freshPantryNames(user?.pantry);
       if (prefs.length === 0) prefs = user?.dietaryPreferences ?? [];
     }
 
@@ -934,6 +1003,34 @@ router.post(
 // Cooking-assistant chat
 // ---------------------------------------------------------------------------
 
+/**
+ * Library recipes the assistant actually named in its reply, so the
+ * client can link to them instead of leaving plain text. Only exact
+ * title mentions (case-insensitive, whole phrase) count — never a
+ * guessed or partial match — and at most five, in mention order.
+ */
+export async function findRecipeReferences(
+  reply: string
+): Promise<Array<{ id: string; slug?: string; title: string }>> {
+  if (!reply.trim()) return [];
+  const recipes = await Recipe.find({ ...RECIPE_VISIBLE_FILTER })
+    .select('_id slug title')
+    .lean();
+  const haystack = ` ${reply.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+  const found: Array<{ id: string; slug?: string; title: string; at: number }> = [];
+  for (const r of recipes) {
+    const title = (r.title ?? '').trim();
+    if (title.length < 4) continue;
+    const needle = ` ${title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+    const at = haystack.indexOf(needle);
+    if (at >= 0) found.push({ id: String(r._id), slug: r.slug, title, at });
+  }
+  return found
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 5)
+    .map(({ id, slug, title }) => ({ id, slug, title }));
+}
+
 const chatSchema = z.object({
   messages: z
     .array(
@@ -971,7 +1068,7 @@ router.post(
     const user = await User.findById(req.user.sub);
     const allergies = user?.allergies ?? [];
     if (body.useProfile) {
-      pantry = user?.pantry?.map((p) => p.ingredient) ?? [];
+      pantry = freshPantryNames(user?.pantry);
       prefs = user?.dietaryPreferences ?? [];
     }
     try {
@@ -1002,7 +1099,8 @@ router.post(
         result.actions,
         lastUserMessage
       );
-      res.json({ ...result, applied_actions: appliedActions });
+      const recipe_references = await findRecipeReferences(result.reply ?? '');
+      res.json({ ...result, applied_actions: appliedActions, recipe_references });
     } catch {
       throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
     }
@@ -1024,7 +1122,7 @@ router.post(
     const user = await User.findById(userId);
     const allergies = user?.allergies ?? [];
     if (body.useProfile) {
-      pantry = user?.pantry?.map((p) => p.ingredient) ?? [];
+      pantry = freshPantryNames(user?.pantry);
       prefs = user?.dietaryPreferences ?? [];
     }
 
@@ -1057,7 +1155,7 @@ router.post(
 
         for (const line of lines) {
           if (!line.startsWith('data: ')) continue;
-          let parsed: { type?: string; actions?: unknown };
+          let parsed: { type?: string; actions?: unknown; reply?: string };
           try {
             parsed = JSON.parse(line.slice(6));
           } catch {
@@ -1078,9 +1176,10 @@ router.post(
                 parsed.actions as Parameters<typeof applyChatActions>[2],
                 lastUserMessage
               );
+              const recipe_references = await findRecipeReferences(parsed.reply ?? '');
               if (!res.writableEnded) {
                 res.write(
-                  `data: ${JSON.stringify({ ...parsed, applied_actions: appliedActions })}\n\n`
+                  `data: ${JSON.stringify({ ...parsed, applied_actions: appliedActions, recipe_references })}\n\n`
                 );
               }
             } catch (err) {
@@ -1318,7 +1417,7 @@ router.post(
     const allergies = mergeAllergies(user?.allergies, body.allergies);
 
     if (body.useProfile) {
-      if (pantry.length === 0) pantry = user?.pantry?.map((p) => p.ingredient) ?? [];
+      if (pantry.length === 0) pantry = freshPantryNames(user?.pantry);
       if (prefs.length === 0) prefs = user?.dietaryPreferences ?? [];
     }
 
@@ -1480,9 +1579,12 @@ router.post(
 // A/B Experimentation
 // ---------------------------------------------------------------------------
 
+// Admin only: experiment definitions are operational data and no
+// client screen reads them.
 router.get(
   '/experiments',
   protect,
+  requireRole('admin'),
   asyncHandler(async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
     try {

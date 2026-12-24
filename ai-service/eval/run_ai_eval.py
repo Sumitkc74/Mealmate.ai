@@ -12,12 +12,14 @@ small hand-labeled dataset (``eval/datasets/ai_eval_dataset.json``):
 
 Metrics are macro-averaged over cases: precision@5, precision@10 (search and
 recommend), recall@10, MRR, hit@5 (similar), plus median and p95 wall-clock
-latency per task. Rankings are deterministic; only latency varies between
+latency per task. Rankings are deterministic
+only latency varies between
 runs. Results are written to ``eval/reports/ai_eval_results.json`` and
 ``eval/reports/ai_eval_report.md``.
 
 If ``RecommenderService.search`` is not available, the search task is
-reported as ``pending`` with null metrics rather than being faked; the other
+reported as ``pending`` with null metrics rather than being faked
+the other
 tasks still run.
 
 Run from the ai-service directory: ``python eval/run_ai_eval.py``
@@ -30,13 +32,16 @@ import math
 import statistics
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from app._text import allergen_term_matches, stemmed_tokens  # noqa: E402
+from app.knowledge_graph import get_knowledge_graph  # noqa: E402
 from app.recommender import RecommenderService  # noqa: E402
 
 DATASET_PATH = Path(__file__).resolve().parent / "datasets" / "ai_eval_dataset.json"
@@ -77,7 +82,8 @@ def hit_at_k(ranked_ids: list[str], expected: set[str], k: int) -> float:
 
 
 def percentile(values: list[float], pct: float) -> float:
-    """Nearest-rank percentile (pct in [0, 100]); 0.0 for no values."""
+    """Nearest-rank percentile (pct in [0, 100])
+    0.0 for no values."""
     if not values:
         return 0.0
     ordered = sorted(values)
@@ -122,6 +128,16 @@ def validate_dataset(dataset: dict[str, Any], corpus_ids: set[str]) -> list[str]
                     problems.append(f"{case_id}: seed id not in corpus: {seed}")
                 if seed in expected:
                     problems.append(f"{case_id}: seed id listed as expected similar")
+    for section in ("ingredient_match_cases", "dietary_cases"):
+        seen = set()
+        for case in dataset.get(section, []):
+            cid = case.get("id", "<missing id>")
+            if cid in seen:
+                problems.append(f"{section}: duplicate case id {cid}")
+            seen.add(cid)
+    for case in dataset.get("ingredient_match_cases", []):
+        if not case.get("term") or not case.get("ingredient") or "should_match" not in case:
+            problems.append(f"{case.get('id')}: ingredient case needs term/ingredient/should_match")
     return problems
 
 
@@ -172,6 +188,166 @@ def _run_cases(
         "p95_latency_ms": round(percentile(latencies_ms, 95), 3),
         "per_case": per_case,
     }
+
+
+# ----- baselines (what the semantic/hybrid ranking must beat) -----
+
+
+def _corpus(service: RecommenderService) -> list[dict[str, Any]]:
+    return [
+        {"recipe_id": r.recipe_id, "title": r.title, "ingredients": list(r.ingredients),
+         "tags": list(r.tags), "cuisine": r.cuisine or ""}
+        for r in service.recipes
+    ]
+
+
+def keyword_rank(corpus: list[dict[str, Any]], query: str, top_k: int = 10) -> list[str]:
+    """Plain keyword baseline: stemmed token overlap, no synonyms/LSA.
+
+    This is also the outage fallback shape (server keywordRank): when the
+    AI service is down, search degrades to keyword overlap over the DB.
+    """
+    q = set(stemmed_tokens(query))
+    scored = []
+    for r in corpus:
+        doc = set(stemmed_tokens(" ".join([r["title"], *r["ingredients"], *r["tags"], r["cuisine"]])))
+        score = len(q & doc)
+        if score:
+            scored.append((-score, r["recipe_id"]))
+    return [rid for _, rid in sorted(scored)[:top_k]]
+
+
+def popularity_rank(corpus: list[dict[str, Any]], top_k: int = 10) -> list[str]:
+    """Query-blind floor: rank by summed tag frequency in the corpus.
+
+    The bundled corpus has no usage/popularity data, so tag frequency is
+    a disclosed proxy, not measured popularity.
+    """
+    from collections import Counter
+
+    freq = Counter(t for r in corpus for t in r["tags"])
+    scored = sorted((-sum(freq[t] for t in r["tags"]), r["recipe_id"]) for r in corpus)
+    return [rid for _, rid in scored[:top_k]]
+
+
+def _summary(ranked_lists: list[tuple[list[str], set[str]]]) -> dict[str, float]:
+    if not ranked_lists:
+        return {"precision_at_5": 0.0, "recall_at_10": 0.0, "mrr": 0.0, "hit_at_5": 0.0}
+    return {
+        "precision_at_5": round(statistics.fmean(precision_at_k(r, e, 5) for r, e in ranked_lists), 4),
+        "recall_at_10": round(statistics.fmean(recall_at_k(r, e, 10) for r, e in ranked_lists), 4),
+        "mrr": round(statistics.fmean(reciprocal_rank(r, e) for r, e in ranked_lists), 4),
+        "hit_at_5": round(statistics.fmean(hit_at_k(r, e, 5) for r, e in ranked_lists), 4),
+    }
+
+
+def evaluate_baselines(service, dataset, max_cases=None) -> dict[str, Any]:
+    corpus = _corpus(service)
+    search_cases = list(dataset.get("search_queries", []))
+    rec_cases = list(dataset.get("recommendation_cases", []))
+    if max_cases is not None:
+        search_cases, rec_cases = search_cases[:max_cases], rec_cases[:max_cases]
+    pop = popularity_rank(corpus)
+    ambiguous = [c for c in search_cases if c.get("kind") == "ambiguous"]
+    return {
+        "search_keyword": _summary([(keyword_rank(corpus, c["query"]), set(c["expected_recipe_ids"])) for c in search_cases]),
+        "search_popularity_proxy": _summary([(pop, set(c["expected_recipe_ids"])) for c in search_cases]),
+        "search_semantic": _summary([([r.recipe_id for r in service.search(c["query"], top_k=10)], set(c["expected_recipe_ids"])) for c in search_cases]),
+        "ambiguous_cases": len(ambiguous),
+        "ambiguous_semantic": _summary([([r.recipe_id for r in service.search(c["query"], top_k=10)], set(c["expected_recipe_ids"])) for c in ambiguous]),
+        "ambiguous_keyword": _summary([(keyword_rank(corpus, c["query"]), set(c["expected_recipe_ids"])) for c in ambiguous]),
+        "recommend_keyword": _summary([(keyword_rank(corpus, " ".join(c["pantry_ingredients"] + c["dietary_preferences"])), set(c["expected_recipe_ids"])) for c in rec_cases]),
+        "recommend_tfidf": _summary([([r.recipe_id for r in service.recommend(c["pantry_ingredients"], c["dietary_preferences"], top_k=10, strategy="tfidf")], set(c["expected_recipe_ids"])) for c in rec_cases]),
+        "recommend_hybrid": _summary([([r.recipe_id for r in service.recommend(c["pantry_ingredients"], c["dietary_preferences"], top_k=10, strategy="hybrid")], set(c["expected_recipe_ids"])) for c in rec_cases]),
+        # Outage fallback = keyword ranking with the AI service unavailable.
+        "fallback_outage_search": _summary([(keyword_rank(corpus, c["query"]), set(c["expected_recipe_ids"])) for c in search_cases]),
+    }
+
+
+def evaluate_safety(service, dataset, max_cases=None) -> dict[str, Any]:
+    """Ingredient false positives + allergen/dietary violations.
+
+    Allergen violation check reuses the production matcher/expansion, so
+    it catches filter-wiring regressions, not matcher-definition errors
+    (those are the ingredient_match_cases). Dietary preferences are a
+    soft boost in recommend(), so tag violations are measured, not
+    assumed zero.
+    """
+    ing_cases = list(dataset.get("ingredient_match_cases", []))
+    diet_cases = list(dataset.get("dietary_cases", []))
+    if max_cases is not None:
+        ing_cases, diet_cases = ing_cases[:max_cases], diet_cases[:max_cases]
+    fp = fn = tp = tn = 0
+    failures = []
+    for c in ing_cases:
+        got = allergen_term_matches(c["term"], c["ingredient"])
+        if got and c["should_match"]:
+            tp += 1
+        elif got and not c["should_match"]:
+            fp += 1
+            failures.append({**c, "got": got})
+        elif not got and c["should_match"]:
+            fn += 1
+            failures.append({**c, "got": got})
+        else:
+            tn += 1
+    by_id = {r["recipe_id"]: r for r in _corpus(service)}
+    allergen_checked = allergen_violations = dietary_checked = dietary_violations = 0
+    diet_detail = []
+    for c in diet_cases:
+        expanded = get_knowledge_graph().expand_allergens(c.get("allergies") or [])
+        returned = [r.recipe_id for r in service.recommend(
+            c["pantry_ingredients"], c["dietary_preferences"], top_k=10,
+            allergies=c.get("allergies") or [], strategy="hybrid")]
+        returned += [r.recipe_id for r in service.search(
+            c["query"], top_k=10, allergies=c.get("allergies") or [])]
+        v = 0
+        for rid in returned:
+            allergen_checked += 1
+            if any(allergen_term_matches(t, ing) for t in expanded for ing in by_id[rid]["ingredients"]):
+                allergen_violations += 1
+                v += 1
+        hard_diets = [d for d in c["dietary_preferences"] if d in ("vegan", "vegetarian")]
+        dv = 0
+        for rid in returned[:10]:  # recommend() list only: search has no dietary param
+            for d in hard_diets:
+                dietary_checked += 1
+                tags = by_id[rid]["tags"]
+                ok = d in tags or (d == "vegetarian" and "vegan" in tags)
+                if not ok:
+                    dietary_violations += 1
+                    dv += 1
+        diet_detail.append({"id": c["id"], "returned": len(returned),
+                            "allergen_violations": v, "dietary_tag_violations": dv})
+    return {
+        "ingredient_cases": len(ing_cases), "true_positive": tp, "true_negative": tn,
+        "false_positive": fp, "false_negative": fn,
+        "false_positive_rate": round(fp / (fp + tn), 4) if fp + tn else 0.0,
+        "false_negative_rate": round(fn / (fn + tp), 4) if fn + tp else 0.0,
+        "ingredient_failures": failures,
+        "dietary_cases": len(diet_cases),
+        "allergen_results_checked": allergen_checked,
+        "allergen_violations": allergen_violations,
+        "allergen_violation_rate": round(allergen_violations / allergen_checked, 4) if allergen_checked else 0.0,
+        "dietary_tag_checks": dietary_checked,
+        "dietary_tag_violations": dietary_violations,
+        "dietary_tag_violation_rate": round(dietary_violations / dietary_checked, 4) if dietary_checked else 0.0,
+        "dietary_per_case": diet_detail,
+    }
+
+
+def human_eval_rows(results: dict[str, Any], dataset: dict[str, Any]) -> list[dict[str, Any]]:
+    """Blank human-rating sheet rows (prepared only
+    nobody has rated yet)."""
+    queries = {c["id"]: c["query"] for c in dataset.get("search_queries", [])}
+    rows = []
+    for case in results["tasks"]["search"].get("per_case", []):
+        for rank, rid in enumerate(case["returned_recipe_ids"][:5], start=1):
+            rows.append({"case_id": case["id"], "query": queries.get(case["id"], ""),
+                         "rank": rank, "recipe_id": rid,
+                         "expected_relevant": int(rid in case["expected_recipe_ids"]),
+                         "human_relevant_0_1": "", "human_notes": ""})
+    return rows
 
 
 def evaluate(
@@ -242,6 +418,16 @@ def evaluate(
         "corpus_size": service.recipe_count,
         "dataset": "eval/datasets/ai_eval_dataset.json",
         "tasks": {"search": search, "recommend": recommend, "similar": similar},
+        "baselines": evaluate_baselines(service, dataset, max_cases),
+        "safety": evaluate_safety(service, dataset, max_cases),
+        "cost_estimate": {
+            "llm_calls_per_search_recommend_similar": 0,
+            "marginal_api_cost_usd_per_call": 0.0,
+            "note": "Search/recommend/similar are local TF-IDF/LSA in-process; "
+                    "no LLM/API call, so marginal API cost is $0 and latency "
+                    "above is the cost. LLM features (chat/generation) are not "
+                    "covered by this eval and are not estimated here.",
+        },
     }
 
 
@@ -300,7 +486,40 @@ def render_report(results: dict[str, Any]) -> str:
         "ceiling is 0.5; hit@5 and precision@5 are the meaningful similar-task "
         "numbers. Precision denominators are the cut-off k even when fewer "
         "results are returned.",
-        "",
+    ]
+    b = results.get("baselines") or {}
+    if b:
+        lines += ["", "## Baselines (same cases)", "",
+                  "| Ranker | P@5 | Recall@10 | MRR | Hit@5 |", "| --- | ---: | ---: | ---: | ---: |"]
+        for name in ("search_semantic", "search_keyword", "search_popularity_proxy",
+                     "recommend_hybrid", "recommend_tfidf", "recommend_keyword",
+                     "ambiguous_semantic", "ambiguous_keyword", "fallback_outage_search"):
+            m = b[name]
+            lines.append(f"| {name} | {m['precision_at_5']:.4f} | {m['recall_at_10']:.4f} | {m['mrr']:.4f} | {m['hit_at_5']:.4f} |")
+        lines += ["",
+                  f"Ambiguous queries: {b['ambiguous_cases']} cases (broad intent, broader labels).",
+                  "Popularity is a tag-frequency proxy - the corpus has no usage data.",
+                  "Fallback outage = keyword ranking when the AI service is unavailable; "
+                  "compare with search_semantic for the quality cost of an outage.", ""]
+    sf = results.get("safety") or {}
+    if sf:
+        lines += ["## Safety", "",
+                  f"- Ingredient matching: {sf['ingredient_cases']} labeled pairs, "
+                  f"false-positive rate {sf['false_positive_rate']:.4f}, "
+                  f"false-negative rate {sf['false_negative_rate']:.4f}.",
+                  f"- Allergen violations: {sf['allergen_violations']}/{sf['allergen_results_checked']} "
+                  f"returned results across {sf['dietary_cases']} dietary cases; hard filter, expected 0.",
+                  f"- Dietary tag violations (vegan/vegetarian in recommend top-10): "
+                  f"{sf['dietary_tag_violations']}/{sf['dietary_tag_checks']} "
+                  f"(rate {sf['dietary_tag_violation_rate']:.4f}).",
+                  "- Latency/cost: median/p95 ms are in the Results table; "
+                  "search/recommend/similar make 0 LLM calls, marginal API cost $0/call. "
+                  "LLM features are not covered or estimated here.", ""]
+        if sf["ingredient_failures"]:
+            lines.append("Ingredient-match failures: " + ", ".join(
+                f"`{f['term']}` vs `{f['ingredient']}`" for f in sf["ingredient_failures"]) + ".")
+            lines.append("")
+    lines += [
         "## Limitations",
         "",
         "- Small bundled corpus: 64 recipes, far smaller and cleaner than the "
@@ -349,6 +568,14 @@ def main() -> int:
         json.dumps(results, indent=2) + "\n", encoding="utf-8"
     )
     (REPORTS_DIR / "ai_eval_report.md").write_text(render_report(results), encoding="utf-8")
+    import csv as _csv
+    rows = human_eval_rows(results, dataset)
+    with (REPORTS_DIR / "human_eval_sheet.csv").open("w", newline="", encoding="utf-8") as fh:
+        writer = _csv.DictWriter(fh, fieldnames=list(rows[0]) if rows else
+                                 ["case_id", "query", "rank", "recipe_id", "expected_relevant",
+                                  "human_relevant_0_1", "human_notes"])
+        writer.writeheader()
+        writer.writerows(rows)
 
     print(f"Corpus: {results['corpus_size']} recipes")
     for name, t in results["tasks"].items():
@@ -361,7 +588,17 @@ def main() -> int:
                 f"MRR={t['mrr']:.4f} hit@5={t['hit_at_5']:.4f} "
                 f"median={t['median_latency_ms']:.3f}ms p95={t['p95_latency_ms']:.3f}ms"
             )
-    print(f"Wrote {REPORTS_DIR / 'ai_eval_results.json'} and {REPORTS_DIR / 'ai_eval_report.md'}")
+    b, sf = results["baselines"], results["safety"]
+    print(f"baselines: semantic P@5={b['search_semantic']['precision_at_5']:.4f} "
+          f"keyword P@5={b['search_keyword']['precision_at_5']:.4f} "
+          f"popularity-proxy P@5={b['search_popularity_proxy']['precision_at_5']:.4f} "
+          f"hybrid P@5={b['recommend_hybrid']['precision_at_5']:.4f} "
+          f"tfidf P@5={b['recommend_tfidf']['precision_at_5']:.4f}")
+    print(f"safety: ingredient FP rate={sf['false_positive_rate']:.4f} FN rate={sf['false_negative_rate']:.4f} "
+          f"allergen violations={sf['allergen_violations']}/{sf['allergen_results_checked']} "
+          f"dietary tag violations={sf['dietary_tag_violations']}/{sf['dietary_tag_checks']}")
+    print(f"Wrote {REPORTS_DIR / 'ai_eval_results.json'}, {REPORTS_DIR / 'ai_eval_report.md'} "
+          f"and {REPORTS_DIR / 'human_eval_sheet.csv'} (blank human ratings, prepared only)")
     return 0
 
 

@@ -145,6 +145,8 @@ const SHELF_LIFE_DAYS: Record<string, number> = {
 
 interface GuestState {
   pantry: PantryItem[];
+  /** People usually cooked for (1-8); default servings to cook. */
+  householdSize?: number;
   dietaryPreferences: string[];
   cookingHistory: CookingHistoryEntry[];
   allergies: string[];
@@ -185,6 +187,7 @@ interface GuestState {
   addCookingHistoryEntry: (entry: CookingHistoryEntry) => void;
   setCookingHistory: (entries: CookingHistoryEntry[]) => void;
   setPantry: (items: PantryItem[]) => void;
+  setHouseholdSize: (size: number | undefined) => void;
   addTag: (field: 'dietaryPreferences' | 'allergies', value: string) => void;
   removeTag: (field: 'dietaryPreferences' | 'allergies', value: string) => void;
   toggleTag: (field: 'dietaryPreferences' | 'allergies', value: string) => void;
@@ -270,6 +273,7 @@ export const useGuestStore = create<GuestState>()(
         set((s) => ({ cookingHistory: [...s.cookingHistory, entry].slice(-500) })),
       setCookingHistory: (entries) => set({ cookingHistory: entries.slice(-500) }),
       setPantry: (items) => set({ pantry: items }),
+      setHouseholdSize: (size) => set({ householdSize: size }),
 
       addTag: (field, value) => {
         const cleaned = value.trim().toLowerCase();
@@ -594,6 +598,7 @@ export const useGuestStore = create<GuestState>()(
 
       clearAll: () =>
         set({
+          householdSize: undefined,
           pantry: [],
           dietaryPreferences: [],
           cookingHistory: [],
@@ -619,6 +624,7 @@ export const useGuestStore = create<GuestState>()(
         };
       },
       partialize: (state) => ({
+        householdSize: state.householdSize,
         pantry: state.pantry,
         dietaryPreferences: state.dietaryPreferences,
         cookingHistory: state.cookingHistory,

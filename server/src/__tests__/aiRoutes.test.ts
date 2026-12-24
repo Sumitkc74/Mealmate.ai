@@ -606,7 +606,10 @@ describe('AI routes', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.results[0]._id).toBe(String(seeded._id));
-      expect(mockedSimilar).toHaveBeenCalledWith('pesto-pasta', 5, 'tfidf');
+      expect(mockedSimilar).toHaveBeenCalledWith('pesto-pasta', 5, 'tfidf', {
+        allergies: [],
+        dietary_preferences: [],
+      });
     });
 
     it('returns empty results when AI service returns 404', async () => {
@@ -637,7 +640,10 @@ describe('AI routes', () => {
       const res = await request(app).post('/api/ai/recipes/pesto-pasta/similar').send({ top_k: 5 });
 
       expect(res.status).toBe(200);
-      expect(mockedSimilar).toHaveBeenCalledWith('pesto-pasta', 5, 'tfidf');
+      expect(mockedSimilar).toHaveBeenCalledWith('pesto-pasta', 5, 'tfidf', {
+        allergies: [],
+        dietary_preferences: [],
+      });
     });
 
     it('filters similar results conflicting with guest allergies', async () => {

@@ -6,6 +6,7 @@ import { useAiStatus } from '@/hooks/useAiStatus';
 import { useRecipes } from '@/hooks/useRecipes';
 import type { Recipe } from '@/types';
 import { findAllergyConflict } from '@/lib/allergens';
+import { findDietaryConflict } from '@/lib/dietary';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -41,6 +42,9 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
   const userAllergies = useAuthStore((s) => s.user?.allergies);
   const guestAllergies = useGuestStore((s) => s.allergies);
   const allergies = userAllergies ?? guestAllergies;
+  const userPrefs = useAuthStore((s) => s.user?.dietaryPreferences);
+  const guestPrefs = useGuestStore((s) => s.dietaryPreferences);
+  const dietaryPreferences = userPrefs ?? guestPrefs;
   const { data, isLoading, isError } = useSimilarRecipes(slug, 4);
 
   // Fetch all saved recipes for the offline fallback (only when needed).
@@ -56,13 +60,13 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
 
     return allRecipesData.items
       .filter((r) => r.id !== currentRecipe.id && r.slug !== slug)
-      .filter(
-        (r) =>
-          !findAllergyConflict(
-            (r.ingredients ?? []).map((i) => i.name),
-            allergies
-          )
-      )
+      .filter((r) => {
+        const names = (r.ingredients ?? []).map((i) => i.name);
+        return (
+          !findAllergyConflict(names, allergies) &&
+          !findDietaryConflict(names, dietaryPreferences)
+        );
+      })
       .map((r) => {
         let score = 0;
         if (currentCuisine && (r.cuisine ?? '').toLowerCase() === currentCuisine) score += 2;
@@ -75,10 +79,16 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
       .sort((a, b) => b.score - a.score)
       .slice(0, 4)
       .map(({ recipe }) => recipe);
-  }, [currentRecipe, allRecipesData, slug, allergies]);
+  }, [currentRecipe, allRecipesData, slug, allergies, dietaryPreferences]);
 
-  // --- Offline fallback ---
-  if (!aiStatus.loading && !aiStatus.serviceOnline) {
+  // --- Fallback: AI offline, errored, or returned nothing (e.g. the
+  // recipe is not in the AI dataset). Tag/cuisine matches from saved
+  // recipes are better than an empty panel.
+  const aiUnavailable =
+    (!aiStatus.loading && !aiStatus.serviceOnline) ||
+    isError ||
+    (!isLoading && data != null && data.results.length === 0);
+  if (aiUnavailable) {
     if (fallbackRecipes.length === 0) return null;
     return (
       <section className="rounded-lg border border-line bg-card p-6">
@@ -135,7 +145,7 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
     );
   }
 
-  if (isError || !data || data.results.length === 0) {
+  if (!data || data.results.length === 0) {
     return null;
   }
 
@@ -157,8 +167,11 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
             <div className="h-full rounded border border-line bg-canvas-soft p-3 transition hover:border-brand-500">
               <div className="flex items-start justify-between gap-2">
                 <h3 className="text-sm font-medium text-ink">{r.title}</h3>
-                <span className="rounded bg-card border border-line px-2 py-0.5 text-[11px] font-medium text-brand-700">
-                  {Math.round(r.score * 100)}%
+                <span
+                  className="rounded bg-card border border-line px-2 py-0.5 text-[11px] font-medium text-brand-700"
+                  title="How similar this recipe is to the one you are viewing"
+                >
+                  Match {Math.round(Math.min(Math.max(r.relevance_score ?? r.score, 0), 1) * 100)}%
                 </span>
               </div>
               <p className="mt-1 text-xs text-ink-soft">{r.reason}</p>

@@ -24,6 +24,7 @@ from pydantic import ValidationError
 
 from . import gemini
 from ._text import allergen_term_matches
+from .dietary import dietary_conflict
 from .cache import get_cache
 from .knowledge_graph import get_knowledge_graph
 from .schemas import (
@@ -706,12 +707,22 @@ def _violates_allergy(recipe: GeneratedRecipe, allergies: list[str]) -> str | No
     if not allergies:
         return None
     expanded = get_knowledge_graph().expand_allergens(allergies)
-    haystack = " ".join(i.name.lower() for i in recipe.ingredients)
-    for a in expanded:
-        token = a.strip().lower()
-        if token and _term_matches_ingredient(token, haystack):
-            return a
+    # Match per ingredient, never over the joined list: "coconut" and
+    # "milk" as separate ingredients are not "coconut milk", and a
+    # phrase must not form across an ingredient boundary.
+    for ingredient in recipe.ingredients:
+        for a in expanded:
+            token = a.strip().lower()
+            if token and _term_matches_ingredient(token, ingredient.name):
+                return a
     return None
+
+
+def _violates_dietary(recipe: GeneratedRecipe, preferences: list[str]) -> tuple[str, str] | None:
+    """(ingredient, preference) when the recipe breaks a hard diet
+    (vegan/vegetarian/pescatarian/gluten-free/dairy-free). The prompt
+    asks the model to honour preferences; this is the check that it did."""
+    return dietary_conflict([i.name for i in recipe.ingredients], preferences)
 
 
 def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
@@ -719,7 +730,10 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
 
     Returns ``strategy='unavailable'`` when Gemini isn't configured.
     Returns ``strategy='llm'`` with ``recipe=None`` + a message when the
-    model fails or the result violates the user's allergies.
+    model fails or the result violates the user's allergies or hard
+    dietary constraints (vegan/vegetarian/pescatarian/gluten-free/
+    dairy-free). A constraint violation gets one corrective retry —
+    the model is told exactly what to remove — before giving up.
     """
     if not gemini.is_available():
         return GenerateRecipeResponse(
@@ -729,6 +743,28 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
         )
 
     prompt = _build_prompt(req)
+    correction = ""
+    failure: GenerateRecipeResponse | None = None
+    for _attempt in range(2):
+        recipe, failure, correction = _generate_once(req, prompt + correction)
+        if recipe is not None:
+            return _finish_recipe(req, recipe)
+        if not correction:
+            break
+    return failure or GenerateRecipeResponse(
+        success=False,
+        strategy="llm",
+        message="The AI could not create that recipe. Please try a more specific name.",
+    )
+
+
+def _generate_once(
+    req: GenerateRecipeRequest, prompt: str
+) -> tuple[GeneratedRecipe | None, GenerateRecipeResponse | None, str]:
+    """One generation attempt: (recipe, None, "") on success;
+    (None, failure, correction) when a constraint was violated and a
+    retry with ``correction`` appended may fix it; (None, failure, "")
+    for failures a retry cannot fix."""
     try:
         text = gemini.generate_text(
             system="You are a professional chef. Respond with valid JSON only.",
@@ -739,46 +775,70 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
         )
     except gemini.GeminiQuotaError:
         # Quota exhausted: report unavailable instead of raising a 500.
-        return GenerateRecipeResponse(
+        return None, GenerateRecipeResponse(
             success=False,
             strategy="unavailable",
             message="The AI recipe maker has reached its limit for now. Please try again later.",
-        )
+        ), ""
     except gemini.GeminiModelError:
-        return GenerateRecipeResponse(
+        return None, GenerateRecipeResponse(
             success=False,
             strategy="unavailable",
             message="The AI recipe maker is unavailable right now. Please try again later.",
-        )
+        ), ""
     if not text:
-        return GenerateRecipeResponse(
+        return None, GenerateRecipeResponse(
             success=False, strategy="llm", message="The AI could not create that recipe. Please try a more specific name."
-        )
+        ), ""
 
     payload = gemini.parse_json(text)
     if not isinstance(payload, dict):
-        return GenerateRecipeResponse(
+        return None, GenerateRecipeResponse(
             success=False, strategy="llm", message="The AI could not create that recipe. Please try a more specific name."
-        )
+        ), ""
 
     try:
         recipe = GeneratedRecipe.model_validate(payload)
     except ValidationError as exc:
         logger.debug("recipe validation failed: %s", exc)
-        return GenerateRecipeResponse(
+        return None, GenerateRecipeResponse(
             success=False,
             strategy="llm",
             message="The AI could not create that recipe. Please try a more specific name.",
-        )
+        ), ""
 
     bad = _violates_allergy(recipe, req.allergies)
     if bad:
-        return GenerateRecipeResponse(
+        return None, GenerateRecipeResponse(
             success=False,
             strategy="llm",
             message=f"The recipe the AI created contained {bad}, which is on your allergy list, so it was not saved.",
+        ), (
+            f"\n\nCORRECTION: your previous recipe contained {bad}, which the user "
+            "is allergic to. Generate the recipe again without it or any related "
+            "allergen, substituting a safe equivalent."
         )
 
+    dietary_bad = _violates_dietary(recipe, req.dietary_preferences)
+    if dietary_bad:
+        ingredient, preference = dietary_bad
+        return None, GenerateRecipeResponse(
+            success=False,
+            strategy="llm",
+            message=(
+                f"The recipe the AI created contained {ingredient}, which does not "
+                f"fit your {preference} preference, so it was not saved."
+            ),
+        ), (
+            f"\n\nCORRECTION: your previous recipe contained {ingredient}, which "
+            f"breaks the user's {preference} diet. Generate the recipe again "
+            "without it, substituting an ingredient that fits the diet."
+        )
+
+    return recipe, None, ""
+
+
+def _finish_recipe(req: GenerateRecipeRequest, recipe: GeneratedRecipe) -> GenerateRecipeResponse:
     # Image lookup is best-effort and never blocks saving the recipe.
     # Try Wikipedia, then Wikimedia Commons (real photos of real-world
     # dishes); if neither hits, fall back to a Pollinations.AI image so AI-coined or

@@ -6,6 +6,7 @@ import { extractErrorMessage, resolveImageUrl } from '@/lib/api';
 import { getImageAttribution } from '@/lib/imageAttribution';
 import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 import { FavoriteButton } from '@/components/recipes/FavoriteButton';
+import { AiGeneratedBadge } from '@/components/recipes/AiGeneratedBadge';
 import { recipeLifecycleNotice } from '@/lib/recipeLifecycleNotice';
 import { Button } from '@/components/ui/Button';
 import { pantryMatchFor } from '@/lib/ingredientMatch';
@@ -63,7 +64,6 @@ export function RecipeCard({ recipe, className, priority, pantry }: RecipeCardPr
   const total = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
   const [imageOk, setImageOk] = useState(true);
   const showImage = Boolean(recipe.imageUrl) && imageOk;
-  const isAiGenerated = recipe.source === 'ai-generated';
   const tags = visibleRecipeTags(recipe);
   const match = pantryMatchFor(recipe, pantry);
 
@@ -91,7 +91,7 @@ export function RecipeCard({ recipe, className, priority, pantry }: RecipeCardPr
             fetchPriority={priority ? 'high' : 'auto'}
             decoding="async"
             referrerPolicy="no-referrer"
-            className="h-full w-full object-cover transition-transform group-hover:scale-102"
+            className="h-full w-full object-cover object-center transition-transform group-hover:scale-102"
             onError={() => setImageOk(false)}
           />
         ) : (
@@ -99,14 +99,7 @@ export function RecipeCard({ recipe, className, priority, pantry }: RecipeCardPr
             Recipe preview
           </div>
         )}
-        {isAiGenerated && (
-          <span
-            className="absolute left-2.5 top-2.5 inline-flex items-center rounded border border-line bg-card/95 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wide text-text"
-            title="Drafted by MealMate AI: fully editable"
-          >
-            AI generated
-          </span>
-        )}
+        <AiGeneratedBadge recipe={recipe} className="absolute left-2.5 top-2.5" />
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-4">

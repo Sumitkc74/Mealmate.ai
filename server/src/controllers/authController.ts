@@ -411,6 +411,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
       marketingOptIn,
       dietaryConsent,
       dismissedHints,
+      householdSize,
     } = req.body;
     const rawExpectedVersion = req.body.expectedVersion ?? req.body.expectedProfileVersion;
     const expectedVersion =
@@ -437,6 +438,10 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
       recipeTitle: string;
       cookedAt: Date;
       servingsCooked?: number;
+      nutritionPerServing?: {
+        calories?: number; protein?: number; carbs?: number; fat?: number;
+        fiber?: number; sugar?: number; sodium?: number;
+      };
       rating?: number;
       notes?: string;
     };
@@ -448,6 +453,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
         entry.cookedAt.toISOString(),
         entry.recipeTitle,
         entry.servingsCooked ?? '',
+        JSON.stringify(entry.nutritionPerServing ?? ''),
         entry.rating ?? '',
         entry.notes ?? '',
       ].join('|');
@@ -475,6 +481,7 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
         recipeTitle: entry.recipeTitle,
         cookedAt: entry.cookedAt ? new Date(entry.cookedAt) : new Date(),
         servingsCooked: entry.servingsCooked,
+        nutritionPerServing: entry.nutritionPerServing,
         rating: entry.rating,
         notes: entry.notes,
       }));
@@ -519,6 +526,10 @@ export const updateProfile = asyncHandler<unknown, unknown, UpdateProfileInput>(
       const set: Record<string, unknown> = {};
       const unset: Record<string, ''> = {};
       if (name !== undefined) set.name = name;
+      if (householdSize !== undefined) {
+        if (householdSize === null) unset.householdSize = '';
+        else set.householdSize = householdSize;
+      }
       if (marketingOptIn !== undefined) set.marketingOptIn = marketingOptIn;
       if (dietaryConsent !== undefined) {
         if (dietaryConsent) set.dietaryConsentAt = new Date();

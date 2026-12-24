@@ -65,6 +65,47 @@ const measured = [
   },
 ];
 
+// Guided path for a first-time visitor (for example a recruiter with
+// five minutes). Every step except the AI assistant works as a guest.
+const demoSteps = [
+  {
+    title: 'Browse recipes and search by meaning',
+    line: 'Open Recipes and try a description instead of a name — for example a spicy soup for a cold day. "Search by meaning" ranks the library with the local index, so it works without an account.',
+    to: '/recipes',
+    linkLabel: 'Open Recipes',
+  },
+  {
+    title: 'Add a few pantry items',
+    line: 'Add ingredients you already have. Recipe cards and suggestions use the pantry to show what you can cook now and what is missing.',
+    to: '/pantry',
+    linkLabel: 'Open Pantry',
+  },
+  {
+    title: 'Plan the next seven days',
+    line: 'Drag recipes into the rolling week, or use the fill controls. Past days are view-only, and portions can be set per planned meal.',
+    to: '/planner',
+    linkLabel: 'Open Planner',
+  },
+  {
+    title: 'Check the grocery list',
+    line: 'The list is built from the plan, marks what is already in the pantry, and shows only what is left to buy.',
+    to: '/grocery',
+    linkLabel: 'Open Grocery',
+  },
+  {
+    title: 'See the nutrition totals',
+    line: 'Weekly totals and averages come from the planned meals, with a clear warning when a recipe is missing nutrition data.',
+    to: '/nutrition',
+    linkLabel: 'Open Nutrition',
+  },
+  {
+    title: 'Sign in for the AI features',
+    line: 'The cooking assistant, AI week fill, recipe checks, and pantry photo scanning need an account. Anything you added as a guest moves to the account on sign-in instead of being lost.',
+    to: '/register',
+    linkLabel: 'Create an account',
+  },
+];
+
 const team = ['Sumit K C', 'Thao Bui', 'Vishal Krishna Kumar'];
 
 // Shared team work only: no per-member split is stated in the project
@@ -148,6 +189,37 @@ export function AboutPage() {
           when they sign in.
         </p>
       </header>
+
+      <section className="space-y-4">
+        <h2 className="font-serif text-2xl font-semibold text-ink">
+          Try the demo in about five minutes
+        </h2>
+        <p className="text-sm text-ink-soft leading-relaxed">
+          No account is needed for the first five steps. The app runs on
+          free-tier hosting, so the first load after a quiet period can
+          take a while while the server wakes up; after that it responds
+          normally.
+        </p>
+        <ol className="space-y-3">
+          {demoSteps.map((step, index) => (
+            <li
+              key={step.title}
+              className="border border-line rounded-xl p-4 bg-card space-y-1"
+            >
+              <h3 className="font-semibold text-ink text-sm">
+                {index + 1}. {step.title}
+              </h3>
+              <p className="text-xs text-ink-soft leading-relaxed">{step.line}</p>
+              <Link
+                to={step.to}
+                className="inline-block text-xs text-brand-700 underline font-medium"
+              >
+                {step.linkLabel}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <section className="space-y-4">
         <h2 className="font-serif text-2xl font-semibold text-ink">How it fits together</h2>
@@ -273,8 +345,73 @@ export function AboutPage() {
           cleaner than the live library, one person labeled the right
           answers, and no real user clicks or cooking outcomes are
           involved. Treat these as a regression check (a way to spot if a
-          change makes things worse), not as live user results.
+          change makes things worse), not as live user results. The
+          labeled test also covers only search, recommendations, and
+          similar recipes: the Gemini cooking assistant, AI week fill,
+          recipe checks, and pantry photo scanning are tested for
+          behaviour and failure handling, but they have no comparable
+          quality score, and their answers can be wrong. Sustainability
+          figures are rough published-average estimates, and nutrition
+          values are estimates, not medical advice.
         </p>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="font-serif text-2xl font-semibold text-ink">
+          Performance and reliability
+        </h2>
+        <div className="space-y-4">
+          <div className="border border-line rounded-xl p-4 bg-card space-y-1">
+            <h3 className="font-semibold text-ink text-sm">
+              The core app keeps working when AI does not
+            </h3>
+            <p className="text-xs text-ink-soft leading-relaxed">
+              Recipes, pantry, planner, grocery, and nutrition do not
+              depend on the AI model. If the AI service or Gemini is
+              unavailable, recommendations, planning help, and the
+              assistant fall back to local rules where that is safe, and
+              features that truly need the model say so instead of
+              inventing a result. The server health check reports this
+              honestly: database down is an outage, AI down is a
+              degraded-but-working state.
+            </p>
+          </div>
+          <div className="border border-line rounded-xl p-4 bg-card space-y-1">
+            <h3 className="font-semibold text-ink text-sm">
+              Fast where it is measured, honest where it is not
+            </h3>
+            <p className="text-xs text-ink-soft leading-relaxed">
+              The search and recommendation numbers above include how
+              long one call takes inside the AI service (median and
+              p95). Live page speed also depends on free-tier hosting
+              waking up and on your connection, so no live speed figure
+              is claimed here. The website caches read-only recipe data
+              for repeat visits and works as an installable app with
+              offline caching.
+            </p>
+          </div>
+          <div className="border border-line rounded-xl p-4 bg-card space-y-1">
+            <h3 className="font-semibold text-ink text-sm">
+              Checked on every change
+            </h3>
+            <p className="text-xs text-ink-soft leading-relaxed">
+              Continuous integration (CI) runs the website, server, and
+              AI test suites plus the AI evaluations on every push, and
+              the current status is public on{' '}
+              <a
+                href="https://github.com/Sumitkc74/Mealmate.ai/actions"
+                target="_blank"
+                rel="noreferrer"
+                className="text-brand-700 underline font-medium"
+              >
+                GitHub Actions
+              </a>
+              . Test coverage can be measured locally for each layer;
+              the exact commands are in the project README, next to the
+              CI status badge.
+            </p>
+          </div>
+        </div>
       </section>
 
       <section className="space-y-4">

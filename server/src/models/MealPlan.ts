@@ -112,9 +112,11 @@ export function isValidPortions(value: unknown): value is number {
  */
 export function effectivePortions(
   explicit: number | undefined,
-  recipeServings: number | undefined
+  recipeServings: number | undefined,
+  householdSize?: number | null
 ): number {
   if (isValidPortions(explicit)) return explicit;
+  if (isValidPortions(householdSize)) return householdSize;
   return recipeServings && recipeServings > 0 ? recipeServings : 1;
 }
 

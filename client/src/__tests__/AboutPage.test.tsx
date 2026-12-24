@@ -19,7 +19,7 @@ describe('AboutPage', () => {
     expect(screen.getAllByText(/Express and TypeScript/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/FastAPI/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/MongoDB Atlas/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/GitHub Actions/)).toBeInTheDocument();
+    expect(screen.getAllByText(/GitHub Actions/).length).toBeGreaterThan(0);
     // Measured AI numbers with plain-English explanations and limits.
     expect(screen.getByRole('heading', { name: /how the ai is measured/i })).toBeInTheDocument();
     expect(screen.getByText(/30 search descriptions, 15 pantry/)).toBeInTheDocument();
@@ -66,6 +66,28 @@ describe('AboutPage', () => {
     expect(screen.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/Sumitkc74/Mealmate.ai'
+    );
+    // Recruiter demo path: guest steps link into the app, AI step to sign-up.
+    expect(
+      screen.getByRole('heading', { name: /try the demo in about five minutes/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Recipes' })).toHaveAttribute('href', '/recipes');
+    expect(screen.getByRole('link', { name: 'Open Pantry' })).toHaveAttribute('href', '/pantry');
+    expect(screen.getByRole('link', { name: 'Open Planner' })).toHaveAttribute('href', '/planner');
+    expect(screen.getByRole('link', { name: 'Open Grocery' })).toHaveAttribute('href', '/grocery');
+    expect(screen.getByRole('link', { name: 'Open Nutrition' })).toHaveAttribute('href', '/nutrition');
+    expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/register');
+    expect(screen.getByText(/No account is needed for the first five steps/)).toBeInTheDocument();
+    // Performance/reliability + eval-limit transparency, no live-speed claim.
+    expect(
+      screen.getByRole('heading', { name: /performance and reliability/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/core app keeps working when AI does not/i)).toBeInTheDocument();
+    expect(screen.getByText(/no live speed figure/i)).toBeInTheDocument();
+    expect(screen.getByText(/no comparable\s+quality score/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'GitHub Actions' })).toHaveAttribute(
+      'href',
+      'https://github.com/Sumitkc74/Mealmate.ai/actions'
     );
   });
 });

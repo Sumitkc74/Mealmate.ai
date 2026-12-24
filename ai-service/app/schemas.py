@@ -83,7 +83,15 @@ class RecommendedRecipe(BaseModel):
     recipe_id: str
     title: str
     score: float
+    # Relevance (how well the recipe matches the request) and
+    # availability (share of its ingredients already in the pantry)
+    # are different questions, so they are reported separately instead
+    # of one blended percent. Either is None when it was not computed
+    # (e.g. availability for a search with no pantry context).
+    relevance_score: float | None = None
+    availability_score: float | None = None
     matched_ingredients: list[str] = Field(default_factory=list)
+    missing_ingredients: list[str] = Field(default_factory=list)
     reason: str = ""
     signals: list[SignalContribution] = Field(default_factory=list)
 
@@ -97,6 +105,11 @@ class RecommendResponse(BaseModel):
 
 class SimilarRequest(BaseModel):
     top_k: int = Field(default=5, ge=1, le=20)
+    allergies: list[str] = Field(default_factory=list)
+    dietary_preferences: list[str] = Field(
+        default_factory=list,
+        description="Hard diets (vegan, vegetarian, pescatarian, gluten-free, dairy-free) exclude conflicting recipes.",
+    )
     strategy: Strategy = Field(
         default="tfidf",
         description="Vector space to use for similarity (tfidf, lsa, collab, hybrid).",
@@ -124,6 +137,10 @@ class SemanticSearchRequest(BaseModel):
     allergies: list[str] = Field(
         default_factory=list,
         description="Recipes containing any allergen (whole-word match) will be excluded.",
+    )
+    dietary_preferences: list[str] = Field(
+        default_factory=list,
+        description="Hard diets (vegan, vegetarian, pescatarian, gluten-free, dairy-free) exclude conflicting recipes; other preferences do not filter search.",
     )
     recipes: list[RecommendRecipeInput] | None = Field(
         default=None,

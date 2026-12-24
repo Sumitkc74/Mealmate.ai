@@ -224,6 +224,10 @@ def allergen_term_matches(term: str, ingredient: str) -> bool:
         ing_tokens = _strip_qualified(ing_tokens, _NON_DAIRY_BUTTER_QUALIFIERS, "butter")
     elif term_tokens == ["flour"]:
         ing_tokens = _strip_qualified(ing_tokens, _NON_WHEAT_FLOUR_QUALIFIERS, "flour")
+    elif term_tokens == ["cream"]:
+        # "coconut cream" is not dairy cream (vegan/dairy-free checks
+        # rely on this the same way plant milks rely on the milk rule).
+        ing_tokens = _strip_qualified(ing_tokens, PLANT_MILK_QUALIFIERS, "cream")
     n = len(term_tokens)
     if any(ing_tokens[i : i + n] == term_tokens for i in range(len(ing_tokens) - n + 1)):
         return True
@@ -233,19 +237,9 @@ def allergen_term_matches(term: str, ingredient: str) -> bool:
     return False
 
 
-_DESCRIPTOR_WORDS = {
-    "fresh", "dried", "chopped", "diced", "minced", "sliced", "cooked",
-    "raw", "boneless", "skinless", "ground", "large", "medium", "small",
-    "ripe", "organic", "finely", "roughly", "thinly", "extra", "virgin",
-}
-_INGREDIENT_ALIASES = {
-    "scallion": "green onion",
-    "spring onion": "green onion",
-    "coriander leaf": "cilantro",
-    "garlic clove": "garlic",
-    "all purpose flour": "flour",
-    "plain flour": "flour",
-}
+# Descriptor dropping + same-food aliases live in the canonical
+# ingredient registry (app.ingredient_registry); _canonical_tokens
+# delegates to it so every matcher folds names the same way.
 # Heads where a lone modifier is a different food (rice != rice vinegar,
 # soy != soy sauce, chicken != chicken broth, garlic != garlic powder).
 _MODIFIER_ONLY_HEADS = {
@@ -258,11 +252,11 @@ _QUALIFIED_HEADS = {"butter", "milk", "flour"}
 
 
 def _canonical_tokens(name: str) -> list[str]:
-    tokens = [t for t in stemmed_tokens(name) if t not in _DESCRIPTOR_WORDS]
-    joined = " ".join(tokens)
-    if joined in _INGREDIENT_ALIASES:
-        return _INGREDIENT_ALIASES[joined].split()
-    return tokens
+    # Deferred import: the registry imports normalize/stemmed_tokens
+    # from this module, so importing it at module level would cycle.
+    from .ingredient_registry import canonical_name
+
+    return canonical_name(name).split()
 
 
 def ingredient_names_match(a: str, b: str) -> bool:

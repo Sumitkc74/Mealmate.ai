@@ -12,8 +12,9 @@ import { DietaryPreferencesSection } from '@/components/pantry/DietaryPreference
 import { AllergiesSection } from '@/components/pantry/AllergiesSection';
 import { CookingHistorySection } from '@/components/pantry/CookingHistorySection';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { UndoToast, useUndoToast } from '@/components/ui/UndoToast';
 import { useRecipes } from '@/hooks/useRecipes';
-import { mergePantryItem } from '@/lib/pantryItems';
+import { mergeAllPantryDuplicates, mergePantryItem } from '@/lib/pantryItems';
 import type { PantryItem } from '@/types';
 
 export function PantryPage() {
@@ -28,6 +29,7 @@ export function PantryPage() {
   const update = useUpdateProfile();
   const [error, setError] = useState<string | null>(null);
   const [savedFlash, setSavedFlash] = useState(false);
+  const undo = useUndoToast();
 
   // Guests use the local guest store (browser only); signed-in users use
   // their profile. Guest cooking history is local too and migrates on
@@ -97,9 +99,16 @@ export function PantryPage() {
   }
 
   async function handleRemovePantryItem(idx: number) {
+    const previous = pantry;
+    const removed = previous[idx];
+    const restore = () => {
+      if (!user) guestSetPantry(previous);
+      else void update.mutateAsync({ pantry: previous }).catch(() => setError('Could not undo. Please add the item again.'));
+    };
     if (!user) {
       guestRemoveItem(idx);
       flashSaved();
+      if (removed) undo.showUndo(`Removed ${removed.ingredient} from your pantry`, restore);
       return;
     }
     setError(null);
@@ -107,6 +116,7 @@ export function PantryPage() {
       const next = (user.pantry ?? []).filter((_, i) => i !== idx);
       await update.mutateAsync({ pantry: next });
       flashSaved();
+      if (removed) undo.showUndo(`Removed ${removed.ingredient} from your pantry`, restore);
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not remove item'));
     }
@@ -129,16 +139,39 @@ export function PantryPage() {
     }
   }
 
+  async function handleReplacePantry(next: PantryItem[]) {
+    if (!user) {
+      guestSetPantry(next);
+      flashSaved();
+      return;
+    }
+    setError(null);
+    try {
+      await update.mutateAsync({ pantry: next });
+      flashSaved();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Could not merge duplicates'));
+      throw err;
+    }
+  }
+
   async function handleClearAllPantry() {
+    const previous = pantry;
+    const restore = () => {
+      if (!user) guestSetPantry(previous);
+      else void update.mutateAsync({ pantry: previous }).catch(() => setError('Could not undo. Please add the items again.'));
+    };
     if (!user) {
       guestClearPantry();
       flashSaved();
+      if (previous.length > 0) undo.showUndo('Cleared your pantry', restore);
       return;
     }
     setError(null);
     try {
       await update.mutateAsync({ pantry: [] });
       flashSaved();
+      if (previous.length > 0) undo.showUndo('Cleared your pantry', restore);
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not clear pantry'));
     }
@@ -259,6 +292,7 @@ export function PantryPage() {
         onRemove={handleRemovePantryItem}
         onUpdate={handleUpdatePantryItem}
         onClearAll={handleClearAllPantry}
+        onReplace={handleReplacePantry}
         isUpdating={update.isPending}
         knownNames={knownIngredientNames}
       />
@@ -300,14 +334,14 @@ export function PantryPage() {
               <SmartPantryPaste
                 existing={pantry}
                 onAdd={async (next) => {
-                  await update.mutateAsync({ pantry: next });
+                  await update.mutateAsync({ pantry: mergeAllPantryDuplicates(next).items });
                   flashSaved();
                 }}
               />
               <FridgePhotoUploader
                 existing={pantry}
                 onAdd={async (next) => {
-                  await update.mutateAsync({ pantry: next });
+                  await update.mutateAsync({ pantry: mergeAllPantryDuplicates(next).items });
                   flashSaved();
                 }}
               />
@@ -330,6 +364,7 @@ export function PantryPage() {
       </section>
 
       <CookingHistorySection history={cookingHistory} />
+      <UndoToast toast={undo.toast} onDismiss={undo.dismiss} />
     </div>
   );
 }

@@ -80,14 +80,25 @@ export function RecipesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch]);
 
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  // Every filter lives in the URL (like cuisine/tag above), so going
+  // into a recipe and pressing Back restores the exact same list —
+  // these four used to be local state and silently reset on return.
+  const favoritesOnly = searchParams.get('fav') === '1';
+  const setFavoritesOnly = (v: boolean | ((on: boolean) => boolean)) =>
+    updateParam('fav', (typeof v === 'function' ? v(favoritesOnly) : v) ? '1' : null);
   // "Search by meaning" ranks by what the words mean, not exact
   // matches. It only changes how the search box is answered; the
   // filters below still apply on top of the ranked results.
-  const [searchByMeaning, setSearchByMeaning] = useState(false);
+  const searchByMeaning = searchParams.get('meaning') === '1';
+  const setSearchByMeaning = (v: boolean | ((on: boolean) => boolean)) =>
+    updateParam('meaning', (typeof v === 'function' ? v(searchByMeaning) : v) ? '1' : null);
   const meaningActive = searchByMeaning && debouncedSearch.trim().length > 0;
-  const [cookableOnly, setCookableOnly] = useState(false);
-  const [allergenFreeOnly, setAllergenFreeOnly] = useState(false);
+  const cookableOnly = searchParams.get('cookable') === '1';
+  const setCookableOnly = (v: boolean | ((on: boolean) => boolean)) =>
+    updateParam('cookable', (typeof v === 'function' ? v(cookableOnly) : v) ? '1' : null);
+  const allergenFreeOnly = searchParams.get('allergenFree') === '1';
+  const setAllergenFreeOnly = (v: boolean | ((on: boolean) => boolean)) =>
+    updateParam('allergenFree', (typeof v === 'function' ? v(allergenFreeOnly) : v) ? '1' : null);
   const isAuthedForFavorites = useAuthStore((s) => Boolean(s.user));
   // Pantry for the card match line and the cookable filter: the
   // account profile when signed in, the local guest pantry otherwise.
@@ -134,7 +145,7 @@ export function RecipesPage() {
 
   const paged = useRecipes(params, !clientFiltered);
   const fullLibrary = useAllRecipes(serverParams, clientFiltered && !meaningActive);
-  const meaningSearch = useSemanticSearch(debouncedSearch, savedAllergies, meaningActive);
+  const meaningSearch = useSemanticSearch(debouncedSearch, savedAllergies, meaningActive, savedDietary);
   const data = meaningActive
     ? meaningSearch.data
       ? { items: meaningSearch.data.items, total: meaningSearch.data.count, pages: 1 }
@@ -173,11 +184,37 @@ export function RecipesPage() {
     setSearchParams(next, { replace: true });
   }
 
+  // Back-navigation scroll restore: remember where the list was
+  // scrolled for this exact filter URL, and return there once the
+  // results have loaded (the app shell scrolls new pages to top).
+  const scrollKey = `recipes-scroll:${searchParams.toString()}`;
+  const restoredScroll = useRef(false);
+  useEffect(() => {
+    const key = scrollKey;
+    return () => {
+      try {
+        sessionStorage.setItem(key, String(window.scrollY));
+      } catch {
+        /* private mode: scroll restore is best-effort */
+      }
+    };
+  }, [scrollKey]);
+  useEffect(() => {
+    if (restoredScroll.current || isLoading) return;
+    restoredScroll.current = true;
+    try {
+      const saved = Number(sessionStorage.getItem(scrollKey) ?? '0');
+      if (saved > 0) {
+        requestAnimationFrame(() => window.scrollTo(0, saved));
+      }
+    } catch {
+      /* best-effort */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading]);
+
   function clearFilters() {
     setSearch('');
-    setSearchByMeaning(false);
-    setCookableOnly(false);
-    setAllergenFreeOnly(false);
     setSearchParams({}, { replace: true });
   }
 
@@ -377,7 +414,6 @@ export function RecipesPage() {
             title="Match what your words mean, not just exact words"
             onClick={() => {
               setSearchByMeaning((on) => !on);
-              updateParam('page', '1');
             }}
             className="flex items-center gap-1.5"
           >
@@ -390,7 +426,6 @@ export function RecipesPage() {
             title="Show only recipes you saved with the heart"
             onClick={() => {
               setFavoritesOnly((on) => !on);
-              updateParam('page', '1');
             }}
             className="flex items-center gap-1.5"
           >
@@ -417,7 +452,6 @@ export function RecipesPage() {
             title="Show only recipes you have enough of every ingredient for"
             onClick={() => {
               setCookableOnly((on) => !on);
-              updateParam('page', '1');
             }}
             className="flex items-center gap-1.5"
           >
@@ -430,7 +464,6 @@ export function RecipesPage() {
             title="Hide recipes with any of your saved allergies"
             onClick={() => {
               setAllergenFreeOnly((on) => !on);
-              updateParam('page', '1');
             }}
             className="flex items-center gap-1.5"
           >

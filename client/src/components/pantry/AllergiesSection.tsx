@@ -49,7 +49,7 @@ export function AllergiesSection({
               Allergies &amp; Intolerances
             </h2>
             <p className="text-xs text-text-muted mt-0.5">
-              MealMate warns you before adding a recipe with these to your plan.
+              Recipes with these are always left out of suggestions, search and AI plans. MealMate also warns you before you add one yourself.
             </p>
           </div>
           <span

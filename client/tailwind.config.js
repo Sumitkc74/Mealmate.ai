@@ -20,6 +20,13 @@ export default {
         'ink-soft': '#544E45',
         'ink-mute': '#6F675C', // darkened from #7D7569 for WCAG AA (was 4.25:1 on canvas)
 
+        // Aliases for the older token names still used across pages
+        // (text-text, text-text-muted, bg-terracotta, ...). Without
+        // these the classes generate no CSS and text silently falls
+        // back to inherited colour, breaking contrast/identity.
+        text: { DEFAULT: '#24211D', muted: '#6F675C' },
+        terracotta: '#A85638',
+
         // Hairlines / crisp dividers
         line: '#E5DFD3',
         'line-strong': '#CCC4B4',

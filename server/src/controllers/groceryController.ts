@@ -75,7 +75,7 @@ export const getGroceryList = asyncHandler<{ id: string }>(async (req, res) => {
 export const generateFromPlan = asyncHandler<unknown, unknown, GenerateFromPlanInput>(
   async (req, res) => {
     if (!req.user) throw AppError.unauthorized();
-    const { mealPlanId, mealPlanIds, dates, name, usePantry, excludePantry } = req.body;
+    const { mealPlanId, mealPlanIds, dates, name } = req.body;
     // Rolling planner: displayed 7 days can span two stored weeks, so
     // collect only the requested dates across all given plans. The
     // list stays keyed to the first plan.
@@ -108,7 +108,7 @@ export const generateFromPlan = asyncHandler<unknown, unknown, GenerateFromPlanI
       const first = loaded[0]!;
       const versions = loaded.map((p) => p.__v ?? 0);
 
-      const user = usePantry || excludePantry ? await User.findById(req.user.sub) : null;
+      const user = await User.findById(req.user.sub);
       const pantry = user?.pantry ?? [];
       type CollectDays = Parameters<typeof collectRecipesFromPlan>[0];
       let days: CollectDays;
@@ -130,7 +130,7 @@ export const generateFromPlan = asyncHandler<unknown, unknown, GenerateFromPlanI
       } else {
         days = loaded.flatMap((p) => p.days) as unknown as CollectDays;
       }
-      const recipes = collectRecipesFromPlan(days);
+      const recipes = collectRecipesFromPlan(days, user?.householdSize);
       const freshItems = aggregateGroceryItems(recipes, { pantry });
 
       const stillCurrent = await Promise.all(

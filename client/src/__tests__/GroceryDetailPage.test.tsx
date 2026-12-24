@@ -407,7 +407,7 @@ describe('GroceryDetailPage', () => {
     // Milk is covered (excluded); tomato + not-enough egg remain.
     expect(screen.getByText(/2 items left to buy/i)).toBeInTheDocument();
     expect(screen.getByText('In pantry')).toBeInTheDocument();
-    expect(screen.getByText('Pantry: not enough')).toBeInTheDocument();
+    expect(screen.getAllByText('Pantry: not enough').length).toBeGreaterThan(0);
   });
 
   it('Still to buy view hides In pantry and checked items', async () => {

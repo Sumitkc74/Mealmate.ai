@@ -5,6 +5,7 @@ import { useRecommendations } from '@/hooks/useRecommendations';
 import { useGuestStore } from '@/stores/guestStore';
 import type { RecommendStrategy } from '@/hooks/useAiPlanner';
 import { extractErrorMessage } from '@/lib/api';
+import { freshPantryNames } from '@/lib/pantryItems';
 const AddRecipeModal = lazy(() =>
   import('./AddRecipeModal').then((m) => ({ default: m.AddRecipeModal }))
 );
@@ -37,6 +38,41 @@ interface Props {
 }
 
 /**
+ * Relevance ("Match") and pantry availability ("In pantry") are
+ * different questions, so they get separate labelled badges instead
+ * of one blended percent. Either is hidden when not computed.
+ */
+export function ScoreBadges({
+  relevance,
+  availability,
+}: {
+  relevance?: number | null;
+  availability?: number | null;
+}) {
+  if (relevance == null && availability == null) return null;
+  return (
+    <span className="flex shrink-0 flex-col items-end gap-1">
+      {relevance != null && (
+        <span
+          className="rounded border border-line bg-canvas px-2 py-0.5 text-[11px] font-semibold text-text"
+          title="How well this matches your pantry and preferences"
+        >
+          Match {Math.round(Math.min(Math.max(relevance, 0), 1) * 100)}%
+        </span>
+      )}
+      {availability != null && (
+        <span
+          className="rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-900 border border-emerald-200"
+          title="Share of its ingredients already in your pantry — same calculation as the recipe card"
+        >
+          In pantry {Math.round(Math.min(Math.max(availability, 0), 1) * 100)}%
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
  * "Suggested for you" panel — displays suggestions from recipes present in the
  * system first. If the user is not happy with existing recipes, they get to
  * decide whether they want an AI-generated option not yet in the system.
@@ -57,7 +93,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
   const guestAllergies = useGuestStore((s) => s.allergies);
   // Guests keep their pantry locally, so send it explicitly; a signed-in
   // user's pantry is read server-side.
-  const guestIngredients = isAuthed ? undefined : guestPantry.map((p) => p.ingredient);
+  const guestIngredients = isAuthed ? undefined : freshPantryNames(guestPantry);
   const guestPantryItems = isAuthed
     ? undefined
     : guestPantry.map((p) => ({
@@ -322,18 +358,10 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                           <h3 className="font-semibold text-sm text-ink transition-colors group-hover:text-brand-700">
                             {r.title}
                           </h3>
-                          {(r.coverage != null || r.score !== null) && (
-                            <span
-                              className="shrink-0 rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900 border border-emerald-200"
-                              title={
-                                r.coverage != null
-                                  ? 'Pantry match — same calculation as the recipe card'
-                                  : 'Recommendation match score'
-                              }
-                            >
-                              {Math.round((r.coverage ?? r.score ?? 0) * 100)}%
-                            </span>
-                          )}
+                          <ScoreBadges
+                            relevance={r.relevance_score}
+                            availability={r.availability_score ?? r.coverage}
+                          />
                         </div>
                         <p className="mt-1 text-[11px] text-ink-mute">
                           {totalTime > 0 && <span>⏱️ {totalTime}m</span>}
@@ -449,18 +477,14 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                               </p>
                             )}
                           </div>
-                          {r.score !== null && (
-                            <span
-                              className="shrink-0 rounded border border-line bg-canvas px-2 py-0.5 text-xs font-mono font-semibold text-text"
-                              title="How well this idea matches you"
-                            >
-                              {Math.round(r.score * 100)}%
-                            </span>
-                          )}
+                          <ScoreBadges
+                            relevance={r.relevance_score ?? r.score}
+                            availability={r.availability_score}
+                          />
                         </div>
 
                         {r.reason && (
-                          <p className="mt-1.5 truncate text-xs text-text-muted">{r.reason}</p>
+                          <p className="mt-1.5 text-xs text-text-muted">{r.reason}</p>
                         )}
 
                         <div className="mt-2 flex justify-end border-t border-line pt-2">

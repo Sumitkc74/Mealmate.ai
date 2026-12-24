@@ -285,6 +285,7 @@ def create_app() -> FastAPI:
             query=payload.query,
             top_k=payload.top_k,
             allergies=payload.allergies,
+            dietary_preferences=payload.dietary_preferences,
             allowed_recipe_ids=allowed_ids,
         )
         return SemanticSearchResponse(
@@ -309,6 +310,8 @@ def create_app() -> FastAPI:
             recipe_id=recipe_id,
             top_k=payload.top_k,
             strategy=payload.strategy,
+            allergies=payload.allergies,
+            dietary_preferences=payload.dietary_preferences,
         )
         return SimilarResponse(
             recipe_id=recipe_id,

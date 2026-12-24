@@ -6,8 +6,10 @@
 
 AI-powered meal planning, pantry tracking, smart grocery list generation, and nutrition analytics — built as a 3-tier full-stack application.
 
-**Live demo:** <https://mealmate-ai-three.vercel.app/> · API health: <https://mealmate-server-utnx.onrender.com/api/health>
-(deployed 6 Dec 2026, commit `3b21cff`; free-tier hosting — first load after idle can take ~30–60 s while Render wakes).
+[![CI & MLOps Pipeline](https://github.com/Sumitkc74/Mealmate.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/Sumitkc74/Mealmate.ai/actions/workflows/ci.yml)
+
+**Live demo:** <https://mealmate-ai.sumitkc74.com.np/> (fallback: <https://mealmate-ai-three.vercel.app/>) · About / how it is built: <https://mealmate-ai.sumitkc74.com.np/about> · API health: <https://mealmate-server-utnx.onrender.com/api/health>
+(Free-tier hosting — first load after idle can take ~30–60 s while Render wakes. The CI badge above reflects the latest run on `main`.)
 
 ## Screenshots
 
@@ -16,6 +18,20 @@ AI-powered meal planning, pantry tracking, smart grocery list generation, and nu
 ![Planner](docs/screenshots/planner.png)
 ![Pantry](docs/screenshots/pantry.png)
 ![Grocery](docs/screenshots/grocery.png)
+
+---
+
+## ▶️ Recruiter demo path (about five minutes)
+
+No account is needed for the first five steps; guest data stays in the browser and moves to the account on sign-in.
+
+1. **Recipes** — <https://mealmate-ai.sumitkc74.com.np/recipes> — try "Search by meaning" with a description instead of a name (local TF-IDF + LSA index, no LLM call, works for guests).
+2. **Pantry** — <https://mealmate-ai.sumitkc74.com.np/pantry> — add a few ingredients; recipe cards show what you can cook now and what is missing.
+3. **Planner** — <https://mealmate-ai.sumitkc74.com.np/planner> — drag recipes into the rolling next-seven-days view or use the fill controls; set portions per meal.
+4. **Grocery** — <https://mealmate-ai.sumitkc74.com.np/grocery> — the list is generated from the plan and marks what is already in the pantry.
+5. **Nutrition** — <https://mealmate-ai.sumitkc74.com.np/nutrition> — weekly totals/averages from planned meals, with incomplete-data warnings.
+6. **Sign in for AI** — cooking assistant, AI week fill, recipe verification, and pantry photo scanning. Guest recipes/plans/pantry migrate to the account instead of being lost.
+7. **How it is built** — <https://mealmate-ai.sumitkc74.com.np/about> — architecture diagram, design decisions, measured AI evaluation with limitations, and the team.
 
 ---
 
@@ -91,6 +107,19 @@ Chat, planner, recommendations, substitutes and vision degrade to local/heuristi
 └────────────┘              └────────────┘                └────────────┘
 ```
 
+### Architecture decisions and why
+
+| Decision | Why | Trade-off accepted |
+|---|---|---|
+| Separate Python AI service behind the Express API | scikit-learn/Gemini work stays out of the Node process; the browser never talks to the AI service or database directly, so auth, validation, and rate limits live in one place | One more service to deploy and wake on free-tier hosting; the API must degrade gracefully when it is down (and does — see Performance & reliability) |
+| Classical ML (TF-IDF + LSA + collaborative) for search/recommend/similar, Gemini only for generation/chat/vision | Ranking is fast, deterministic, measurable offline, works for guests, and costs no LLM quota; the LLM is reserved for tasks that need language generation | Lexical/semantic ranking quality is bounded by the corpus; collaborative signal is cold-start until real interactions accumulate |
+| Guest-first with localStorage, migrate-on-sign-in | People can evaluate the whole non-AI app before creating an account; migration is item-by-item and only removes local items that actually moved, so a partial failure loses nothing | Two data paths (local + server) must stay behaviourally identical, which doubles some test surface |
+| Rolling 7-day planner UI over Monday-week storage | "Next seven days from today" matches how people plan; Monday weeks keep stored plans, grocery generation, and exports simple and stable | One screen can span two stored plans, so every read (grocery, export, progress) must resolve days from the owning week |
+| MongoDB replica set required (server refuses standalone) | Account deletion, guest migration, backup/restore, and the last-admin guard need multi-document transactions | Local dev needs the embedded replica-set script instead of a plain `mongod` |
+| Insert-only recipe seeding | Re-running the seed adds new starter recipes without overwriting corrections/edits made in the live app | Renaming a seeded recipe in the app can let the seed re-add the original under its old slug/title |
+| Read-only requests exempt from the global rate limit | Many visitors share hosting-proxy IPs and one page load makes several reads; a shared limit once blocked ordinary browsing | Writes, auth, and AI keep stricter per-account/IP limits, which is where abuse actually costs quota |
+| Scheduled deletions claimed atomically before running | A cancellation after the claim cannot half-stop a deletion, two workers cannot double-delete, and an expired claim lets a later run finish a crashed job | Deletion is eventually-consistent by design: the grace period plus claim expiry means removal is not instantaneous |
+
 ---
 
 ## 🚀 Quick start
@@ -120,8 +149,8 @@ This is the path actively maintained for the team and how the app is being run t
 ### 1. Clone the repo
 
 ```bash
-git clone https://github.com/<your-org-or-user>/mealmate.git
-cd mealmate
+git clone https://github.com/Sumitkc74/Mealmate.ai.git
+cd Mealmate.ai
 ```
 
 ### 2. Install dependencies (once)
@@ -235,7 +264,7 @@ Open a fifth, short-lived terminal:
 ```bash
 cd server
 npm run seed
-# → Seed complete. (The live library is a curated 10 recipes; the seed corpus is larger.)
+# → Seed complete. (Insert-only: existing recipes are skipped, so live edits are never overwritten.)
 ```
 
 ### 6. Open the app
@@ -264,8 +293,8 @@ Register a new account, drop a few recipes into the planner, and the AI panels (
 Prerequisites: Docker 24+ and Docker Compose v2.
 
 ```bash
-git clone https://github.com/<your-org-or-user>/mealmate.git
-cd mealmate
+git clone https://github.com/Sumitkc74/Mealmate.ai.git
+cd Mealmate.ai
 
 # Optional: override secrets via a root .env
 echo "JWT_SECRET=$(openssl rand -base64 48)" > .env
@@ -296,7 +325,17 @@ docker compose down -v   # -v also wipes the Mongo volume
 | Client | `cd mealmate/client && npm test` | Vitest + React Testing Library + jsdom |
 | AI service | `cd mealmate/ai-service && pytest -q` | pytest + FastAPI TestClient |
 
-Current totals (6 Dec 2026): **537 server** (41 suites) · **464 client** (59 files) · **146 AI** · = **1,147 tests, all green**, CI green on `3b21cff`.
+**CI status:** the badge at the top of this README shows the latest `main` run of [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (server typecheck/lint/tests/build, client typecheck/lint/tests/build, AI pytest + RAG/recommender/labeled-AI evaluations with report artifacts, then Docker image builds). Test counts move as features land, so they are not frozen here — run the commands above for current totals, and treat the badge (not a number in this file) as the pass/fail source of truth.
+
+**Coverage:** not uploaded by CI, so measure it locally per layer (each command runs that layer's full suite with coverage):
+
+| Layer | Coverage command |
+|---|---|
+| Client | `cd client && npm run test:coverage` (Vitest + v8 coverage) |
+| Server | `cd server && npm run test:coverage` (Jest coverage) |
+| AI service | `cd ai-service && pytest --cov=app` (pytest-cov, in `requirements-dev.txt`) |
+
+Coverage percentages are deliberately not quoted in this README: a stale percentage is worse than none, and the commands above reproduce the current figure on demand.
 
 The server suite covers auth, recipes CRUD + search/filter, meal plans (with realtime broadcasts), grocery aggregation, nutrition rollups, and the AI proxy routes (recommend / similar / plan-week / chat / pantry-parse / pantry-vision / footprint / interactions / capabilities) with the Python service mocked at the `aiClient` boundary. The AI suite covers TF-IDF + LSA + collab training, hybrid recommendation ranking, similar-recipe lookup, both heuristic and LLM-fallback paths of the week-planner (across all four objectives), sustainability scoring, TTL-LRU cache invariants, the cooking-assistant chat (Gemini mocked), the smart pantry parser, the pantry-vision graceful-degradation path, and the capabilities probe.
 
@@ -324,6 +363,25 @@ On the bundled seed corpus the lexical signal saturates Recall, so TF-IDF and th
 | Similar (TF-IDF) | 15 | 0.41 | 0.67 | 0.87 | 0.93 | 0.8 ms | 1.0 ms |
 
 How to read these: Hit@5 (how often a labeled right answer appears in the first five results — 29/30 search, 15/15 recommend, 14/15 similar) is the headline reliability number; MRR (mean reciprocal rank, rewarding a higher first right answer; 1.00 = first every time); Precision@5 (share of the first five slots labeled right — held down because each case labels only 1–4 right answers); Recall@10 (share of all labeled right answers found in the first ten); median latency (the middle call) and p95 latency (95% of calls this fast or faster), measured inside the AI service and excluding HTTP, auth, and database time, so not a live-page-speed promise. Limitations: small, clean 64-recipe corpus (absolute numbers do not transfer to production), one author labeler, and no real user interaction data — treat the numbers as a regression signal between changes, not an absolute quality claim. Full methodology, per-case detail, and limitations are in `ai-service/eval/reports/ai_eval_report.md`; CI reruns the evaluation on every push and uploads the reports.
+
+### ⚡ Performance & reliability
+
+- **Measured AI latency** (in-process, from the labeled evaluation above): semantic search median 2.0 ms / p95 8.5 ms, recommend median 2.9 ms / p95 18.0 ms, similar median 0.8 ms / p95 1.0 ms per call. These exclude HTTP, auth, and database time and are **not** live page-speed claims; live speed also depends on free-tier wake-up (~30–60 s after idle) and the visitor's connection, so no live latency figure is quoted.
+- **Degraded, not down:** `GET /api/health` is a deep check (MongoDB + AI service, 2 s timeouts, 10 s cache). Mongo down → `503 down`; AI down → `200 degraded` with `success: true`, and the core app (recipes/pantry/planner/grocery/nutrition) keeps working without AI.
+- **AI fallbacks:** chat, planner, recommendations, substitutes, and vision degrade to local/heuristic paths when Gemini is unavailable or unconfigured; recipe generation and verification fail gracefully rather than inventing results. Search-by-meaning has a keyword fallback if the AI service is down.
+- **Rate limits that do not punish browsing:** read-only requests are exempt from the global limit (shared hosting-proxy IPs); writes/auth keep their limits and AI endpoints are limited per account (30 requests / 15 min, IP fallback for guests, admins exempt).
+- **Observability:** Prometheus `/metrics` on both services (request counters, latency histograms, LLM call counters, cache hit/miss), correlation IDs (`X-Correlation-ID`) through logs and downstream calls, structured pino logs, OpenAPI/Swagger at `/api/docs`.
+- **Client caching:** installable PWA with stale-while-revalidate caching of read-only recipe/capabilities endpoints; route-level code splitting with skeleton fallbacks.
+- **Data safety:** weekly age-encrypted off-server backup; restore is transactional and hardened (tombstones, no password/session revival, roles never roll back, zero-admin restores refused — see Backup & restore).
+- **AI evaluation limitations (transparency):** the labeled evaluation covers only search/recommend/similar over a small, clean 64-recipe corpus with one author labeler and no real user interaction data. The Gemini assistant, AI week fill, recipe verification, and pantry vision are behaviour/failure-tested but have no comparable quality score and can be wrong. Sustainability figures are rough published-average (Poore & Nemecek 2018) estimates; nutrition values are estimates, not medical advice.
+
+---
+
+## 👥 Team & contributions
+
+MealMate is a CS628 (Software Architecture) masters project (Team T03) at City University of Seattle, built by **Sumit K C**, **Thao Bui**, and **Vishal Krishna Kumar** (instructor: Prof. Sivakumar Visweswaran).
+
+The work was built and reviewed as shared team work across four areas — the website and guest experience; the server, data, and realtime updates; the AI service (recommendations, assistant, planner, verification, vision, fallbacks); and testing, CI, hosting, and documentation. No per-member split is stated here because the project records do not attribute these areas to individuals; individual contribution details are available on request. The same structure is shown on the live [About page](https://mealmate-ai.sumitkc74.com.np/about).
 
 ---
 
@@ -364,7 +422,7 @@ mealmate/
 | Piece | Host | Notes |
 |---|---|---|
 | Client | Vercel | auto-deploys on push to `main` |
-| Server + AI service | Render free tier | **Manual Deploy** required after pushes (no auto-deploy); spins down when idle, so background timers pause overnight and catch up on wake |
+| Server + AI service | Render free tier | Auto-deploy on commit (`render.yaml`); spins down when idle, so background timers pause overnight and catch up on wake |
 | Database | MongoDB Atlas free M0 | replica set; server disk is cache only, never persistent storage |
 | Email | Resend | password-reset / deletion mail (Render free tier blocks outbound SMTP) |
 

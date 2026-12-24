@@ -7,6 +7,7 @@ import { api, extractErrorMessage } from '@/lib/api';
 import type { PantryItem } from '@/types';
 import { useAiStatus } from '@/hooks/useAiStatus';
 import { useRecipes } from '@/hooks/useRecipes';
+import { freshPantryNames } from '@/lib/pantryItems';
 
 interface Props {
   pantry: PantryItem[];
@@ -49,7 +50,7 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
   // UI can say so instead of spinning silently.
   const [wakingUp, setWakingUp] = useState(false);
 
-  const hasPantry = pantry.length > 0;
+  const hasPantry = freshPantryNames(pantry).length > 0;
 
   const aiStatus = useAiStatus();
   // Server caps `limit` at 100; asking for 200 fails with a 400 and wastes
@@ -99,7 +100,7 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
       const res = await api.post<RAGResult>(
         '/ai/rag/suggest',
         {
-          pantry: pantry.map((p) => p.ingredient),
+          pantry: freshPantryNames(pantry),
           dietary_preferences: dietaryPreferences,
           allergies,
           top_k: 5,

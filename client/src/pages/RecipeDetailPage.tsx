@@ -17,6 +17,7 @@ import { getImageAttribution } from '@/lib/imageAttribution';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SimilarRecipes } from '@/components/recipes/SimilarRecipes';
 import { FavoriteButton } from '@/components/recipes/FavoriteButton';
+import { AiGeneratedBadge } from '@/components/recipes/AiGeneratedBadge';
 import { IngredientSubstituteModal } from '@/components/recipes/IngredientSubstituteModal';
 import { KitchenModeModal } from '@/components/recipes/KitchenModeModal';
 import { CookedDeductModal } from '@/components/recipes/CookedDeductModal';
@@ -492,6 +493,7 @@ export function RecipeDetailPage() {
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-serif text-3xl font-bold text-text">{recipe.title}</h1>
+            <AiGeneratedBadge recipe={recipe} className="px-2.5 py-0.5 text-xs" />
             {isGuestRecipe && (
               <span
                 className="inline-flex items-center rounded border border-line bg-canvas px-2.5 py-0.5 text-xs font-mono text-text-muted"
@@ -643,11 +645,11 @@ export function RecipeDetailPage() {
             fetchPriority="high"
             decoding="async"
             referrerPolicy="no-referrer"
-            className="h-[360px] w-full object-cover print:h-48"
+            className="aspect-[16/10] max-h-[420px] w-full object-cover object-center print:aspect-auto print:h-48"
             onError={() => setImageOk(false)}
           />
         ) : (
-          <div className="flex h-[360px] items-center justify-center font-serif text-sm text-text-muted">
+          <div className="flex aspect-[16/10] max-h-[420px] items-center justify-center font-serif text-sm text-text-muted">
             Recipe preview image
           </div>
         )}
@@ -1177,6 +1179,7 @@ export function RecipeDetailPage() {
         recipeTitle={recipe.title}
         recipeIngredients={displayRecipe.ingredients}
         servingsCooked={currentServings}
+        nutritionPerServing={recipe.nutrition}
         onDeducted={(count) => {
           showToast(
             count > 0

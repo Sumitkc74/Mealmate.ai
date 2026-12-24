@@ -1,4 +1,5 @@
 import { asyncHandler } from '../utils/asyncHandler';
+import { getMetricsSummary } from '../middleware/metrics';
 import { AppError } from '../utils/AppError';
 import { syncRecipesToRag } from '../services/ragSync';
 import {
@@ -74,4 +75,13 @@ export const runDeletionSweepHandler = asyncHandler(async (_req, res) => {
       failed: result.failed,
     },
   });
+});
+
+/**
+ * Monitoring summary (admin only): request counts by status class and
+ * slowest routes from the in-process Prometheus registry, for the
+ * operations page. Raw /metrics stays non-production only.
+ */
+export const getMetricsSummaryHandler = asyncHandler(async (_req, res) => {
+  res.json({ success: true, metrics: await getMetricsSummary() });
 });

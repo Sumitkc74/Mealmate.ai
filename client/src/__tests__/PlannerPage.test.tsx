@@ -636,6 +636,9 @@ describe('PlannerPage', () => {
       await user.click(
         await screen.findByRole('button', { name: /generate plan/i })
       );
+      // Picks are previewed first; nothing is saved until applied.
+      expect(await screen.findByText(/check these picks first/i)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /add these meals/i }));
       expect(await screen.findByText(/filled 1 meal\b/i)).toBeInTheDocument();
       expect(await screen.findByText('1.0 kg')).toBeInTheDocument();
       expect(screen.getByText('$2.50')).toBeInTheDocument();
@@ -872,7 +875,7 @@ describe('PlannerPage', () => {
       expect(grid).toHaveClass('lg:min-w-0');
       // Phones fit all 4 meal columns without horizontal scroll
       // (narrow day column); the 640px minimum only applies from sm up.
-      expect(grid).toHaveClass('grid-cols-[52px_repeat(4,minmax(0,1fr))]');
+      expect(grid).toHaveClass('grid-cols-2');
       expect(grid).toHaveClass('sm:min-w-[640px]');
       expect(grid).not.toHaveClass('min-w-[640px]');
       expect(grid?.parentElement).toHaveClass('lg:overflow-visible');
@@ -1225,6 +1228,7 @@ describe('PlannerPage', () => {
       await user.click(within(cal).getByRole('button', { name: nextMonday }));
       expect(await screen.findByText('2 days')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /generate plan/i }));
+      await user.click(await screen.findByRole('button', { name: /add these meals/i }));
       expect(await screen.findByText(/filled 2 meals/i)).toBeInTheDocument();
       expect(post).toHaveBeenCalledWith(
         '/ai/plan/week',
@@ -1291,6 +1295,7 @@ describe('PlannerPage', () => {
       renderPlanner();
       await user.click(await screen.findByRole('button', { name: /generate plan/i }));
       await user.click(await screen.findByRole('button', { name: /^replace$/i }));
+      await user.click(await screen.findByRole('button', { name: /add these meals/i }));
       expect(await screen.findByText(/filled 1 meal\b/i)).toBeInTheDocument();
       const body = patch.mock.calls.find((c: unknown[]) => c[0] === '/mealplans/p1')![1] as {
         days: Array<Record<string, unknown>>;
@@ -1537,6 +1542,7 @@ describe('PlannerPage', () => {
       const user = userEvent.setup();
       renderPlanner();
       await user.click(await screen.findByRole('button', { name: /generate plan/i }));
+      await user.click(await screen.findByRole('button', { name: /add these meals/i }));
       expect(
         await screen.findByText(/filled 1 meal for your “Use pantry first” priority, using your pantry, preferences and allergies/)
       ).toBeInTheDocument();

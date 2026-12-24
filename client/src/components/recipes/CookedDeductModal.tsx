@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
 import { canonicalIngredientName, deductFromPantry } from '@/lib/ingredientMatch';
 import { useUpdateProfile } from '@/hooks/useProfile';
-import type { CookingHistoryEntry } from '@/types';
+import type { CookingHistoryEntry, Nutrition } from '@/types';
 
 interface CookedDeductModalProps {
   isOpen: boolean;
@@ -13,6 +13,8 @@ interface CookedDeductModalProps {
   recipeTitle: string;
   recipeIngredients: Array<{ name: string; quantity?: number; unit?: string }>;
   servingsCooked?: number;
+  /** Per-serving nutrition, snapshotted into the history entry. */
+  nutritionPerServing?: Nutrition;
   onDeducted?: (count: number) => void;
 }
 
@@ -23,6 +25,7 @@ export function CookedDeductModal({
   recipeTitle,
   recipeIngredients,
   servingsCooked = 2,
+  nutritionPerServing,
   onDeducted,
 }: CookedDeductModalProps) {
   const user = useAuthStore((s) => s.user);
@@ -140,6 +143,7 @@ export function CookedDeductModal({
       recipeTitle,
       cookedAt: new Date().toISOString(),
       servingsCooked,
+      nutritionPerServing,
       rating: rating > 0 ? rating : undefined,
       notes: notes.trim() ? notes.trim() : undefined,
     };

@@ -23,6 +23,8 @@ export interface CurrencyInfo {
   symbol: string;
   /** Static, approximate units per 1 USD. NOT a live exchange rate. */
   rateFromUsd: number;
+  /** Regional-pricing caveat shown with converted amounts. */
+  regionalNote: string;
   decimals: number;
 }
 
@@ -32,9 +34,20 @@ export interface CurrencyInfo {
  * imply false precision. The panel labels these as approximate.
  */
 export const SUSTAINABILITY_CURRENCIES: CurrencyInfo[] = [
-  { code: 'USD', label: 'USD ($)', symbol: '$', rateFromUsd: 1, decimals: 2 },
-  { code: 'NPR', label: 'NPR (Rs)', symbol: 'Rs ', rateFromUsd: 133, decimals: 0 },
-  { code: 'EUR', label: 'EUR (€)', symbol: '€', rateFromUsd: 0.92, decimals: 2 },
+  {
+    code: 'USD', label: 'USD ($)', symbol: '$', rateFromUsd: 1, decimals: 2,
+    regionalNote: 'Costs use approximate US prices; your local prices may differ.',
+  },
+  {
+    code: 'NPR', label: 'NPR (Rs)', symbol: 'Rs ', rateFromUsd: 133, decimals: 0,
+    regionalNote:
+      'This is the approximate US cost converted to rupees, not a Nepal price estimate — local prices are often lower.',
+  },
+  {
+    code: 'EUR', label: 'EUR (€)', symbol: '€', rateFromUsd: 0.92, decimals: 2,
+    regionalNote:
+      'This is the approximate US cost converted to euros, not a European price estimate — local prices vary by country.',
+  },
 ];
 
 export const SUSTAINABILITY_CURRENCY_STORAGE_KEY =
@@ -44,7 +57,7 @@ export function currencyInfo(code: SustainabilityCurrency): CurrencyInfo {
   const found = SUSTAINABILITY_CURRENCIES.find((c) => c.code === code);
   if (found) return found;
   // Unreachable: every SustainabilityCurrency is in the table above.
-  return { code: 'USD', label: 'USD ($)', symbol: '$', rateFromUsd: 1, decimals: 2 };
+  return SUSTAINABILITY_CURRENCIES[0]!;
 }
 
 export function loadSustainabilityCurrency(): SustainabilityCurrency {
@@ -87,10 +100,10 @@ export function formatSustainabilityCost(
 }
 
 /** "1 USD ≈ 133 NPR (approximate, not live)" — null for USD itself. */
-export function staticRateNote(code: SustainabilityCurrency): string | null {
-  if (code === 'USD') return null;
+export function staticRateNote(code: SustainabilityCurrency): string {
   const info = currencyInfo(code);
-  return `Converted at a static rate of 1 USD ≈ ${info.rateFromUsd} ${code} — approximate, not a live exchange rate.`;
+  if (code === 'USD') return info.regionalNote;
+  return `Converted at a static rate of 1 USD ≈ ${info.rateFromUsd} ${code} — approximate, not a live exchange rate. ${info.regionalNote}`;
 }
 
 // ---------------------------------------------------------------------------

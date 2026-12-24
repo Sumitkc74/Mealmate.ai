@@ -7,6 +7,9 @@ export interface CookingHistoryEntry {
   recipeTitle: string;
   cookedAt: string;
   servingsCooked?: number;
+  /** Recipe nutrition per serving when cooked, so cooked totals do
+   *  not depend on the recipe still existing or being unchanged. */
+  nutritionPerServing?: Nutrition;
   rating?: number;
   notes?: string;
 }
@@ -25,6 +28,9 @@ export interface User {
   /** Keys of first-time hints dismissed on this account (see
    * useDismissibleHint). Absent for older sessions. */
   dismissedHints?: string[];
+  /** People usually cooked for (1-8). Default servings to cook for a
+   *  planned meal with no explicit portions; absent = recipe servings. */
+  householdSize?: number;
   createdAt?: string;
   updatedAt?: string;
   /** Optimistic-concurrency version, when the server provides one. */

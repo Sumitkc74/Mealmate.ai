@@ -16,6 +16,31 @@ export interface PantryEntryLike {
   expiresAt?: string | Date;
 }
 
+/**
+ * Ingredient names safe to feed recommendations/planning/chat: expired
+ * stock is excluded (an ingredient with both an expired and a fresh
+ * row still counts once, via the fresh row). Entries with no expiry
+ * date count as usable, matching the match formula.
+ */
+export function freshPantryNames(
+  pantry: PantryEntryLike[] | undefined,
+  now: Date = new Date()
+): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of pantry ?? []) {
+    const expiresAt = entry.expiresAt ? new Date(entry.expiresAt) : null;
+    if (expiresAt && !Number.isNaN(expiresAt.getTime()) && expiresAt.getTime() <= now.getTime()) {
+      continue;
+    }
+    const name = entry.ingredient?.trim();
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    names.push(name);
+  }
+  return names;
+}
+
 
 const DESCRIPTOR_WORDS = new Set([
   'fresh', 'chopped', 'diced', 'minced', 'sliced', 'grated', 'peeled',

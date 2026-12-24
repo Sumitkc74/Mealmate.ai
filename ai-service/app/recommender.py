@@ -15,7 +15,9 @@ Strategy
       - ``collab`` — item-item collaborative similarity to the user's liked recipes.
       - ``hybrid`` — explainable weighted sum of the three signals.
 
-   Allergy filtering is always a hard constraint; dietary preferences are a soft boost.
+   Allergy filtering is always a hard constraint; hard diets (vegan,
+   vegetarian, pescatarian, gluten-free, dairy-free) are hard too,
+   other dietary preferences are a soft boost (see app.dietary).
 
 This is fully deterministic given the same inputs, CPU-only, trains in milliseconds,
 and ships with a bundled JSON dataset so the service runs out of the box without MongoDB.
@@ -37,11 +39,13 @@ from ._text import (
     allergen_term_matches,
     doc_text,
     expand_search_query,
+    ingredient_names_match,
     normalize,
     normalize_list,
     query_text,
     stemmed_tokens,
 )
+from .dietary import violates_dietary
 from .collab import CollabFilter
 from .embeddings import LsaEmbedder
 from .knowledge_graph import get_knowledge_graph
@@ -339,7 +343,7 @@ class RecommenderService:
                 _normalize_list(get_knowledge_graph().expand_allergens(allergies or []))
             )
 
-            scored: list[tuple[float, Recipe, list[str], list[str], int]] = []
+            scored: list[tuple[float, Recipe, list[str], list[str], int, list[str]]] = []
             for idx, base_score in enumerate(base):
                 recipe = self._recipes[idx]
                 if allowed_recipe_ids is not None and recipe.recipe_id not in allowed_recipe_ids:
@@ -360,8 +364,20 @@ class RecommenderService:
                     for ing in ing_set
                 ):
                     continue
+                # Hard diets exclude, exactly like allergies; only the
+                # remaining preferences act as the soft boost below.
+                if violates_dietary(list(recipe.ingredients), dietary_preferences):
+                    continue
 
-                matched_pantry = sorted(norm_pantry & ing_set)
+                # Pantry availability uses the same canonical
+                # whole-word matching as everywhere else (scallion ==
+                # green onion; tofu is not fish; egg is not eggplant),
+                # not exact-string intersection.
+                matched_pantry = sorted(
+                    ing
+                    for ing in ing_set
+                    if any(ingredient_names_match(pantry_item, ing) for pantry_item in ingredients)
+                )
                 matched_prefs = sorted(norm_prefs & tag_set)
 
                 boost = 0.05 * len(matched_prefs)
@@ -371,21 +387,33 @@ class RecommenderService:
                 score = float(base_score) + boost
                 if score <= 0:
                     continue
-                scored.append((score, recipe, matched_pantry, matched_prefs, idx))
+                missing = sorted(ing_set - set(matched_pantry))
+                scored.append((score, recipe, matched_pantry, matched_prefs, idx, missing))
 
             scored.sort(key=lambda t: (-t[0], t[1].recipe_id))
             top = scored[:top_k]
 
             results: list[RecommendedRecipe] = []
-            for score, recipe, matched_pantry, matched_prefs, idx in top:
+            for score, recipe, matched_pantry, matched_prefs, idx, missing in top:
                 signals = self._build_signals(strategy, idx, tfidf_n, lsa_n, collab_n)
+                total_ings = len(matched_pantry) + len(missing)
+                availability = (
+                    len(matched_pantry) / total_ings if total_ings and ingredients else None
+                )
                 reason_parts: list[str] = []
                 if matched_pantry:
                     shown = ", ".join(matched_pantry[:3])
                     more = "…" if len(matched_pantry) > 3 else ""
                     reason_parts.append(
-                        f"Uses {len(matched_pantry)} of your pantry items ({shown}{more})"
+                        f"Uses {len(matched_pantry)} of {total_ings} ingredients "
+                        f"from your pantry ({shown}{more})"
                     )
+                    if missing:
+                        need = ", ".join(missing[:3])
+                        need_more = f" +{len(missing) - 3} more" if len(missing) > 3 else ""
+                        reason_parts.append(f"still need {need}{need_more}")
+                elif ingredients:
+                    reason_parts.append("none of its ingredients are in your pantry yet")
                 if matched_prefs:
                     reason_parts.append(f"matches {', '.join(matched_prefs)}")
                 if strategy == "collab":
@@ -399,7 +427,12 @@ class RecommenderService:
                         recipe_id=recipe.recipe_id,
                         title=recipe.title,
                         score=round(score, 4),
+                        relevance_score=round(min(max(score, 0.0), 1.0), 4),
+                        availability_score=(
+                            round(availability, 4) if availability is not None else None
+                        ),
                         matched_ingredients=matched_pantry,
+                        missing_ingredients=missing,
                         reason=reason,
                         signals=signals,
                     )
@@ -412,6 +445,7 @@ class RecommenderService:
         top_k: int = 10,
         allergies: list[str] | None = None,
         allowed_recipe_ids: set[str] | None = None,
+        dietary_preferences: list[str] | None = None,
     ) -> list[RecommendedRecipe]:
         """Free-text semantic search over the recipe corpus.
 
@@ -470,6 +504,8 @@ class RecommenderService:
                     for ing in ing_set
                 ):
                     continue
+                if violates_dietary(list(recipe.ingredients), dietary_preferences):
+                    continue
 
                 matched = sorted(
                     ing for ing in ing_set if query_terms & set(stemmed_tokens(ing))
@@ -491,6 +527,7 @@ class RecommenderService:
                         recipe_id=recipe.recipe_id,
                         title=recipe.title,
                         score=round(score, 4),
+                        relevance_score=round(min(max(score, 0.0), 1.0), 4),
                         matched_ingredients=matched,
                         reason=reason,
                         signals=[
@@ -536,6 +573,8 @@ class RecommenderService:
         recipe_id: str,
         top_k: int = 5,
         strategy: Strategy = "tfidf",
+        allergies: list[str] | None = None,
+        dietary_preferences: list[str] | None = None,
     ) -> list[RecommendedRecipe]:
         with self._lock.read():
             """Return the top-k most similar recipes to the given recipe id.
@@ -572,10 +611,23 @@ class RecommenderService:
             else:
                 sims = cosine_similarity(self._matrix[target_idx], self._matrix)[0]
 
+            norm_allergies = set(
+                _normalize_list(get_knowledge_graph().expand_allergens(allergies or []))
+            )
+
+            def _allowed(recipe: Recipe) -> bool:
+                if norm_allergies and any(
+                    _term_matches_ingredient(allerg, ing)
+                    for allerg in norm_allergies
+                    for ing in recipe.ingredients
+                ):
+                    return False
+                return not violates_dietary(list(recipe.ingredients), dietary_preferences)
+
             scored = [
                 (float(sims[i]), self._recipes[i])
                 for i in range(len(self._recipes))
-                if i != target_idx and float(sims[i]) > 0
+                if i != target_idx and float(sims[i]) > 0 and _allowed(self._recipes[i])
             ]
             scored.sort(key=lambda t: (-t[0], t[1].recipe_id))
             top = scored[:top_k]
@@ -599,7 +651,11 @@ class RecommenderService:
                         recipe_id=r.recipe_id,
                         title=r.title,
                         score=round(score, 4),
+                        relevance_score=round(min(max(score, 0.0), 1.0), 4),
                         matched_ingredients=shared_ings,
+                        missing_ingredients=sorted(
+                            {_normalize(i) for i in r.ingredients} - target_ing_set
+                        ),
                         reason=reason,
                     )
                 )

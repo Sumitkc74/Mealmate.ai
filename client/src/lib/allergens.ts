@@ -167,7 +167,7 @@ function stripQualified(
 }
 
 /** True when the ingredient name contains the allergen term as a whole word or phrase. */
-function ingredientMatches(ingredientName: string, term: string): boolean {
+export function ingredientMatchesTerm(ingredientName: string, term: string): boolean {
   let normalisedIngredient = normaliseForMatch(ingredientName);
   const normalisedTerm = normaliseForMatch(term);
   const bareTerm = normalisedTerm.trim();
@@ -188,6 +188,13 @@ function ingredientMatches(ingredientName: string, term: string): boolean {
       normalisedIngredient,
       NON_WHEAT_FLOUR_QUALIFIERS,
       'flour'
+    );
+  } else if (bareTerm === 'cream') {
+    // Plant creams are not dairy cream (mirrors ai-service _text.py).
+    normalisedIngredient = stripQualified(
+      normalisedIngredient,
+      PLANT_MILK_QUALIFIERS,
+      'cream'
     );
   }
   if (normalisedIngredient.includes(normalisedTerm)) return true;
@@ -217,7 +224,7 @@ export function findAllergyConflict(
   for (const ingredient of ingredientNames) {
     if (!ingredient) continue;
     for (const term of expanded) {
-      if (ingredientMatches(ingredient, term)) {
+      if (ingredientMatchesTerm(ingredient, term)) {
         // Report the saved allergy the user recognises, not the expanded term.
         const allergy =
           allergies.find((a) => {

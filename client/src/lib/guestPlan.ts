@@ -10,6 +10,7 @@ import type {
 import { newGuestId, useGuestStore } from '@/stores/guestStore';
 import { findAllergyConflict, type AllergyConflict } from '@/lib/allergens';
 import { createPantryMatchAssessor } from '@/lib/ingredientMatch';
+import { KITCHEN_VOLUME_TO_ML, WEIGHT_TO_G } from '@/lib/units';
 import { DAYS_OF_WEEK } from '@/lib/week';
 import {
   MEAL_SLOTS,
@@ -24,67 +25,8 @@ import {
  * server, so these run entirely in the browser.
  */
 
-const VOLUME_TO_ML: Record<string, number> = {
-  ml: 1,
-  milliliter: 1,
-  milliliters: 1,
-  millilitre: 1,
-  millilitres: 1,
-  l: 1000,
-  liter: 1000,
-  liters: 1000,
-  litre: 1000,
-  litres: 1000,
-  cup: 240,
-  cups: 240,
-  tbsp: 15,
-  tbs: 15,
-  tablespoon: 15,
-  tablespoons: 15,
-  tsp: 5,
-  teaspoon: 5,
-  teaspoons: 5,
-  'fl oz': 29.5735,
-  floz: 29.5735,
-  'fluid ounce': 29.5735,
-  'fluid ounces': 29.5735,
-  tbsps: 15,
-  tsps: 5,
-  mls: 1,
-  ltr: 1000,
-  ltrs: 1000,
-  pint: 473.176,
-  pints: 473.176,
-  pt: 473.176,
-  quart: 946.353,
-  quarts: 946.353,
-  qt: 946.353,
-  gallon: 3785.41,
-  gallons: 3785.41,
-  gal: 3785.41,
-};
-
-const WEIGHT_TO_G: Record<string, number> = {
-  g: 1,
-  gram: 1,
-  grams: 1,
-  kg: 1000,
-  kilogram: 1000,
-  kilograms: 1000,
-  oz: 28.3495,
-  ounce: 28.3495,
-  ounces: 28.3495,
-  lb: 453.592,
-  lbs: 453.592,
-  pound: 453.592,
-  pounds: 453.592,
-  gm: 1,
-  gms: 1,
-  gramme: 1,
-  grammes: 1,
-  kgs: 1000,
-  ozs: 28.3495,
-};
+/** Kitchen unit tables (lib/units) — shared with ingredientMatch. */
+const VOLUME_TO_ML = KITCHEN_VOLUME_TO_ML;
 
 /** Countable units folded to one spelling so clove + cloves merge. */
 const COUNT_UNIT_ALIASES: Record<string, string> = {
@@ -566,14 +508,15 @@ export function collectPlanRecipes(plan: MealPlan): Recipe[] {
  * the recipe's servings), mirroring the server's collectRecipesFromPlan.
  */
 export function collectPlanOccurrences(
-  plan: MealPlan
+  plan: MealPlan,
+  householdSize?: number | null
 ): Array<{ recipe: Recipe; portionsToCook: number }> {
   const out: Array<{ recipe: Recipe; portionsToCook: number }> = [];
   for (const day of normalizeMealPlan(plan).days) {
     for (const slot of MEAL_SLOTS) {
       for (const item of slotItems(day[slot])) {
         const r = recipeFromSlot(item);
-        if (r) out.push({ recipe: r, portionsToCook: effectivePortions(day, slot, item) });
+        if (r) out.push({ recipe: r, portionsToCook: effectivePortions(day, slot, item, householdSize) });
       }
     }
   }
@@ -621,7 +564,8 @@ export function filterAllergyConflictRecipes(recipes: Recipe[], allergies: strin
  */
 export function aggregateGuestGrocery(
   plan: MealPlan,
-  pantry: PantryItem[]
+  pantry: PantryItem[],
+  householdSize?: number | null
 ): GroceryItem[] {
   const assessPantry = createPantryAssessor(pantry);
   const bucket = new Map<
@@ -629,7 +573,7 @@ export function aggregateGuestGrocery(
     { item: GroceryItem; amounts: Map<string, number>; instances: Set<number> }
   >();
 
-  collectPlanOccurrences(plan).forEach(({ recipe, portionsToCook }, recipeIndex) => {
+  collectPlanOccurrences(plan, householdSize).forEach(({ recipe, portionsToCook }, recipeIndex) => {
     // Quantities scale by servings-to-cook / recipe servings; at the
     // default (portions = servings) this is the full recipe, as before.
     const scale = recipe.servings ? portionsToCook / recipe.servings : 1;
@@ -899,7 +843,7 @@ const EMPTY_NUTRITION: Required<Nutrition> = {
  * each planned meal counts per-serving x portions (servings to cook,
  * default the recipe's servings) — the household total cooked.
  */
-export function computeGuestWeeklyNutrition(plan: MealPlan): WeeklyNutrition {
+export function computeGuestWeeklyNutrition(plan: MealPlan, householdSize?: number | null): WeeklyNutrition {
   const missingMeals: NonNullable<WeeklyNutrition['missingMeals']> = [];
   const days = DAYS_OF_WEEK.map((day) => {
     const dayDoc = normalizeMealPlan(plan).days.find((d) => d.day === day);
@@ -923,7 +867,7 @@ export function computeGuestWeeklyNutrition(plan: MealPlan): WeeklyNutrition {
             });
           }
           if (!n) continue;
-          const servings = effectivePortions(dayDoc, slot, value);
+          const servings = effectivePortions(dayDoc, slot, value, householdSize);
           total.calories += (n.calories ?? 0) * servings;
           total.protein += (n.protein ?? 0) * servings;
           total.carbs += (n.carbs ?? 0) * servings;

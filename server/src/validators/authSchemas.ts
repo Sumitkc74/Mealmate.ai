@@ -87,6 +87,17 @@ const cookingHistoryEntrySchema = z.object({
   recipeTitle: z.string().trim().min(1),
   cookedAt: z.string().optional(),
   servingsCooked: z.number().int().positive().optional(),
+  nutritionPerServing: z
+    .object({
+      calories: z.number().min(0).max(100000).optional(),
+      protein: z.number().min(0).max(10000).optional(),
+      carbs: z.number().min(0).max(10000).optional(),
+      fat: z.number().min(0).max(10000).optional(),
+      fiber: z.number().min(0).max(10000).optional(),
+      sugar: z.number().min(0).max(10000).optional(),
+      sodium: z.number().min(0).max(1000000).optional(),
+    })
+    .optional(),
   rating: z.number().min(1).max(5).optional(),
   notes: z.string().trim().max(500).optional(),
 });
@@ -103,6 +114,8 @@ export const updateProfileSchema = z
     marketingOptIn: z.boolean().optional(),
     dietaryConsent: z.boolean().optional(),
     dismissedHints: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+    // null clears the setting (back to recipe servings as default).
+    householdSize: z.number().int().min(1).max(8).nullable().optional(),
     // Optimistic-concurrency preconditions (not update fields): the
     // updatedAt / profile version the client's snapshot was taken
     // from. A mismatch is a 409 in the controller, compared
@@ -127,6 +140,7 @@ export const updateProfileSchema = z
         'marketingOptIn',
         'dietaryConsent',
         'dismissedHints',
+        'householdSize',
       ].some((field) => field in v),
     { message: 'There is nothing to save yet.' }
   );

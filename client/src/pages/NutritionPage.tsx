@@ -28,6 +28,7 @@ import {
   type NutritionRangeKind,
 } from '@/lib/nutritionRange';
 import { missingNutritionFields } from '@/lib/nutritionCompleteness';
+import { cookedNutritionForRange } from '@/lib/cookedNutrition';
 
 export function NutritionPage() {
   usePageMetadata({
@@ -50,6 +51,11 @@ export function NutritionPage() {
   // computed in the browser from the plans list, for the seven days
   // the user picks (next 7 days by default, like the planner).
   const guestPlans = useGuestStore((s) => s.mealPlans);
+  const guestHistory = useGuestStore((s) => s.cookingHistory);
+  const guestHouseholdSize = useGuestStore((s) => s.householdSize);
+  const profileHouseholdSize = useAuthStore((s) => s.user?.householdSize);
+  const profileHistory = useAuthStore((s) => s.user?.cookingHistory);
+  const householdSize = isAuthed ? profileHouseholdSize : guestHouseholdSize;
   const rawPlans = isAuthed ? serverPlans : guestPlans;
   // Duplicate local plans for the same week collapse to the one with
   // the most meals planned, so a day is never counted twice.
@@ -125,7 +131,7 @@ export function NutritionPage() {
               });
             }
             if (!n) continue;
-            const servings = effectivePortions(dayDoc, slot, item);
+            const servings = effectivePortions(dayDoc, slot, item, householdSize);
             total.calories += (n.calories ?? 0) * servings;
             total.protein += (n.protein ?? 0) * servings;
             total.carbs += (n.carbs ?? 0) * servings;
@@ -135,7 +141,7 @@ export function NutritionPage() {
       }
       return { iso, dayName, date, nutrition: total, mealsPlanned, missingMeals };
     });
-  }, [plans, rangeStart]);
+  }, [plans, rangeStart, householdSize]);
 
   // Summary figures come from the same chosen range as the daily
   // breakdown, so the cards, totals, and table always agree.
@@ -167,6 +173,18 @@ export function NutritionPage() {
       },
     };
   }, [rangeDays]);
+
+  // Cooked = marked cooked in history during the same 7 days. This is
+  // deliberately separate from the planned totals above.
+  const cooked = useMemo(
+    () =>
+      cookedNutritionForRange(
+        isAuthed ? (profileHistory ?? []) : guestHistory,
+        toIsoDate(rangeStart),
+        toIsoDate(addDays(rangeStart, 7))
+      ),
+    [isAuthed, profileHistory, guestHistory, rangeStart]
+  );
 
   const chartData = rangeDays.map((d) => ({
     day: `${d.dayName.slice(0, 3)} ${d.date.getUTCDate()}`,
@@ -392,6 +410,52 @@ export function NutritionPage() {
           </section>
         </>
       )}
+
+      <section
+        aria-labelledby="cooked-nutrition-heading"
+        className="rounded-2xl border border-line bg-card p-5 shadow-soft"
+      >
+        <h2 id="cooked-nutrition-heading" className="font-serif text-lg font-semibold text-ink">
+          Cooked in these 7 days
+        </h2>
+        <p className="mt-1 text-sm text-ink-soft">
+          Planned totals above are what the plan intends. This is what you
+          marked as cooked, from your cooking history — the two will
+          differ whenever plans change.
+        </p>
+        {cooked.mealsCooked === 0 ? (
+          <p className="mt-3 text-sm text-ink-soft">
+            Nothing marked cooked in these 7 days yet. Use “Mark as
+            cooked” on a recipe and it will count here.
+          </p>
+        ) : (
+          <>
+            <p className="mt-3 text-sm text-ink">
+              {cooked.mealsCooked} {cooked.mealsCooked === 1 ? 'meal' : 'meals'} cooked ·{' '}
+              {cooked.servingsCooked} servings · {Math.round(cooked.total.calories)} kcal ·{' '}
+              {Math.round(cooked.total.protein)} g protein ·{' '}
+              {Math.round(cooked.total.carbs)} g carbs ·{' '}
+              {Math.round(cooked.total.fat)} g fat
+            </p>
+            {cooked.mealsMissingNutrition > 0 && (
+              <p className="mt-1 text-sm text-amber-800">
+                Incomplete: {cooked.mealsMissingNutrition} of {cooked.mealsCooked}{' '}
+                cooked meals have no saved nutrition (recorded before
+                nutrition was saved with history, or the recipe had none),
+                so these totals may be lower than the real amounts.
+              </p>
+            )}
+            <ul className="mt-3 space-y-1 text-sm text-ink-soft">
+              {cooked.entries.map((e, i) => (
+                <li key={`${e.recipeId}-${e.cookedAt}-${i}`}>
+                  {e.recipeTitle} — {e.cookedAt.slice(0, 10)}
+                  {e.servingsCooked ? ` · ${e.servingsCooked} servings` : ''}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
     </div>
   );
 }

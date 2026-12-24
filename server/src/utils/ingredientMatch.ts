@@ -9,47 +9,9 @@
  * "extra virgin olive oil". Mirrors ai-service/app/_text.py
  * `ingredient_names_match`.
  */
+import { canonicalIngredientName } from './ingredientRegistry';
 
-const STEM_EXCEPTIONS = new Set([
-  'hummus', 'asparagus', 'couscous', 'oats', 'molasses', 'swiss',
-]);
-
-export function stemWord(word: string): string {
-  const w = word.toLowerCase();
-  if (STEM_EXCEPTIONS.has(w) || w.length <= 2) return w;
-  if (w === 'leaves') return 'leaf';
-  if (w.endsWith('ies') && w.length > 4) return `${w.slice(0, -3)}y`;
-  if (w.endsWith('oes')) return w.slice(0, -2);
-  if (/(?:ses|xes|zes|ches|shes)$/.test(w)) return w.slice(0, -2);
-  if (w.endsWith('ing') && w.length > 5) {
-    let stem = w.slice(0, -3);
-    if (stem.length > 2 && stem.at(-1) === stem.at(-2) && !'aeiou'.includes(stem.at(-1)!)) {
-      stem = stem.slice(0, -1);
-    }
-    return stem;
-  }
-  if (w.endsWith('ed') && w.length > 4) {
-    let stem = w.slice(0, -2);
-    if (stem.length > 2 && stem.at(-1) === stem.at(-2) && !'aeiou'.includes(stem.at(-1)!)) {
-      stem = stem.slice(0, -1);
-    }
-    return stem;
-  }
-  // Adjective forms whose noun stem is a real tag/ingredient word.
-  // (A general -y rule would turn "berry" into "berr".)
-  if (w === 'healthy' || w === 'creamy') return w.slice(0, -1);
-  if (w.endsWith('s') && !/(?:ss|us|is)$/.test(w)) return w.slice(0, -1);
-  return w;
-}
-
-export function stemmedTokens(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .split(' ')
-    .filter(Boolean)
-    .map(stemWord);
-}
+export { stemWord, stemmedTokens } from './ingredientRegistry';
 
 const DESCRIPTOR_WORDS = new Set([
   'fresh', 'dried', 'chopped', 'diced', 'minced', 'sliced', 'cooked',
@@ -59,14 +21,6 @@ const DESCRIPTOR_WORDS = new Set([
   'ml', 'tablespoon', 'teaspoon', 'can', 'package',
 ]);
 
-const INGREDIENT_ALIASES: Record<string, string> = {
-  scallion: 'green onion',
-  'spring onion': 'green onion',
-  'coriander leaf': 'cilantro',
-  'garlic clove': 'garlic',
-  'all purpose flour': 'flour',
-  'plain flour': 'flour',
-};
 
 // Heads where a lone modifier is a different food (rice != rice
 // vinegar, soy != soy sauce, chicken != chicken broth).
@@ -91,10 +45,12 @@ const QUALIFIED_HEADS: Record<string, Set<string>> = {
 };
 
 function canonicalTokens(name: string): string[] {
-  const tokens = stemmedTokens(name).filter((t) => !DESCRIPTOR_WORDS.has(t));
-  const joined = tokens.join(' ');
-  const alias = INGREDIENT_ALIASES[joined];
-  return alias ? alias.split(' ') : tokens;
+  // Registry canonical form (aliases folded: scallion == green onion),
+  // plus unit words the registry keeps ("garlic clove" -> garlic is an
+  // alias; a bare trailing unit is dropped here).
+  return canonicalIngredientName(name)
+    .split(' ')
+    .filter((t) => t && !DESCRIPTOR_WORDS.has(t));
 }
 
 export function ingredientNamesMatch(a: string, b: string): boolean {

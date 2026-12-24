@@ -31,6 +31,7 @@ import { usePageMetadata } from '@/hooks/usePageMetadata';
 import { parseInstructionsString } from '@/lib/recipeImportParser';
 import type { Difficulty } from '@/types';
 import { allergyConflictMessage, findAllergyConflict } from '@/lib/allergens';
+import { validateRecipeData } from '@/lib/recipeValidation';
 
 const ShieldCheckIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
   <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -147,6 +148,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
 
   const [form, setForm] = useState<FormState>(initialState);
   const [error, setError] = useState<string | null>(null);
+  const [nutritionWarning, setNutritionWarning] = useState<string | null>(null);
   // A duplicate create (info) or a 409 on edit (error), both with a link
   // to the existing recipe the title collides with.
   const [existingRecipeNotice, setExistingRecipeNotice] = useState<{
@@ -312,7 +314,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
     };
     const hasNutrition = Object.values(nutrition).some((v) => v !== undefined);
 
-    return {
+    const payload: RecipeInput = {
       title: form.title.trim(),
       description: form.description.trim() || undefined,
       cuisine: form.cuisine.trim() || undefined,
@@ -330,6 +332,22 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       instructions,
       nutrition: hasNutrition ? nutrition : undefined,
     };
+    // Block impossible nutrition and free-from tags the ingredients
+    // contradict (e.g. "gluten-free" with flour) before any save or
+    // AI verification runs. Macro/calorie mismatches only warn.
+    const check = validateRecipeData({
+      tags: payload.tags,
+      ingredientNames: ingredients.map((i) => i.name),
+      nutrition: payload.nutrition,
+    });
+    if (check.errors.length > 0) {
+      setError(check.errors[0]!);
+      return null;
+    }
+    if (check.warnings.length > 0) {
+      setNutritionWarning(check.warnings[0]!);
+    }
+    return payload;
   }
 
   async function executeSave(payload: RecipeInput) {
@@ -429,6 +447,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       return;
     }
     setError(null);
+    setNutritionWarning(null);
     setExistingRecipeNotice(null);
     setSaveNotice(null);
     setSuggestionSent(false);
@@ -574,6 +593,10 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
             )}
           </span>
         </Alert>
+      )}
+
+      {nutritionWarning && (
+        <Alert variant="warning">{nutritionWarning} You can still save it.</Alert>
       )}
 
       {allergyConflict && (

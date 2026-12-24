@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { Recipe } from '@/types';
 import { resolveImageUrl } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
+import { AiGeneratedBadge } from '@/components/recipes/AiGeneratedBadge';
 
 interface RecipeDetailModalProps {
   recipe: Recipe | null;
@@ -58,10 +59,11 @@ export function RecipeDetailModal({ recipe, onClose }: RecipeDetailModalProps) {
             height={224}
             loading="lazy"
             decoding="async"
-            className="mt-3 aspect-[20/7] max-h-56 w-full rounded-md object-cover"
+            className="mt-3 aspect-[16/10] max-h-56 w-full rounded-md object-cover object-center"
           />
         )}
 
+        <AiGeneratedBadge recipe={recipe} className="mt-3" />
         <p className="mt-3 text-xs text-ink-soft">
           {total} min · {recipe.servings} serv
           {recipe.difficulty ? ` · ${recipe.difficulty}` : ''}

@@ -25,6 +25,27 @@ const sizeClasses: Record<Size, string> = {
   lg: 'h-12 px-7 text-base',
 };
 
+/**
+ * The one primary/secondary hierarchy. Links that act as buttons use
+ * these classes too, so a primary action looks the same everywhere
+ * instead of each page hand-rolling its own pill.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function buttonClasses(
+  variant: Variant = 'primary',
+  size: Size = 'md',
+  className?: string
+): string {
+  return cn(
+    'inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-tight transition-colors',
+    'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
+    'disabled:cursor-not-allowed disabled:opacity-70',
+    variantClasses[variant],
+    sizeClasses[size],
+    className
+  );
+}
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { className, variant = 'primary', size = 'md', loading, disabled, children, ...rest },
   ref
@@ -33,14 +54,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       disabled={disabled || loading}
-      className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-tight transition-colors',
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
-        'disabled:cursor-not-allowed disabled:opacity-70',
-        variantClasses[variant],
-        sizeClasses[size],
-        className
-      )}
+      aria-busy={loading || undefined}
+      className={buttonClasses(variant, size, className)}
       {...rest}
     >
       {loading && (

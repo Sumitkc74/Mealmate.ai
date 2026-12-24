@@ -86,6 +86,42 @@ describe('PATCH /api/auth/me', () => {
     expect(me.body.user.dismissedHints).toEqual([]);
   });
 
+  it('stores and clears household size; keeps cooked nutrition snapshot', async () => {
+    const token = await registerUser();
+    const set = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        householdSize: 3,
+        cookingHistory: [
+          {
+            recipeId: 'r1',
+            recipeTitle: 'Soup',
+            cookedAt: '2026-12-23T18:00:00.000Z',
+            servingsCooked: 3,
+            nutritionPerServing: { calories: 300, protein: 10, carbs: 40, fat: 8 },
+          },
+        ],
+      });
+    expect(set.status).toBe(200);
+    expect(set.body.user.householdSize).toBe(3);
+    expect(set.body.user.cookingHistory[0].nutritionPerServing).toMatchObject({
+      calories: 300,
+      protein: 10,
+    });
+    const bad = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ householdSize: 99 });
+    expect(bad.status).toBe(400);
+    const cleared = await request(app)
+      .patch('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ householdSize: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.user.householdSize).toBeUndefined();
+  });
+
   it('requires authentication', async () => {
     const res = await request(app).patch('/api/auth/me').send({ name: 'New name' });
     expect(res.status).toBe(401);

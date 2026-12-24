@@ -49,7 +49,7 @@ export function DietaryPreferencesSection({
               Dietary preferences
             </h2>
             <p className="text-xs text-text-muted mt-0.5">
-              AI plans and suggestions use these preferences.
+              Vegan, vegetarian, pescatarian, gluten-free and dairy-free are always followed. Other preferences just help MealMate rank suggestions for you.
             </p>
           </div>
           <span className="rounded border border-line bg-canvas px-2.5 py-0.5 text-xs font-mono text-text-muted">

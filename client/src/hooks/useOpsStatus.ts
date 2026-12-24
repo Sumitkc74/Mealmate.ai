@@ -108,3 +108,31 @@ export function useRunDeletionSweep() {
     },
   });
 }
+
+export interface MetricsSummary {
+  available: boolean;
+  totalRequests: number;
+  byStatusClass: Record<string, number>;
+  slowestRoutes: Array<{
+    method: string;
+    route: string;
+    count: number;
+    meanSeconds: number;
+  }>;
+  uptimeSeconds: number;
+}
+
+/** Request/latency summary from the server Prometheus registry (admin only). */
+export function useMetricsSummary() {
+  return useQuery({
+    queryKey: ['admin', 'metrics-summary'],
+    queryFn: async (): Promise<MetricsSummary> => {
+      const { data } = await api.get<{ metrics: MetricsSummary }>(
+        '/admin/metrics-summary'
+      );
+      return data.metrics;
+    },
+    retry: false,
+    staleTime: 60_000,
+  });
+}

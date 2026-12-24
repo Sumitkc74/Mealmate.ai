@@ -86,3 +86,54 @@ export function groceryPriceTotals(
 export function formatGroceryPrice(value: number): string {
   return `$${value.toFixed(2)}`;
 }
+
+/**
+ * Currency the entered prices are in, per list (this browser only).
+ * Prices are the user's own local prices — changing the currency only
+ * relabels them, it never converts amounts, because a converted
+ * estimate would not be a regional price.
+ */
+export type GroceryPriceCurrency = 'USD' | 'NPR' | 'EUR';
+
+export const GROCERY_PRICE_CURRENCIES: Array<{
+  code: GroceryPriceCurrency;
+  label: string;
+  symbol: string;
+}> = [
+  { code: 'USD', label: 'USD ($)', symbol: '$' },
+  { code: 'NPR', label: 'NPR (Rs)', symbol: 'Rs ' },
+  { code: 'EUR', label: 'EUR (€)', symbol: '€' },
+];
+
+export function groceryPriceCurrencyKey(listId: string): string {
+  return `mealmate_grocery_price_currency_v1:${listId}`;
+}
+
+export function loadGroceryPriceCurrency(listId: string): GroceryPriceCurrency {
+  try {
+    const saved = localStorage.getItem(groceryPriceCurrencyKey(listId));
+    return saved === 'NPR' || saved === 'EUR' ? saved : 'USD';
+  } catch {
+    return 'USD';
+  }
+}
+
+export function saveGroceryPriceCurrency(
+  listId: string,
+  code: GroceryPriceCurrency
+): void {
+  try {
+    localStorage.setItem(groceryPriceCurrencyKey(listId), code);
+  } catch {
+    // Storage unavailable — the choice still applies for this visit.
+  }
+}
+
+export function formatGroceryPriceIn(
+  value: number,
+  code: GroceryPriceCurrency
+): string {
+  const symbol =
+    GROCERY_PRICE_CURRENCIES.find((c) => c.code === code)?.symbol ?? '$';
+  return `${symbol}${value.toFixed(2)}`;
+}

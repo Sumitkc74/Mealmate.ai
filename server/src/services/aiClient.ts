@@ -149,7 +149,11 @@ export interface RecommendedRecipe {
   recipe_id: string;
   title: string;
   score: number;
+  /** Match quality vs pantry coverage — reported separately. */
+  relevance_score?: number | null;
+  availability_score?: number | null;
   matched_ingredients: string[];
+  missing_ingredients?: string[];
   reason: string;
   signals?: SignalContribution[];
 }
@@ -191,12 +195,13 @@ export interface SimilarResponse {
 export async function getSimilarRecipes(
   recipeId: string,
   topK = 5,
-  strategy: RecommendStrategy = 'tfidf'
+  strategy: RecommendStrategy = 'tfidf',
+  constraints: { allergies?: string[]; dietary_preferences?: string[] } = {}
 ): Promise<SimilarResponse> {
   try {
     const { data } = await getClient().post<SimilarResponse>(
       `/similar/${encodeURIComponent(recipeId)}`,
-      { top_k: topK, strategy }
+      { top_k: topK, strategy, ...constraints }
     );
     return data;
   } catch (err) {
@@ -217,6 +222,7 @@ export async function searchRecipesByMeaning(payload: {
   query: string;
   top_k?: number;
   allergies?: string[];
+  dietary_preferences?: string[];
   recipes?: unknown[];
 }): Promise<SemanticSearchResponse> {
   try {

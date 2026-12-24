@@ -86,3 +86,37 @@ def test_report_renders_methodology_and_limitations():
     assert "## Methodology" in report
     assert "## Limitations" in report
     assert "Author-labeled" in report
+
+
+def test_baselines_and_safety_on_subset():
+    results = run_ai_eval.evaluate(max_cases=5)
+    b = results["baselines"]
+    for key in ("search_semantic", "search_keyword", "search_popularity_proxy",
+                "recommend_hybrid", "recommend_tfidf", "fallback_outage_search"):
+        assert 0.0 <= b[key]["precision_at_5"] <= 1.0
+    # Outage fallback is exactly the keyword ranker.
+    assert b["fallback_outage_search"] == b["search_keyword"]
+    sf = results["safety"]
+    assert sf["ingredient_cases"] == 5
+    assert sf["allergen_violations"] == 0
+    assert results["cost_estimate"]["llm_calls_per_search_recommend_similar"] == 0
+
+
+def test_ingredient_matcher_has_no_false_positives_on_full_dataset():
+    dataset = run_ai_eval.load_dataset()
+    assert len(dataset["search_queries"]) >= 50
+    assert len(dataset["recommendation_cases"]) >= 30
+    assert len(dataset["similar_cases"]) >= 30
+    from app._text import allergen_term_matches
+
+    for case in dataset["ingredient_match_cases"]:
+        assert allergen_term_matches(case["term"], case["ingredient"]) is case["should_match"], case
+
+
+def test_human_eval_sheet_rows_are_blank():
+    dataset = run_ai_eval.load_dataset()
+    results = run_ai_eval.evaluate(max_cases=2)
+    rows = run_ai_eval.human_eval_rows(results, dataset)
+    assert rows
+    assert all(r["human_relevant_0_1"] == "" for r in rows)
+    assert all(1 <= r["rank"] <= 5 for r in rows)

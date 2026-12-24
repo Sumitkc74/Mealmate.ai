@@ -112,9 +112,14 @@ export interface SemanticSearchResponse {
  * service's TF-IDF + LSA index (no LLM, guests allowed) and falls back
  * to keyword matches when that service is down — `mode` says which.
  */
-export function useSemanticSearch(query: string, allergies: string[], enabled: boolean) {
+export function useSemanticSearch(
+  query: string,
+  allergies: string[],
+  enabled: boolean,
+  dietaryPreferences: string[] = []
+) {
   return useQuery({
-    queryKey: ['recipes', 'meaning-search', query, allergies],
+    queryKey: ['recipes', 'meaning-search', query, allergies, dietaryPreferences],
     enabled: enabled && query.trim().length > 0,
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<SemanticSearchResponse> => {
@@ -122,6 +127,7 @@ export function useSemanticSearch(query: string, allergies: string[], enabled: b
         query: query.trim(),
         top_k: 48,
         allergies,
+        dietary_preferences: dietaryPreferences,
       });
       return { ...data, items: data.items.map(normalize) };
     },

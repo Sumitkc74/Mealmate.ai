@@ -10,6 +10,7 @@ interface UpdateProfileInput {
   dietaryPreferences?: string[];
   allergies?: string[];
   dismissedHints?: string[];
+  householdSize?: number | null;
 }
 
 /**
@@ -50,7 +51,7 @@ function retryableAfterConflict(
   fresh: User
 ): UpdateProfileInput | null {
   const keys = Object.keys(input);
-  if (!keys.every((k) => k === 'name' || k === 'dismissedHints')) return null;
+  if (!keys.every((k) => k === 'name' || k === 'dismissedHints' || k === 'householdSize')) return null;
   const next: UpdateProfileInput = { ...input };
   if (input.dismissedHints) {
     next.dismissedHints = [

@@ -394,6 +394,7 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
     guest.allergies.length === 0 &&
     guest.dietaryPreferences.length === 0 &&
     guest.cookingHistory.length === 0 &&
+    !guest.householdSize &&
     guestFavorites.length === 0
   ) {
     return emptyResult();
@@ -571,6 +572,26 @@ async function migrateOnce(qc?: QueryClient): Promise<GuestMigrationResult> {
     } catch (err) {
       failures.push(
         `dietary preferences: ${err instanceof Error ? err.message : 'failed'}`
+      );
+    }
+  }
+
+  // 0c. Household size: only when the account has none set, so a
+  // guest choice never overwrites an account choice.
+  if (guest.householdSize && !sessionUser.householdSize) {
+    try {
+      if (abortIfSwitched()) return result;
+      const { data } = await api.patch<{ user: User }>('/auth/me', {
+        householdSize: guest.householdSize,
+        ...profilePrecondition(sessionUser),
+      });
+      if (data.user.id !== accountId || abortIfSwitched()) return result;
+      useAuthStore.getState().setUser(data.user);
+      sessionUser = data.user;
+      useGuestStore.setState({ householdSize: undefined });
+    } catch (err) {
+      failures.push(
+        `household size: ${err instanceof Error ? err.message : 'failed'}`
       );
     }
   }

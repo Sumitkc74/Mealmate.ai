@@ -12,6 +12,7 @@ import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
+import { UndoToast, useUndoToast } from '@/components/ui/UndoToast';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { RecipeDrawer } from '@/components/planner/RecipeDrawer';
 import { MealSlot } from '@/components/planner/MealSlot';
@@ -48,6 +49,7 @@ import {
   todayIsoLocal,
 } from '@/lib/week';
 import { extractErrorMessage } from '@/lib/api';
+import { useUpdateProfile } from '@/hooks/useProfile';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import type { DayName, Recipe, Slot, MealPlan, MealPlanDay } from '@/types';
 import {
@@ -105,6 +107,10 @@ export function PlannerPage() {
   const userAllergies = useAuthStore((s) => s.user?.allergies ?? NO_ALLERGIES);
   const [weekStart, setWeekStart] = useState<Date>(() => new Date(`${todayIsoLocal()}T00:00:00Z`));
   const [picker, setPicker] = useState<{ day: DayName; slot: Slot; dateIso: string } | null>(null);
+  // Phones show one day at a time (daily view); wider screens show
+  // the whole week. Null = today when it is in the displayed range.
+  const [mobileDayIso, setMobileDayIso] = useState<string | null>(null);
+  const undo = useUndoToast();
   const [error, setError] = useState<string | null>(null);
   // Pending manual add held behind the allergy warn-and-confirm dialog.
   const [allergyConfirm, setAllergyConfirm] = useState<{
@@ -129,6 +135,23 @@ export function PlannerPage() {
   // Guests work against the local guest store; signed-in users use the API.
   const guestPlans = useGuestStore((s) => s.mealPlans);
   const guestPantry = useGuestStore((s) => s.pantry);
+  const guestHouseholdSize = useGuestStore((s) => s.householdSize);
+  const guestSetHouseholdSize = useGuestStore((s) => s.setHouseholdSize);
+  const profileHouseholdSize = useAuthStore((s) => s.user?.householdSize);
+  const householdSize = isAuthed ? profileHouseholdSize : guestHouseholdSize;
+  const updateProfile = useUpdateProfile();
+  async function handleHouseholdSize(value: string) {
+    const size = value === '' ? undefined : Number(value);
+    if (!isAuthed) {
+      guestSetHouseholdSize(size);
+      return;
+    }
+    try {
+      await updateProfile.mutateAsync({ householdSize: size ?? null });
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Could not save household size. Please try again.'));
+    }
+  }
   const guestAllergies = useGuestStore((s) => s.allergies);
   const guestCreatePlan = useGuestStore((s) => s.createMealPlan);
   const guestAssignSlot = useGuestStore((s) => s.assignSlot);
@@ -204,6 +227,12 @@ export function PlannerPage() {
       count + SLOTS.reduce((n, slot) => n + slotItems(dayDoc?.[slot]).length, 0),
     0
   );
+  const effectiveMobileDayIso =
+    mobileDayIso && displayedDays.some((d) => d.dateIso === mobileDayIso)
+      ? mobileDayIso
+      : displayedDays.some((d) => d.dateIso === todayIso)
+        ? todayIso
+        : displayedDays[0]?.dateIso;
   const displayedFilledBoxes = displayedDays.reduce(
     (count, { dayDoc }) =>
       count + SLOTS.filter((slot) => slotItems(dayDoc?.[slot]).length > 0).length,
@@ -239,6 +268,15 @@ export function PlannerPage() {
   const aiDurationValid = aiDurationDays >= 1 && aiDurationDays <= 7;
   const [objective, setObjective] = useState<PlannerObjective>('balanced');
   const [lastAiResponse, setLastAiResponse] = useState<MealPlanResponse | null>(null);
+  // AI picks are previewed before anything is saved: the user can
+  // drop or replace single meals, then apply or discard the rest.
+  const [aiPreview, setAiPreview] = useState<{
+    ai: MealPlanResponse;
+    replaceExisting: boolean;
+    excluded: ReadonlySet<string>;
+  } | null>(null);
+  const [previewReplacing, setPreviewReplacing] = useState<string | null>(null);
+  const [previewApplying, setPreviewApplying] = useState(false);
 
   // Subscribe to live updates for this plan so other browser tabs / devices
   // refresh automatically when slots change.
@@ -422,13 +460,21 @@ export function PlannerPage() {
   async function handleRemove(day: DayName, slot: Slot, recipeId: string, dateIso: string = weekIso) {
     if (dateIso < todayIso) return;
     setError(null);
+    const removed = boxItems(day, slot, dateIso).find(
+      (item) => slotItemId(item) === recipeId
+    );
+    const title =
+      removed && typeof removed !== 'string' ? removed.title : 'Recipe';
     try {
       const target = await ensurePlan(dateIso);
       if (!isAuthed) {
         guestRemoveSlotItem(target.id, day, slot, recipeId);
-        return;
+      } else {
+        await saveDays(target, removeItemFromDays(target.days, day, slot, recipeId));
       }
-      await saveDays(target, removeItemFromDays(target.days, day, slot, recipeId));
+      undo.showUndo(`Removed ${title} from ${day} ${slot}`, () => {
+        void performAssign(day, slot, recipeId, dateIso);
+      });
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not update that meal. Please try again.'));
     }
@@ -724,7 +770,7 @@ export function PlannerPage() {
               }
           ),
         };
-        const fresh = aggregateGuestGrocery(synthetic, guestPantry);
+        const fresh = aggregateGuestGrocery(synthetic, guestPantry, householdSize);
         const previousItems = guestGroceryLists
           .filter((l) => l.mealPlan === firstPlan.id)
           .flatMap((l) => l.items);
@@ -814,6 +860,86 @@ export function PlannerPage() {
         startDate: aiStart,
       });
       setLastAiResponse(ai);
+      // Preview first: nothing is saved until the user applies.
+      setAiPreview({ ai, replaceExisting, excluded: new Set() });
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Could not fill your plan with AI. Please try again.'));
+    }
+  }
+
+  /** Replace one previewed meal with a similar library recipe. */
+  async function replacePreviewMeal(dayIndex: number, mealIndex: number) {
+    if (!aiPreview) return;
+    const key = `${dayIndex}:${mealIndex}`;
+    const current = aiPreview.ai.days[dayIndex]?.meals[mealIndex];
+    if (!current) return;
+    setPreviewReplacing(key);
+    setError(null);
+    try {
+      const inPreview = new Set(
+        aiPreview.ai.days.flatMap((d) => d.meals.map((m) => m._id).filter(Boolean))
+      );
+      type Candidate = { _id?: string; recipe_id: string; title: string; tags?: string[] };
+      let candidates: Candidate[] = [];
+      try {
+        const { data } = await api.post<{ results: Candidate[] }>(
+          `/ai/recipes/${encodeURIComponent(current.recipe_id)}/similar`,
+          { top_k: 10, strategy: 'hybrid' }
+        );
+        candidates = data.results ?? [];
+      } catch {
+        candidates = [];
+      }
+      if (!candidates.some((c) => c._id && !inPreview.has(c._id))) {
+        // Not in the AI dataset / no similar picks: fall back to
+        // pantry-matched library suggestions (allergy/diet screened
+        // server-side either way).
+        const { data } = await api.post<{ results: Candidate[] }>(
+          '/ai/recipes/recommend',
+          { scope: 'database', top_k: 20, usePantry: true }
+        );
+        candidates = [...candidates, ...(data.results ?? [])];
+      }
+      const pick = candidates.find((c) => c._id && !inPreview.has(c._id));
+      if (!pick?._id) {
+        setError('No other recipe could be suggested for that meal. You can remove it instead.');
+        return;
+      }
+      setAiPreview((prev) => {
+        if (!prev) return prev;
+        const days = prev.ai.days.map((d, di) =>
+          di !== dayIndex
+            ? d
+            : {
+                ...d,
+                meals: d.meals.map((m, mi) =>
+                  mi !== mealIndex
+                    ? m
+                    : {
+                        ...m,
+                        _id: pick._id,
+                        recipe_id: pick.recipe_id,
+                        title: pick.title,
+                        tags: pick.tags ?? m.tags,
+                      }
+                ),
+              }
+        );
+        return { ...prev, ai: { ...prev.ai, days } };
+      });
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Could not suggest another recipe. Please try again.'));
+    } finally {
+      setPreviewReplacing(null);
+    }
+  }
+
+  async function applyAiPreview() {
+    if (!aiPreview) return;
+    const { ai, replaceExisting, excluded } = aiPreview;
+    setPreviewApplying(true);
+    setError(null);
+    try {
       let assigned = 0;
       let skipped = 0;
       // Group generated days by their week's plan (a span of up to 7
@@ -843,7 +969,8 @@ export function PlannerPage() {
         }
         const day = DAYS_OF_WEEK[(date.getUTCDay() + 6) % 7]!;
         const replacedSlots = new Set<string>();
-        for (const m of d.meals) {
+        for (const [mealIndex, m] of d.meals.entries()) {
+          if (excluded.has(`${index}:${mealIndex}`)) continue;
           if (!m._id) {
             skipped += 1;
             continue;
@@ -910,8 +1037,11 @@ export function PlannerPage() {
             ? ` ${skipped} ${skipped === 1 ? 'pick' : 'picks'} could not be added (already there, box full, or no longer in the library).`
             : '')
       );
+      setAiPreview(null);
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not fill your plan with AI. Please try again.'));
+    } finally {
+      setPreviewApplying(false);
     }
   }
 
@@ -978,20 +1108,21 @@ export function PlannerPage() {
                     ...(i.unit ? { unit: i.unit } : {}),
                   })),
                 servings: r.servings > 0 ? r.servings : 1,
-                portions: effectivePortions(dayDoc, slot, r),
+                portions: effectivePortions(dayDoc, slot, r, householdSize),
               }))
             )
           : []
       ),
     // displayedDays is rebuilt each render from plans/weekStart.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [plans, plan, weekStart]
+    [plans, plan, weekStart, householdSize]
   );
   const sustainability = usePlanSustainability(plannedMeals);
 
   return (
     <DndProvider backend={HTML5Backend}>
       <div className="space-y-6">
+        <UndoToast toast={undo.toast} onDismiss={undo.dismiss} />
 
         <header className="border-b border-line pb-5">
           <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
@@ -1067,6 +1198,94 @@ export function PlannerPage() {
           )}
         </AnimatePresence>
 
+        {aiPreview && (
+          <section
+            aria-label="Preview AI picks"
+            className="rounded-2xl border border-brand-300 bg-card p-4 shadow-soft"
+          >
+            <h2 className="text-base font-semibold text-ink">Check these picks first</h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              Nothing is saved yet. Remove any meal you do not want, or replace
+              one meal with a similar recipe, then add the rest to your plan.
+            </p>
+            <div className="mt-3 space-y-3">
+              {aiPreview.ai.days.map((d, dayIndex) => (
+                <div key={`${d.day}-${dayIndex}`}>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-mute">
+                    {d.day}
+                    {d.date ? ` · ${d.date}` : ''}
+                  </h3>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {d.meals.map((m, mealIndex) => {
+                      const key = `${dayIndex}:${mealIndex}`;
+                      const excluded = aiPreview.excluded.has(key);
+                      return (
+                        <li
+                          key={key}
+                          className={`flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm ${excluded ? 'opacity-50' : ''}`}
+                        >
+                          <span className="w-20 shrink-0 capitalize text-ink-mute">{m.slot}</span>
+                          {m._id ? (
+                            <Link
+                              to={`/recipes/${m._id}`}
+                              className={`min-w-0 flex-1 font-medium text-ink hover:text-brand-700 ${excluded ? 'line-through' : ''}`}
+                            >
+                              {m.title}
+                            </Link>
+                          ) : (
+                            <span className="min-w-0 flex-1 font-medium text-ink">{m.title}</span>
+                          )}
+                          <button
+                            type="button"
+                            disabled={excluded || previewReplacing === key || previewApplying}
+                            onClick={() => void replacePreviewMeal(dayIndex, mealIndex)}
+                            className="rounded border border-line bg-card px-2.5 py-1 text-xs font-semibold text-text hover:bg-canvas transition disabled:opacity-50"
+                          >
+                            {previewReplacing === key ? 'Finding…' : 'Replace'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={previewApplying}
+                            onClick={() =>
+                              setAiPreview((prev) => {
+                                if (!prev) return prev;
+                                const next = new Set(prev.excluded);
+                                if (next.has(key)) next.delete(key);
+                                else next.add(key);
+                                return { ...prev, excluded: next };
+                              })
+                            }
+                            className="rounded border border-line bg-card px-2.5 py-1 text-xs font-semibold text-text hover:bg-canvas transition disabled:opacity-50"
+                          >
+                            {excluded ? 'Keep' : 'Remove'}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={previewApplying}
+                onClick={() => setAiPreview(null)}
+              >
+                Discard
+              </Button>
+              <Button
+                size="sm"
+                loading={previewApplying}
+                onClick={() => void applyAiPreview()}
+              >
+                Add these meals
+              </Button>
+            </div>
+          </section>
+        )}
+
         <section
           aria-label="Week progress and actions"
           className="rounded-2xl border border-line bg-card p-4 shadow-soft"
@@ -1111,8 +1330,8 @@ export function PlannerPage() {
                 </p>
                 <p className="mb-2 text-xs text-ink-mute">
                   {isAuthed
-                    ? 'Pick up to 7 days. AI adds missing meals unless you choose Replace; locked boxes stay as they are.'
-                    : 'Pick up to 7 days after you sign in. AI adds missing meals unless you choose Replace; locked boxes stay as they are.'}
+                    ? 'Pick up to 7 days. You will see the picks first and can change or remove any meal before adding them. Locked boxes stay as they are.'
+                    : 'Pick up to 7 days after you sign in. You will see the picks first and can change or remove any meal before adding them.'}
                 </p>
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <DateRangePicker
@@ -1222,6 +1441,26 @@ export function PlannerPage() {
                   it adds missing meals on the same weekdays and leaves past
                   days alone.
                 </p>
+                <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+                  Cooking for
+                  <select
+                    aria-label="Household size, default servings to cook"
+                    value={householdSize ?? ''}
+                    onChange={(e) => void handleHouseholdSize(e.target.value)}
+                    className="h-9 rounded-full border border-line bg-card px-2 text-sm text-ink focus:border-brand-500 focus:outline-none"
+                  >
+                    <option value="">Recipe servings</option>
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                      <option key={n} value={n}>
+                        {n} {n === 1 ? 'person' : 'people'}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-ink-mute">
+                    Default servings for meals without their own setting.
+                    Grocery amounts, nutrition and sustainability follow it.
+                  </span>
+                </label>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -1293,17 +1532,42 @@ export function PlannerPage() {
               </div>
             ) : (
               <>
-                {/* Days as rows, meals as columns, so each box is
-                    wider. On phones the grid fits the screen (narrow
-                    day column, meal boxes shrink) instead of forcing
-                    a 640px horizontal scroll to reach Dinner. */}
+                {/* Phones: daily view — pick a day, its four meal
+                    boxes show in a 2x2 grid with labels inside each
+                    box. Wider screens: days as rows, meals as
+                    columns, the whole week at once. */}
+                <div
+                  role="group"
+                  aria-label="Choose a day"
+                  className="mb-3 flex gap-1.5 overflow-x-auto pb-1 sm:hidden"
+                >
+                  {displayedDays.map(({ date, dateIso, day }) => (
+                    <button
+                      key={dateIso}
+                      type="button"
+                      aria-pressed={dateIso === effectiveMobileDayIso}
+                      onClick={() => setMobileDayIso(dateIso)}
+                      className={`min-h-[44px] shrink-0 rounded-full border px-3 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                        dateIso === effectiveMobileDayIso
+                          ? 'border-ink bg-ink text-canvas'
+                          : 'border-line bg-card text-ink-soft'
+                      }`}
+                    >
+                      {day.slice(0, 3)}{' '}
+                      {date.toLocaleDateString(undefined, {
+                        day: 'numeric',
+                        timeZone: 'UTC',
+                      })}
+                    </button>
+                  ))}
+                </div>
                 <div className="overflow-x-auto sm:overflow-x-auto lg:overflow-visible">
-                    <div className="grid grid-cols-[52px_repeat(4,minmax(0,1fr))] gap-1.5 sm:min-w-[640px] sm:grid-cols-[88px_repeat(4,minmax(120px,1fr))] sm:gap-2 lg:min-w-0 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))] lg:gap-1.5">
-                      <div />
+                    <div className="grid grid-cols-2 gap-2 sm:min-w-[640px] sm:grid-cols-[88px_repeat(4,minmax(120px,1fr))] lg:min-w-0 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))] lg:gap-1.5">
+                      <div className="hidden sm:block" />
                       {SLOTS.map((slot) => (
                         <div
                           key={slot}
-                          className="min-w-0 truncate text-center text-[10px] font-semibold uppercase tracking-tight text-ink-mute sm:text-xs sm:tracking-wide"
+                          className="hidden min-w-0 truncate text-center text-xs font-semibold uppercase tracking-wide text-ink-mute sm:block"
                         >
                           {slot}
                         </div>
@@ -1314,7 +1578,13 @@ export function PlannerPage() {
                         const dayDoc = dayDocForDate(dateIso);
                         return (
                           <FragmentRow key={dateIso}>
-                            <div className="flex min-w-0 flex-col justify-center gap-1">
+                            <div
+                              className={`min-w-0 flex-col justify-center gap-1 max-sm:col-span-2 ${
+                                dateIso === effectiveMobileDayIso
+                                  ? 'flex'
+                                  : 'hidden sm:flex'
+                              }`}
+                            >
                               <p className="truncate text-xs font-semibold uppercase tracking-wide text-ink-mute">
                                 {day.slice(0, 3)}
                               </p>
@@ -1392,6 +1662,7 @@ export function PlannerPage() {
                                 slot={slot}
                                 items={slotItems(dayDoc?.[slot])}
                                 portions={dayDoc?.portions?.[slot]}
+                                householdSize={householdSize}
                                 onPortionsChange={(recipeId, portions) =>
                                   handlePortions(day, slot, recipeId, portions, dateIso)
                                 }
@@ -1400,6 +1671,11 @@ export function PlannerPage() {
                                 onPickRequest={() => handlePickRequest(day, slot, dateIso)}
                                 disabled={updatePlanDays.isPending || createPlan.isPending}
                                 readOnly={dateIso < todayIso}
+                                className={
+                                  dateIso === effectiveMobileDayIso
+                                    ? undefined
+                                    : 'max-sm:hidden'
+                                }
                               />
                             ))}
                           </FragmentRow>
@@ -1462,7 +1738,9 @@ export function PlannerPage() {
           summary={sustainability.data?.summary}
           days={sustainability.data?.days}
           mealsPlanned={filledCount}
-          isLoading={sustainability.isLoading}
+          isLoading={sustainability.isLoading || sustainability.isFetching}
+          isError={sustainability.isError}
+          onRetry={() => void sustainability.refetch()}
           // History is keyed by the displayed rolling range, not the
           // calendar Monday, so the label matches the 7 days shown.
           weekStartIso={weekIso}

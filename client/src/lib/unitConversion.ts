@@ -1,5 +1,6 @@
 import { formatQuantity } from '@/lib/recipeScaler';
 import { isSpoonableIngredient } from '@/lib/groceryGrouping';
+import { EXACT_UNITS } from '@/lib/units';
 
 /**
  * Metric/imperial conversion for ingredient quantities on the recipe
@@ -33,45 +34,8 @@ export function saveUnitSystem(system: UnitSystem): void {
   }
 }
 
-type UnitKind = 'weight' | 'volume';
-
-/** Unit aliases → [kind, amount in base units (g or ml) per 1 unit]. */
-const UNITS: Record<string, [UnitKind, number]> = {
-  g: ['weight', 1],
-  gram: ['weight', 1],
-  grams: ['weight', 1],
-  kg: ['weight', 1000],
-  kilogram: ['weight', 1000],
-  kilograms: ['weight', 1000],
-  oz: ['weight', 28.3495],
-  ounce: ['weight', 28.3495],
-  ounces: ['weight', 28.3495],
-  lb: ['weight', 453.592],
-  lbs: ['weight', 453.592],
-  pound: ['weight', 453.592],
-  pounds: ['weight', 453.592],
-  ml: ['volume', 1],
-  milliliter: ['volume', 1],
-  milliliters: ['volume', 1],
-  millilitre: ['volume', 1],
-  millilitres: ['volume', 1],
-  l: ['volume', 1000],
-  liter: ['volume', 1000],
-  liters: ['volume', 1000],
-  litre: ['volume', 1000],
-  litres: ['volume', 1000],
-  'fl oz': ['volume', 29.5735],
-  'fluid ounce': ['volume', 29.5735],
-  'fluid ounces': ['volume', 29.5735],
-  cup: ['volume', 236.588],
-  cups: ['volume', 236.588],
-  tbsp: ['volume', 14.787],
-  tablespoon: ['volume', 14.787],
-  tablespoons: ['volume', 14.787],
-  tsp: ['volume', 4.929],
-  teaspoon: ['volume', 4.929],
-  teaspoons: ['volume', 4.929],
-};
+/** Exact-measure aliases (lib/units): [kind, g-or-ml per unit]. */
+const UNITS = EXACT_UNITS;
 
 function roundMetric(value: number): number {
   if (value >= 100) return Math.round(value / 5) * 5;

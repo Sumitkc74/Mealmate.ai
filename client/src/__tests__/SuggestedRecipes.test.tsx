@@ -63,6 +63,8 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
             recipe_id: 'garlic-pasta',
             title: 'Garlic Butter Spaghetti',
             score: 0.95,
+            relevance_score: 0.95,
+            availability_score: 0.5,
             matched_ingredients: ['garlic', 'pasta'],
             reason: 'Matches garlic & pasta from your pantry',
             prepTime: 10,
@@ -84,7 +86,8 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     expect(await screen.findByText('Garlic Butter Spaghetti')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /suggested for you/i })).toBeInTheDocument();
     expect(screen.getByText(/garlic, pasta/i)).toBeInTheDocument();
-    expect(screen.getByText('95%')).toBeInTheDocument();
+    expect(screen.getByText('Match 95%')).toBeInTheDocument();
+    expect(screen.getByText('In pantry 50%')).toBeInTheDocument();
     expect(screen.getByText(/Not finding what you want\?/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /create a recipe with ai/i })).toBeInTheDocument();
   });

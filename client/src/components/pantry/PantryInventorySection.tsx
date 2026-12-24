@@ -16,6 +16,8 @@ import {
   applyPantryEdit,
   expiryStatus,
   findPantryDuplicate,
+  findPantryDuplicateGroups,
+  mergeAllPantryDuplicates,
   knownIngredientNames,
   suggestPantryCategory,
   validatePantryEdit,
@@ -48,6 +50,8 @@ interface Props {
   /** Save an edited item (name/quantity/unit/category/expiry). */
   onUpdate?: (index: number, item: PantryItem) => Promise<void> | void;
   onClearAll?: () => Promise<void> | void;
+  /** Replace the whole pantry (duplicate merge). */
+  onReplace?: (items: PantryItem[]) => Promise<void> | void;
   isUpdating?: boolean;
   /** Extra known ingredient names (e.g. from the recipe library). */
   knownNames?: string[];
@@ -61,6 +65,7 @@ export function PantryInventorySection({
   onRemove,
   onUpdate,
   onClearAll,
+  onReplace,
   isUpdating = false,
   knownNames = [],
 }: Props) {
@@ -233,6 +238,17 @@ export function PantryInventorySection({
       .filter((name) => name.includes(q))
       .slice(0, 50);
   }, [items, knownNames, draft.ingredient]);
+  const duplicateGroups = useMemo(() => findPantryDuplicateGroups(items), [items]);
+  const [mergeBusy, setMergeBusy] = useState(false);
+  async function handleMergeDuplicates() {
+    if (!onReplace || mergeBusy) return;
+    setMergeBusy(true);
+    try {
+      await onReplace(mergeAllPantryDuplicates(items).items);
+    } finally {
+      setMergeBusy(false);
+    }
+  }
   const suggestedCategory = suggestPantryCategory(draft.ingredient);
   const draftDuplicate = draft.ingredient.trim()
     ? findPantryDuplicate(items, { ingredient: draft.ingredient, unit: draft.unit })
@@ -385,6 +401,40 @@ export function PantryInventorySection({
           >
             {showOnlyExpiring ? 'Show All Items' : 'Show expiring items'}
           </button>
+        </div>
+      )}
+
+      {/* ─── Duplicate rows (from imports/edits) ─── */}
+      {duplicateGroups.length > 0 && (
+        <div className="mt-3.5 rounded border border-line bg-canvas p-3 text-xs text-text">
+          <p className="font-semibold">
+            {duplicateGroups.length}{' '}
+            {duplicateGroups.length === 1 ? 'ingredient appears' : 'ingredients appear'}{' '}
+            more than once:
+          </p>
+          <ul className="mt-1 space-y-0.5 text-text-muted">
+            {duplicateGroups.map((g) => (
+              <li key={g.ingredient}>
+                <span className="capitalize text-text">{g.ingredient}</span> ×{g.items.length}
+                {' — '}
+                {g.items
+                  .map((i) => `${i.quantity ?? '?'}${i.unit ? ` ${i.unit}` : ''}`)
+                  .join(', ')}
+                {!g.mergeable &&
+                  ' (different units or unclear quantities — edit them to the same unit to merge)'}
+              </li>
+            ))}
+          </ul>
+          {onReplace && duplicateGroups.some((g) => g.mergeable) && (
+            <button
+              type="button"
+              disabled={mergeBusy || isUpdating}
+              onClick={() => void handleMergeDuplicates()}
+              className="mt-2 rounded border border-line bg-card hover:bg-canvas px-2.5 py-1 text-[11px] font-mono font-medium text-text transition-colors disabled:opacity-60"
+            >
+              Merge duplicates into one row each
+            </button>
+          )}
         </div>
       )}
 
@@ -556,7 +606,7 @@ export function PantryInventorySection({
         {/* Quick staple shortcuts */}
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-ink-mute text-[11px] font-medium mr-1">Quick add staples:</span>
-          {COMMON_STAPLES.slice(0, 7).map((s) => {
+          {COMMON_STAPLES.map((s) => {
             const hasIt = items.some((it) => it.ingredient.toLowerCase() === s.ingredient.toLowerCase());
             if (hasIt) return null;
             return (

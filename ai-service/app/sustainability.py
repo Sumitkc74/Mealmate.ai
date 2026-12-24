@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Iterable, Literal, Union
 
 from ._text import Recipe, normalize, stemmed_tokens
+from .ingredient_registry import canonical_name
 
 METADATA_PATH = Path(__file__).resolve().parent.parent / "data" / "ingredient_metadata.json"
 
@@ -115,9 +116,11 @@ def _lookup_ingredient(name: str) -> tuple[str, float, float, float]:
     ingredients: dict[str, dict] = meta["ingredients"]  # type: ignore[assignment,index]
     categories: dict[str, dict] = meta["categories"]  # type: ignore[assignment,index]
 
-    norm = normalize(name)
+    # Canonical registry name first (scallion -> green onion,
+    # aubergine -> eggplant) so aliases score as the same food.
+    norm = canonical_name(name)
 
-    entry = ingredients.get(norm)
+    entry = ingredients.get(norm) or ingredients.get(normalize(name))
     if entry is None:
         # Forgiving match on whole words only, longest key first, so
         # "egg" never matches "eggplant" (or vice versa) while

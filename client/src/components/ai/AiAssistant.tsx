@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
@@ -12,6 +12,7 @@ import {
   streamAssistantChat,
   type AppliedAction,
   type ChatMessage,
+  type RecipeReference,
 } from '@/hooks/useAiPlanner';
 import { useAiStatus } from '@/hooks/useAiStatus';
 import { api, extractErrorMessage, resolveImageUrl } from '@/lib/api';
@@ -32,6 +33,8 @@ interface ChatTurn {
   role: 'user' | 'assistant';
   content: string;
   appliedActions?: AppliedAction[];
+  /** Library recipes named in the reply, linked under the message. */
+  recipeReferences?: RecipeReference[];
 }
 
 /** A recipe reference returned with a recipe-QA answer (only the title is rendered). */
@@ -184,6 +187,7 @@ export function AiAssistant() {
                   role: 'assistant',
                   content: data.reply || last?.content || 'Done.',
                   appliedActions: data.applied_actions ?? [],
+                  recipeReferences: data.recipe_references ?? [],
                 },
               ];
             });
@@ -207,6 +211,7 @@ export function AiAssistant() {
                   role: 'assistant',
                   content: res.reply,
                   appliedActions: res.applied_actions ?? [],
+                  recipeReferences: res.recipe_references ?? [],
                 },
               ]);
               if (res.suggestions?.length) setSuggestions(res.suggestions);
@@ -229,6 +234,7 @@ export function AiAssistant() {
             role: 'assistant',
             content: res.reply,
             appliedActions: res.applied_actions ?? [],
+            recipeReferences: res.recipe_references ?? [],
           },
         ]);
         if (res.suggestions?.length) setSuggestions(res.suggestions);
@@ -387,6 +393,20 @@ export function AiAssistant() {
                         m.appliedActions?.map((action, k) => (
                           <AppliedActionCard key={k} action={action} />
                         ))}
+                      {m.role === 'assistant' &&
+                        (m.recipeReferences?.length ?? 0) > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {m.recipeReferences!.map((ref) => (
+                              <Link
+                                key={ref.id}
+                                to={`/recipes/${ref.id}`}
+                                className="rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-medium text-brand-700 shadow-sm hover:border-brand-400"
+                              >
+                                {ref.title}
+                              </Link>
+                            ))}
+                          </div>
+                        )}
                     </motion.div>
                   ))}
                   {(chat.isPending || isStreaming) && turns[turns.length - 1]?.role !== 'assistant' && (

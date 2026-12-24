@@ -39,6 +39,7 @@ import {
 } from '../controllers/securitySettingsController';
 import {
   getOpsStatusHandler,
+  getMetricsSummaryHandler,
   runRagSyncHandler,
   runDeletionSweepHandler,
 } from '../controllers/opsAdminController';
@@ -201,6 +202,7 @@ router.get('/reverify-status', protect, requireRole('admin'), getReverifyStatusH
 // them. Run-now reuses the job itself, so a manual run is the same
 // run the schedule would do.
 router.get('/ops-status', protect, requireRole('admin'), getOpsStatusHandler);
+router.get('/metrics-summary', protect, requireRole('admin'), getMetricsSummaryHandler);
 router.post('/ops/run-rag-sync', protect, requireRole('admin'), runRagSyncHandler);
 router.post(
   '/ops/run-deletion-sweep',

@@ -11,6 +11,10 @@ export interface RecommendedRecipe {
   title: string;
   /** Null when no match was computed (popular starters). */
   score: number | null;
+  /** How well it matches you, and how much of it is in your pantry —
+   * separate numbers; null when that one was not computed. */
+  relevance_score?: number | null;
+  availability_score?: number | null;
   matched_ingredients: string[];
   missing_ingredients?: string[];
   total_ingredients?: number;

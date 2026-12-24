@@ -4,6 +4,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
 import {
+  useMetricsSummary,
   useOpsStatus,
   useRunRagSync,
   useRunDeletionSweep,
@@ -61,6 +62,7 @@ export function AdminOperationsPage() {
 
   const user = useAuthStore((s) => s.user);
   const opsQuery = useOpsStatus();
+  const metricsQuery = useMetricsSummary();
   const runRagSync = useRunRagSync();
   const runDeletionSweep = useRunDeletionSweep();
   const [notice, setNotice] = useState<string | null>(null);
@@ -161,6 +163,10 @@ export function AdminOperationsPage() {
                 {actionError}
               </Alert>
             )}
+            <MetricsCard
+              metrics={metricsQuery.data}
+              isError={metricsQuery.isError}
+            />
             <OpsJobList
               status={opsQuery.data}
               ragSyncPending={runRagSync.isPending}
@@ -329,5 +335,51 @@ function OpsJobList({
         </p>
       </li>
     </ul>
+  );
+}
+
+function MetricsCard({
+  metrics,
+  isError,
+}: {
+  metrics: ReturnType<typeof useMetricsSummary>['data'];
+  isError: boolean;
+}) {
+  return (
+    <div className="mt-6 rounded-xl border border-line bg-canvas-soft px-4 py-4">
+      <p className="text-sm font-semibold text-ink">Server traffic</p>
+      <p className="mt-1 text-sm text-ink-soft">
+        Requests handled since the server last started, and the slowest
+        routes on average.
+      </p>
+      {isError || !metrics ? (
+        <p className="mt-2 text-sm text-ink">
+          {isError ? 'Could not load traffic numbers.' : 'Loading…'}
+        </p>
+      ) : !metrics.available ? (
+        <p className="mt-2 text-sm text-ink">Traffic numbers are not available.</p>
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-ink">
+            {metrics.totalRequests} requests
+            {Object.entries(metrics.byStatusClass)
+              .sort()
+              .map(([cls, n]) => ` · ${n} ${cls}`)
+              .join('')}
+            {` · up ${Math.floor(metrics.uptimeSeconds / 60)} min`}
+          </p>
+          {metrics.slowestRoutes.length > 0 && (
+            <ul className="mt-2 space-y-1 text-sm text-ink-soft">
+              {metrics.slowestRoutes.map((r) => (
+                <li key={`${r.method} ${r.route}`}>
+                  {r.method} {r.route} — {r.meanSeconds.toFixed(3)}s average,{' '}
+                  {r.count} requests
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
   );
 }

@@ -9,6 +9,7 @@ import {
 } from '../models/MealPlan';
 import type { IRecipe, INutrition } from '../models/Recipe';
 import { AppError } from '../utils/AppError';
+import { User } from '../models/User';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const NUTRIENT_KEYS: Array<keyof INutrition> = [
@@ -50,6 +51,7 @@ export const getWeeklyNutrition = asyncHandler<{ id: string }>(async (req, res) 
     'title nutrition servings'
   );
   if (!plan) throw AppError.notFound('Meal plan not found');
+  const householdSize = (await User.findById(req.user.sub))?.householdSize;
 
   const perDay: Record<DayOfWeek, Required<INutrition>> = Object.fromEntries(
     DAYS_OF_WEEK.map((d) => [d, emptyNutrition()])
@@ -93,7 +95,7 @@ export const getWeeklyNutrition = asyncHandler<{ id: string }>(async (req, res) 
     for (const { recipe: r, slot } of occurrences) {
       mealsPlanned += 1;
       const id = String((r as { _id?: unknown })._id ?? '');
-      const servings = effectivePortions(dayPlan.portions?.[slot]?.[id], r.servings);
+      const servings = effectivePortions(dayPlan.portions?.[slot]?.[id], r.servings, householdSize);
       servingsPlanned += servings;
       // Missing nutrition is not zero nutrition: count it so the client
       // can warn that totals/averages understate the plan.

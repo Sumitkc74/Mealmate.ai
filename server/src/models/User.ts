@@ -15,6 +15,11 @@ export interface ICookingHistoryEntry {
   recipeTitle: string;
   cookedAt: Date;
   servingsCooked?: number;
+  /** Per-serving nutrition snapshot from when it was cooked. */
+  nutritionPerServing?: {
+    calories?: number; protein?: number; carbs?: number; fat?: number;
+    fiber?: number; sugar?: number; sodium?: number;
+  };
   rating?: number;
   notes?: string;
 }
@@ -90,6 +95,8 @@ export interface IUser {
    * present here means that hint never shows again for this account.
    */
   dismissedHints?: string[];
+  /** People usually cooked for (1-8); default servings to cook. */
+  householdSize?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -120,6 +127,21 @@ const CookingHistorySchema = new Schema<ICookingHistoryEntry>(
     recipeTitle: { type: String, required: true, trim: true },
     cookedAt: { type: Date, default: Date.now },
     servingsCooked: { type: Number, min: 1 },
+    nutritionPerServing: {
+      type: new Schema(
+        {
+          calories: { type: Number, min: 0 },
+          protein: { type: Number, min: 0 },
+          carbs: { type: Number, min: 0 },
+          fat: { type: Number, min: 0 },
+          fiber: { type: Number, min: 0 },
+          sugar: { type: Number, min: 0 },
+          sodium: { type: Number, min: 0 },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
     rating: { type: Number, min: 1, max: 5 },
     notes: { type: String, trim: true, maxlength: 500 },
   },
@@ -191,6 +213,7 @@ const UserSchema = new Schema<IUser, UserModel, IUserMethods>(
     lockUntil: { type: Date, select: false },
     lastSignInAt: { type: Date },
     dismissedHints: { type: [String], default: [] },
+    householdSize: { type: Number, min: 1, max: 8 },
   },
   {
     timestamps: true,

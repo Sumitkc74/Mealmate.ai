@@ -64,9 +64,9 @@ export function createApp(): Express {
 
   // Observability: correlation IDs first so logs + metrics can reference them.
   app.use(correlationId());
-  if (env.NODE_ENV !== 'test') {
-    app.use(metricsMiddleware());
-  }
+  // Always mounted: the admin metrics summary reads this registry,
+  // including in tests. Raw /metrics exposition stays non-production.
+  app.use(metricsMiddleware());
 
   // Serve cached recipe images and other static assets.
   app.use('/static', express.static(path.resolve(__dirname, '..', 'static')));

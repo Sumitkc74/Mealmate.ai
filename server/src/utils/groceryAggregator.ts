@@ -980,7 +980,8 @@ export function collectRecipesFromPlan(
         Record<'breakfast' | 'lunch' | 'dinner' | 'drinks' | 'snacks', Record<string, number>>
       >;
     }
-  >
+  >,
+  householdSize?: number | null
 ): RecipeWithServings[] {
   const out: RecipeWithServings[] = [];
   for (const d of days) {
@@ -1005,7 +1006,13 @@ export function collectRecipesFromPlan(
             explicit >= 1 &&
             explicit <= 8
               ? explicit
-              : recipe.servings,
+              : householdSize !== undefined &&
+                  householdSize !== null &&
+                  Number.isInteger(householdSize) &&
+                  householdSize >= 1 &&
+                  householdSize <= 8
+                ? householdSize
+                : recipe.servings,
         });
       }
     }
