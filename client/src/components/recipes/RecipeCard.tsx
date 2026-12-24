@@ -8,11 +8,8 @@ import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 import { FavoriteButton } from '@/components/recipes/FavoriteButton';
 import { recipeLifecycleNotice } from '@/lib/recipeLifecycleNotice';
 import { Button } from '@/components/ui/Button';
-import { pantryMatchFor, type PantryMatch } from '@/lib/ingredientMatch';
+import { pantryMatchFor } from '@/lib/ingredientMatch';
 
-// Re-exported so existing imports from the card keep working; the
-// quantity-aware matching itself lives in lib/ingredientMatch.
-export { pantryMatchFor, type PantryMatch };
 import { findAllergyConflict, type AllergyConflict } from '@/lib/allergens';
 import { looksLikeFullMeal } from '@/lib/snackWarning';
 import { AllergyConfirmDialog } from '@/components/planner/AllergyConfirmDialog';

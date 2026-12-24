@@ -47,6 +47,29 @@ const decisions = [
   },
 ];
 
+const team = ['Sumit K C', 'Thao Bui', 'Vishal Krishna Kumar'];
+
+// Shared team work only: no per-member split is stated in the project
+// README or docs, so these areas are not attributed to individuals.
+const sharedAreas = [
+  {
+    title: 'The website and guest experience',
+    line: 'Recipe browsing, pantry, the rolling weekly planner, grocery lists, and nutrition pages — including guest mode, where data stays in the browser and moves to the account on sign-in.',
+  },
+  {
+    title: 'The server and data',
+    line: 'The API, accounts and sessions, the MongoDB database, live updates across tabs and devices, and scheduled deletion with a grace period for archived recipes and accounts.',
+  },
+  {
+    title: 'The AI service',
+    line: 'Recipe recommendations and similar recipes, the cooking assistant, AI meal-plan generation, recipe checks, and pantry photo scanning, with local fallbacks when the AI model is unavailable.',
+  },
+  {
+    title: 'Testing and delivery',
+    line: 'Tests across the website, server, and AI service, continuous integration on every push, hosting on Vercel and Render, and the project documentation.',
+  },
+];
+
 function DiagramBox({
   title,
   line,
@@ -190,12 +213,44 @@ export function AboutPage() {
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="font-serif text-2xl font-semibold text-ink">The team</h2>
         <p className="text-sm text-ink-soft leading-relaxed">
           MealMate is a CS628 (Software Architecture) masters project (Team
           T03) at City University of Seattle, built by Sumit K C, Thao Bui,
-          and Vishal Krishna Kumar. The source code is on{' '}
+          and Vishal Krishna Kumar.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {team.map((name) => (
+            <div
+              key={name}
+              className="border border-line rounded-xl p-4 bg-card space-y-1"
+            >
+              <h3 className="font-semibold text-ink text-sm">{name}</h3>
+              <p className="text-xs text-ink-soft leading-relaxed">
+                CS628 Team T03 · City University of Seattle
+              </p>
+            </div>
+          ))}
+        </div>
+        <h3 className="font-semibold text-ink text-sm">
+          What the team built together
+        </h3>
+        <div className="grid md:grid-cols-2 gap-4">
+          {sharedAreas.map((item) => (
+            <div
+              key={item.title}
+              className="border border-line rounded-xl p-4 bg-card space-y-1"
+            >
+              <h4 className="font-semibold text-ink text-sm">{item.title}</h4>
+              <p className="text-xs text-ink-soft leading-relaxed">{item.line}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-sm text-ink-soft leading-relaxed">
+          These areas were built and reviewed as shared team work.
+          Individual contribution details are available on request. The
+          source code is on{' '}
           <a
             href="https://github.com/Sumitkc74/Mealmate.ai"
             target="_blank"

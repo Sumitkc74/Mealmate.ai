@@ -223,7 +223,7 @@ describe('POST /api/admin/cancel-deletion', () => {
       .set('Cookie', cookie)
       .send({ requestId: String(req._id) });
     expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/can be cancelled/i);
+    expect(res.body.message).toMatch(/can no longer be cancelled/i);
     expect((await DeletionRequest.findById(req._id))!.status).toBe('deleting');
   });
 

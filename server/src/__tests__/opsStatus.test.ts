@@ -454,7 +454,7 @@ describe('POST /api/admin/ops/run-deletion-sweep', () => {
         .set('Cookie', cookie)
         .send({});
       expect(res.status).toBe(409);
-      expect(res.body.message).toMatch(/paused while a backup restore runs/);
+      expect(res.body.message).toMatch(/paused while a backup is being restored/);
     } finally {
       resumeDeletionWorker();
     }

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AiAssistant } from '@/components/ai/AiAssistant';
 import { useAuthStore } from '@/stores/authStore';
 import { api } from '@/lib/api';
+import { GUEST_AI_DEMO_PROMPTS } from '@/lib/guestAiDemo';
 
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
@@ -52,13 +53,74 @@ describe('AiAssistant guest access', () => {
     mockedPost.mockRejectedValue(new Error('Network Error'));
   });
 
-  it('tells guests the AI chat needs an account', async () => {
+  it('shows guests fixed demo questions with a sign-in note, no free-form chat', async () => {
     renderAssistantAsGuest();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /open cooking assistant/i }));
 
-    expect(await screen.findByText('AI chat needs an account')).toBeInTheDocument();
+    expect(await screen.findByText('Try a demo question')).toBeInTheDocument();
+    expect(screen.getByText('Demo answers')).toBeInTheDocument();
+    expect(GUEST_AI_DEMO_PROMPTS.length).toBeGreaterThanOrEqual(3);
+    expect(GUEST_AI_DEMO_PROMPTS.length).toBeLessThanOrEqual(4);
+    for (const prompt of GUEST_AI_DEMO_PROMPTS) {
+      expect(screen.getByRole('button', { name: prompt.question })).toBeInTheDocument();
+    }
+    expect(screen.getAllByText(/sign in to chat with ai for real/i).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /^sign in$/i })).toBeInTheDocument();
+    // No free-form guest AI: no chat or question input for guests.
+    expect(screen.queryByLabelText(/chat message/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/recipe question/i)).not.toBeInTheDocument();
+  });
+
+  it('shows a clearly labeled canned demo answer without any network or AI call', async () => {
+    renderAssistantAsGuest();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /open cooking assistant/i }));
+    await screen.findByText('Try a demo question');
+
+    // Ignore the pre-existing AI-status check; the demo tap itself must
+    // make no api call at all (no Gemini quota use).
+    mockedGet.mockClear();
+    mockedPost.mockClear();
+
+    const [prompt, second] = GUEST_AI_DEMO_PROMPTS;
+    if (!prompt || !second) throw new Error('expected at least two guest demo prompts');
+    await user.click(screen.getByRole('button', { name: prompt.question }));
+
+    expect(await screen.findByText('Demo answer')).toBeInTheDocument();
+    expect(screen.getByText(prompt.answer)).toBeInTheDocument();
+    expect(mockedGet).not.toHaveBeenCalled();
+    expect(mockedPost).not.toHaveBeenCalled();
+
+    // A second demo question swaps the canned answer, still with no call.
+    await user.click(screen.getByRole('button', { name: second.question }));
+    expect(await screen.findByText(second.answer)).toBeInTheDocument();
+    expect(screen.queryByText(prompt.answer)).not.toBeInTheDocument();
+    expect(mockedGet).not.toHaveBeenCalled();
+    expect(mockedPost).not.toHaveBeenCalled();
+  });
+
+  it('shows the same guest demo on the Q&A tab', async () => {
+    renderAssistantAsGuest();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /open cooking assistant/i }));
+    await user.click(screen.getByRole('button', { name: /^q&a$/i }));
+
+    expect(await screen.findByText('Try a demo question')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/recipe question/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps the signed-in chat unchanged, with no demo prompts', async () => {
+    renderAssistantAsUser();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /open cooking assistant/i }));
+
+    expect(await screen.findByLabelText(/chat message/i)).toBeInTheDocument();
+    expect(screen.queryByText('Try a demo question')).not.toBeInTheDocument();
+    expect(screen.queryByText('Demo answer')).not.toBeInTheDocument();
+    for (const prompt of GUEST_AI_DEMO_PROMPTS) {
+      expect(screen.queryByRole('button', { name: prompt.question })).not.toBeInTheDocument();
+    }
   });
 
   it('still offers the Swaps tab to guests', async () => {
@@ -68,7 +130,7 @@ describe('AiAssistant guest access', () => {
     await user.click(screen.getByRole('button', { name: /^swaps$/i }));
 
     expect(await screen.findByPlaceholderText(/search ingredient/i)).toBeInTheDocument();
-    expect(screen.queryByText('AI chat needs an account')).not.toBeInTheDocument();
+    expect(screen.queryByText('Try a demo question')).not.toBeInTheDocument();
   });
 
   it('fetches guest substitutions through the api client, not a relative /api path', async () => {

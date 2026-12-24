@@ -29,9 +29,9 @@ import { loadRecipeNote, saveRecipeNote } from '@/lib/recipeNotes';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
 import {
   AddToMealPlanButton,
-  pantryMatchFor,
   visibleRecipeTags,
 } from '@/components/recipes/RecipeCard';
+import { pantryMatchFor } from '@/lib/ingredientMatch';
 import { allergyConflictMessage, findAllergyConflict } from '@/lib/allergens';
 import { canonicalIngredientName } from '@/lib/ingredientMatch';
 import { categorizeIngredient } from '@/lib/guestPlan';

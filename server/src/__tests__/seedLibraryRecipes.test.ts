@@ -1,4 +1,9 @@
-import { loadLibraryRecipes, validateLibraryRecipes } from '../scripts/seedLibraryRecipes';
+import {
+  loadAllLibraryRecipes,
+  loadLibraryRecipeFile,
+  loadLibraryRecipes,
+  validateLibraryRecipes,
+} from '../scripts/seedLibraryRecipes';
 
 describe('library recipe seed data', () => {
   const recipes = loadLibraryRecipes();
@@ -26,7 +31,9 @@ describe('library recipe seed data', () => {
       expect(recipe.imageCredit.creator).toBeTruthy();
       expect(recipe.imageCredit.license).toBeTruthy();
       expect(recipe.imageCredit.licenseUrl).toMatch(/^https:\/\//);
-      expect(recipe.imageCredit.sourceUrl).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+      expect(recipe.imageCredit.sourceUrl).toMatch(
+        /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/
+      );
     }
   });
 
@@ -36,9 +43,7 @@ describe('library recipe seed data', () => {
       validateLibraryRecipes([{ ...first, imageUrl: 'https://image.pollinations.ai/prompt/x' }])
     ).toThrow();
     expect(() =>
-      validateLibraryRecipes([
-        { ...first, imageCredit: { ...first?.imageCredit, creator: '' } },
-      ])
+      validateLibraryRecipes([{ ...first, imageCredit: { ...first?.imageCredit, creator: '' } }])
     ).toThrow();
   });
 
@@ -53,5 +58,74 @@ describe('library recipe seed data', () => {
         },
       ])
     ).toThrow(/quantity and unit/);
+  });
+});
+
+describe('second library recipe seed file (libraryRecipes2.json)', () => {
+  const first = loadLibraryRecipes();
+  const second = loadLibraryRecipeFile('libraryRecipes2.json');
+
+  it('contains 30 complete recipes, each in a different cuisine', () => {
+    expect(second).toHaveLength(30);
+    expect(new Set(second.map((r) => r.cuisine)).size).toBe(30);
+    for (const recipe of second) {
+      expect(recipe.description).toBeTruthy();
+      expect(recipe.ingredients.length).toBeGreaterThanOrEqual(8);
+      expect(recipe.instructions.length).toBeGreaterThanOrEqual(5);
+      expect(recipe.tags.length).toBeGreaterThanOrEqual(3);
+      expect(recipe.prepTime).toBeGreaterThan(0);
+      expect(recipe.cookTime).toBeGreaterThan(0);
+      expect(recipe.servings).toBeGreaterThanOrEqual(4);
+      for (const field of [
+        'calories',
+        'protein',
+        'carbs',
+        'fat',
+        'fiber',
+        'sugar',
+        'sodium',
+      ] as const) {
+        expect(recipe.nutrition?.[field]).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it('includes vegetarian, vegan, snack, drink and dessert variety', () => {
+    const tags = new Set(second.flatMap((r) => r.tags));
+    for (const tag of ['vegetarian', 'vegan', 'snack', 'drink', 'dessert']) {
+      expect(tags.has(tag)).toBe(true);
+    }
+  });
+
+  it('gives every recipe a Wikimedia Commons photo with a complete credit', () => {
+    for (const recipe of second) {
+      const url = new URL(recipe.imageUrl);
+      expect(url.protocol).toBe('https:');
+      expect(url.hostname).toBe('upload.wikimedia.org');
+      expect(recipe.imageCredit.title).toBeTruthy();
+      expect(recipe.imageCredit.creator).toBeTruthy();
+      expect(recipe.imageCredit.license).toBeTruthy();
+      expect(recipe.imageCredit.licenseUrl).toMatch(/^https:\/\//);
+      expect(recipe.imageCredit.sourceUrl).toMatch(
+        /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/
+      );
+    }
+  });
+
+  it('does not overlap the first file by slug or title', () => {
+    const firstSlugs = new Set(first.map((r) => r.slug));
+    const firstTitles = new Set(first.map((r) => r.title.toLowerCase()));
+    for (const recipe of second) {
+      expect(firstSlugs.has(recipe.slug)).toBe(false);
+      expect(firstTitles.has(recipe.title.toLowerCase())).toBe(false);
+    }
+    expect(new Set(second.map((r) => r.slug)).size).toBe(30);
+    expect(new Set(second.map((r) => r.title.toLowerCase())).size).toBe(30);
+  });
+
+  it('loads both files together as 40 unique recipes', () => {
+    const all = loadAllLibraryRecipes();
+    expect(all).toHaveLength(40);
+    expect(new Set(all.map((r) => r.slug)).size).toBe(40);
   });
 });

@@ -13,6 +13,7 @@ import {
 } from '@/hooks/useAiPlanner';
 import { useAiStatus } from '@/hooks/useAiStatus';
 import { api, extractErrorMessage, resolveImageUrl } from '@/lib/api';
+import { GUEST_AI_DEMO_PROMPTS } from '@/lib/guestAiDemo';
 
 /**
  * Floating cooking-assistant chat widget. Renders a sparkly FAB in the
@@ -255,9 +256,11 @@ export function AiAssistant() {
                 <div>
                   <p className="text-sm font-semibold text-ink">MealMate Assistant</p>
                   <p className="text-[11px] text-ink-soft">
-                    {llmAvailable
-                      ? 'AI assistant'
-                      : 'Limited answers'}
+                    {!isAuthed
+                      ? 'Demo answers'
+                      : llmAvailable
+                        ? 'AI assistant'
+                        : 'Limited answers'}
                   </p>
                 </div>
                 <button
@@ -301,7 +304,9 @@ export function AiAssistant() {
               </div>
             </header>
 
-            {!aiStatus.serviceOnline && !aiStatus.loading && (
+            {/* Guest demo answers are fixed text, so they work even if the
+                AI service is down; only warn where a live call is needed. */}
+            {!aiStatus.serviceOnline && !aiStatus.loading && (isAuthed || tab === 'substitutes') && (
               <div className="mx-4 mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 The AI assistant is unavailable right now. Please try again later.
                 <br />
@@ -314,7 +319,7 @@ export function AiAssistant() {
 
             {tab === 'assistant' ? (
               !isAuthed ? (
-                <GuestChatNotice />
+                <GuestAiDemo />
               ) : (
               <>
                 <div
@@ -425,7 +430,7 @@ export function AiAssistant() {
               )
             ) : tab === 'recipe-qa' ? (
               !isAuthed ? (
-                <GuestChatNotice />
+                <GuestAiDemo />
               ) : (
               <>
                 {/* Recipe Q&A tab */}
@@ -614,28 +619,75 @@ export function AiAssistant() {
   );
 }
 
-/** Shown to guests instead of the chat and Q&A tabs: AI chat needs an account. */
-function GuestChatNotice() {
+/**
+ * Shown to guests instead of the live chat and Q&A tabs. Guests can tap a
+ * fixed demo question and read a pre-written answer — no network or AI
+ * call is made, so no Gemini quota is used and there is no free-form
+ * guest chat. The component stays visible with a sign-in note.
+ */
+function GuestAiDemo() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = GUEST_AI_DEMO_PROMPTS.find((p) => p.id === selectedId) ?? null;
   return (
-    <div className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col items-center justify-center gap-3 overflow-y-auto bg-gray-50 p-4 text-center">
-      <p className="text-sm font-semibold text-gray-800">AI chat needs an account</p>
-      <p className="max-w-[260px] text-xs leading-relaxed text-gray-600">
-        Sign in to chat with the assistant, ask recipe questions, and let it update your plan.
-        Ingredient swaps are open to everyone — see the Swaps tab.
-      </p>
-      <button
-        type="button"
-        onClick={() =>
-          navigate('/login', {
-            state: { from: location.pathname, message: 'Sign in to use the AI chat.' },
-          })
-        }
-        className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
-      >
-        Sign in
-      </button>
+    <div className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col gap-3 overflow-y-auto bg-gray-50 p-3">
+      <div className="rounded-md bg-white p-3 text-sm text-gray-600 shadow-sm">
+        <p className="font-medium text-gray-800 mb-1">Try a demo question</p>
+        <p className="text-xs text-gray-500">
+          These are fixed demo answers, so they do not use your pantry or plan.
+          Sign in to chat with AI for real.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-1">
+          {GUEST_AI_DEMO_PROMPTS.map((prompt) => (
+            <button
+              key={prompt.id}
+              type="button"
+              aria-pressed={selectedId === prompt.id}
+              onClick={() => setSelectedId(prompt.id)}
+              className={`rounded-full px-2 py-1 text-xs transition ${
+                selectedId === prompt.id
+                  ? 'bg-brand-600 font-semibold text-white'
+                  : 'bg-brand-50 text-brand-700 hover:bg-brand-100'
+              }`}
+            >
+              {prompt.question}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {selected && (
+        <div aria-live="polite" className="flex flex-col gap-2">
+          <div className="self-end rounded-2xl bg-brand-600 px-3 py-2 text-sm text-white shadow-sm max-w-[85%]">
+            {selected.question}
+          </div>
+          <div className="self-start rounded-2xl bg-white px-3 py-2 text-sm text-gray-800 shadow-sm max-w-[90%]">
+            <span className="mb-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">
+              Demo answer
+            </span>
+            <p>{selected.answer}</p>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-col items-center gap-2 text-center">
+        <p className="max-w-[280px] text-xs leading-relaxed text-gray-600">
+          Sign in to chat with AI for real, ask your own questions, and let it update your plan.
+          Ingredient swaps are open to everyone — see the Swaps tab.
+        </p>
+        <button
+          type="button"
+          onClick={() =>
+            navigate('/login', {
+              state: { from: location.pathname, message: 'Sign in to use the AI chat.' },
+            })
+          }
+          className="rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
+        >
+          Sign in
+        </button>
+      </div>
     </div>
   );
 }

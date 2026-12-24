@@ -36,6 +36,24 @@ describe('AboutPage', () => {
     expect(screen.getByText(/insert-only seed/)).toBeInTheDocument();
     expect(screen.getByText(/claimed before they run/)).toBeInTheDocument();
     expect(screen.getByText(/Rate limits that do not punish browsing/)).toBeInTheDocument();
+    // Team section: all three members, shared areas as team work, and no
+    // invented per-member roles.
+    expect(screen.getByRole('heading', { name: 'The team' })).toBeInTheDocument();
+    for (const name of ['Sumit K C', 'Thao Bui', 'Vishal Krishna Kumar']) {
+      expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    }
+    expect(screen.getAllByText(/CS628 Team T03 · City University of Seattle/)).toHaveLength(3);
+    expect(
+      screen.getByRole('heading', { name: 'What the team built together' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('The website and guest experience')).toBeInTheDocument();
+    expect(screen.getByText('The server and data')).toBeInTheDocument();
+    expect(screen.getByText('The AI service')).toBeInTheDocument();
+    expect(screen.getByText('Testing and delivery')).toBeInTheDocument();
+    expect(screen.getByText(/built and reviewed as shared team work/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Individual contribution details are available on request/)
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/Sumitkc74/Mealmate.ai'

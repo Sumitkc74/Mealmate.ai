@@ -1,0 +1,3122 @@
+[
+  {
+    "slug": "moroccan-vegetable-tagine",
+    "title": "Moroccan Vegetable Tagine",
+    "description": "A slow-simmered Moroccan stew of chickpeas, sweet potato and zucchini warmed with cinnamon, cumin and preserved lemon, served over couscous.",
+    "ingredients": [
+      {
+        "name": "chickpeas, drained and rinsed",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "sweet potato, cut into chunks",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "zucchini, cut into half-moons",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "yellow onion, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "carrots, cut into coins",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "dried apricots, halved",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground cinnamon",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "smoked paprika",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "vegetable stock",
+        "quantity": 500,
+        "unit": "ml"
+      },
+      {
+        "name": "couscous, for serving",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "fresh cilantro, chopped",
+        "quantity": 0.25,
+        "unit": "cup"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Heat the olive oil in a heavy pot or tagine over medium heat and cook the onion for 6-8 minutes until soft and golden.",
+      "Stir in the cumin, cinnamon and paprika and cook for 1 minute until fragrant.",
+      "Add the sweet potato, carrots, tomatoes, chickpeas, apricots and stock. Season with salt and bring to a gentle simmer.",
+      "Cover and cook on low for 25 minutes, stirring occasionally, until the sweet potato is nearly tender.",
+      "Add the zucchini and simmer 10-12 minutes more until all the vegetables are tender and the sauce has thickened.",
+      "Meanwhile, pour boiling water over the couscous, cover for 5 minutes and fluff with a fork.",
+      "Serve the tagine over couscous, scattered with cilantro."
+    ],
+    "cuisine": "moroccan",
+    "tags": ["vegan", "stew", "one-pot", "dinner"],
+    "prepTime": 20,
+    "cookTime": 45,
+    "servings": 4,
+    "nutrition": {
+      "calories": 520,
+      "protein": 14,
+      "carbs": 78,
+      "fat": 17,
+      "fiber": 15,
+      "sugar": 18,
+      "sodium": 640
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Vegetable_Tagine.jpg/960px-Vegetable_Tagine.jpg",
+    "imageCredit": {
+      "title": "Vegetable Tagine.jpg",
+      "creator": "Turajski",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Vegetable_Tagine.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "egyptian-koshari",
+    "title": "Egyptian Koshari",
+    "description": "Egypt's beloved street-food bowl of rice, lentils, pasta and chickpeas layered under spiced tomato sauce and crispy fried onions.",
+    "ingredients": [
+      {
+        "name": "brown lentils, rinsed",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "long-grain rice, rinsed",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "small elbow macaroni",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "chickpeas, drained and rinsed",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onions, thinly sliced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 6,
+        "unit": "cloves"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 80,
+        "unit": "ml"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground coriander",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "chili flakes",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "white vinegar",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Fry the sliced onions in the oil over medium heat, stirring often, for 15-20 minutes until deep golden and crisp. Lift out onto paper towels and reserve the oil.",
+      "Simmer the lentils in salted water for 18-20 minutes until just tender, then drain.",
+      "Cook the rice in salted water until tender, and boil the macaroni separately until al dente. Drain both.",
+      "For the sauce, cook the garlic in 2 tablespoons of the reserved onion oil for 30 seconds, add the tomatoes, cumin, coriander, chili, salt and pepper, and simmer for 15 minutes until thick. Stir in the vinegar.",
+      "Warm the chickpeas in a little of the sauce.",
+      "Layer rice, lentils, macaroni and chickpeas in bowls, spoon over plenty of tomato sauce and finish with a generous handful of crispy onions."
+    ],
+    "cuisine": "egyptian",
+    "tags": ["vegan", "street-food", "comfort-food", "dinner"],
+    "prepTime": 25,
+    "cookTime": 45,
+    "servings": 6,
+    "nutrition": {
+      "calories": 640,
+      "protein": 19,
+      "carbs": 108,
+      "fat": 13,
+      "fiber": 14,
+      "sugar": 9,
+      "sodium": 820
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Egyptian_Koshari.jpg/960px-Egyptian_Koshari.jpg",
+    "imageCredit": {
+      "title": "Egyptian Koshari.jpg",
+      "creator": "Basma",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Egyptian_Koshari.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "senegalese-chicken-yassa",
+    "title": "Senegalese Chicken Yassa",
+    "description": "Senegalese chicken marinated in lemon, mustard and a mountain of onions, then braised until the onions melt into a tangy sauce for rice.",
+    "ingredients": [
+      {
+        "name": "bone-in chicken thighs",
+        "quantity": 900,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onions, thinly sliced",
+        "quantity": 5,
+        "unit": "pcs"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 80,
+        "unit": "ml"
+      },
+      {
+        "name": "Dijon mustard",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "fresh ginger, grated",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "chicken stock",
+        "quantity": 300,
+        "unit": "ml"
+      },
+      {
+        "name": "bay leaves",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "scotch bonnet pepper, halved",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "green olives",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "cooked white rice, for serving",
+        "quantity": 700,
+        "unit": "g"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Mix the lemon juice, mustard, garlic, ginger, salt and pepper. Coat the chicken and onions in the marinade and rest for at least 1 hour, ideally overnight.",
+      "Lift the chicken from the marinade, shake off the onions and brown it in the hot oil in a heavy pot for 4-5 minutes per side. Set aside.",
+      "Add the marinated onions and all the marinade to the pot and cook over medium heat for 12-15 minutes until soft and golden.",
+      "Return the chicken, add the stock, bay leaves and scotch bonnet, cover and simmer for 25-30 minutes until the chicken is tender.",
+      "Stir in the olives and simmer uncovered for 5 minutes to thicken the onion sauce. Remove the chili and bay leaves.",
+      "Serve over white rice with the onions and sauce spooned generously on top."
+    ],
+    "cuisine": "senegalese",
+    "tags": ["chicken", "braised", "one-pot", "dinner"],
+    "prepTime": 25,
+    "cookTime": 50,
+    "servings": 4,
+    "nutrition": {
+      "calories": 620,
+      "protein": 46,
+      "carbs": 58,
+      "fat": 21,
+      "fiber": 5,
+      "sugar": 10,
+      "sodium": 780
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/4/45/Poulet_Yassa_Chicken_rice_with_onion_sauce.jpg",
+    "imageCredit": {
+      "title": "Poulet Yassa Chicken rice with onion sauce.jpg",
+      "creator": "T.K. Naliaka",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Poulet_Yassa_Chicken_rice_with_onion_sauce.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "ghanaian-groundnut-stew",
+    "title": "Ghanaian Groundnut Stew",
+    "description": "A rich Ghanaian peanut stew with chicken, tomatoes and ginger, simmered until the groundnut sauce turns glossy and deep.",
+    "ingredients": [
+      {
+        "name": "bone-in chicken pieces",
+        "quantity": 1000,
+        "unit": "g"
+      },
+      {
+        "name": "smooth peanut butter",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh ginger, grated",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "tomato paste",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "chicken stock",
+        "quantity": 900,
+        "unit": "ml"
+      },
+      {
+        "name": "sweet potato, cut into chunks",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "smoked paprika",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "chili flakes",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "cooked white rice, for serving",
+        "quantity": 900,
+        "unit": "g"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Season the chicken with salt and paprika, then brown it in the oil in a large pot for 5 minutes per side. Set aside.",
+      "Cook the onion in the same pot for 6 minutes until soft, then add the ginger, garlic and tomato paste and fry for 2 minutes.",
+      "Add the chopped tomatoes and simmer for 10 minutes until the sauce darkens and thickens.",
+      "Whisk the peanut butter with a ladle of hot stock until smooth, then stir it into the pot with the remaining stock.",
+      "Return the chicken, add the sweet potato and chili flakes, cover and simmer gently for 35-40 minutes, stirring now and then so the peanut sauce does not catch.",
+      "The stew is ready when the chicken is tender and a little oil glistens on the surface. Season and serve over rice."
+    ],
+    "cuisine": "ghanaian",
+    "tags": ["stew", "chicken", "peanut", "one-pot", "dinner"],
+    "prepTime": 20,
+    "cookTime": 60,
+    "servings": 6,
+    "nutrition": {
+      "calories": 720,
+      "protein": 42,
+      "carbs": 52,
+      "fat": 39,
+      "fiber": 7,
+      "sugar": 11,
+      "sodium": 760
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Sauce_d%27Arachide_04.jpg/960px-Sauce_d%27Arachide_04.jpg",
+    "imageCredit": {
+      "title": "Sauce d'Arachide 04.jpg",
+      "creator": "Akouete",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sauce_d%27Arachide_04.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "south-african-bobotie",
+    "title": "South African Bobotie",
+    "description": "South Africa's Cape Malay baked curried mince topped with a golden egg custard, sweet with apricot and raisins.",
+    "ingredients": [
+      {
+        "name": "ground beef",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onions, chopped",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "white bread slices, crusts removed",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "milk",
+        "quantity": 300,
+        "unit": "ml"
+      },
+      {
+        "name": "eggs",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "dried apricots, chopped",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "raisins",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "name": "mild curry powder",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "ground turmeric",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "apricot jam",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "bay leaves",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "butter",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "cooked yellow rice, for serving",
+        "quantity": 900,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Soak the bread in half the milk, then squeeze it out and keep both bread and milk.",
+      "Melt the butter and cook the onions for 8 minutes until soft and golden. Stir in the curry powder and turmeric for 1 minute.",
+      "Add the beef and cook, breaking it up, until browned. Stir in the soaked bread, apricots, raisins, jam, lemon juice and salt.",
+      "Simmer for 10 minutes until thick, then spread the mince into a greased baking dish and press the bay leaves into the surface.",
+      "Whisk the eggs with the remaining milk plus the reserved soaking milk and a pinch of salt, and pour over the mince.",
+      "Bake at 180C (350F) for 30-35 minutes until the custard topping is set and golden.",
+      "Rest for 10 minutes and serve with yellow rice."
+    ],
+    "cuisine": "south-african",
+    "tags": ["baked", "beef", "comfort-food", "dinner"],
+    "prepTime": 25,
+    "cookTime": 55,
+    "servings": 6,
+    "nutrition": {
+      "calories": 580,
+      "protein": 36,
+      "carbs": 38,
+      "fat": 32,
+      "fiber": 4,
+      "sugar": 16,
+      "sodium": 720
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Bobotie%2C_South_African_dish.jpg/960px-Bobotie%2C_South_African_dish.jpg",
+    "imageCredit": {
+      "title": "Bobotie, South African dish.jpg",
+      "creator": "Olga Ernst",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bobotie,_South_African_dish.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "lebanese-mujadara",
+    "title": "Lebanese Mujadara",
+    "description": "A humble Levantine pot of lentils and rice crowned with deeply caramelised onions and served with a bright tomato-cucumber salad.",
+    "ingredients": [
+      {
+        "name": "brown or green lentils, rinsed",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "long-grain rice, rinsed",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onions, thinly sliced",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 80,
+        "unit": "ml"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground cinnamon",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "water",
+        "quantity": 900,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "tomatoes, diced, for serving",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "cucumber, diced, for serving",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "fresh parsley, chopped",
+        "quantity": 0.25,
+        "unit": "cup"
+      }
+    ],
+    "instructions": [
+      "Cook the onions slowly in the olive oil over medium-low heat for 20-25 minutes, stirring often, until deep mahogany and crisp at the edges. Lift out half for topping.",
+      "Add the lentils and water to the pot with the remaining onions, bring to a boil and simmer for 15 minutes.",
+      "Stir in the rice, cumin, cinnamon, salt and pepper. Cover and cook on the lowest heat for 18 minutes until the rice and lentils are tender.",
+      "Rest off the heat, still covered, for 10 minutes, then fluff with a fork.",
+      "Toss the tomato and cucumber with lemon juice, parsley and a pinch of salt.",
+      "Serve the mujadara topped with the reserved crispy onions, with the salad alongside."
+    ],
+    "cuisine": "lebanese",
+    "tags": ["vegan", "lentils", "one-pot", "dinner"],
+    "prepTime": 15,
+    "cookTime": 45,
+    "servings": 4,
+    "nutrition": {
+      "calories": 540,
+      "protein": 17,
+      "carbs": 82,
+      "fat": 15,
+      "fiber": 13,
+      "sugar": 7,
+      "sodium": 620
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/Mujaddara.jpg/960px-Mujaddara.jpg",
+    "imageCredit": {
+      "title": "Mujaddara.jpg",
+      "creator": "Bazel",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mujaddara.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "iranian-ghormeh-sabzi",
+    "title": "Iranian Ghormeh Sabzi",
+    "description": "Iran's beloved herb stew: lamb, kidney beans and dried limes simmered with a great pile of fried parsley, cilantro and fenugreek.",
+    "ingredients": [
+      {
+        "name": "lamb shoulder, cut into chunks",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "flat-leaf parsley, finely chopped",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "fresh cilantro, finely chopped",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "name": "green onions, finely chopped",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "name": "dried fenugreek leaves",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "kidney beans, drained and rinsed",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, diced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "dried limes (limoo amani), pierced",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "ground turmeric",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 80,
+        "unit": "ml"
+      },
+      {
+        "name": "water",
+        "quantity": 1200,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "cooked basmati rice, for serving",
+        "quantity": 900,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Brown the lamb in half the oil in a heavy pot, then set aside. Soften the onion in the same pot with the turmeric for 6 minutes.",
+      "Return the lamb with the water, salt and pepper. Cover and simmer gently for 45 minutes.",
+      "Meanwhile, fry the parsley, cilantro, green onions and fenugreek in the remaining oil over medium heat for 12-15 minutes, stirring constantly, until very dark green and fragrant but not burnt.",
+      "Stir the fried herbs, kidney beans and dried limes into the stew.",
+      "Cover and simmer on low for 45-60 minutes more until the lamb is tender and the stew is thick and dark, with oil glistening on top.",
+      "Taste for salt and sourness, squeezing a dried lime into the stew if you like it sharper. Serve over basmati rice."
+    ],
+    "cuisine": "iranian",
+    "tags": ["stew", "lamb", "herbs", "dinner"],
+    "prepTime": 30,
+    "cookTime": 120,
+    "servings": 6,
+    "nutrition": {
+      "calories": 610,
+      "protein": 38,
+      "carbs": 42,
+      "fat": 33,
+      "fiber": 10,
+      "sugar": 5,
+      "sodium": 840
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bd/Ghormeh_Sabzi.JPG/960px-Ghormeh_Sabzi.JPG",
+    "imageCredit": {
+      "title": "Ghormeh Sabzi.JPG",
+      "creator": "Amin Majidi",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ghormeh_Sabzi.JPG"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "uzbek-beef-plov",
+    "title": "Uzbek Beef Plov",
+    "description": "Uzbekistan's celebratory one-pot rice: beef, carrots and onions layered under cumin-scented rice and steamed until glossy.",
+    "ingredients": [
+      {
+        "name": "beef chuck, cut into chunks",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "long-grain rice, rinsed and soaked",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "carrots, cut into matchsticks",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onions, sliced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 120,
+        "unit": "ml"
+      },
+      {
+        "name": "garlic bulbs, whole",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "dried barberries or raisins",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "name": "hot water",
+        "quantity": 1100,
+        "unit": "ml"
+      },
+      {
+        "name": "salt",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "chickpeas, drained, optional",
+        "quantity": 200,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Heat the oil in a heavy lidded pot (a kazan if you have one) until shimmering. Brown the beef well in batches and set aside.",
+      "Fry the onions in the same oil for 10 minutes until deep golden, then add the carrots and cook for 10 minutes more until softened and sweet.",
+      "Return the beef with the cumin, salt, pepper, barberries and chickpeas. Pour in the hot water and simmer this base (zirvak) for 30 minutes.",
+      "Drain the soaked rice and spread it in an even layer over the top. Do not stir. Push the whole garlic bulbs into the rice.",
+      "Add just enough hot water to barely cover the rice, cover tightly and steam on the lowest heat for 25 minutes.",
+      "Rest off the heat for 10 minutes, then fold everything together from the bottom up and serve on a large platter."
+    ],
+    "cuisine": "uzbek",
+    "tags": ["rice", "beef", "one-pot", "dinner"],
+    "prepTime": 25,
+    "cookTime": 80,
+    "servings": 6,
+    "nutrition": {
+      "calories": 780,
+      "protein": 36,
+      "carbs": 84,
+      "fat": 32,
+      "fiber": 7,
+      "sugar": 12,
+      "sodium": 860
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Uzbekistan_style_plov_in_Japan.jpg/960px-Uzbekistan_style_plov_in_Japan.jpg",
+    "imageCredit": {
+      "title": "Uzbekistan style plov in Japan.jpg",
+      "creator": "赤猫法師",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Uzbekistan_style_plov_in_Japan.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "nepali-chicken-momos",
+    "title": "Nepali Chicken Momos",
+    "description": "Steamed Nepali dumplings filled with spiced chicken, ginger and cilantro, served with a sesame-tomato achar dipping sauce.",
+    "ingredients": [
+      {
+        "name": "all-purpose flour",
+        "quantity": 350,
+        "unit": "g"
+      },
+      {
+        "name": "warm water",
+        "quantity": 180,
+        "unit": "ml"
+      },
+      {
+        "name": "ground chicken",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, very finely chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh ginger, grated",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "fresh cilantro, chopped",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground coriander",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "tomatoes, for the achar",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "sesame seeds, toasted, for the achar",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "lemon juice, for the achar",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Mix the flour and warm water into a firm dough, knead for 6 minutes, cover and rest for 30 minutes.",
+      "Combine the chicken, onion, ginger, garlic, cilantro, cumin, coriander, oil and salt into a juicy filling.",
+      "Roll the dough into small rounds about 8 cm across. Place a spoonful of filling in the centre of each.",
+      "Pleat the edges together around the filling, twisting to seal at the top. Keep finished momos covered with a damp cloth.",
+      "Steam over boiling water in a greased steamer basket for 10-12 minutes until the wrappers are translucent and the chicken is cooked through.",
+      "For the achar, blend the tomatoes (blistered in a dry pan if you like) with the sesame seeds, lemon juice and salt into a pourable sauce.",
+      "Serve the momos hot with the sesame-tomato achar for dipping."
+    ],
+    "cuisine": "nepali",
+    "tags": ["dumplings", "chicken", "snack", "steamed"],
+    "prepTime": 50,
+    "cookTime": 15,
+    "servings": 4,
+    "nutrition": {
+      "calories": 480,
+      "protein": 30,
+      "carbs": 52,
+      "fat": 16,
+      "fiber": 4,
+      "sugar": 5,
+      "sodium": 880
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Momo_nepal.jpg/960px-Momo_nepal.jpg",
+    "imageCredit": {
+      "title": "Momo nepal.jpg",
+      "creator": "Kushal Goyal",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Momo_nepal.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "sri-lankan-egg-hoppers",
+    "title": "Sri Lankan Egg Hoppers",
+    "description": "Bowl-shaped Sri Lankan coconut rice pancakes with crisp lacy edges and a soft egg in the centre, served with sambol.",
+    "ingredients": [
+      {
+        "name": "rice flour",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "coconut milk",
+        "quantity": 400,
+        "unit": "ml"
+      },
+      {
+        "name": "warm water",
+        "quantity": 200,
+        "unit": "ml"
+      },
+      {
+        "name": "instant yeast",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "sugar",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "eggs",
+        "quantity": 8,
+        "unit": "pcs"
+      },
+      {
+        "name": "vegetable oil, for the pan",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "freshly grated coconut, for sambol",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "name": "red onion, finely chopped, for sambol",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "chili flakes, for sambol",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "lime juice, for sambol",
+        "quantity": 1,
+        "unit": "tbsp"
+      }
+    ],
+    "instructions": [
+      "Whisk the rice flour, coconut milk, warm water, yeast, sugar and salt into a thin batter. Cover and leave for 1-2 hours until bubbly.",
+      "Mix the grated coconut, red onion, chili flakes, lime juice and a pinch of salt into a sambol.",
+      "Heat a small wok or hopper pan over medium heat and brush lightly with oil.",
+      "Pour in a ladle of batter and swirl it up the sides to form a bowl shape with a thicker centre.",
+      "Crack an egg into the centre, cover with a lid and cook for 3-4 minutes until the edges are crisp and golden and the egg white is just set.",
+      "Lift out with a spatula and repeat with the remaining batter and eggs.",
+      "Serve immediately with the coconut sambol."
+    ],
+    "cuisine": "sri-lankan",
+    "tags": ["vegetarian", "breakfast", "pancakes", "snack"],
+    "prepTime": 20,
+    "cookTime": 25,
+    "servings": 4,
+    "nutrition": {
+      "calories": 420,
+      "protein": 13,
+      "carbs": 54,
+      "fat": 16,
+      "fiber": 4,
+      "sugar": 6,
+      "sodium": 540
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/Egg_hoppers_sri_Lanka.jpg/960px-Egg_hoppers_sri_Lanka.jpg",
+    "imageCredit": {
+      "title": "Egg hoppers sri Lanka.jpg",
+      "creator": "Z thomas",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Egg_hoppers_sri_Lanka.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "burmese-tea-leaf-salad",
+    "title": "Burmese Tea Leaf Salad",
+    "description": "Myanmar's laphet thoke: fermented tea leaves tossed with cabbage, tomatoes, peanuts and crunchy fried beans and garlic.",
+    "ingredients": [
+      {
+        "name": "fermented tea leaves (laphet), rinsed and chopped",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "name": "green cabbage, finely shredded",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "tomatoes, diced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "roasted peanuts",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "fried broad beans or chickpeas",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "sesame seeds, toasted",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, thinly sliced and fried crisp",
+        "quantity": 6,
+        "unit": "cloves"
+      },
+      {
+        "name": "lime juice",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "peanut oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "green chilies, sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "dried shrimp, optional, omit for vegan",
+        "quantity": 30,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Massage the tea leaves with the lime juice, peanut oil and salt, squeezing them between your fingers to soften and season them.",
+      "Place the cabbage and tomatoes in a wide serving bowl.",
+      "Add the dressed tea leaves in a mound in the centre.",
+      "Arrange the peanuts, fried beans, sesame seeds, crispy garlic and chilies in small piles around the tea leaves, as it is traditionally served.",
+      "Toss everything together at the table just before eating so the crunchy elements stay crisp.",
+      "Taste and adjust with more lime or salt, and serve as a snack or starter."
+    ],
+    "cuisine": "burmese",
+    "tags": ["vegan", "salad", "snack", "no-cook"],
+    "prepTime": 20,
+    "cookTime": 10,
+    "servings": 4,
+    "nutrition": {
+      "calories": 380,
+      "protein": 11,
+      "carbs": 28,
+      "fat": 26,
+      "fiber": 7,
+      "sugar": 6,
+      "sodium": 720
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Laphet_thoke.JPG/960px-Laphet_thoke.JPG",
+    "imageCredit": {
+      "title": "Laphet thoke.JPG",
+      "creator": "Wagaung",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Laphet_thoke.JPG"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "cambodian-fish-amok",
+    "title": "Cambodian Fish Amok",
+    "description": "Cambodia's national dish: fish steamed in a fragrant coconut curry custard with kroeung spices, lemongrass and lime leaf.",
+    "ingredients": [
+      {
+        "name": "firm white fish fillets, cut into chunks",
+        "quantity": 700,
+        "unit": "g"
+      },
+      {
+        "name": "coconut milk",
+        "quantity": 400,
+        "unit": "ml"
+      },
+      {
+        "name": "eggs",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "lemongrass stalks, tender part minced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh ginger or galangal, grated",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "turmeric, grated or ground",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "shallots, minced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "fish sauce",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "palm sugar or brown sugar",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "kaffir lime leaves, finely sliced",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "spinach leaves",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "name": "cooked jasmine rice, for serving",
+        "quantity": 700,
+        "unit": "g"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Blend the lemongrass, ginger, turmeric, garlic and shallots into a smooth kroeung paste with a splash of coconut milk.",
+      "Whisk the paste with the remaining coconut milk, eggs, fish sauce, sugar and salt into a curry custard.",
+      "Fold the fish chunks through the custard and leave for 10 minutes.",
+      "Line four heatproof bowls with spinach leaves and divide the fish and custard between them.",
+      "Steam over simmering water, covered, for 18-20 minutes until the custard is just set and the fish flakes easily.",
+      "Scatter with sliced lime leaves and serve with jasmine rice."
+    ],
+    "cuisine": "cambodian",
+    "tags": ["fish", "curry", "steamed", "dinner"],
+    "prepTime": 25,
+    "cookTime": 25,
+    "servings": 4,
+    "nutrition": {
+      "calories": 520,
+      "protein": 34,
+      "carbs": 30,
+      "fat": 31,
+      "fiber": 4,
+      "sugar": 8,
+      "sodium": 760
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Fish_Amok_with_Rice.jpg/960px-Fish_Amok_with_Rice.jpg",
+    "imageCredit": {
+      "title": "Fish Amok with Rice.jpg",
+      "creator": "sharonang",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Fish_Amok_with_Rice.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "indonesian-beef-rendang",
+    "title": "Indonesian Beef Rendang",
+    "description": "West Sumatran beef slow-cooked in coconut milk and spices for hours until the sauce dries, darkens and coats every piece.",
+    "ingredients": [
+      {
+        "name": "beef chuck, cut into large chunks",
+        "quantity": 1000,
+        "unit": "g"
+      },
+      {
+        "name": "coconut milk",
+        "quantity": 800,
+        "unit": "ml"
+      },
+      {
+        "name": "shallots, chopped",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 6,
+        "unit": "cloves"
+      },
+      {
+        "name": "fresh ginger, grated",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "galangal, grated, optional",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "lemongrass stalks, bruised",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "dried red chilies, soaked and blended",
+        "quantity": 8,
+        "unit": "pcs"
+      },
+      {
+        "name": "ground turmeric",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground coriander",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "kaffir lime leaves",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "palm sugar or brown sugar",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "cooked white rice, for serving",
+        "quantity": 900,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Blend the shallots, garlic, ginger, galangal, chilies, turmeric and coriander into a smooth spice paste.",
+      "Put the beef, spice paste, coconut milk, lemongrass and lime leaves in a heavy pot and bring to a gentle boil.",
+      "Simmer uncovered over medium-low heat, stirring every 15 minutes or so, for about 2 hours as the sauce reduces.",
+      "As the coconut milk thickens and the oil begins to separate, stir more often so nothing scorches on the bottom.",
+      "Continue cooking for 45-60 minutes more until the sauce is dark brown, nearly dry and clinging to the beef, which should be fork-tender.",
+      "Stir in the sugar and salt, remove the lemongrass and lime leaves, and serve with white rice."
+    ],
+    "cuisine": "indonesian",
+    "tags": ["beef", "curry", "slow-cooked", "dinner"],
+    "prepTime": 25,
+    "cookTime": 180,
+    "servings": 6,
+    "nutrition": {
+      "calories": 720,
+      "protein": 44,
+      "carbs": 28,
+      "fat": 48,
+      "fiber": 6,
+      "sugar": 10,
+      "sodium": 820
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/Rendang_daging_sapi_asli_Padang.JPG/960px-Rendang_daging_sapi_asli_Padang.JPG",
+    "imageCredit": {
+      "title": "Rendang daging sapi asli Padang.JPG",
+      "creator": "Midori",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rendang_daging_sapi_asli_Padang.JPG"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "malaysian-curry-laksa",
+    "title": "Malaysian Curry Laksa",
+    "description": "A Malaysian coconut curry noodle soup with prawns, tofu puffs, bean sprouts and a fiery laksa paste.",
+    "ingredients": [
+      {
+        "name": "rice vermicelli noodles",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "raw prawns, peeled",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "tofu puffs, halved",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "coconut milk",
+        "quantity": 400,
+        "unit": "ml"
+      },
+      {
+        "name": "chicken stock",
+        "quantity": 900,
+        "unit": "ml"
+      },
+      {
+        "name": "laksa paste or red curry paste",
+        "quantity": 4,
+        "unit": "tbsp"
+      },
+      {
+        "name": "shallots, minced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "bean sprouts",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "fish sauce",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "sugar",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "lime wedges, for serving",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh mint or laksa leaves",
+        "quantity": 0.25,
+        "unit": "cup"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      }
+    ],
+    "instructions": [
+      "Fry the shallots and garlic in the oil for 3 minutes, then add the laksa paste and fry for 3-4 minutes until the oil separates and it smells deeply fragrant.",
+      "Pour in the stock and bring to a simmer. Add the tofu puffs and cook for 8 minutes so they soak up the broth.",
+      "Stir in the coconut milk, fish sauce and sugar. Keep at a gentle simmer, not a hard boil.",
+      "Add the prawns and cook for 2-3 minutes until pink and curled.",
+      "Soak or boil the vermicelli until tender, drain and divide between bowls with the bean sprouts.",
+      "Ladle the curry broth, prawns and tofu puffs over the noodles. Serve with lime wedges and mint or laksa leaves."
+    ],
+    "cuisine": "malaysian",
+    "tags": ["soup", "noodles", "seafood", "spicy", "dinner"],
+    "prepTime": 25,
+    "cookTime": 30,
+    "servings": 4,
+    "nutrition": {
+      "calories": 640,
+      "protein": 32,
+      "carbs": 58,
+      "fat": 30,
+      "fiber": 6,
+      "sugar": 9,
+      "sodium": 1240
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Curry_Laksa_served_in_Kuala_Lumpur.jpg/960px-Curry_Laksa_served_in_Kuala_Lumpur.jpg",
+    "imageCredit": {
+      "title": "Curry Laksa served in Kuala Lumpur.jpg",
+      "creator": "Mw12310",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Curry_Laksa_served_in_Kuala_Lumpur.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "singapore-hainanese-chicken-rice",
+    "title": "Singapore Hainanese Chicken Rice",
+    "description": "Silky poached chicken with ginger-scallion oil, served over rice cooked in the chicken broth with cucumber and chili sauce.",
+    "ingredients": [
+      {
+        "name": "whole chicken, about 1.4 kg",
+        "quantity": 1400,
+        "unit": "g"
+      },
+      {
+        "name": "jasmine rice, rinsed",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "fresh ginger, sliced and grated",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "name": "green onions",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 6,
+        "unit": "cloves"
+      },
+      {
+        "name": "pandan leaves, optional",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "sesame oil",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "light soy sauce",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "cucumber, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "red chilies, blended with lime juice, for sauce",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "neutral oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "water, for poaching",
+        "quantity": 2500,
+        "unit": "ml"
+      }
+    ],
+    "instructions": [
+      "Rub the chicken with salt inside and out. Bring the water to a boil with half the ginger and half the green onions, lower in the chicken, then simmer very gently, covered, for 35 minutes.",
+      "Turn off the heat and let the chicken sit in the hot broth for 15 minutes, then lift it out and brush with sesame oil. Reserve the broth.",
+      "Fry the garlic and remaining grated ginger in the neutral oil for 2 minutes, stir in the rice, then cook it with 600 ml of the reserved broth and the pandan until tender.",
+      "Make the ginger-scallion oil by pouring hot oil over the finely chopped remaining green onions and ginger with a pinch of salt.",
+      "Carve the chicken and arrange over the rice with cucumber slices.",
+      "Serve with the ginger-scallion oil, soy sauce, chili sauce and small bowls of the hot broth."
+    ],
+    "cuisine": "singaporean",
+    "tags": ["chicken", "rice", "dinner"],
+    "prepTime": 25,
+    "cookTime": 50,
+    "servings": 4,
+    "nutrition": {
+      "calories": 680,
+      "protein": 44,
+      "carbs": 66,
+      "fat": 24,
+      "fiber": 3,
+      "sugar": 4,
+      "sodium": 980
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/Hainanese_chicken_rice_in_Singapore.jpg/960px-Hainanese_chicken_rice_in_Singapore.jpg",
+    "imageCredit": {
+      "title": "Hainanese chicken rice in Singapore.jpg",
+      "creator": "Pauloleong2002",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hainanese_chicken_rice_in_Singapore.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "chinese-mapo-tofu",
+    "title": "Chinese Mapo Tofu",
+    "description": "Sichuan's fiery, numbing tofu braised with minced pork, doubanjiang chili bean paste and Sichuan pepper, spooned over rice.",
+    "ingredients": [
+      {
+        "name": "soft or medium tofu, cut into cubes",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "ground pork",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "doubanjiang chili bean paste",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "fermented black beans, rinsed and chopped",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "fresh ginger, minced",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "Sichuan peppercorns, toasted and ground",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "chicken or vegetable stock",
+        "quantity": 350,
+        "unit": "ml"
+      },
+      {
+        "name": "light soy sauce",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "sugar",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "cornstarch mixed with water",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "green onions, sliced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "neutral oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "cooked white rice, for serving",
+        "quantity": 700,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Slide the tofu cubes into simmering salted water for 2 minutes, then drain gently. This firms them up so they do not break.",
+      "Heat the oil in a wok over high heat and fry the pork until crisp at the edges, breaking it into small crumbles.",
+      "Add the doubanjiang and black beans and fry for 2 minutes until the oil turns red, then add the garlic and ginger for 30 seconds.",
+      "Pour in the stock, soy sauce and sugar and bring to a simmer. Slide in the tofu and braise gently for 6-8 minutes, shaking the pan instead of stirring.",
+      "Thicken with the cornstarch slurry a little at a time until the sauce is glossy and clings to the tofu.",
+      "Serve over rice, dusted with ground Sichuan pepper and green onions."
+    ],
+    "cuisine": "chinese",
+    "tags": ["tofu", "spicy", "stir-fry", "dinner"],
+    "prepTime": 15,
+    "cookTime": 20,
+    "servings": 4,
+    "nutrition": {
+      "calories": 480,
+      "protein": 28,
+      "carbs": 34,
+      "fat": 26,
+      "fiber": 4,
+      "sugar": 5,
+      "sodium": 1180
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Authentic_Mapo_Tofu.jpg/960px-Authentic_Mapo_Tofu.jpg",
+    "imageCredit": {
+      "title": "Authentic Mapo Tofu.jpg",
+      "creator": "Sichuanfoodlover",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Authentic_Mapo_Tofu.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "japanese-okonomiyaki",
+    "title": "Japanese Okonomiyaki",
+    "description": "Osaka-style savoury cabbage pancakes with pork, drizzled with okonomiyaki sauce, mayonnaise and bonito flakes.",
+    "ingredients": [
+      {
+        "name": "all-purpose flour",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "dashi stock or water",
+        "quantity": 300,
+        "unit": "ml"
+      },
+      {
+        "name": "eggs",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "green cabbage, finely shredded",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "green onions, sliced",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "thinly sliced pork belly",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "pickled red ginger, optional",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "okonomiyaki sauce or tonkatsu sauce",
+        "quantity": 6,
+        "unit": "tbsp"
+      },
+      {
+        "name": "Japanese mayonnaise",
+        "quantity": 4,
+        "unit": "tbsp"
+      },
+      {
+        "name": "bonito flakes",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "name": "aonori seaweed flakes",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "neutral oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Whisk the flour, dashi, eggs and salt into a batter, then fold in the cabbage, green onions and pickled ginger. Rest for 10 minutes.",
+      "Heat a large nonstick pan or griddle over medium heat and brush with oil.",
+      "Spoon a quarter of the mixture into a thick round about 15 cm across and lay pork slices over the top.",
+      "Cover and cook for 5 minutes until the underside is golden, then flip carefully and cook 5 minutes more until the pork is crisp and the centre is set.",
+      "Repeat with the remaining batter to make four pancakes.",
+      "Brush each with okonomiyaki sauce, zigzag with mayonnaise and scatter with bonito flakes and aonori. Serve hot."
+    ],
+    "cuisine": "japanese",
+    "tags": ["pancakes", "street-food", "snack", "dinner"],
+    "prepTime": 20,
+    "cookTime": 20,
+    "servings": 4,
+    "nutrition": {
+      "calories": 560,
+      "protein": 24,
+      "carbs": 58,
+      "fat": 25,
+      "fiber": 5,
+      "sugar": 10,
+      "sodium": 1080
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Okonomiyaki_001.jpg/960px-Okonomiyaki_001.jpg",
+    "imageCredit": {
+      "title": "Okonomiyaki 001.jpg",
+      "creator": "ume-y",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Okonomiyaki_001.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "korean-japchae",
+    "title": "Korean Japchae",
+    "description": "Korean glass noodles stir-fried with spinach, carrots, mushrooms and beef in a sweet sesame-soy sauce.",
+    "ingredients": [
+      {
+        "name": "sweet potato glass noodles (dangmyeon)",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "beef sirloin, cut into thin strips",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "spinach",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "carrots, cut into matchsticks",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "shiitake mushrooms, sliced",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "red bell pepper, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "soy sauce",
+        "quantity": 5,
+        "unit": "tbsp"
+      },
+      {
+        "name": "sugar",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "sesame oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "sesame seeds, toasted",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "neutral oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Marinate the beef in 1 tablespoon each of soy sauce and sesame oil with the garlic and pepper for 15 minutes.",
+      "Boil the glass noodles for 6-7 minutes until chewy-tender, rinse cold, drain and cut a few times with scissors. Toss with 1 tablespoon each of soy sauce and sesame oil.",
+      "Blanch the spinach for 30 seconds, rinse cold, squeeze dry and season with a little sesame oil and salt.",
+      "Stir-fry the onion, carrot, pepper and mushrooms separately or in batches in the neutral oil until just tender, seasoning each lightly.",
+      "Sear the beef over high heat for 2-3 minutes until browned.",
+      "Combine noodles, vegetables and beef in a large bowl with the remaining soy sauce, sugar and sesame oil. Toss well, scatter with sesame seeds and serve warm or at room temperature."
+    ],
+    "cuisine": "korean",
+    "tags": ["noodles", "stir-fry", "dinner"],
+    "prepTime": 25,
+    "cookTime": 20,
+    "servings": 4,
+    "nutrition": {
+      "calories": 540,
+      "protein": 22,
+      "carbs": 72,
+      "fat": 18,
+      "fiber": 5,
+      "sugar": 13,
+      "sodium": 920
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Japchae_2.jpg/960px-Japchae_2.jpg",
+    "imageCredit": {
+      "title": "Japchae 2.jpg",
+      "creator": "Jordi Sanchez",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Japchae_2.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "taiwanese-beef-noodle-soup",
+    "title": "Taiwanese Beef Noodle Soup",
+    "description": "Taiwan's signature bowl: beef shank braised for hours in a soy, star anise and chili broth over wheat noodles and bok choy.",
+    "ingredients": [
+      {
+        "name": "beef shank, cut into large chunks",
+        "quantity": 1000,
+        "unit": "g"
+      },
+      {
+        "name": "wheat noodles",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "bok choy, halved",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "yellow onion, quartered",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh ginger, sliced",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "name": "garlic, smashed",
+        "quantity": 8,
+        "unit": "cloves"
+      },
+      {
+        "name": "doubanjiang chili bean paste",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "light soy sauce",
+        "quantity": 120,
+        "unit": "ml"
+      },
+      {
+        "name": "dark soy sauce",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "rock sugar or brown sugar",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "star anise",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "cinnamon stick",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "dried red chilies",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "water",
+        "quantity": 2200,
+        "unit": "ml"
+      },
+      {
+        "name": "green onions, sliced, for serving",
+        "quantity": 4,
+        "unit": "pcs"
+      }
+    ],
+    "instructions": [
+      "Blanch the beef in boiling water for 5 minutes, drain and rinse. This keeps the broth clear.",
+      "In a heavy pot, fry the onion, ginger and garlic in a little oil for 3 minutes, then add the doubanjiang and fry until the oil turns red.",
+      "Add the beef, soy sauces, sugar, spices, chilies and water. Bring to a boil, then cover and simmer on low for 2-2.5 hours until the beef is fork-tender.",
+      "Lift out the beef and slice it thickly. Strain the broth if you like, then season to taste.",
+      "Cook the noodles and bok choy separately in boiling water and divide between bowls.",
+      "Top with sliced beef, ladle over the hot broth and finish with green onions."
+    ],
+    "cuisine": "taiwanese",
+    "tags": ["soup", "noodles", "beef", "dinner"],
+    "prepTime": 25,
+    "cookTime": 150,
+    "servings": 6,
+    "nutrition": {
+      "calories": 660,
+      "protein": 46,
+      "carbs": 64,
+      "fat": 23,
+      "fiber": 5,
+      "sugar": 8,
+      "sodium": 1420
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/Taiwanese_Beef_Noodle_Soup.jpg/960px-Taiwanese_Beef_Noodle_Soup.jpg",
+    "imageCredit": {
+      "title": "Taiwanese Beef Noodle Soup.jpg",
+      "creator": "Jjj84206",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Taiwanese_Beef_Noodle_Soup.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "hungarian-beef-goulash",
+    "title": "Hungarian Beef Goulash",
+    "description": "Hungary's paprika-rich beef and potato soup, slow-simmered with caraway and peppers until the beef melts.",
+    "ingredients": [
+      {
+        "name": "beef chuck, cut into cubes",
+        "quantity": 900,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onions, diced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "potatoes, cut into chunks",
+        "quantity": 700,
+        "unit": "g"
+      },
+      {
+        "name": "carrots, cut into coins",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "red bell pepper, diced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "tomatoes, diced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "sweet Hungarian paprika",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "caraway seeds, lightly crushed",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 4,
+        "unit": "cloves"
+      },
+      {
+        "name": "beef stock or water",
+        "quantity": 1500,
+        "unit": "ml"
+      },
+      {
+        "name": "lard or vegetable oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "fresh parsley, chopped",
+        "quantity": 0.25,
+        "unit": "cup"
+      }
+    ],
+    "instructions": [
+      "Cook the onions slowly in the fat over medium-low heat for 12-15 minutes until soft and golden; this is the base of the soup.",
+      "Take the pot off the heat, stir in the paprika, caraway and garlic, then add the beef and toss to coat. Paprika burns easily, so keep it off direct heat.",
+      "Return to the heat, add the tomatoes, pepper, salt, pepper and stock, and bring to a gentle simmer.",
+      "Cover and cook on low for 90 minutes, stirring occasionally, until the beef is nearly tender.",
+      "Add the potatoes and carrots and simmer 25-30 minutes more until everything is tender and the broth is rich and red.",
+      "Rest for 10 minutes, scatter with parsley and serve with crusty bread."
+    ],
+    "cuisine": "hungarian",
+    "tags": ["soup", "beef", "one-pot", "dinner"],
+    "prepTime": 20,
+    "cookTime": 120,
+    "servings": 6,
+    "nutrition": {
+      "calories": 580,
+      "protein": 40,
+      "carbs": 44,
+      "fat": 26,
+      "fiber": 6,
+      "sugar": 9,
+      "sodium": 840
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Hungarian_goulash_soup.jpg/960px-Hungarian_goulash_soup.jpg",
+    "imageCredit": {
+      "title": "Hungarian goulash soup.jpg",
+      "creator": "Hu Totya",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hungarian_goulash_soup.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "swedish-meatballs",
+    "title": "Swedish Meatballs with Lingonberry",
+    "description": "Swedish kottbullar: small spiced beef and pork meatballs in a creamy pan gravy, served with mashed potato and lingonberry jam.",
+    "ingredients": [
+      {
+        "name": "ground beef",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "ground pork",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onion, finely grated",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "breadcrumbs",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "milk",
+        "quantity": 150,
+        "unit": "ml"
+      },
+      {
+        "name": "egg",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "ground allspice",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground nutmeg",
+        "quantity": 0.25,
+        "unit": "tsp"
+      },
+      {
+        "name": "butter",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "name": "beef stock",
+        "quantity": 400,
+        "unit": "ml"
+      },
+      {
+        "name": "heavy cream",
+        "quantity": 200,
+        "unit": "ml"
+      },
+      {
+        "name": "all-purpose flour",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "lingonberry jam, for serving",
+        "quantity": 120,
+        "unit": "g"
+      },
+      {
+        "name": "mashed potatoes, for serving",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Soak the breadcrumbs in the milk for 10 minutes, then mix with the beef, pork, onion, egg, allspice, nutmeg, salt and pepper until just combined.",
+      "Roll into small balls about 3 cm across with wet hands; you should get around 32. Chill for 15 minutes to firm up.",
+      "Brown the meatballs in the butter in batches over medium heat, shaking the pan so they colour evenly, about 8 minutes per batch. Set aside.",
+      "Whisk the flour into the pan fat, then gradually add the stock and cream, stirring into a smooth gravy. Simmer for 3 minutes.",
+      "Return the meatballs and simmer gently for 8-10 minutes until cooked through. Season the gravy to taste.",
+      "Serve over mashed potatoes with plenty of gravy and a spoonful of lingonberry jam."
+    ],
+    "cuisine": "swedish",
+    "tags": ["meatballs", "comfort-food", "dinner"],
+    "prepTime": 30,
+    "cookTime": 30,
+    "servings": 4,
+    "nutrition": {
+      "calories": 760,
+      "protein": 38,
+      "carbs": 52,
+      "fat": 44,
+      "fiber": 5,
+      "sugar": 12,
+      "sodium": 980
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/K%C3%B6ttbullar_och_potatismos_fr%C3%A5n_Cronwalls_gatuk%C3%B6k_i_Falk%C3%B6ping_8579.jpg/960px-K%C3%B6ttbullar_och_potatismos_fr%C3%A5n_Cronwalls_gatuk%C3%B6k_i_Falk%C3%B6ping_8579.jpg",
+    "imageCredit": {
+      "title": "Köttbullar och potatismos från Cronwalls gatukök i Falköping 8579.jpg",
+      "creator": "Gunnar Creutz",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:K%C3%B6ttbullar_och_potatismos_fr%C3%A5n_Cronwalls_gatuk%C3%B6k_i_Falk%C3%B6ping_8579.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "finnish-salmon-soup",
+    "title": "Finnish Salmon Soup",
+    "description": "Lohikeitto: Finland's creamy salmon, potato and leek soup scented with dill and allspice, served with rye bread.",
+    "ingredients": [
+      {
+        "name": "salmon fillets, skin removed, cut into chunks",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "potatoes, cut into chunks",
+        "quantity": 700,
+        "unit": "g"
+      },
+      {
+        "name": "leeks, sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "carrots, cut into coins",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "butter",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "fish or vegetable stock",
+        "quantity": 900,
+        "unit": "ml"
+      },
+      {
+        "name": "heavy cream",
+        "quantity": 250,
+        "unit": "ml"
+      },
+      {
+        "name": "bay leaves",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "whole allspice berries",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh dill, chopped",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "rye bread, for serving",
+        "quantity": 4,
+        "unit": "slices"
+      }
+    ],
+    "instructions": [
+      "Melt the butter in a pot and soften the leeks and carrots for 6 minutes without browning.",
+      "Add the potatoes, stock, bay leaves and allspice. Simmer for 15 minutes until the potatoes are nearly tender.",
+      "Pour in the cream and bring back to a gentle simmer.",
+      "Add the salmon chunks and poach for 4-5 minutes until just opaque and flaking. Do not boil hard or the salmon will toughen.",
+      "Season with salt and pepper and stir in most of the dill.",
+      "Serve hot, scattered with the remaining dill, with buttered rye bread."
+    ],
+    "cuisine": "finnish",
+    "tags": ["soup", "salmon", "one-pot", "dinner"],
+    "prepTime": 15,
+    "cookTime": 30,
+    "servings": 4,
+    "nutrition": {
+      "calories": 520,
+      "protein": 32,
+      "carbs": 38,
+      "fat": 26,
+      "fiber": 4,
+      "sugar": 7,
+      "sodium": 780
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Lohikeitto.jpg/960px-Lohikeitto.jpg",
+    "imageCredit": {
+      "title": "Lohikeitto.jpg",
+      "creator": "Tuijasal",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lohikeitto.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "greek-spanakopita",
+    "title": "Greek Spanakopita",
+    "description": "Greek spinach and feta pie layered in crisp, buttery filo pastry with dill, parsley and spring onions.",
+    "ingredients": [
+      {
+        "name": "fresh spinach",
+        "quantity": 900,
+        "unit": "g"
+      },
+      {
+        "name": "feta cheese, crumbled",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "filo pastry sheets",
+        "quantity": 12,
+        "unit": "pcs"
+      },
+      {
+        "name": "green onions, sliced",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "yellow onion, finely chopped",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "eggs, beaten",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh dill, chopped",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "fresh parsley, chopped",
+        "quantity": 0.5,
+        "unit": "cup"
+      },
+      {
+        "name": "olive oil or melted butter, for brushing",
+        "quantity": 100,
+        "unit": "ml"
+      },
+      {
+        "name": "nutmeg, grated",
+        "quantity": 0.25,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Wilt the spinach in a large pan in batches, then cool, squeeze out as much water as possible and chop roughly.",
+      "Cook the onion and green onions in a little olive oil for 6 minutes until soft.",
+      "Mix the spinach, onions, feta, eggs, dill, parsley, nutmeg, salt and pepper into a filling.",
+      "Brush a baking dish with oil and layer in 6 filo sheets, brushing each with oil and letting the edges overhang.",
+      "Spread the filling evenly, then top with the remaining 6 oiled filo sheets, tucking in the edges. Score the top into squares.",
+      "Bake at 180C (350F) for 40-45 minutes until deep golden and crisp.",
+      "Rest for 15 minutes before cutting along the scored lines and serving warm."
+    ],
+    "cuisine": "greek",
+    "tags": ["vegetarian", "baked", "pie", "snack"],
+    "prepTime": 35,
+    "cookTime": 45,
+    "servings": 6,
+    "nutrition": {
+      "calories": 480,
+      "protein": 14,
+      "carbs": 42,
+      "fat": 29,
+      "fiber": 5,
+      "sugar": 5,
+      "sodium": 920
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/Spanakopita.jpg/960px-Spanakopita.jpg",
+    "imageCredit": {
+      "title": "Spanakopita.jpg",
+      "creator": "Alpha",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Spanakopita.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "thai-mango-sticky-rice",
+    "title": "Thai Mango Sticky Rice",
+    "description": "Thailand's classic dessert of coconut-steamed sticky rice with ripe mango and a salted coconut cream drizzle.",
+    "ingredients": [
+      {
+        "name": "glutinous sticky rice, soaked overnight",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "coconut milk",
+        "quantity": 400,
+        "unit": "ml"
+      },
+      {
+        "name": "sugar",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "ripe mangoes, sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "cornstarch, for the sauce",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "toasted sesame seeds or mung beans, for serving",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "pandan leaves, optional",
+        "quantity": 2,
+        "unit": "pcs"
+      }
+    ],
+    "instructions": [
+      "Drain the soaked sticky rice and steam it over boiling water, covered with a cloth, for 25 minutes until translucent and tender.",
+      "Meanwhile, warm most of the coconut milk with the sugar, half the salt and the pandan until the sugar dissolves. Do not boil.",
+      "Fold the hot rice into the warm coconut milk, cover and leave for 20 minutes to absorb.",
+      "Simmer the remaining coconut milk with the remaining salt and the cornstarch until slightly thickened into a sauce.",
+      "Mould portions of sticky rice onto plates beside the sliced mango.",
+      "Drizzle with the salted coconut sauce, scatter with sesame seeds and serve."
+    ],
+    "cuisine": "thai",
+    "tags": ["dessert", "vegan", "gluten-free", "snack"],
+    "prepTime": 20,
+    "cookTime": 30,
+    "servings": 4,
+    "nutrition": {
+      "calories": 460,
+      "protein": 6,
+      "carbs": 78,
+      "fat": 14,
+      "fiber": 4,
+      "sugar": 38,
+      "sodium": 320
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/Mango_sticky_rice_served_in_Thailand.jpg/960px-Mango_sticky_rice_served_in_Thailand.jpg",
+    "imageCredit": {
+      "title": "Mango sticky rice served in Thailand.jpg",
+      "creator": "Arthur Taksin",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mango_sticky_rice_served_in_Thailand.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "cuban-ropa-vieja",
+    "title": "Cuban Ropa Vieja",
+    "description": "Cuba's shredded beef braised in a tomato, pepper and olive sauce, served over rice with black beans.",
+    "ingredients": [
+      {
+        "name": "beef flank steak or chuck",
+        "quantity": 1000,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onions, sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "red and green bell peppers, sliced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "canned chopped tomatoes",
+        "quantity": 800,
+        "unit": "g"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 6,
+        "unit": "cloves"
+      },
+      {
+        "name": "green olives, sliced",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "name": "capers",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "smoked paprika",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "dried oregano",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "bay leaves",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "beef stock",
+        "quantity": 500,
+        "unit": "ml"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "cooked white rice, for serving",
+        "quantity": 900,
+        "unit": "g"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Season and brown the beef in the olive oil in a heavy pot for 5 minutes per side, then set aside.",
+      "Cook the onions and peppers in the same pot for 8 minutes until soft, then add the garlic, cumin, paprika and oregano for 1 minute.",
+      "Add the tomatoes, stock, bay leaves and salt, return the beef, cover and braise on low for 2-2.5 hours until it shreds easily.",
+      "Lift out the beef and shred it into strands with two forks, like old clothes, which is what ropa vieja means.",
+      "Return the shredded beef to the sauce with the olives and capers and simmer uncovered for 15 minutes until thick and glossy.",
+      "Serve over white rice, with black beans alongside if you like."
+    ],
+    "cuisine": "cuban",
+    "tags": ["beef", "braised", "one-pot", "dinner"],
+    "prepTime": 20,
+    "cookTime": 150,
+    "servings": 6,
+    "nutrition": {
+      "calories": 640,
+      "protein": 44,
+      "carbs": 54,
+      "fat": 26,
+      "fiber": 7,
+      "sugar": 10,
+      "sodium": 920
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4d/RealRopaVieja.jpg/960px-RealRopaVieja.jpg",
+    "imageCredit": {
+      "title": "RealRopaVieja.jpg",
+      "creator": "TGrey89",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:RealRopaVieja.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "jamaican-jerk-chicken",
+    "title": "Jamaican Jerk Chicken",
+    "description": "Jamaican chicken marinated in fiery Scotch bonnet, allspice and thyme, grilled until charred at the edges.",
+    "ingredients": [
+      {
+        "name": "bone-in chicken thighs and drumsticks",
+        "quantity": 1200,
+        "unit": "g"
+      },
+      {
+        "name": "scotch bonnet peppers",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "green onions",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "yellow onion, quartered",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh ginger, chopped",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "name": "garlic, peeled",
+        "quantity": 6,
+        "unit": "cloves"
+      },
+      {
+        "name": "fresh thyme leaves",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "ground allspice",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "brown sugar",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "soy sauce",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "lime juice",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "vegetable oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "ground cinnamon",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "cooked rice and peas, for serving",
+        "quantity": 800,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Blend the scotch bonnets, green onions, onion, ginger, garlic, thyme, allspice, sugar, soy sauce, lime juice, oil, cinnamon and salt into a thick jerk marinade.",
+      "Slash the chicken pieces, coat them thoroughly in the marinade and refrigerate for at least 4 hours, ideally overnight.",
+      "Bring the chicken to room temperature for 30 minutes before cooking.",
+      "Grill over medium-hot coals or in a 200C (400F) oven, turning occasionally and basting with leftover marinade, for 35-40 minutes until charred at the edges and cooked through.",
+      "Rest for 10 minutes so the juices settle.",
+      "Chop into serving pieces and serve with rice and peas and extra lime."
+    ],
+    "cuisine": "jamaican",
+    "tags": ["chicken", "grilled", "spicy", "dinner"],
+    "prepTime": 25,
+    "cookTime": 40,
+    "servings": 4,
+    "nutrition": {
+      "calories": 620,
+      "protein": 48,
+      "carbs": 42,
+      "fat": 28,
+      "fiber": 5,
+      "sugar": 14,
+      "sodium": 860
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Jerk_chicken-1001.jpg/960px-Jerk_chicken-1001.jpg",
+    "imageCredit": {
+      "title": "Jerk chicken-1001.jpg",
+      "creator": "Grahampurse",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Jerk_chicken-1001.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "argentine-beef-empanadas",
+    "title": "Argentine Beef Empanadas",
+    "description": "Argentine baked hand pies filled with spiced beef, olives, raisins and egg, sealed with a braided edge.",
+    "ingredients": [
+      {
+        "name": "all-purpose flour",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "butter or lard, melted",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "name": "warm water",
+        "quantity": 200,
+        "unit": "ml"
+      },
+      {
+        "name": "ground beef",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "yellow onions, diced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "red bell pepper, diced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "green olives, chopped",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "raisins",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "name": "hard-boiled eggs, chopped",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "smoked paprika",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "chili flakes",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "egg, beaten, for egg wash",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "salt",
+        "quantity": 2,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Mix the flour, salt, melted butter and warm water into a smooth dough. Knead briefly, cover and rest for 30 minutes.",
+      "Cook the onions and pepper in a little oil for 8 minutes, add the beef and brown it well, then stir in the paprika, cumin, chili and salt.",
+      "Off the heat, fold in the olives, raisins and chopped egg. Cool the filling completely so it does not melt the dough.",
+      "Roll the dough thin and cut 12 cm rounds. Place a spoonful of filling on each, fold over and seal the edge with a fork or a braided repulgue fold.",
+      "Brush with egg wash and bake at 200C (400F) for 20-25 minutes until golden and blistered.",
+      "Rest for 5 minutes and serve warm, with chimichurri if you like."
+    ],
+    "cuisine": "argentine",
+    "tags": ["snack", "baked", "beef", "street-food"],
+    "prepTime": 45,
+    "cookTime": 25,
+    "servings": 6,
+    "nutrition": {
+      "calories": 560,
+      "protein": 26,
+      "carbs": 52,
+      "fat": 26,
+      "fiber": 4,
+      "sugar": 8,
+      "sodium": 840
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0a/Argentine_oven-baked_empanadas_served_on_a_decorative_plate.jpg/960px-Argentine_oven-baked_empanadas_served_on_a_decorative_plate.jpg",
+    "imageCredit": {
+      "title": "Argentine oven-baked empanadas served on a decorative plate.jpg",
+      "creator": "Horacio Cambeiro",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Argentine_oven-baked_empanadas_served_on_a_decorative_plate.jpg"
+    },
+    "difficulty": "medium"
+  },
+  {
+    "slug": "colombian-cheese-arepas",
+    "title": "Colombian Cheese Arepas",
+    "description": "Colombian griddled corn cakes with a molten cheese centre, crisp outside and soft inside, eaten for breakfast or as a snack.",
+    "ingredients": [
+      {
+        "name": "precooked white cornmeal (masarepa)",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "warm water",
+        "quantity": 420,
+        "unit": "ml"
+      },
+      {
+        "name": "mozzarella or quesillo cheese, grated",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "butter, melted",
+        "quantity": 50,
+        "unit": "g"
+      },
+      {
+        "name": "milk",
+        "quantity": 60,
+        "unit": "ml"
+      },
+      {
+        "name": "sugar",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "vegetable oil, for griddling",
+        "quantity": 1,
+        "unit": "tbsp"
+      }
+    ],
+    "instructions": [
+      "Mix the cornmeal, salt and sugar, then stir in the warm water, milk and melted butter. Knead for 2 minutes into a soft dough and rest for 10 minutes.",
+      "Divide the dough into 8 balls. Flatten each into a disc, place cheese in the centre and fold the dough around it, sealing well.",
+      "Pat each filled ball into a round about 1.5 cm thick, smoothing any cracks with wet fingers.",
+      "Heat a lightly oiled griddle or cast-iron pan over medium heat.",
+      "Cook the arepas for 6-7 minutes per side until golden with crisp, spotted crusts and the cheese inside has melted.",
+      "Serve hot, split open with extra butter if you like."
+    ],
+    "cuisine": "colombian",
+    "tags": ["vegetarian", "snack", "breakfast", "gluten-free"],
+    "prepTime": 15,
+    "cookTime": 20,
+    "servings": 4,
+    "nutrition": {
+      "calories": 440,
+      "protein": 15,
+      "carbs": 52,
+      "fat": 19,
+      "fiber": 4,
+      "sugar": 3,
+      "sodium": 620
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Arepas_2.jpg/960px-Arepas_2.jpg",
+    "imageCredit": {
+      "title": "Arepas 2.jpg",
+      "creator": "Popo le Chien",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Arepas_2.jpg"
+    },
+    "difficulty": "easy"
+  },
+  {
+    "slug": "portuguese-pastel-de-nata",
+    "title": "Portuguese Pastel de Nata",
+    "description": "Lisbon's famous custard tarts: shatteringly crisp puff pastry spirals filled with a cinnamon-scented egg custard, blistered on top.",
+    "ingredients": [
+      {
+        "name": "puff pastry sheet",
+        "quantity": 300,
+        "unit": "g"
+      },
+      {
+        "name": "whole milk",
+        "quantity": 400,
+        "unit": "ml"
+      },
+      {
+        "name": "egg yolks",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "sugar",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "all-purpose flour",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "name": "water",
+        "quantity": 120,
+        "unit": "ml"
+      },
+      {
+        "name": "cinnamon stick",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "lemon peel strips",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "ground cinnamon, for dusting",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "butter, for greasing",
+        "quantity": 20,
+        "unit": "g"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.25,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Roll the puff pastry into a tight log, slice into 12 rounds and press each into a greased muffin tin with wet thumbs, pushing the pastry up the sides. Chill.",
+      "Whisk the flour with a little cold milk. Heat the rest of the milk with the cinnamon stick and lemon peel until steaming, then whisk in the flour mixture and cook until thick.",
+      "Boil the sugar and water into a syrup for 2 minutes and whisk it into the milk base. Cool for 10 minutes and remove the cinnamon and lemon.",
+      "Whisk in the egg yolks and salt until smooth and glossy.",
+      "Fill the pastry cases almost to the top and bake at the oven's highest heat, 260C (500F) if possible, for 12-15 minutes until the pastry is crisp and the custard is blistered with dark spots.",
+      "Cool slightly, dust with cinnamon and serve warm."
+    ],
+    "cuisine": "portuguese",
+    "tags": ["dessert", "baked", "snack"],
+    "prepTime": 30,
+    "cookTime": 20,
+    "servings": 6,
+    "nutrition": {
+      "calories": 380,
+      "protein": 7,
+      "carbs": 44,
+      "fat": 19,
+      "fiber": 1,
+      "sugar": 26,
+      "sodium": 210
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/Past%C3%A9is_de_nata_%28Dec.2022%29_01.jpg/960px-Past%C3%A9is_de_nata_%28Dec.2022%29_01.jpg",
+    "imageCredit": {
+      "title": "Pastéis de nata (Dec.2022) 01.jpg",
+      "creator": "Werner100359",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Past%C3%A9is_de_nata_(Dec.2022)_01.jpg"
+    },
+    "difficulty": "hard"
+  },
+  {
+    "slug": "mexican-horchata",
+    "title": "Mexican Horchata",
+    "description": "A refreshing Mexican rice drink blended with cinnamon, almonds and vanilla, served ice-cold over plenty of ice.",
+    "ingredients": [
+      {
+        "name": "long-grain white rice",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "blanched almonds",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "name": "cinnamon sticks",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "water",
+        "quantity": 1500,
+        "unit": "ml"
+      },
+      {
+        "name": "sugar",
+        "quantity": 100,
+        "unit": "g"
+      },
+      {
+        "name": "vanilla extract",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground cinnamon, for serving",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "ice, for serving",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.25,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Rinse the rice, then soak it with the almonds and cinnamon sticks in 1 litre of the water for at least 4 hours or overnight.",
+      "Blend the soaked mixture, including the cinnamon, on high for 2-3 minutes until very smooth and milky.",
+      "Strain through a fine sieve or cheesecloth into a jug, pressing well to extract all the liquid. Discard the solids.",
+      "Stir in the remaining water, sugar, vanilla and salt until the sugar dissolves.",
+      "Chill for at least 1 hour; the horchata should be served very cold.",
+      "Stir well, pour over glasses full of ice and dust with ground cinnamon."
+    ],
+    "cuisine": "mexican",
+    "tags": ["drink", "vegan", "gluten-free", "snack"],
+    "prepTime": 15,
+    "cookTime": 10,
+    "servings": 6,
+    "nutrition": {
+      "calories": 210,
+      "protein": 3,
+      "carbs": 42,
+      "fat": 4,
+      "fiber": 2,
+      "sugar": 28,
+      "sodium": 40
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Horchata_de_arroz.jpg/960px-Horchata_de_arroz.jpg",
+    "imageCredit": {
+      "title": "Horchata de arroz.jpg",
+      "creator": "Ernesto Andrade from Fremont, United States",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Horchata_de_arroz.jpg"
+    },
+    "difficulty": "easy"
+  }
+]

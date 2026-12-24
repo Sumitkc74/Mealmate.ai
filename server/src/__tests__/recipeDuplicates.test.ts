@@ -341,7 +341,7 @@ describe('admin recipe suggestions', () => {
       .post(`/api/admin/recipe-suggestions/${suggestionId}/apply`)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(applied.status).toBe(409);
-    expect(applied.body.message).toMatch(/stale/i);
+    expect(applied.body.message).toMatch(/changed since this was suggested/i);
 
     // Newer edit kept; suggestion stays pending for discard.
     const target = await Recipe.findById(firstId).lean();

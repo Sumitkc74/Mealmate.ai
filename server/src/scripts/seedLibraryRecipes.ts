@@ -1,7 +1,9 @@
 /**
  * Seed the shared recipe library with the curated recipes in
- * `libraryRecipes.json` (full records: ingredients with quantities,
- * instructions, nutrition and a Wikimedia Commons photo with credit).
+ * `libraryRecipes.json` and `libraryRecipes2.json` (full records:
+ * ingredients with quantities, instructions, nutrition and a
+ * Wikimedia Commons photo with credit). Pass `--file <name>` to
+ * seed only one of them.
  *
  * The 30 recipes already in the live library were created directly in
  * the production database, not from a repo seed file, so this script is
@@ -23,20 +25,31 @@
  */
 import 'dotenv/config';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { z } from 'zod';
 import { Recipe, COMMUNITY_OWNER_ID, slugifyRecipeTitle } from '../models/Recipe';
 import { createRecipeSchema } from '../validators/recipeSchemas';
 
+export const LIBRARY_RECIPE_FILES = ['libraryRecipes.json', 'libraryRecipes2.json'] as const;
+
 // Beside this file under tsx (src/scripts); tsc does not copy JSON into
 // dist, so the built script falls back to the source-tree copy.
-const DATA_PATH = [
-  resolve(__dirname, 'libraryRecipes.json'),
-  resolve(__dirname, '../../src/scripts/libraryRecipes.json'),
-].find((candidate) => existsSync(candidate)) as string;
+function resolveDataPath(filename: string): string {
+  const found = [
+    resolve(__dirname, filename),
+    resolve(__dirname, '../../src/scripts', filename),
+  ].find((candidate) => existsSync(candidate));
+  if (!found) throw new Error(`Library recipe data file not found: ${filename}`);
+  return found;
+}
+
+const DATA_PATH = resolveDataPath(LIBRARY_RECIPE_FILES[0]);
 
 const libraryRecipeSchema = createRecipeSchema.extend({
-  slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug must be kebab-case'),
+  slug: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug must be kebab-case'),
   // Library recipes must carry a real, attributable photo: a Wikimedia
   // Commons image (upload.wikimedia.org) with a complete credit.
   imageUrl: z.string().refine(
@@ -90,7 +103,15 @@ export function validateLibraryRecipes(data: unknown): LibraryRecipe[] {
       }
     }
     const nutrition = recipe.nutrition ?? {};
-    for (const field of ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'] as const) {
+    for (const field of [
+      'calories',
+      'protein',
+      'carbs',
+      'fat',
+      'fiber',
+      'sugar',
+      'sodium',
+    ] as const) {
       if (nutrition[field] === undefined) {
         throw new Error(`${recipe.title}: nutrition.${field} is missing`);
       }
@@ -101,6 +122,26 @@ export function validateLibraryRecipes(data: unknown): LibraryRecipe[] {
 
 export function loadLibraryRecipes(path: string = DATA_PATH): LibraryRecipe[] {
   return validateLibraryRecipes(JSON.parse(readFileSync(path, 'utf-8')) as unknown);
+}
+
+/** Load one of the bundled data files by name, e.g. `libraryRecipes2.json`. */
+export function loadLibraryRecipeFile(filename: string): LibraryRecipe[] {
+  return loadLibraryRecipes(resolveDataPath(basename(filename)));
+}
+
+/**
+ * Load every bundled data file and validate them together, so a slug
+ * or title duplicated across files is rejected before anything is
+ * seeded, not just duplicates within one file.
+ */
+export function loadAllLibraryRecipes(
+  filenames: readonly string[] = LIBRARY_RECIPE_FILES
+): LibraryRecipe[] {
+  const combined = filenames.flatMap(
+    (filename) =>
+      JSON.parse(readFileSync(resolveDataPath(basename(filename)), 'utf-8')) as unknown[]
+  );
+  return validateLibraryRecipes(combined);
 }
 
 function toMongoRecipe(recipe: LibraryRecipe) {
@@ -117,7 +158,16 @@ function toMongoRecipe(recipe: LibraryRecipe) {
 
 async function main(): Promise<void> {
   const apply = process.argv.includes('--apply');
-  const recipes = loadLibraryRecipes();
+  const fileFlag = process.argv.indexOf('--file');
+  let recipes: LibraryRecipe[];
+  if (fileFlag >= 0) {
+    const filename = process.argv[fileFlag + 1];
+    if (!filename)
+      throw new Error('--file needs a data file name, e.g. --file libraryRecipes2.json');
+    recipes = loadLibraryRecipeFile(filename);
+  } else {
+    recipes = loadAllLibraryRecipes();
+  }
   if (!apply) {
     // No DB or env needed to validate: config/db and config/logger
     // validate MONGO_URI/JWT_SECRET at import time, so they are only

@@ -768,7 +768,7 @@ describe('live-scale restore round-trip', () => {
       'Content-Encoding': 'gzip',
     });
     expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/invalid gzip/i);
+    expect(res.body.message).toMatch(/could not be opened/i);
   });
 
   it('rejects an unauthenticated gzip restore body at auth, before decompression', async () => {

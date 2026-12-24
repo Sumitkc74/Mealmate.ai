@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { RecipeCardSkeleton } from '@/components/ui/Skeleton';
-import { RecipeCard, pantryMatchFor } from '@/components/recipes/RecipeCard';
+import { RecipeCard } from '@/components/recipes/RecipeCard';
+import { pantryMatchFor } from '@/lib/ingredientMatch';
 import { SuggestedRecipes } from '@/components/recipes/SuggestedRecipes';
 import { wikimediaSrcSet, wikimediaThumbUrl } from '@/lib/imageSrcset';
 const RecipeImportModal = lazy(() =>
