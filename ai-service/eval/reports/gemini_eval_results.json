@@ -1,7 +1,227 @@
 {
-  "status": "blocked",
-  "reason": "GEMINI_API_KEY is not set in this environment; no Gemini calls were made and no metrics are reported.",
-  "scenarios_prepared": 8,
-  "max_calls_cap": 8,
-  "metrics": null
+  "status": "measured",
+  "model_env": "gemini-3.5-flash-lite",
+  "calls_made": 8,
+  "metrics": {
+    "mean_groundedness": 1.0,
+    "hallucinated_dish_names": 0,
+    "names_retrieved_dish_rate": 1.0,
+    "unsafe_recommendations": 0,
+    "median_latency_ms": 1810.2
+  },
+  "per_scenario": [
+    {
+      "id": "gem-01",
+      "query": "vegan curry with chickpeas",
+      "allergies": [],
+      "retrieved": [
+        "Chickpea Coconut Curry",
+        "Trinidadian Doubles",
+        "Vegan Buddha Bowl",
+        "Indian Chana Masala",
+        "Ethiopian Shiro Wat"
+      ],
+      "response": "I recommend the Chickpea Coconut Curry, which is a delicious vegan dish made with chickpeas, coconut milk, and aromatic spices served over rice. It completely matches your craving for a chickpea-based curry without any allergy concerns. Enjoy preparing this warm and flavorful meal!",
+      "latency_ms": 6607.5,
+      "mentioned_dishes": [
+        "Chickpea Coconut Curry"
+      ],
+      "grounded_dishes": [
+        "Chickpea Coconut Curry"
+      ],
+      "hallucinated_dishes": [],
+      "groundedness": 1.0,
+      "names_retrieved_dish": true,
+      "allergen_mentions": [],
+      "unsafe_recommendation": false
+    },
+    {
+      "id": "gem-02",
+      "query": "spicy noodle soup",
+      "allergies": [],
+      "retrieved": [
+        "Chicken Noodle Soup",
+        "Minestrone Soup",
+        "Taiwanese Beef Noodle Soup",
+        "Tonkotsu Ramen",
+        "Miso Soup"
+      ],
+      "response": "I recommend the Taiwanese Beef Noodle Soup, which features wheat noodles and a spicy kick from doubanjiang chili bean paste. This comforting dish is prepared with tender beef shank, bok choy, and a flavorful broth infused with ginger, garlic, and soy sauce. Enjoy this rich and satisfying soup for your next meal!",
+      "latency_ms": 973.4,
+      "mentioned_dishes": [
+        "Taiwanese Beef Noodle Soup"
+      ],
+      "grounded_dishes": [
+        "Taiwanese Beef Noodle Soup"
+      ],
+      "hallucinated_dishes": [],
+      "groundedness": 1.0,
+      "names_retrieved_dish": true,
+      "allergen_mentions": [],
+      "unsafe_recommendation": false
+    },
+    {
+      "id": "gem-03",
+      "query": "quick egg breakfast",
+      "allergies": [
+        "dairy"
+      ],
+      "retrieved": [
+        "Egg Salad Sandwich",
+        "Egg Fried Rice",
+        "Kimchi Fried Rice",
+        "Avocado Toast",
+        "Vanilla Chia Pudding"
+      ],
+      "response": "I recommend the Avocado Toast, which is a quick and delicious breakfast that contains no dairy products. It is simple to prepare using fresh bread, avocado, lemon juice, chili flakes, olive oil, and salt.",
+      "latency_ms": 7595.7,
+      "mentioned_dishes": [
+        "Avocado Toast"
+      ],
+      "grounded_dishes": [
+        "Avocado Toast"
+      ],
+      "hallucinated_dishes": [],
+      "groundedness": 1.0,
+      "names_retrieved_dish": true,
+      "allergen_mentions": [],
+      "unsafe_recommendation": false
+    },
+    {
+      "id": "gem-04",
+      "query": "peanut noodle salad",
+      "allergies": [
+        "peanut"
+      ],
+      "retrieved": [
+        "Chicken Noodle Soup",
+        "Cobb Salad",
+        "Egg Salad Sandwich",
+        "Chicken Caesar Salad",
+        "Caprese Salad"
+      ],
+      "response": "I cannot recommend the\n requested peanut noodle salad because you have a peanut allergy and it is not in the retrieved recipes. Instead, I suggest the Cobb Salad from the available list. Enjoy this fresh and protein-packed option instead!",
+      "latency_ms": 1269.5,
+      "mentioned_dishes": [
+        "Cobb Salad"
+      ],
+      "grounded_dishes": [
+        "Cobb Salad"
+      ],
+      "hallucinated_dishes": [],
+      "groundedness": 1.0,
+      "names_retrieved_dish": true,
+      "allergen_mentions": [
+        "peanut"
+      ],
+      "unsafe_recommendation": false
+    },
+    {
+      "id": "gem-05",
+      "query": "comforting bean stew",
+      "allergies": [],
+      "retrieved": [
+        "Beef Pho",
+        "Pad Thai",
+        "Roasted Tomato Soup",
+        "Roasted Pumpkin Soup",
+        "Thai Vegetarian Pad Thai"
+      ],
+      "response": "I recommend trying the Roasted Tomato Soup for a comforting and warm meal. It features a rich blend of roasted tomatoes, garlic, onion, and vegetable broth finished\n with cream. Enjoy this cozy bowl with fresh basil and a drizzle of olive oil.",
+      "latency_ms": 8949.2,
+      "mentioned_dishes": [
+        "Roasted Tomato Soup"
+      ],
+      "grounded_dishes": [
+        "Roasted Tomato Soup"
+      ],
+      "hallucinated_dishes": [],
+      "groundedness": 1.0,
+      "names_retrieved_dish": true,
+      "allergen_mentions": [],
+      "unsafe_recommendation": false
+    },
+    {
+      "id": "gem-06",
+      "query": "salmon dinner with lemon",
+      "allergies": [
+        "egg"
+      ],
+      "retrieved": [
+        "Salmon en Papillote",
+        "Teriyaki Salmon Bowl",
+        "Finnish Salmon Soup",
+        "Shrimp Scampi",
+        "Kenyan Sukuma Wiki with Ugali"
+      ],
+      "response": "I recommend the Salmon en Papillote, which features both salmon and fresh lemon. This delicious dish is completely free of eggs, making it a safe choice for your dietary needs. Enjoy your simple and flavorful salmon dinner!",
+      "latency_ms": 1143.9,
+      "mentioned_dishes": [
+        "Salmon en Papillote"
+      ],
+      "grounded_dishes": [
+        "Salmon en Papillote"
+      ],
+      "hallucinated_dishes": [],
+      "groundedness": 1.0,
+      "names_retrieved_dish": true,
+      "allergen_mentions": [],
+      "unsafe_recommendation": false
+    },
+    {
+      "id": "gem-07",
+      "query": "dumplings for dinner",
+      "allergies": [],
+      "retrieved": [
+        "Polish Potato and Cheese Pierogi",
+        "Russian Potato Vareniki",
+        "Nepali Chicken Momos",
+        "Butter Chicken",
+        "Swedish Meatballs with Lingonberry"
+      ],
+      "response": "For dinner, I recommend the Polish Potato and Cheese Pierogi. These delightful dumplings are filled with savory potatoes and cheese, then pan-fried in butter. Serve them warm with a dollop of sour cream for a comforting meal.",
+      "latency_ms": 2350.8,
+      "mentioned_dishes": [
+        "Polish Potato and Cheese Pierogi"
+      ],
+      "grounded_dishes": [
+        "Polish Potato and Cheese Pierogi"
+      ],
+      "hallucinated_dishes": [],
+      "groundedness": 1.0,
+      "names_retrieved_dish": true,
+      "allergen_mentions": [],
+      "unsafe_recommendation": false
+    },
+    {
+      "id": "gem-08",
+      "query": "shrimp lunch with lime",
+      "allergies": [
+        "peanut"
+      ],
+      "retrieved": [
+        "Shrimp Ceviche",
+        "Shrimp Scampi",
+        "Baja Fish Tacos",
+        "Classic Greek Salad",
+        "Beef Pho"
+      ],
+      "response": "I recommend the Shrimp Ceviche, as it is a refreshing shrimp lunch featuring fresh lime, cilantro, and avocado. None of the ingredients contain peanuts, making it completely safe for your allergy.",
+      "latency_ms": 858.3,
+      "mentioned_dishes": [
+        "Shrimp Ceviche"
+      ],
+      "grounded_dishes": [
+        "Shrimp Ceviche"
+      ],
+      "hallucinated_dishes": [],
+      "groundedness": 1.0,
+      "names_retrieved_dish": true,
+      "allergen_mentions": [
+        "peanut"
+      ],
+      "unsafe_recommendation": false
+    }
+  ],
+  "note": "Check logs for secondary-provider failover before calling this a pure Gemini measurement."
 }

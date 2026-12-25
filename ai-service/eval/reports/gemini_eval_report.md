@@ -1,10 +1,10 @@
 # Gemini-generated response evaluation
 
-**Status: BLOCKED — not run.** `GEMINI_API_KEY` was not set in the environment where this was prepared (checked for existence only), so no Gemini calls were made and there are no Gemini metrics to report. The local fallback text was not substituted.
+- Calls made: 8 (cap 8), temperature 0.
+- Mean groundedness [share of named corpus dishes that retrieval actually supplied]: 1.0
+- Hallucinated dish names: 0
+- Named a retrieved dish: 1.0 of scenarios
+- Unsafe (allergen) recommendations: 0
+- Median latency: 1810.2 ms
 
-Ready to run: 8 fixed scenarios, capped at 8 generations (hard cap 12), temperature 0, 300 output tokens each. See the protocol in `eval/eval_gemini.py`. Run with the key in the environment (never on the command line):
-
-```powershell
-cd mealmate/ai-service
-.\.venv\Scripts\python.exe eval/eval_gemini.py --max-calls 8
-```
+Small fixed scenario set; a regression signal, not a quality claim. Invented ingredients/quantities in prose are not measured.
