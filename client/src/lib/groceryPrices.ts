@@ -1,23 +1,76 @@
 import type { GroceryCategory, GroceryItem } from '@/types';
+import { currencyInfo } from '@/lib/sustainability';
 
 /**
  * Manual per-item grocery prices, kept only in this browser
  * (localStorage, one map per grocery list). A price is the amount the
  * user expects to pay for that whole line, not a per-unit price.
+ *
+ * Every price keeps the currency it was entered in. Switching the
+ * display currency converts totals at the same static approximate
+ * rates as the sustainability panel (1 USD ≈ 133 NPR ≈ 0.92 EUR,
+ * not a live rate) — it never just relabels an amount, so Rs 500
+ * entered as rupees can never silently become $500.
  */
-export type GroceryPrices = Record<string, number>;
+export type GroceryPriceCurrency = 'USD' | 'NPR' | 'EUR';
+
+export interface GroceryPriceEntry {
+  amount: number;
+  currency: GroceryPriceCurrency;
+}
+
+export type GroceryPrices = Record<string, GroceryPriceEntry>;
+
+/** What older saved data / callers may still hand in: a bare amount. */
+export type GroceryPricesInput = Record<
+  string,
+  number | GroceryPriceEntry
+>;
 
 export function groceryPricesStorageKey(listId: string): string {
   return `mealmate_grocery_prices_v1:${listId}`;
 }
 
-function sanitizePrices(raw: unknown): GroceryPrices {
+function isCurrency(value: unknown): value is GroceryPriceCurrency {
+  return value === 'USD' || value === 'NPR' || value === 'EUR';
+}
+
+function sanitizeEntry(
+  value: unknown,
+  fallbackCurrency: GroceryPriceCurrency
+): GroceryPriceEntry | null {
+  // Legacy bare amounts were entered under the list's saved currency,
+  // so that currency is the honest label for them.
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value >= 0
+      ? { amount: Math.round(value * 100) / 100, currency: fallbackCurrency }
+      : null;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const entry = value as Record<string, unknown>;
+  if (
+    typeof entry.amount !== 'number' ||
+    !Number.isFinite(entry.amount) ||
+    entry.amount < 0 ||
+    !isCurrency(entry.currency)
+  ) {
+    return null;
+  }
+  return {
+    amount: Math.round(entry.amount * 100) / 100,
+    currency: entry.currency,
+  };
+}
+
+function sanitizePrices(
+  raw: unknown,
+  fallbackCurrency: GroceryPriceCurrency = 'USD'
+): GroceryPrices {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const prices: GroceryPrices = {};
   for (const [itemId, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
-      prices[itemId] = Math.round(value * 100) / 100;
-    }
+    const entry = sanitizeEntry(value, fallbackCurrency);
+    if (entry) prices[itemId] = entry;
   }
   return prices;
 }
@@ -25,15 +78,23 @@ function sanitizePrices(raw: unknown): GroceryPrices {
 export function loadGroceryPrices(listId: string): GroceryPrices {
   try {
     const raw = localStorage.getItem(groceryPricesStorageKey(listId));
-    return raw ? sanitizePrices(JSON.parse(raw)) : {};
+    return raw
+      ? sanitizePrices(JSON.parse(raw), loadGroceryPriceCurrency(listId))
+      : {};
   } catch {
     return {};
   }
 }
 
-export function saveGroceryPrices(listId: string, prices: GroceryPrices): void {
+export function saveGroceryPrices(
+  listId: string,
+  prices: GroceryPricesInput
+): void {
   try {
-    localStorage.setItem(groceryPricesStorageKey(listId), JSON.stringify(sanitizePrices(prices)));
+    localStorage.setItem(
+      groceryPricesStorageKey(listId),
+      JSON.stringify(sanitizePrices(prices, loadGroceryPriceCurrency(listId)))
+    );
   } catch {
     // Private mode / storage unavailable — prices just aren't persisted.
   }
@@ -51,36 +112,64 @@ export function parseGroceryPrice(raw: string): number | null | undefined {
   return Math.round(value * 100) / 100;
 }
 
+/** Convert between the supported currencies at the static rates. */
+export function convertGroceryPrice(
+  amount: number,
+  from: GroceryPriceCurrency,
+  to: GroceryPriceCurrency
+): number {
+  if (from === to) return amount;
+  const inUsd = amount / currencyInfo(from).rateFromUsd;
+  return inUsd * currencyInfo(to).rateFromUsd;
+}
+
 export interface GroceryPriceTotals {
+  /** Total converted into `currency`. */
   total: number;
+  currency: GroceryPriceCurrency;
   pricedCount: number;
+  /** True when any price was entered in a different currency, so the
+   * total includes an approximate conversion worth labelling. */
+  converted: boolean;
   byCategory: Map<GroceryCategory, { subtotal: number; pricedCount: number }>;
 }
 
-/** Total and store-section (category) subtotals over the given lines. */
+/**
+ * Total and store-section (category) subtotals over the given lines,
+ * converted into the display currency. Each price is converted from
+ * the currency it was entered in; bare legacy amounts count as the
+ * display currency (their original label is unknowable here).
+ */
 export function groceryPriceTotals(
   items: readonly GroceryItem[],
-  prices: GroceryPrices
+  prices: GroceryPricesInput,
+  displayCurrency: GroceryPriceCurrency = 'USD'
 ): GroceryPriceTotals {
-  let totalCents = 0;
+  let total = 0;
   let pricedCount = 0;
+  let converted = false;
   const byCategory = new Map<GroceryCategory, { subtotal: number; pricedCount: number }>();
-  const categoryCents = new Map<GroceryCategory, number>();
   for (const item of items) {
-    const price = prices[item._id];
-    if (price === undefined || !Number.isFinite(price) || price < 0) continue;
-    const cents = Math.round(price * 100);
-    totalCents += cents;
+    const entry = sanitizeEntry(prices[item._id], displayCurrency);
+    if (!entry) continue;
+    if (entry.currency !== displayCurrency) converted = true;
+    const value = convertGroceryPrice(entry.amount, entry.currency, displayCurrency);
+    total += value;
     pricedCount += 1;
-    categoryCents.set(item.category, (categoryCents.get(item.category) ?? 0) + cents);
-    const entry = byCategory.get(item.category) ?? { subtotal: 0, pricedCount: 0 };
-    entry.pricedCount += 1;
-    byCategory.set(item.category, entry);
+    const bucket = byCategory.get(item.category) ?? { subtotal: 0, pricedCount: 0 };
+    bucket.subtotal += value;
+    bucket.pricedCount += 1;
+    byCategory.set(item.category, bucket);
   }
-  for (const [category, entry] of byCategory) {
-    entry.subtotal = (categoryCents.get(category) ?? 0) / 100;
-  }
-  return { total: totalCents / 100, pricedCount, byCategory };
+  const round = (v: number) => Math.round(v * 100) / 100;
+  for (const bucket of byCategory.values()) bucket.subtotal = round(bucket.subtotal);
+  return {
+    total: round(total),
+    currency: displayCurrency,
+    pricedCount,
+    converted,
+    byCategory,
+  };
 }
 
 export function formatGroceryPrice(value: number): string {
@@ -88,13 +177,10 @@ export function formatGroceryPrice(value: number): string {
 }
 
 /**
- * Currency the entered prices are in, per list (this browser only).
- * Prices are the user's own local prices — changing the currency only
- * relabels them, it never converts amounts, because a converted
- * estimate would not be a regional price.
+ * Display currency for a list's totals and for newly entered prices
+ * (this browser only). Prices already entered keep their own
+ * currency; this choice only converts how totals are shown.
  */
-export type GroceryPriceCurrency = 'USD' | 'NPR' | 'EUR';
-
 export const GROCERY_PRICE_CURRENCIES: Array<{
   code: GroceryPriceCurrency;
   label: string;
@@ -129,11 +215,13 @@ export function saveGroceryPriceCurrency(
   }
 }
 
+export function groceryPriceSymbol(code: GroceryPriceCurrency): string {
+  return GROCERY_PRICE_CURRENCIES.find((c) => c.code === code)?.symbol ?? '$';
+}
+
 export function formatGroceryPriceIn(
   value: number,
   code: GroceryPriceCurrency
 ): string {
-  const symbol =
-    GROCERY_PRICE_CURRENCIES.find((c) => c.code === code)?.symbol ?? '$';
-  return `${symbol}${value.toFixed(2)}`;
+  return `${groceryPriceSymbol(code)}${value.toFixed(2)}`;
 }

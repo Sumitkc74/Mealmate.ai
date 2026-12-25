@@ -24,7 +24,9 @@ def test_dataset_ids_exist_in_corpus():
     assert len(dataset["recommendation_cases"]) >= 10
     assert len(dataset["similar_cases"]) >= 10
     for case in dataset["search_queries"]:
-        assert 1 <= len(case["expected_recipe_ids"]) <= 4
+        # Broad/ambiguous queries legitimately have up to 8 relevant recipes
+        # in the expanded 134-recipe corpus (see eval/build_corpus.py).
+        assert 1 <= len(case["expected_recipe_ids"]) <= 8
 
 
 def test_precision_and_recall_on_toy_ranking():

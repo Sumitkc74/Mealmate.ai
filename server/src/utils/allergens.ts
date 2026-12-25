@@ -171,13 +171,114 @@ const NON_WHEAT_FLOUR_QUALIFIERS = [
   'cassava', 'buckwheat', 'quinoa', 'sorghum', 'potato', 'soy',
 ];
 // Compound foods that genuinely contain the allergen inside a longer
-// word (buttermilk is dairy; eggplant is not egg).
+// word (buttermilk is dairy; eggplant is not egg), plus named foods
+// that traditionally contain the allergen even though their name never
+// says so (pecorino is a cheese, worcestershire sauce is made with
+// anchovies, nutella is hazelnut and milk, hummus is made with
+// tahini). Substitution screening must catch these. Mirror:
+// `_COMPOUND_ALLERGEN_WORDS` in ai-service/app/_text.py.
 const COMPOUND_ALLERGEN_WORDS: Record<string, string[]> = {
-  milk: ['buttermilk'],
-  egg: ['eggnog'],
-  cheese: ['cheesecake'],
+  milk: ['buttermilk', 'nutella', 'custard'],
+  egg: ['eggnog', 'aioli', 'hollandaise', 'bearnaise', 'custard', 'brioche'],
+  cheese: [
+    'cheesecake', 'pecorino', 'gruyere', 'gouda', 'halloumi',
+    'mascarpone', 'burrata', 'provolone', 'edam',
+  ],
+  butter: ['croissant', 'brioche', 'hollandaise', 'bearnaise'],
+  flour: ['brioche', 'croissant'],
+  wheat: ['brioche', 'croissant'],
   bread: ['breadcrumb'],
+  anchovy: ['worcestershire'],
+  fish: ['worcestershire'],
+  hazelnut: ['nutella'],
+  almond: ['marzipan', 'frangipane'],
+  sesame: ['hummus'],
+  tahini: ['hummus'],
+  soy: ['shoyu'],
 };
+
+// "<group>-free <head>" labels: "gluten-free flour" is not wheat
+// flour, "dairy-free cheese" is not cheese, "egg-free mayonnaise"
+// has no egg. The qualifier must sit just before the head (gap of at
+// most one token, e.g. "dairy-free ice cream") so an unrelated
+// "-free" elsewhere cannot hide a real allergen ("peanut-free
+// kitchen, add peanut oil" still matches peanut). Mirror:
+// `_FREE_QUALIFIER_SUPPRESSES` in ai-service/app/_text.py.
+const FREE_QUALIFIER_SUPPRESSES: Record<string, readonly string[]> = {
+  gluten: [
+    'flour', 'bread', 'pasta', 'couscous', 'bulgur', 'semolina',
+    'barley', 'rye', 'seitan', 'wheat', 'all purpose flour',
+  ],
+  wheat: [
+    'flour', 'bread', 'pasta', 'couscous', 'bulgur', 'semolina',
+    'barley', 'rye', 'seitan', 'gluten', 'all purpose flour',
+  ],
+  dairy: [
+    'milk', 'butter', 'cheese', 'cream', 'yogurt', 'yoghurt',
+    'buttermilk', 'ghee', 'casein', 'whey', 'ricotta', 'parmesan',
+    'mozzarella', 'cheddar', 'brie', 'feta', 'paneer',
+    'sour cream', 'heavy cream',
+  ],
+  milk: ['milk', 'cheese', 'butter', 'cream', 'yogurt', 'yoghurt'],
+  egg: ['egg', 'mayonnaise', 'mayo', 'meringue', 'egg yolk', 'egg white'],
+  soy: [
+    'soy', 'tofu', 'tempeh', 'edamame', 'miso', 'tamari',
+    'soy sauce', 'soy milk', 'soy lecithin',
+  ],
+  sesame: ['sesame', 'tahini', 'sesame oil', 'sesame seed'],
+  nut: [
+    'almond', 'walnut', 'cashew', 'pecan', 'pistachio', 'hazelnut',
+    'macadamia', 'brazil nut', 'pine nut', 'chestnut', 'peanut',
+    'peanut butter', 'nut',
+  ],
+  peanut: ['peanut', 'peanut butter', 'peanut oil'],
+  sugar: ['sugar'],
+};
+
+// Words that negate the allergen term right after them ("no peanut",
+// "without egg", "avoid adding milk", "free from soy", "replace the
+// butter with oil"). One filler verb may sit between negator and term.
+const NEGATORS = new Set([
+  'no', 'not', 'never', 'without', 'avoid', 'omit', 'skip',
+  'replace', 'swap', 'substitute',
+]);
+const NEGATOR_FILLERS = new Set(['add', 'adding', 'use', 'using', 'any', 'the']);
+
+/** True when this occurrence of the term is explicitly negated. */
+function occurrenceIsNegated(tokens: string[], start: number, termTokens: string[]): boolean {
+  const end = start + termTokens.length;
+  // "<term>-free" / "<term> free", "<term> substitute/alternative".
+  const after = tokens[end];
+  if (after && ['free', 'substitute', 'alternative'].includes(after)) {
+    return true;
+  }
+  const before = tokens.slice(Math.max(0, start - 4), start);
+  // "instead of butter, use oil" names the food being removed.
+  if (before.includes('instead')) return true;
+  // "free from soy", "free of wheat" (also "free from soy and wheat").
+  if (before.includes('free') && before.some((w) => w === 'from' || w === 'of')) {
+    return true;
+  }
+  const last = before[before.length - 1];
+  const secondLast = before[before.length - 2];
+  if (last && NEGATORS.has(last)) return true;
+  if (secondLast && last && NEGATORS.has(secondLast) && NEGATOR_FILLERS.has(last)) {
+    return true;
+  }
+  const termText = termTokens.join(' ');
+  for (let i = Math.max(0, start - 3); i < start - 1; i += 1) {
+    const qualifier = tokens[i];
+    if (
+      qualifier &&
+      tokens[i + 1] === 'free' &&
+      start - (i + 2) <= 1 &&
+      (FREE_QUALIFIER_SUPPRESSES[qualifier] ?? []).includes(termText)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function stripQualified(
   normalisedIngredient: string,
@@ -222,9 +323,42 @@ export function ingredientMatchesTerm(ingredientName: string, term: string): boo
       'cream'
     );
   }
-  if (normalisedIngredient.includes(normalisedTerm)) return true;
+  const tokens = normalisedIngredient.trim().split(' ').filter(Boolean);
+  const termTokens = bareTerm.split(' ').filter(Boolean);
+  if (!termTokens.length) return false;
+  for (let i = 0; i + termTokens.length <= tokens.length; i += 1) {
+    if (
+      termTokens.every((t, j) => tokens[i + j] === t) &&
+      !occurrenceIsNegated(tokens, i, termTokens)
+    ) {
+      return true;
+    }
+  }
   const compounds = COMPOUND_ALLERGEN_WORDS[bareTerm] ?? [];
-  return compounds.some((word) => normalisedIngredient.includes(` ${word} `));
+  return tokens.some(
+    (tok, i) => compounds.includes(tok) && !occurrenceIsNegated(tokens, i, [tok])
+  );
+}
+
+/**
+ * Every text a generated recipe will show the user, for screening:
+ * ingredient names plus title, description and instruction steps. A
+ * model can hide an allergen in a step ("serve with grated
+ * parmesan") while leaving it out of the ingredient list, so
+ * screening ingredients alone is not enough. Each text is matched
+ * separately so a phrase cannot form across a boundary.
+ */
+export function generatedRecipeScreenTexts(recipe: {
+  title?: string | null;
+  description?: string | null;
+  ingredients?: Array<{ name?: string | null }> | null;
+  instructions?: string[] | null;
+}): string[] {
+  const texts = (recipe.ingredients ?? []).map((i) => String(i?.name ?? ''));
+  if (recipe.title) texts.push(recipe.title);
+  if (recipe.description) texts.push(recipe.description);
+  texts.push(...(recipe.instructions ?? []));
+  return texts.filter((t) => t && t.trim());
 }
 
 export interface AllergyConflict {

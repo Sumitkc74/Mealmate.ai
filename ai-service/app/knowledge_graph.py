@@ -279,8 +279,25 @@ class CulinaryKnowledgeGraph:
         ingredient: str,
         context: str | None = None,
         avoid_allergens: list[str] | None = None,
+        dietary_preferences: list[str] | None = None,
     ) -> list[Substitution]:
-        """Query substitutions for an ingredient with optional context/allergen filters."""
+        """Query substitutions for an ingredient with optional filters.
+
+        A substitute is only suggested when the substitute itself is
+        safe for the caller: it must not contain any of their allergens
+        (expanded through the hierarchy, so "dairy" also blocks
+        pecorino and ghee) and must not break a hard dietary constraint
+        (vegan/vegetarian/gluten-free/... — a vegan must not be offered
+        "plain Greek yogurt" for sour cream, nor a vegetarian
+        worcestershire sauce for soy sauce). Soft preferences never
+        filter. The substitute text is what gets screened — it is what
+        the user would actually add; notes are advisory ("whips like
+        egg whites" must not hide aquafaba from an egg-allergic user).
+        """
+        # Deferred import: dietary imports _text only, but keeping it
+        # local avoids any import-order coupling with this module.
+        from .dietary import dietary_conflict
+
         node = self.get_node(ingredient)
         if not node:
             return []
@@ -299,8 +316,11 @@ class CulinaryKnowledgeGraph:
             violates = any(
                 _term_matches(term, sub_name_lower) for term in expanded if term
             )
-            if not violates:
-                results.append(sub)
+            if violates:
+                continue
+            if dietary_conflict([sub.substitute], dietary_preferences):
+                continue
+            results.append(sub)
 
         return results
 

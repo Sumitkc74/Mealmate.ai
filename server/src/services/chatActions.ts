@@ -30,7 +30,8 @@ import {
 import { Recipe, slugifyRecipeTitle, RECIPE_VISIBLE_FILTER, type IRecipe, type IRecipeIngredient } from '../models/Recipe';
 import { User } from '../models/User';
 import { aggregateGroceryItems, collectRecipesFromPlan } from '../utils/groceryAggregator';
-import { findAllergyConflict } from '../utils/allergens';
+import { findAllergyConflict, generatedRecipeScreenTexts } from '../utils/allergens';
+import { findDietaryConflict } from '../utils/dietary';
 import { broadcastMealPlan } from './realtime';
 import { cacheRemoteImage } from './imageCache';
 import { deriveImageSource, normalizeImageCredit } from '../utils/imageSource';
@@ -479,7 +480,8 @@ export async function saveGeneratedRecipe(
   userId: string,
   gen: GeneratedRecipe,
   preferredTitle?: string,
-  allergies: string[] = []
+  allergies: string[] = [],
+  dietaryPreferences: string[] = []
 ): Promise<(IRecipe & { _id: Types.ObjectId }) | null> {
   if (preferredTitle) {
     normalizeGeneratedRecipeTitle(gen, preferredTitle);
@@ -498,15 +500,21 @@ export async function saveGeneratedRecipe(
     // (imageless/non-https, allergy conflict) — then the fresh recipe
     // is saved under a suffixed title+slug, since normalizedTitle is
     // unique and the bare title cannot repeat.
-    const usable = (doc: InstanceType<typeof Recipe>) =>
-      !doc.archivedAt &&
-      !doc.deletionScheduledAt &&
-      Boolean(doc.imageUrl) &&
-      /^https:\/\//i.test(doc.imageUrl ?? '') &&
-      !findAllergyConflict(
-        (doc.ingredients ?? []).map((i) => i.name),
-        allergies
+    const usable = (doc: InstanceType<typeof Recipe>) => {
+      if (
+        doc.archivedAt ||
+        doc.deletionScheduledAt ||
+        !doc.imageUrl ||
+        !/^https:\/\//i.test(doc.imageUrl ?? '')
+      ) {
+        return false;
+      }
+      const texts = generatedRecipeScreenTexts(doc);
+      return (
+        !findAllergyConflict(texts, allergies) &&
+        !findDietaryConflict(texts, dietaryPreferences)
       );
+    };
     const findExisting = async (candidateSlug: string, candidateTitle: string) =>
       Recipe.findOne({
         $or: [{ slug: candidateSlug }, { normalizedTitle: slugifyRecipeTitle(candidateTitle) }],
@@ -541,13 +549,14 @@ export async function saveGeneratedRecipe(
     // Recipes without images are not accepted: if no image could be
     // produced, the generate fails instead of saving imageless.
     if (!imageUrl) return null;
-    // The generator is allergy-aware, but never persist a generated
-    // recipe that still conflicts with the caller's allergies.
+    // The generator is allergy/diet-aware, but never persist a
+    // generated recipe that still conflicts with the caller's
+    // allergies or hard diets — in its ingredients or in what its
+    // title, description or steps tell the user to add.
+    const screenTexts = generatedRecipeScreenTexts(gen);
     if (
-      findAllergyConflict(
-        (gen.ingredients ?? []).map((i) => String(i.name ?? '')),
-        allergies
-      )
+      findAllergyConflict(screenTexts, allergies) ||
+      findDietaryConflict(screenTexts, dietaryPreferences)
     ) {
       return null;
     }
@@ -875,7 +884,8 @@ async function applyAddToPlan(
           userId,
           gen.recipe,
           recipeQuery,
-          freshCtx.allergies
+          freshCtx.allergies,
+          freshCtx.dietaryPreferences
         );
         if (saved) {
           recipe = saved;

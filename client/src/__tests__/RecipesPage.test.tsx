@@ -487,7 +487,8 @@ describe('RecipesPage full-library filtering', () => {
     expect(await screen.findByText('Spicy Noodle Soup')).toBeInTheDocument();
     expect(mockedPost).toHaveBeenCalledWith(
       '/ai/recipes/search',
-      expect.objectContaining({ query: 'spicy noodle soup' })
+      expect.objectContaining({ query: 'spicy noodle soup' }),
+      expect.objectContaining({ signal: expect.anything() })
     );
   });
 
@@ -516,5 +517,68 @@ describe('RecipesPage full-library filtering', () => {
     await user.type(screen.getByLabelText(/search recipes/i), 'soup');
     expect(await screen.findByText('Tomato Soup')).toBeInTheDocument();
     expect(screen.getByText(/these are keyword/i)).toBeInTheDocument();
+  });
+
+  it('clears previous meaning results as soon as the description changes', async () => {
+    mockedGet.mockResolvedValue({
+      data: { success: true, page: 1, limit: 12, total: 0, pages: 1, items: [] },
+    });
+    let resolveSecond: (v: unknown) => void = () => {};
+    mockedPost.mockImplementation((url: string, body?: { query?: string }) => {
+      if (url === '/ai/recipes/search' && body?.query === 'soup') {
+        return Promise.resolve({
+          data: { success: true, mode: 'meaning', query: 'soup', count: 1, items: [makeRecipe('s', { title: 'Tomato Soup' })] },
+        });
+      }
+      if (url === '/ai/recipes/search') {
+        return new Promise((resolve) => { resolveSecond = resolve; });
+      }
+      return Promise.resolve({ data: { success: true, count: 0, results: [] } });
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /search by meaning/i }));
+    await user.type(screen.getByLabelText(/search recipes/i), 'soup');
+    expect(await screen.findByText('Tomato Soup')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/search recipes/i), ' salad');
+    // Old results must not sit under the new description.
+    expect(screen.queryByText('Tomato Soup')).not.toBeInTheDocument();
+    expect(screen.getByText(/searching for/i)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith(
+        '/ai/recipes/search',
+        expect.objectContaining({ query: 'soup salad' }),
+        expect.anything()
+      )
+    );
+    resolveSecond({
+      data: { success: true, mode: 'meaning', query: 'soup salad', count: 1, items: [makeRecipe('t', { title: 'Garden Salad' })] },
+    });
+    expect(await screen.findByText('Garden Salad')).toBeInTheDocument();
+  });
+
+  it('offers closest alternatives when meaning search finds nothing', async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        success: true, page: 1, limit: 12, total: 2, pages: 1,
+        items: [
+          makeRecipe('a', { title: 'Mushroom Risotto', ingredients: [{ name: 'mushroom' }, { name: 'rice' }] }),
+          makeRecipe('b', { title: 'Beef Stew', ingredients: [{ name: 'beef' }] }),
+        ],
+      },
+    });
+    mockedPost.mockImplementation((url: string) =>
+      url === '/ai/recipes/search'
+        ? Promise.resolve({ data: { success: true, mode: 'meaning', query: 'creamy mushroom rice', count: 0, items: [] } })
+        : Promise.resolve({ data: { success: true, count: 0, results: [] } })
+    );
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /search by meaning/i }));
+    await user.type(screen.getByLabelText(/search recipes/i), 'creamy mushroom rice');
+    expect(await screen.findByText(/no recipes match that description/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /closest alternatives/i })).toBeInTheDocument();
+    expect(screen.getByText('Mushroom Risotto')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /search these words exactly/i })).toBeInTheDocument();
   });
 });

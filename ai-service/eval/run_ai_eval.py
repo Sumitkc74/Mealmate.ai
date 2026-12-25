@@ -46,7 +46,12 @@ from app.recommender import RecommenderService  # noqa: E402
 
 DATASET_PATH = Path(__file__).resolve().parent / "datasets" / "ai_eval_dataset.json"
 REPORTS_DIR = Path(__file__).resolve().parent / "reports"
-CORPUS_PATH = ROOT / "data" / "recipes.json"
+# Expanded corpus: bundled 64 + 70 library seed recipes, deduplicated
+# (eval/build_corpus.py). The bundled 64 alone stays available via
+# --corpus bundled for before/after comparison; labels now reference
+# library ids, so dataset validation only passes against the expanded set.
+CORPUS_PATH = Path(__file__).resolve().parent / "datasets" / "corpus_expanded.json"
+BUNDLED_CORPUS_PATH = ROOT / "data" / "recipes.json"
 
 
 # ----- metric primitives (pure functions, unit-tested) -----
@@ -350,17 +355,31 @@ def human_eval_rows(results: dict[str, Any], dataset: dict[str, Any]) -> list[di
     return rows
 
 
+def precision_ceiling(cases: list[dict[str, Any]], k: int = 5) -> float:
+    """Highest P@k any ranker could reach given the label-set sizes.
+
+    With 1-8 relevant recipes per case, P@5 cannot reach 1.0 on cases
+    with fewer than 5 labels; reporting the ceiling keeps a P@5 of, say,
+    0.42 from being read as "58% wrong" when the labels cap it at 0.52.
+    """
+    if not cases:
+        return 0.0
+    return round(statistics.fmean(min(k, len(c["expected_recipe_ids"])) / k
+                                   for c in cases), 4)
+
+
 def evaluate(
     service: RecommenderService | None = None,
     dataset: dict[str, Any] | None = None,
     max_cases: int | None = None,
+    corpus_path: Path = CORPUS_PATH,
 ) -> dict[str, Any]:
     """Run all three tasks and return the results dict (no files written).
 
     ``max_cases`` truncates each section (used by tests to stay fast).
     """
     if service is None:
-        service = RecommenderService()
+        service = RecommenderService(data_path=corpus_path)
         service.load()
     if dataset is None:
         dataset = load_dataset()
@@ -416,6 +435,12 @@ def evaluate(
 
     return {
         "corpus_size": service.recipe_count,
+        "corpus": str(corpus_path),
+        "precision_at_5_ceiling": {
+            "search": precision_ceiling(take("search_queries")),
+            "recommend": precision_ceiling(take("recommendation_cases")),
+            "similar": precision_ceiling(take("similar_cases")),
+        },
         "dataset": "eval/datasets/ai_eval_dataset.json",
         "tasks": {"search": search, "recommend": recommend, "similar": similar},
         "baselines": evaluate_baselines(service, dataset, max_cases),
@@ -445,8 +470,9 @@ def render_report(results: dict[str, Any]) -> str:
         "",
         "## Methodology",
         "",
-        f"- Corpus: the bundled `data/recipes.json` ({results['corpus_size']} recipes), "
-        "loaded exactly as the service loads it at startup.",
+        f"- Corpus: `{results.get('corpus', 'data/recipes.json')}` "
+        f"({results['corpus_size']} recipes: bundled 64 + 70 library seed "
+        "recipes, deduplicated by id/title; see `eval/build_corpus.py`).",
         "- Dataset: `eval/datasets/ai_eval_dataset.json` — hand-labeled cases for "
         "semantic search (natural-language queries, top 10), hybrid recommendation "
         "(pantry ingredients + dietary preferences, top 10), and TF-IDF "
@@ -481,6 +507,10 @@ def render_report(results: dict[str, Any]) -> str:
             "are reported rather than estimated.",
         ]
     lines += [
+        "",
+        "P@5 ceilings from label-set sizes (the most any ranker could score): "
+        + ", ".join(f"{k} {v:.4f}" for k, v in
+                    (results.get("precision_at_5_ceiling") or {}).items()) + ".",
         "",
         "Note: precision@10 for similar is computed over a top-5 list, so its "
         "ceiling is 0.5; hit@5 and precision@5 are the meaningful similar-task "
@@ -522,9 +552,11 @@ def render_report(results: dict[str, Any]) -> str:
     lines += [
         "## Limitations",
         "",
-        "- Small bundled corpus: 64 recipes, far smaller and cleaner than the "
-        "live recipe library, so absolute numbers do not transfer to production.",
-        "- Author-labeled ground truth: one labeler, 1-4 relevant recipes per "
+        f"- Corpus is {results['corpus_size']} seed/bundled recipes, still "
+        "smaller and cleaner than the live library (which also holds user "
+        "recipes not present in the seed files), so absolute numbers do "
+        "not transfer to production unchanged.",
+        "- Author-labeled ground truth: one labeler, 1-8 relevant recipes per "
         "case; other defensible relevant recipes are unlabeled and count "
         "against precision. Treat the numbers as a regression signal between "
         "changes, not as an absolute quality claim.",
@@ -554,15 +586,25 @@ def render_report(results: dict[str, Any]) -> str:
 
 
 def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Labeled MealMate AI evaluation")
+    parser.add_argument("--corpus", choices=("expanded", "bundled"),
+                        default="expanded",
+                        help="expanded = bundled 64 + library 70 (default); "
+                             "bundled = data/recipes.json only (labels for "
+                             "library ids will fail validation)")
+    args = parser.parse_args()
+    corpus_path = CORPUS_PATH if args.corpus == "expanded" else BUNDLED_CORPUS_PATH
     dataset = load_dataset()
-    problems = validate_dataset(dataset, corpus_recipe_ids())
+    problems = validate_dataset(dataset, corpus_recipe_ids(corpus_path))
     if problems:
         print("Dataset validation failed:")
         for p in problems:
             print(f"  - {p}")
         return 1
 
-    results = evaluate(dataset=dataset)
+    results = evaluate(dataset=dataset, corpus_path=corpus_path)
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     (REPORTS_DIR / "ai_eval_results.json").write_text(
         json.dumps(results, indent=2) + "\n", encoding="utf-8"

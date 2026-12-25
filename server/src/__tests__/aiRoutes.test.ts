@@ -1236,6 +1236,25 @@ describe('AI routes', () => {
         'oat milk',
       ]);
     });
+
+    it('filters substitutes breaking a guest hard diet or implied allergen', async () => {
+      mockedSubstitutes.mockResolvedValueOnce({
+        success: true,
+        ingredient: 'sour cream',
+        substitutions: [
+          { target: 'sour cream', substitute: 'plain Greek yogurt', ratio: '1:1', context: 'general', notes: '' },
+          { target: 'sour cream', substitute: 'cashew cream + lemon juice', ratio: '1:1', context: 'vegan', notes: '' },
+          { target: 'sour cream', substitute: 'pecorino romano', ratio: '1:1', context: 'general', notes: '' },
+        ],
+      });
+      const res = await request(app)
+        .get('/api/ai/knowledge/substitutes')
+        .query({ ingredient: 'sour cream', dietary_preferences: 'vegan', allergies: 'dairy' });
+      expect(res.status).toBe(200);
+      expect(res.body.substitutions.map((x: { substitute: string }) => x.substitute)).toEqual([
+        'cashew cream + lemon juice',
+      ]);
+    });
   });
 
   describe('GET /api/ai/knowledge/pairings', () => {

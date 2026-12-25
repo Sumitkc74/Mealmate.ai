@@ -23,7 +23,7 @@ export function ExportPlanPdfButton({ plan, weekLabel, disabled, size }: Props) 
           );
         }
       }}
-      aria-label="Download weekly meal plan as PDF"
+      aria-label="Export PDF — download weekly meal plan as PDF"
     >
       Export PDF
     </Button>

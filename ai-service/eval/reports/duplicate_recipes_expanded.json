@@ -1,0 +1,634 @@
+{
+  "scope": "expanded eval corpus",
+  "recipes": 134,
+  "pairs": [
+    {
+      "a": "ratatouille",
+      "a_title": "Ratatouille",
+      "b": "french-ratatouille",
+      "b_title": "French Ratatouille",
+      "title_jaccard": 1.0,
+      "ingredient_jaccard": 0.556,
+      "combined": 0.778,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "bell",
+        "eggplant",
+        "garlic",
+        "oil",
+        "olive",
+        "onion",
+        "pepper",
+        "thyme",
+        "tomato",
+        "zucchini"
+      ]
+    },
+    {
+      "a": "pad-thai",
+      "a_title": "Pad Thai",
+      "b": "thai-vegetarian-pad-thai",
+      "b_title": "Thai Vegetarian Pad Thai",
+      "title_jaccard": 1.0,
+      "ingredient_jaccard": 0.375,
+      "combined": 0.688,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "bean",
+        "egg",
+        "lime",
+        "noodle",
+        "peanut",
+        "rice",
+        "sauce",
+        "sprout",
+        "tamarind"
+      ]
+    },
+    {
+      "a": "shakshuka",
+      "a_title": "Shakshuka",
+      "b": "israeli-shakshuka",
+      "b_title": "Israeli Shakshuka",
+      "title_jaccard": 1.0,
+      "ingredient_jaccard": 0.348,
+      "combined": 0.674,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "bell",
+        "cumin",
+        "egg",
+        "garlic",
+        "onion",
+        "paprika",
+        "pepper",
+        "tomato"
+      ]
+    },
+    {
+      "a": "chicken-stir-fry",
+      "a_title": "Chicken Stir Fry",
+      "b": "tofu-stir-fry",
+      "b_title": "Crispy Tofu Stir Fry",
+      "title_jaccard": 0.5,
+      "ingredient_jaccard": 0.615,
+      "combined": 0.558,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "broccoli",
+        "garlic",
+        "ginger",
+        "oil",
+        "rice",
+        "sauce",
+        "sesame",
+        "soy"
+      ]
+    },
+    {
+      "a": "egg-fried-rice",
+      "a_title": "Egg Fried Rice",
+      "b": "kimchi-fried-rice",
+      "b_title": "Kimchi Fried Rice",
+      "title_jaccard": 0.5,
+      "ingredient_jaccard": 0.583,
+      "combined": 0.542,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "egg",
+        "oil",
+        "rice",
+        "sauce",
+        "scallion",
+        "sesame",
+        "soy"
+      ]
+    },
+    {
+      "a": "polish-potato-cheese-pierogi",
+      "a_title": "Polish Potato and Cheese Pierogi",
+      "b": "russian-potato-vareniki",
+      "b_title": "Russian Potato Vareniki",
+      "title_jaccard": 0.2,
+      "ingredient_jaccard": 0.737,
+      "combined": 0.468,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "all",
+        "black",
+        "butter",
+        "cream",
+        "egg",
+        "flour",
+        "onion",
+        "pepper",
+        "potato",
+        "purpose",
+        "salt",
+        "sour",
+        "water",
+        "yellow"
+      ]
+    },
+    {
+      "a": "tomato-pasta",
+      "a_title": "Tomato Basil Pasta",
+      "b": "pesto-pasta",
+      "b_title": "Basil Pesto Pasta",
+      "title_jaccard": 0.5,
+      "ingredient_jaccard": 0.417,
+      "combined": 0.458,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "basil",
+        "garlic",
+        "oil",
+        "olive",
+        "parmesan"
+      ]
+    },
+    {
+      "a": "tomato-soup",
+      "a_title": "Roasted Tomato Soup",
+      "b": "pumpkin-soup",
+      "b_title": "Roasted Pumpkin Soup",
+      "title_jaccard": 0.5,
+      "ingredient_jaccard": 0.417,
+      "combined": 0.458,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "broth",
+        "cream",
+        "garlic",
+        "onion",
+        "vegetable"
+      ]
+    },
+    {
+      "a": "tabbouleh",
+      "a_title": "Tabbouleh Salad",
+      "b": "lebanese-tabbouleh",
+      "b_title": "Lebanese Tabbouleh",
+      "title_jaccard": 0.5,
+      "ingredient_jaccard": 0.412,
+      "combined": 0.456,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "bulgur",
+        "lemon",
+        "mint",
+        "oil",
+        "olive",
+        "parsley",
+        "tomato"
+      ]
+    },
+    {
+      "a": "greek-salad",
+      "a_title": "Classic Greek Salad",
+      "b": "tabbouleh",
+      "b_title": "Tabbouleh Salad",
+      "title_jaccard": 0.5,
+      "ingredient_jaccard": 0.308,
+      "combined": 0.404,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "cucumber",
+        "oil",
+        "olive",
+        "tomato"
+      ]
+    },
+    {
+      "a": "senegalese-chicken-yassa",
+      "a_title": "Senegalese Chicken Yassa",
+      "b": "jamaican-jerk-chicken",
+      "b_title": "Jamaican Jerk Chicken",
+      "title_jaccard": 0.333,
+      "ingredient_jaccard": 0.471,
+      "combined": 0.402,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "bonnet",
+        "chicken",
+        "cook",
+        "garlic",
+        "ginger",
+        "green",
+        "juice",
+        "oil",
+        "onion",
+        "pepper",
+        "rice",
+        "salt",
+        "scotch",
+        "thigh",
+        "vegetable",
+        "yellow"
+      ]
+    },
+    {
+      "a": "sushi-bowl",
+      "a_title": "Spicy Tuna Sushi Bowl",
+      "b": "veggie-sushi-roll",
+      "b_title": "Veggie Sushi Roll",
+      "title_jaccard": 0.2,
+      "ingredient_jaccard": 0.6,
+      "combined": 0.4,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "avocado",
+        "cucumber",
+        "nori",
+        "rice",
+        "sauce",
+        "soy"
+      ]
+    },
+    {
+      "a": "lentil-soup",
+      "a_title": "Hearty Lentil Soup",
+      "b": "minestrone",
+      "b_title": "Minestrone Soup",
+      "title_jaccard": 0.333,
+      "ingredient_jaccard": 0.462,
+      "combined": 0.397,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "broth",
+        "carrot",
+        "celery",
+        "onion",
+        "tomato",
+        "vegetable"
+      ]
+    },
+    {
+      "a": "greek-salad",
+      "a_title": "Classic Greek Salad",
+      "b": "caprese-salad",
+      "b_title": "Caprese Salad",
+      "title_jaccard": 0.5,
+      "ingredient_jaccard": 0.214,
+      "combined": 0.357,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "oil",
+        "olive",
+        "tomato"
+      ]
+    },
+    {
+      "a": "greek-salad",
+      "a_title": "Classic Greek Salad",
+      "b": "cobb-salad",
+      "b_title": "Cobb Salad",
+      "title_jaccard": 0.5,
+      "ingredient_jaccard": 0.125,
+      "combined": 0.312,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "cheese",
+        "tomato"
+      ]
+    },
+    {
+      "a": "cambodian-fish-amok",
+      "a_title": "Cambodian Fish Amok",
+      "b": "indonesian-beef-rendang",
+      "b_title": "Indonesian Beef Rendang",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.6,
+      "combined": 0.3,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "brown",
+        "coconut",
+        "cook",
+        "galangal",
+        "garlic",
+        "ginger",
+        "kaffir",
+        "lemongrass",
+        "lime",
+        "milk",
+        "palm",
+        "rice",
+        "salt",
+        "shallot",
+        "stalk",
+        "sugar",
+        "turmeric",
+        "white"
+      ]
+    },
+    {
+      "a": "chicken-noodle-soup",
+      "a_title": "Chicken Noodle Soup",
+      "b": "taiwanese-beef-noodle-soup",
+      "b_title": "Taiwanese Beef Noodle Soup",
+      "title_jaccard": 0.5,
+      "ingredient_jaccard": 0.081,
+      "combined": 0.291,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "garlic",
+        "noodle",
+        "onion"
+      ]
+    },
+    {
+      "a": "greek-salad",
+      "a_title": "Classic Greek Salad",
+      "b": "thai-papaya-salad",
+      "b_title": "Thai Papaya Salad",
+      "title_jaccard": 0.5,
+      "ingredient_jaccard": 0.059,
+      "combined": 0.279,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "tomato"
+      ]
+    },
+    {
+      "a": "russian-potato-vareniki",
+      "a_title": "Russian Potato Vareniki",
+      "b": "german-kasespatzle",
+      "b_title": "German K\u00e4sesp\u00e4tzle",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.524,
+      "combined": 0.262,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "all",
+        "black",
+        "butter",
+        "egg",
+        "flour",
+        "milk",
+        "onion",
+        "pepper",
+        "purpose",
+        "salt",
+        "yellow"
+      ]
+    },
+    {
+      "a": "caprese-salad",
+      "a_title": "Caprese Salad",
+      "b": "margherita-pizza",
+      "b_title": "Margherita Pizza",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.5,
+      "combined": 0.25,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "basil",
+        "mozzarella",
+        "oil",
+        "olive",
+        "tomato"
+      ]
+    },
+    {
+      "a": "quinoa-bowl",
+      "a_title": "Mediterranean Quinoa Bowl",
+      "b": "tabbouleh",
+      "b_title": "Tabbouleh Salad",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.5,
+      "combined": 0.25,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "cucumber",
+        "lemon",
+        "oil",
+        "olive",
+        "parsley",
+        "tomato"
+      ]
+    },
+    {
+      "a": "nepali-chicken-momos",
+      "a_title": "Nepali Chicken Momos",
+      "b": "levantine-falafel-with-pita",
+      "b_title": "Levantine Falafel with Pita",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.5,
+      "combined": 0.25,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "all",
+        "cilantro",
+        "coriander",
+        "cumin",
+        "flour",
+        "garlic",
+        "juice",
+        "lemon",
+        "oil",
+        "onion",
+        "purpose",
+        "salt",
+        "tomato",
+        "vegetable",
+        "yellow"
+      ]
+    },
+    {
+      "a": "swedish-meatballs",
+      "a_title": "Swedish Meatballs with Lingonberry",
+      "b": "russian-potato-vareniki",
+      "b_title": "Russian Potato Vareniki",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.5,
+      "combined": 0.25,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "all",
+        "black",
+        "butter",
+        "cream",
+        "egg",
+        "flour",
+        "milk",
+        "onion",
+        "pepper",
+        "potato",
+        "purpose",
+        "salt",
+        "yellow"
+      ]
+    },
+    {
+      "a": "turkish-imam-bayildi",
+      "a_title": "Turkish Imam Bayildi",
+      "b": "lebanese-mujadara",
+      "b_title": "Lebanese Mujadara",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.48,
+      "combined": 0.24,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "black",
+        "green",
+        "juice",
+        "lemon",
+        "oil",
+        "olive",
+        "onion",
+        "parsley",
+        "pepper",
+        "salt",
+        "tomato",
+        "yellow"
+      ]
+    },
+    {
+      "a": "turkish-imam-bayildi",
+      "a_title": "Turkish Imam Bayildi",
+      "b": "french-ratatouille",
+      "b_title": "French Ratatouille",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.478,
+      "combined": 0.239,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "bell",
+        "eggplant",
+        "garlic",
+        "oil",
+        "olive",
+        "onion",
+        "pepper",
+        "salt",
+        "sugar",
+        "tomato",
+        "yellow"
+      ]
+    },
+    {
+      "a": "french-ratatouille",
+      "a_title": "French Ratatouille",
+      "b": "italian-eggplant-parmigiana",
+      "b_title": "Italian Eggplant Parmigiana",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.478,
+      "combined": 0.239,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "basil",
+        "can",
+        "chop",
+        "eggplant",
+        "garlic",
+        "oil",
+        "olive",
+        "pepper",
+        "salt",
+        "sugar",
+        "tomato"
+      ]
+    },
+    {
+      "a": "nepali-chicken-momos",
+      "a_title": "Nepali Chicken Momos",
+      "b": "indian-chana-masala",
+      "b_title": "Indian Chana Masala",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.464,
+      "combined": 0.232,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "cilantro",
+        "coriander",
+        "cumin",
+        "garlic",
+        "ginger",
+        "juice",
+        "lemon",
+        "oil",
+        "onion",
+        "salt",
+        "tomato",
+        "vegetable",
+        "yellow"
+      ]
+    },
+    {
+      "a": "greek-salad",
+      "a_title": "Classic Greek Salad",
+      "b": "quinoa-bowl",
+      "b_title": "Mediterranean Quinoa Bowl",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.462,
+      "combined": 0.231,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "cheese",
+        "cucumber",
+        "feta",
+        "oil",
+        "olive",
+        "tomato"
+      ]
+    },
+    {
+      "a": "shakshuka",
+      "a_title": "Shakshuka",
+      "b": "stuffed-peppers",
+      "b_title": "Stuffed Bell Peppers",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.462,
+      "combined": 0.231,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "bell",
+        "cheese",
+        "garlic",
+        "onion",
+        "pepper",
+        "tomato"
+      ]
+    },
+    {
+      "a": "tomato-pasta",
+      "a_title": "Tomato Basil Pasta",
+      "b": "caprese-salad",
+      "b_title": "Caprese Salad",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.455,
+      "combined": 0.227,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "basil",
+        "oil",
+        "olive",
+        "salt",
+        "tomato"
+      ]
+    },
+    {
+      "a": "spanish-tortilla-espanola",
+      "a_title": "Spanish Tortilla Espa\u00f1ola",
+      "b": "portuguese-caldo-verde-vegetarian",
+      "b_title": "Portuguese Caldo Verde (Vegetarian)",
+      "title_jaccard": 0.0,
+      "ingredient_jaccard": 0.455,
+      "combined": 0.227,
+      "exact_duplicate": false,
+      "shared_ingredient_tokens": [
+        "black",
+        "oil",
+        "olive",
+        "onion",
+        "paprika",
+        "pepper",
+        "potato",
+        "salt",
+        "smok",
+        "yellow"
+      ]
+    }
+  ]
+}

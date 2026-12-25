@@ -6,6 +6,8 @@ import { useGuestStore } from '@/stores/guestStore';
 import type { RecommendStrategy } from '@/hooks/useAiPlanner';
 import { extractErrorMessage } from '@/lib/api';
 import { freshPantryNames } from '@/lib/pantryItems';
+import { findAllergyConflict } from '@/lib/allergens';
+import { findDietaryConflict } from '@/lib/dietary';
 const AddRecipeModal = lazy(() =>
   import('./AddRecipeModal').then((m) => ({ default: m.AddRecipeModal }))
 );
@@ -102,9 +104,20 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
         unit: p.unit,
         expiresAt: p.expiresAt,
       }));
-  // Guests keep allergies locally too — send them so suggestions are
-  // screened the same way a signed-in profile's allergies are.
-  const guestAllergyList = isAuthed ? undefined : guestAllergies;
+  // Saved exclusions apply to suggestions too, not just search: send
+  // allergies AND dietary preferences (guest local values, or the
+  // signed-in profile's) so the server screens before ranking.
+  const guestDietary = useGuestStore((s) => s.dietaryPreferences);
+  const savedAllergies = isAuthed ? (user?.allergies ?? []) : guestAllergies;
+  const savedDietary = isAuthed ? (user?.dietaryPreferences ?? []) : guestDietary;
+  const hasExclusions = savedAllergies.length > 0 || savedDietary.length > 0;
+  // Defence in depth: also drop anything that slips through, checking
+  // the title plus every ingredient the response names.
+  const clashesWithExclusions = (names: string[]) =>
+    Boolean(
+      findAllergyConflict(names, savedAllergies) ||
+        findDietaryConflict(names, savedDietary)
+    );
   // Empty pantry (guest local pantry counts): no starter cards — the panel
   // just points at AI ideas instead.
   const pantryEmpty = isAuthed ? !(user?.pantry?.length) : guestPantry.length === 0;
@@ -116,7 +129,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
     isError: isErrorDb,
     error: dbError,
   } = useRecommendations(
-    { top_k: 6, scope: 'database', ingredients: guestIngredients, pantry: guestPantryItems, allergies: guestAllergyList },
+    { top_k: 6, scope: 'database', ingredients: guestIngredients, pantry: guestPantryItems, allergies: savedAllergies, dietary_preferences: savedDietary },
     !pantryEmpty
   );
 
@@ -127,7 +140,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
     isError: isErrorAi,
     error: aiError,
   } = useRecommendations(
-    { top_k: 6, strategy, scope: 'ai', ingredients: guestIngredients, allergies: guestAllergyList },
+    { top_k: 6, strategy, scope: 'ai', ingredients: guestIngredients, allergies: savedAllergies, dietary_preferences: savedDietary },
     viewMode === 'ai_option' && isAuthed
   );
 
@@ -141,10 +154,23 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
   // Null availability (not computed) is not 0% and stays.
   const allResults = (data?.results ?? []).filter(
     (r) =>
-      !isExisting ||
-      pantryEmpty ||
-      (r.availability_score ?? r.coverage) == null ||
-      (r.availability_score ?? r.coverage)! > 0
+      !clashesWithExclusions([
+        r.title,
+        ...(r.matched_ingredients ?? []),
+        ...(r.missing_ingredients ?? []),
+      ]) &&
+      (!isExisting ||
+        pantryEmpty ||
+        (r.availability_score ?? r.coverage) == null ||
+        (r.availability_score ?? r.coverage)! > 0)
+  );
+  // The fixed idea chips are suggestions too: hide any that clash
+  // (e.g. peanut noodles for a peanut allergy, salmon when vegan).
+  const quickInspiration = QUICK_INSPIRATION.filter(
+    (ing) => !clashesWithExclusions([ing])
+  ).slice(0, 5);
+  const aiDishSuggestions = AI_DISH_SUGGESTIONS.filter(
+    (dish) => !clashesWithExclusions([dish])
   );
   const visibleResults = showAll ? allResults : allResults.slice(0, COMPACT_COUNT);
   const switchMode = (mode: 'existing' | 'ai_option') => {
@@ -202,6 +228,12 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
           {!isAuthed && (
             <span className="text-xs text-text-muted">
               AI ideas need an account — sign in to use them.
+            </span>
+          )}
+          {hasExclusions && (
+            <span className="text-xs text-text-muted">
+              Suggestions hide recipes that clash with your saved
+              allergies or dietary rules.
             </span>
           )}
           {!(pantryEmpty && isExisting) && (
@@ -325,7 +357,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                 </Link>
                 <div className="flex flex-wrap items-center gap-1 text-xs text-brand-700">
                   <span className="text-ink-mute">Popular items:</span>
-                  {QUICK_INSPIRATION.slice(0, 5).map((ing) => (
+                  {quickInspiration.map((ing) => (
                     <Link
                       key={ing}
                       to={`/recipes?q=${encodeURIComponent(ing)}`}
@@ -343,7 +375,9 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             <div className="rounded-xl border border-dashed border-brand-200 bg-card p-6 text-center text-xs text-ink-soft">
               <p className="font-medium text-brand-900">No recipes match your pantry yet.</p>
               <p className="mt-1 text-ink-mute">
-                Add more pantry items, or explore new AI ideas.
+                {hasExclusions
+                  ? 'Recipes that clash with your saved allergies or dietary rules are hidden. Add more pantry items, or explore new AI ideas.'
+                  : 'Add more pantry items, or explore new AI ideas.'}
               </p>
             </div>
           )}
@@ -535,7 +569,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                 More dish ideas:
               </label>
               <div className="flex flex-wrap gap-2">
-                {AI_DISH_SUGGESTIONS.map((dish) => (
+                {aiDishSuggestions.map((dish) => (
                   <button
                     key={dish}
                     type="button"

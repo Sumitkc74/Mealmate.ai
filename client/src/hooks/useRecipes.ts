@@ -121,14 +121,21 @@ export function useSemanticSearch(
   return useQuery({
     queryKey: ['recipes', 'meaning-search', query, allergies, dietaryPreferences],
     enabled: enabled && query.trim().length > 0,
-    placeholderData: keepPreviousData,
-    queryFn: async (): Promise<SemanticSearchResponse> => {
-      const { data } = await api.post<SemanticSearchResponse>('/ai/recipes/search', {
-        query: query.trim(),
-        top_k: 48,
-        allergies,
-        dietary_preferences: dietaryPreferences,
-      });
+    // No keepPreviousData: the previous query's results must never
+    // show under a new description. The abort signal cancels the
+    // in-flight request when the query changes, so a slow earlier
+    // response cannot land after (and overwrite) a newer one.
+    queryFn: async ({ signal }): Promise<SemanticSearchResponse> => {
+      const { data } = await api.post<SemanticSearchResponse>(
+        '/ai/recipes/search',
+        {
+          query: query.trim(),
+          top_k: 48,
+          allergies,
+          dietary_preferences: dietaryPreferences,
+        },
+        { signal }
+      );
       return { ...data, items: data.items.map(normalize) };
     },
   });

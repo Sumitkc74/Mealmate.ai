@@ -1,0 +1,7 @@
+{
+  "status": "blocked",
+  "reason": "GEMINI_API_KEY is not set in this environment; no Gemini calls were made and no metrics are reported.",
+  "scenarios_prepared": 8,
+  "max_calls_cap": 8,
+  "metrics": null
+}

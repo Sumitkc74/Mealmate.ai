@@ -195,21 +195,6 @@ export function HomePage() {
             No account needed. Sign in only for AI and syncing.
           </p>
         )}
-        <nav aria-label="AI features" className="mt-4 grid grid-cols-3 gap-2 text-sm">
-          {[
-            { to: '/planner', label: 'AI fill my week' },
-            { to: '/recipes', label: 'AI recipe ideas' },
-            { to: '/pantry', label: 'AI fridge photo' },
-          ].map((item) => (
-            <Link
-              key={item.label}
-              to={item.to}
-              className="flex min-h-[44px] items-center justify-center rounded-full border border-brand-200 bg-card px-2 text-center text-[13px] font-medium leading-tight text-brand-800 transition-colors hover:bg-brand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
         <WorkflowSteps className="mt-1" />
         </div>
 
@@ -286,7 +271,7 @@ export function HomePage() {
             </h2>
           </div>
           <p className="max-w-sm text-sm text-ink-soft">
-            Tap what you have. See what you can cook and what is missing.
+            Tap what you have — matches update as you go.
           </p>
         </div>
 
@@ -398,7 +383,7 @@ export function HomePage() {
         {confirmingHandoff && (
           <div
             role="alertdialog"
-            aria-labeledby="pantry-handoff-heading"
+            aria-labelledby="pantry-handoff-heading"
             className="mt-4 rounded-xl border border-line bg-canvas p-4"
           >
             <h3
@@ -457,7 +442,7 @@ export function HomePage() {
         )}
       </section>
 
-      <section aria-labeledby="ai-features-heading" className="border-t border-line pt-6">
+      <section aria-labelledby="ai-features-heading" className="border-t border-line pt-6">
         <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
           With AI
         </span>
@@ -465,7 +450,7 @@ export function HomePage() {
           Let AI help with planning
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-          AI features need a free account. Everything else works as a guest.
+          These three need a free account.
         </p>
         <div className="mt-5 grid gap-3 md:grid-cols-3">
           <Link to="/planner" className="rounded-2xl border border-line bg-card p-5 transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
@@ -511,8 +496,7 @@ export function HomePage() {
               Start from your pantry
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              Recipes are matched against ingredients already at home, with
-              your diet and allergies taken into account.
+              Matching takes your diet and allergies into account.
             </p>
           </div>
           <div className="rounded-2xl border border-line bg-card p-5">
@@ -521,8 +505,7 @@ export function HomePage() {
               See the whole week
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              Fill breakfast, lunch, dinner, and snacks in one place, or let MealMate
-              plan the week for you.
+              Breakfast, lunch, dinner and snacks in one view.
             </p>
           </div>
           <div className="rounded-2xl border border-line bg-card p-5">
@@ -531,8 +514,8 @@ export function HomePage() {
               Buy only the gaps
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              Ingredients are combined across meals. What you already
-              have stays labeled “In pantry”, so you only buy the gaps.
+              Ingredients combine across meals; what you have stays
+              labeled “In pantry”.
             </p>
           </div>
         </div>

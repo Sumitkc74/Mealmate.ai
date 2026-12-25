@@ -605,9 +605,23 @@ def create_app() -> FastAPI:
     def knowledge_substitutes(
         ingredient: str,
         context: str | None = None,
+        allergies: str | None = None,
+        dietary_preferences: str | None = None,
     ) -> SubstitutesResponse:
+        # Comma-separated caller constraints: substitutes that contain
+        # an allergen or break a hard diet are never suggested. The
+        # server also screens (profile allergies/preferences merge in
+        # there); screening here too keeps direct callers safe.
+        def _split(value: str | None) -> list[str]:
+            return [part.strip() for part in (value or "").split(",") if part.strip()]
+
         kg = get_knowledge_graph()
-        subs = kg.find_substitutes(ingredient, context=context)
+        subs = kg.find_substitutes(
+            ingredient,
+            context=context,
+            avoid_allergens=_split(allergies),
+            dietary_preferences=_split(dietary_preferences),
+        )
         items = [
             SubstituteItem(
                 target=s.target,

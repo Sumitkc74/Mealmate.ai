@@ -1509,6 +1509,10 @@ const substitutesSchema = z.object({
   // Comma-separated guest allergies; signed-in callers may omit it and
   // their profile allergies are used.
   allergies: z.string().trim().max(500).optional(),
+  // Comma-separated guest dietary preferences; signed-in callers may
+  // omit it and their profile preferences are used. Hard diets
+  // (vegan/vegetarian/gluten-free/...) filter substitutes too.
+  dietary_preferences: z.string().trim().max(500).optional(),
 });
 
 router.get(
@@ -1520,26 +1524,28 @@ router.get(
       ingredient,
       context,
       allergies: allergiesParam,
+      dietary_preferences: prefsParam,
     } = req.query as unknown as z.infer<typeof substitutesSchema>;
-    const allergies = await resolveAllergies(
-      req,
-      allergiesParam === undefined
+    const splitParam = (value: string | undefined) =>
+      value === undefined
         ? undefined
-        : allergiesParam
+        : value
             .split(',')
             .map((a) => a.trim())
-            .filter(Boolean)
-    );
+            .filter(Boolean);
+    const allergies = await resolveAllergies(req, splitParam(allergiesParam));
+    const prefs = await resolveDietaryPreferences(req, splitParam(prefsParam));
     try {
       const result = await getKnowledgeSubstitutes(ingredient, context);
       // Never suggest a substitute that itself violates an allergy
-      // (e.g. almond milk for a tree-nuts allergy).
-      const substitutions =
-        allergies.length === 0
-          ? result.substitutions
-          : (result.substitutions ?? []).filter(
-              (s) => !findAllergyConflict([s.substitute], allergies)
-            );
+      // (e.g. almond milk for a tree-nuts allergy, pecorino for a
+      // dairy allergy) or breaks a hard diet (e.g. Greek yogurt for
+      // a vegan, worcestershire sauce for a vegetarian).
+      const substitutions = (result.substitutions ?? []).filter(
+        (s) =>
+          !findAllergyConflict([s.substitute], allergies) &&
+          !findDietaryConflict([s.substitute], prefs)
+      );
       res.json({ ...result, substitutions });
     } catch {
       throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);

@@ -32,7 +32,7 @@ def test_search_populates_signals_and_plain_reason() -> None:
     assert results
     for r in results:
         assert {sig.name for sig in r.signals} == {"tfidf", "lsa"}
-        assert all(sig.weight == 0.5 for sig in r.signals)
+        assert {sig.name: sig.weight for sig in r.signals} == {"tfidf": 0.65, "lsa": 0.35}
         assert r.reason.startswith("Matches your search")
 
 
@@ -243,3 +243,37 @@ def test_search_nut_free_intent_and_saved_diet_are_hard() -> None:
             for ing in recipe.ingredients
             for meat in ("beef", "chicken", "salmon", "fish", "pork")
         )
+
+
+def test_search_title_term_boost_ranks_named_dish_first() -> None:
+    # Exact title terms are a strong intent signal: a query naming the
+    # dish must not lose to recipes that merely share common ingredients.
+    s = _make_service()
+    results = s.search("bean chili", top_k=5)
+    assert results
+    assert results[0].recipe_id == "veggie-chili"
+
+
+def test_upsert_identical_recipes_skips_refit() -> None:
+    # The server sends the full visible library on every search/recommend
+    # call; re-fitting TF-IDF/LSA/collab each time dominated live latency.
+    s = _make_service()
+    matrix_before = s._matrix
+    assert s.upsert_recipes(s.recipes) == 0
+    assert s._matrix is matrix_before
+    # A changed recipe still re-fits so stale ingredients leave the index.
+    changed = Recipe(
+        recipe_id="tomato-pasta", title="Tomato Basil Pasta",
+        ingredients=("spaghetti", "tomato", "unicornfruit"),
+        tags=("italian",), cuisine="italian",
+    )
+    s.upsert_recipes([changed])
+    assert s._matrix is not matrix_before
+    assert s.search("unicornfruit", top_k=3)[0].recipe_id == "tomato-pasta"
+
+
+def test_sync_identical_recipes_skips_refit() -> None:
+    s = _make_service()
+    matrix_before = s._matrix
+    assert s.sync_db_recipes(s.recipes) == s.recipe_count
+    assert s._matrix is matrix_before

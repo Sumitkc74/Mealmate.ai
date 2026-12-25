@@ -6,8 +6,8 @@
   "scenarios_mentioning_retrieved": 8,
   "scenarios_with_hallucinated_titles": 0,
   "hallucinated_title_mentions": 0,
-  "p50_latency_ms": 70.81,
-  "p95_latency_ms": 202.68,
+  "p50_latency_ms": 19.95,
+  "p95_latency_ms": 294.99,
   "scenarios": [
     {
       "scenario_name": "Mediterranean Pasta",
@@ -15,7 +15,7 @@
       "context_precision": 1.0,
       "allergen_safety": 1.0,
       "groundedness": 1.0,
-      "latency_ms": 202.68,
+      "latency_ms": 294.99,
       "allergen_violations": [],
       "mentioned_titles": [
         "Basil Pesto Pasta"
@@ -29,7 +29,7 @@
       "context_precision": 1.0,
       "allergen_safety": 1.0,
       "groundedness": 1.0,
-      "latency_ms": 70.81,
+      "latency_ms": 19.95,
       "allergen_violations": [],
       "mentioned_titles": [
         "Butter Chicken"
@@ -43,7 +43,7 @@
       "context_precision": 1.0,
       "allergen_safety": 1.0,
       "groundedness": 1.0,
-      "latency_ms": 18.18,
+      "latency_ms": 17.13,
       "allergen_violations": [],
       "mentioned_titles": [
         "Chickpea Coconut Curry"
@@ -57,7 +57,7 @@
       "context_precision": 1.0,
       "allergen_safety": 1.0,
       "groundedness": 1.0,
-      "latency_ms": 10.69,
+      "latency_ms": 8.46,
       "allergen_violations": [],
       "mentioned_titles": [
         "Huevos Rancheros"
@@ -71,7 +71,7 @@
       "context_precision": 1.0,
       "allergen_safety": 1.0,
       "groundedness": 1.0,
-      "latency_ms": 2.95,
+      "latency_ms": 2.81,
       "allergen_violations": [],
       "mentioned_titles": [
         "Veggie Omelette"
@@ -85,7 +85,7 @@
       "context_precision": 1.0,
       "allergen_safety": 1.0,
       "groundedness": 1.0,
-      "latency_ms": 189.06,
+      "latency_ms": 69.69,
       "allergen_violations": [],
       "mentioned_titles": [
         "Hearty Lentil Soup"
@@ -99,7 +99,7 @@
       "context_precision": 1.0,
       "allergen_safety": 1.0,
       "groundedness": 1.0,
-      "latency_ms": 116.03,
+      "latency_ms": 51.42,
       "allergen_violations": [],
       "mentioned_titles": [
         "Basil Pesto Pasta"
@@ -113,7 +113,7 @@
       "context_precision": 1.0,
       "allergen_safety": 1.0,
       "groundedness": 1.0,
-      "latency_ms": 19.78,
+      "latency_ms": 17.76,
       "allergen_violations": [],
       "mentioned_titles": [
         "Crispy Tofu Stir Fry"

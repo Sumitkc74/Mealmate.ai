@@ -71,6 +71,7 @@ const NutritionPage = lazy(() => import('@/pages/NutritionPage').then((m) => ({ 
 const AttributionsPage = lazy(() => import('@/pages/AttributionsPage').then((m) => ({ default: m.AttributionsPage })));
 const AboutPage = lazy(() => import('@/pages/AboutPage').then((m) => ({ default: m.AboutPage })));
 const ProfilePrivacyPage = lazy(() => import('@/pages/ProfilePrivacyPage').then((m) => ({ default: m.ProfilePrivacyPage })));
+const HealthPage = lazy(() => import('@/pages/HealthPage').then((m) => ({ default: m.HealthPage })));
 
 function RouteFallback() {
   // Outer boundary only; the inner boundary in AppLayout normally catches
@@ -104,6 +105,7 @@ export default function App() {
           <Route path="terms" element={<TermsPage />} />
           <Route path="attributions" element={<AttributionsPage />} />
           <Route path="about" element={<AboutPage />} />
+          <Route path="status" element={<HealthPage />} />
 
           {/* Browsing is public: guests can view the recipe library, recipe
               details, and the planner, pantry, grocery, and nutrition pages.

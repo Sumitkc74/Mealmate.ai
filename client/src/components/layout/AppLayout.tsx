@@ -61,6 +61,10 @@ export function AppLayout() {
             About
           </Link>
           <span className="text-line-strong">·</span>
+          <Link to="/status" className="hover:text-ink hover:underline">
+            Service status
+          </Link>
+          <span className="text-line-strong">·</span>
           <Link to="/privacy" className="hover:text-ink hover:underline">
             Privacy Policy
           </Link>

@@ -46,7 +46,9 @@ import {
 } from '@/lib/groceryPantry';
 import {
   GROCERY_PRICE_CURRENCIES,
+  convertGroceryPrice,
   formatGroceryPriceIn,
+  groceryPriceSymbol,
   groceryPriceTotals,
   loadGroceryPriceCurrency,
   loadGroceryPrices,
@@ -54,6 +56,7 @@ import {
   saveGroceryPriceCurrency,
   saveGroceryPrices,
   type GroceryPriceCurrency,
+  type GroceryPriceEntry,
   type GroceryPrices,
 } from '@/lib/groceryPrices';
 import {
@@ -147,9 +150,16 @@ interface GroceryItemRowProps {
   /** Ingredient names appearing on multiple lines (shown with recipe in brackets). */
   duplicateNames?: Set<string>;
   portionView?: GroceryPortionView;
-  /** Manual price for this line, saved in this browser only. */
-  price?: number;
-  onPriceChange?: (item: GroceryItem, price: number | null) => void;
+  /** Manual price for this line, with the currency it was entered
+   * in, saved in this browser only. */
+  price?: GroceryPriceEntry;
+  /** Currency new prices are entered in (the display currency). */
+  priceCurrency?: GroceryPriceCurrency;
+  onPriceChange?: (
+    item: GroceryItem,
+    price: number | null,
+    currency?: GroceryPriceCurrency
+  ) => void;
 }
 
 function GroceryItemRow({
@@ -159,6 +169,7 @@ function GroceryItemRow({
   duplicateNames,
   portionView = 'total',
   price,
+  priceCurrency = 'USD',
   onPriceChange,
 }: GroceryItemRowProps) {
   const meta = CATEGORY_LABELS[item.category] ?? { label: item.category, icon: '' };
@@ -268,31 +279,48 @@ function GroceryItemRow({
         </span>
         {onPriceChange && (
           <span className="flex items-center gap-1 text-sm text-ink-soft">
-            <span aria-hidden>$</span>
+            {/* The field always shows the amount in the currency it
+                was entered in (new prices use the display currency),
+                so switching currency never relabels it. */}
+            <span aria-hidden>
+              {groceryPriceSymbol(price?.currency ?? priceCurrency)}
+            </span>
             <input
               // Remount when the saved price changes so the field shows it.
-              key={`${item._id}-${price ?? ''}`}
+              key={`${item._id}-${price ? `${price.amount}-${price.currency}` : ''}`}
               name="grocery-item-price"
               type="number"
               min="0"
               step="0.01"
               inputMode="decimal"
               placeholder="Price"
-              defaultValue={price ?? ''}
-              aria-label={`Price for ${item.ingredient}`}
+              defaultValue={price?.amount ?? ''}
+              aria-label={`Price for ${item.ingredient} in ${price?.currency ?? priceCurrency}`}
               onBlur={(e) => {
                 const parsed = parseGroceryPrice(e.currentTarget.value);
                 if (parsed === undefined) {
-                  e.currentTarget.value = price !== undefined ? String(price) : '';
+                  e.currentTarget.value =
+                    price !== undefined ? String(price.amount) : '';
                   return;
                 }
-                if (parsed !== (price ?? null)) onPriceChange(item, parsed);
+                if (parsed !== (price?.amount ?? null)) {
+                  onPriceChange(item, parsed, price?.currency ?? priceCurrency);
+                }
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
               className="h-9 w-24 rounded-xl border border-line-strong bg-card px-2.5 text-base text-ink sm:text-sm placeholder:text-ink-mute focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
             />
+          </span>
+        )}
+        {price && price.currency !== priceCurrency && (
+          <span className="text-xs text-ink-mute">
+            ≈{' '}
+            {formatGroceryPriceIn(
+              convertGroceryPrice(price.amount, price.currency, priceCurrency),
+              priceCurrency
+            )}
           </span>
         )}
       </span>
@@ -388,12 +416,16 @@ export function GroceryDetailPage() {
     setPriceCurrency(id ? loadGroceryPriceCurrency(id) : 'USD');
   }, [id]);
 
-  function handlePriceChange(item: GroceryItem, price: number | null) {
+  function handlePriceChange(
+    item: GroceryItem,
+    price: number | null,
+    currency: GroceryPriceCurrency = priceCurrency
+  ) {
     if (!id) return;
     setPrices((prev) => {
       const next = { ...prev };
       if (price === null) delete next[item._id];
-      else next[item._id] = price;
+      else next[item._id] = { amount: price, currency };
       saveGroceryPrices(id, next);
       return next;
     });
@@ -411,8 +443,8 @@ export function GroceryDetailPage() {
   );
 
   const priceTotals = useMemo(
-    () => groceryPriceTotals(assessedItems, prices),
-    [assessedItems, prices]
+    () => groceryPriceTotals(assessedItems, prices, priceCurrency),
+    [assessedItems, prices, priceCurrency]
   );
 
   // Online regional reference prices for the chosen currency (USD:
@@ -1117,7 +1149,7 @@ export function GroceryDetailPage() {
               Prices
             </span>
             <span className="text-sm font-medium text-ink">
-              Total {formatGroceryPriceIn(priceTotals.total, priceCurrency)}
+              Total {priceTotals.converted ? '≈ ' : ''}{formatGroceryPriceIn(priceTotals.total, priceCurrency)}
             </span>
             <span className="text-sm text-ink-soft">
               ({priceTotals.pricedCount} of {total} priced)
@@ -1144,9 +1176,10 @@ export function GroceryDetailPage() {
           </div>
           <p className="mt-1 text-sm text-ink-soft">
             Add a price to any item to see section totals and the full
-            total. Changing the currency only relabels amounts you
-            entered, it does not convert them. Prices you enter are
-            saved only in this browser.
+            total. Each price keeps the currency you entered it in;
+            switching currency converts the total at an approximate
+            rate (not a live exchange rate) and never relabels your
+            amounts. Prices you enter are saved only in this browser.
           </p>
           {referencePrices === null ? (
             <p className="mt-1 text-sm text-ink-soft">
@@ -1173,11 +1206,18 @@ export function GroceryDetailPage() {
                           : formatReferenceUnitPrice(reference)}
                       </span>
                       {estimatedLinePrice != null &&
-                        prices[item._id] !== estimatedLinePrice && (
+                        !(
+                          prices[item._id]?.amount === estimatedLinePrice &&
+                          prices[item._id]?.currency === priceCurrency
+                        ) && (
                           <button
                             type="button"
                             onClick={() =>
-                              handlePriceChange(item, estimatedLinePrice)
+                              handlePriceChange(
+                                item,
+                                estimatedLinePrice,
+                                priceCurrency
+                              )
                             }
                             className="rounded-full border border-line bg-card px-2.5 py-1 text-xs font-semibold text-ink hover:bg-canvas transition"
                           >
@@ -1343,6 +1383,7 @@ export function GroceryDetailPage() {
                       duplicateNames={duplicateNames}
                       portionView={portionView}
                       price={prices[item._id]}
+                      priceCurrency={priceCurrency}
                       onPriceChange={handlePriceChange}
                     />
                   ))}
@@ -1377,6 +1418,7 @@ export function GroceryDetailPage() {
                       duplicateNames={duplicateNames}
                       portionView={portionView}
                       price={prices[item._id]}
+                      priceCurrency={priceCurrency}
                       onPriceChange={handlePriceChange}
                     />
                   ))}
@@ -1405,6 +1447,7 @@ export function GroceryDetailPage() {
                 duplicateNames={duplicateNames}
                 portionView={portionView}
                 price={prices[item._id]}
+                priceCurrency={priceCurrency}
                 onPriceChange={handlePriceChange}
               />
             ))}

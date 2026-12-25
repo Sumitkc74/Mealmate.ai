@@ -34,6 +34,8 @@ import {
   matchesClientFilters,
 } from '@/lib/recipeFilters';
 import { DIET_PRESETS } from '@/components/pantry/dietPresets';
+import { findAllergyConflict } from '@/lib/allergens';
+import { findDietaryConflict } from '@/lib/dietary';
 
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 const SORTS = [
@@ -146,9 +148,22 @@ export function RecipesPage() {
   const paged = useRecipes(params, !clientFiltered);
   const fullLibrary = useAllRecipes(serverParams, clientFiltered && !meaningActive);
   const meaningSearch = useSemanticSearch(debouncedSearch, savedAllergies, meaningActive, savedDietary);
+  // A meaning result only counts for the exact words now in the box:
+  // while typing (before the debounce) or while the new search runs,
+  // the previous description's results are cleared, never shown
+  // under the new search.
+  const meaningDataCurrent =
+    meaningActive &&
+    search.trim() === debouncedSearch.trim() &&
+    meaningSearch.data?.query.trim().toLowerCase() ===
+      debouncedSearch.trim().toLowerCase()
+      ? meaningSearch.data
+      : undefined;
+  const meaningPending =
+    meaningActive && !meaningDataCurrent && !meaningSearch.isError;
   const data = meaningActive
-    ? meaningSearch.data
-      ? { items: meaningSearch.data.items, total: meaningSearch.data.count, pages: 1 }
+    ? meaningDataCurrent
+      ? { items: meaningDataCurrent.items, total: meaningDataCurrent.count, pages: 1 }
       : undefined
     : clientFiltered
       ? fullLibrary.data
@@ -160,7 +175,7 @@ export function RecipesPage() {
         : undefined
       : paged.data;
   const isLoading = meaningActive
-    ? meaningSearch.isLoading
+    ? meaningPending
     : clientFiltered
       ? fullLibrary.isLoading
       : paged.isLoading;
@@ -267,6 +282,42 @@ export function RecipesPage() {
       (!cookableOnly || Boolean(pantryMatchFor(r, pantry)?.cookable)) &&
       matchesClientFilters(r, clientFilters)
   );
+  // No meaning matches: offer the closest library recipes instead of
+  // a dead end. Loaded only once that search has settled empty, and
+  // screened by the same saved allergies / hard dietary rules.
+  const meaningEmpty =
+    meaningActive &&
+    Boolean(meaningDataCurrent) &&
+    visibleLibraryRecipes.length === 0 &&
+    visibleGuestRecipes.length === 0;
+  const alternativesLibrary = useAllRecipes({}, meaningEmpty);
+  const meaningAlternatives = useMemo(() => {
+    if (!meaningEmpty) return [];
+    const words = debouncedSearch
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 2);
+    return (alternativesLibrary.data?.items ?? [])
+      .filter((r) => {
+        const names = [r.title, ...(r.ingredients ?? []).map((i) => i.name)];
+        return (
+          !findAllergyConflict(names, savedAllergies) &&
+          !findDietaryConflict(names, savedDietary) &&
+          matchesClientFilters(r, clientFilters)
+        );
+      })
+      .map((r) => {
+        const hay =
+          `${r.title} ${r.cuisine ?? ''} ${(r.tags ?? []).join(' ')} ${(r.ingredients ?? []).map((i) => i.name).join(' ')}`.toLowerCase();
+        return { recipe: r, score: words.filter((w) => hay.includes(w)).length };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6)
+      .map((x) => x.recipe);
+    // clientFilters is rebuilt each render from the values below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meaningEmpty, alternativesLibrary.data, debouncedSearch, savedAllergies, savedDietary, maxTotalTime, mealType, diet, allergenFilterActive]);
+
   // Cuisine/tag options come from the full library: the filtered load
   // above already has it; otherwise opening Filters loads it.
   const optionsLibrary = useAllRecipes({}, showFilters && !clientFiltered);
@@ -490,7 +541,7 @@ export function RecipesPage() {
             just exact words.
           </p>
         )}
-        {meaningActive && meaningSearch.data?.mode === 'keyword-fallback' && (
+        {meaningDataCurrent?.mode === 'keyword-fallback' && (
           <p className="mt-3 text-xs text-ink-mute" role="status">
             Meaning search is unavailable right now, so these are keyword
             matches.
@@ -682,10 +733,17 @@ export function RecipesPage() {
       )}
 
       {isLoading ? (
+        <div aria-busy="true" className="space-y-3">
+          {meaningActive && (
+            <p role="status" className="text-sm text-ink-soft">
+              Searching for “{search.trim()}”…
+            </p>
+          )}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <RecipeCardSkeleton key={i} />
           ))}
+        </div>
         </div>
       ) : data && visibleLibraryRecipes.length > 0 ? (
         <>
@@ -732,7 +790,19 @@ export function RecipesPage() {
                 : 'Be the first to add a recipe to MealMate.'
           }
           action={
-            hasFilters ? (
+            meaningEmpty ? (
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => setSearchByMeaning(false)}
+                >
+                  Search these words exactly
+                </Button>
+                <Button variant="ghost" onClick={clearFilters}>
+                  Clear search
+                </Button>
+              </div>
+            ) : hasFilters ? (
               <Button variant="secondary" onClick={clearFilters}>
                 Clear filters
               </Button>
@@ -746,6 +816,31 @@ export function RecipesPage() {
             )
           }
         />
+      )}
+
+      {meaningEmpty && meaningAlternatives.length > 0 && (
+        <section aria-label="Closest alternatives" className="space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold text-ink">
+              Closest alternatives
+            </h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              Nothing matched that description closely, so here are the
+              nearest recipes in the library. Your saved allergies and
+              dietary rules still apply.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {meaningAlternatives.map((recipe) => (
+              <RecipeCard key={recipe.id} recipe={recipe} pantry={pantry} />
+            ))}
+          </div>
+        </section>
+      )}
+      {meaningEmpty && alternativesLibrary.isLoading && (
+        <p role="status" className="text-sm text-ink-soft">
+          Looking for the closest alternatives…
+        </p>
       )}
 
       {isAddModalOpen && (

@@ -649,9 +649,10 @@ describe('GroceryDetailPage', () => {
     expect(screen.getByText(/2 of 3 priced/i)).toBeInTheDocument();
     expect(screen.getByText(/meat: \$6\.50/i)).toBeInTheDocument();
     expect(screen.getByText(/produce: \$2\.25/i)).toBeInTheDocument();
+    // Each price is stored with the currency it was entered in.
     expect(JSON.parse(localStorage.getItem('mealmate_grocery_prices_v1:g1') ?? '{}')).toEqual({
-      i2: 6.5,
-      i1: 2.25,
+      i2: { amount: 6.5, currency: 'USD' },
+      i1: { amount: 2.25, currency: 'USD' },
     });
 
     // Clearing a price removes it from storage and the total.
@@ -659,7 +660,7 @@ describe('GroceryDetailPage', () => {
     await user.tab();
     expect(await screen.findByText(/total \$6\.50/i)).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem('mealmate_grocery_prices_v1:g1') ?? '{}')).toEqual({
-      i2: 6.5,
+      i2: { amount: 6.5, currency: 'USD' },
     });
   });
   it('shows BLS reference prices with source label and a use-price action', async () => {

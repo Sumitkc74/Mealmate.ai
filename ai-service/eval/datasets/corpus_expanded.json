@@ -1,0 +1,3206 @@
+[
+  {
+    "recipe_id": "tomato-pasta",
+    "title": "Tomato Basil Pasta",
+    "ingredients": [
+      "spaghetti",
+      "tomato",
+      "garlic",
+      "basil",
+      "olive oil",
+      "parmesan",
+      "salt"
+    ],
+    "tags": [
+      "italian",
+      "vegetarian",
+      "quick",
+      "dinner"
+    ],
+    "cuisine": "italian"
+  },
+  {
+    "recipe_id": "chicken-stir-fry",
+    "title": "Chicken Stir Fry",
+    "ingredients": [
+      "chicken breast",
+      "soy sauce",
+      "broccoli",
+      "ginger",
+      "garlic",
+      "sesame oil",
+      "rice"
+    ],
+    "tags": [
+      "asian",
+      "high-protein",
+      "quick",
+      "dinner"
+    ],
+    "cuisine": "asian"
+  },
+  {
+    "recipe_id": "veggie-omelette",
+    "title": "Veggie Omelette",
+    "ingredients": [
+      "eggs",
+      "spinach",
+      "mushroom",
+      "onion",
+      "cheese",
+      "butter",
+      "salt",
+      "pepper"
+    ],
+    "tags": [
+      "breakfast",
+      "vegetarian",
+      "high-protein",
+      "low-carb"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "lentil-soup",
+    "title": "Hearty Lentil Soup",
+    "ingredients": [
+      "lentils",
+      "carrot",
+      "celery",
+      "onion",
+      "tomato",
+      "cumin",
+      "vegetable broth"
+    ],
+    "tags": [
+      "vegan",
+      "high-fiber",
+      "soup",
+      "dinner"
+    ],
+    "cuisine": "mediterranean"
+  },
+  {
+    "recipe_id": "salmon-bowl",
+    "title": "Teriyaki Salmon Bowl",
+    "ingredients": [
+      "salmon",
+      "rice",
+      "edamame",
+      "avocado",
+      "soy sauce",
+      "sesame seeds",
+      "ginger"
+    ],
+    "tags": [
+      "pescatarian",
+      "high-protein",
+      "asian",
+      "dinner"
+    ],
+    "cuisine": "japanese"
+  },
+  {
+    "recipe_id": "greek-salad",
+    "title": "Classic Greek Salad",
+    "ingredients": [
+      "cucumber",
+      "tomato",
+      "red onion",
+      "feta cheese",
+      "olives",
+      "olive oil",
+      "oregano"
+    ],
+    "tags": [
+      "mediterranean",
+      "vegetarian",
+      "low-carb",
+      "lunch"
+    ],
+    "cuisine": "greek"
+  },
+  {
+    "recipe_id": "beef-tacos",
+    "title": "Beef Tacos",
+    "ingredients": [
+      "ground beef",
+      "taco shells",
+      "cheese",
+      "lettuce",
+      "tomato",
+      "salsa",
+      "cumin"
+    ],
+    "tags": [
+      "mexican",
+      "high-protein",
+      "dinner"
+    ],
+    "cuisine": "mexican"
+  },
+  {
+    "recipe_id": "chickpea-curry",
+    "title": "Chickpea Coconut Curry",
+    "ingredients": [
+      "chickpeas",
+      "coconut milk",
+      "tomato",
+      "onion",
+      "garlic",
+      "ginger",
+      "curry powder",
+      "rice"
+    ],
+    "tags": [
+      "vegan",
+      "indian",
+      "high-fiber",
+      "dinner"
+    ],
+    "cuisine": "indian"
+  },
+  {
+    "recipe_id": "avocado-toast",
+    "title": "Avocado Toast",
+    "ingredients": [
+      "bread",
+      "avocado",
+      "lemon",
+      "chili flakes",
+      "olive oil",
+      "salt"
+    ],
+    "tags": [
+      "breakfast",
+      "vegan",
+      "quick"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "pad-thai",
+    "title": "Pad Thai",
+    "ingredients": [
+      "rice noodles",
+      "shrimp",
+      "egg",
+      "peanut",
+      "bean sprouts",
+      "lime",
+      "fish sauce",
+      "tamarind"
+    ],
+    "tags": [
+      "asian",
+      "pescatarian",
+      "dinner"
+    ],
+    "cuisine": "thai"
+  },
+  {
+    "recipe_id": "caprese-salad",
+    "title": "Caprese Salad",
+    "ingredients": [
+      "tomato",
+      "mozzarella",
+      "basil",
+      "olive oil",
+      "balsamic vinegar",
+      "salt"
+    ],
+    "tags": [
+      "italian",
+      "vegetarian",
+      "quick",
+      "low-carb",
+      "lunch"
+    ],
+    "cuisine": "italian"
+  },
+  {
+    "recipe_id": "quinoa-bowl",
+    "title": "Mediterranean Quinoa Bowl",
+    "ingredients": [
+      "quinoa",
+      "cucumber",
+      "tomato",
+      "chickpeas",
+      "feta cheese",
+      "lemon",
+      "olive oil",
+      "parsley"
+    ],
+    "tags": [
+      "mediterranean",
+      "vegetarian",
+      "high-fiber",
+      "lunch"
+    ],
+    "cuisine": "mediterranean"
+  },
+  {
+    "recipe_id": "margherita-pizza",
+    "title": "Margherita Pizza",
+    "ingredients": [
+      "pizza dough",
+      "tomato",
+      "mozzarella",
+      "basil",
+      "olive oil"
+    ],
+    "tags": [
+      "italian",
+      "vegetarian",
+      "dinner"
+    ],
+    "cuisine": "italian"
+  },
+  {
+    "recipe_id": "pancakes",
+    "title": "Fluffy Pancakes",
+    "ingredients": [
+      "flour",
+      "milk",
+      "egg",
+      "butter",
+      "sugar",
+      "baking powder",
+      "maple syrup"
+    ],
+    "tags": [
+      "breakfast",
+      "vegetarian",
+      "weekend"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "miso-soup",
+    "title": "Miso Soup",
+    "ingredients": [
+      "miso paste",
+      "tofu",
+      "seaweed",
+      "scallions",
+      "dashi"
+    ],
+    "tags": [
+      "asian",
+      "vegan",
+      "soup",
+      "quick"
+    ],
+    "cuisine": "japanese"
+  },
+  {
+    "recipe_id": "bbq-chicken-wrap",
+    "title": "BBQ Chicken Wrap",
+    "ingredients": [
+      "chicken breast",
+      "tortilla",
+      "bbq sauce",
+      "lettuce",
+      "cheddar cheese",
+      "red onion"
+    ],
+    "tags": [
+      "american",
+      "high-protein",
+      "lunch",
+      "quick"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "ratatouille",
+    "title": "Ratatouille",
+    "ingredients": [
+      "zucchini",
+      "eggplant",
+      "bell pepper",
+      "tomato",
+      "onion",
+      "garlic",
+      "olive oil",
+      "thyme"
+    ],
+    "tags": [
+      "french",
+      "vegan",
+      "dinner"
+    ],
+    "cuisine": "french"
+  },
+  {
+    "recipe_id": "shakshuka",
+    "title": "Shakshuka",
+    "ingredients": [
+      "eggs",
+      "tomato",
+      "bell pepper",
+      "onion",
+      "garlic",
+      "paprika",
+      "cumin",
+      "feta cheese"
+    ],
+    "tags": [
+      "middle-eastern",
+      "vegetarian",
+      "breakfast",
+      "high-protein"
+    ],
+    "cuisine": "middle-eastern"
+  },
+  {
+    "recipe_id": "sushi-bowl",
+    "title": "Spicy Tuna Sushi Bowl",
+    "ingredients": [
+      "tuna",
+      "rice",
+      "avocado",
+      "cucumber",
+      "soy sauce",
+      "sriracha",
+      "nori"
+    ],
+    "tags": [
+      "japanese",
+      "pescatarian",
+      "high-protein",
+      "lunch"
+    ],
+    "cuisine": "japanese"
+  },
+  {
+    "recipe_id": "mushroom-risotto",
+    "title": "Mushroom Risotto",
+    "ingredients": [
+      "arborio rice",
+      "mushroom",
+      "onion",
+      "garlic",
+      "white wine",
+      "parmesan",
+      "butter",
+      "vegetable broth"
+    ],
+    "tags": [
+      "italian",
+      "vegetarian",
+      "dinner"
+    ],
+    "cuisine": "italian"
+  },
+  {
+    "recipe_id": "thai-green-curry",
+    "title": "Thai Green Curry",
+    "ingredients": [
+      "chicken breast",
+      "green curry paste",
+      "coconut milk",
+      "bamboo shoots",
+      "basil",
+      "fish sauce",
+      "rice"
+    ],
+    "tags": [
+      "thai",
+      "asian",
+      "high-protein",
+      "dinner"
+    ],
+    "cuisine": "thai"
+  },
+  {
+    "recipe_id": "veggie-burger",
+    "title": "Black Bean Veggie Burger",
+    "ingredients": [
+      "black beans",
+      "oats",
+      "onion",
+      "garlic",
+      "cumin",
+      "burger bun",
+      "lettuce",
+      "tomato"
+    ],
+    "tags": [
+      "vegetarian",
+      "vegan-option",
+      "lunch",
+      "high-fiber"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "beef-pho",
+    "title": "Beef Pho",
+    "ingredients": [
+      "beef",
+      "rice noodles",
+      "ginger",
+      "star anise",
+      "cinnamon",
+      "fish sauce",
+      "bean sprouts",
+      "lime",
+      "basil"
+    ],
+    "tags": [
+      "vietnamese",
+      "asian",
+      "soup",
+      "high-protein"
+    ],
+    "cuisine": "vietnamese"
+  },
+  {
+    "recipe_id": "falafel-wrap",
+    "title": "Falafel Wrap",
+    "ingredients": [
+      "chickpeas",
+      "parsley",
+      "garlic",
+      "cumin",
+      "tortilla",
+      "tahini",
+      "cucumber",
+      "tomato"
+    ],
+    "tags": [
+      "middle-eastern",
+      "vegan",
+      "lunch",
+      "high-fiber"
+    ],
+    "cuisine": "middle-eastern"
+  },
+  {
+    "recipe_id": "chocolate-oatmeal",
+    "title": "Chocolate Banana Oatmeal",
+    "ingredients": [
+      "oats",
+      "milk",
+      "banana",
+      "cocoa powder",
+      "honey",
+      "almonds"
+    ],
+    "tags": [
+      "breakfast",
+      "vegetarian",
+      "quick",
+      "high-fiber"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "tofu-stir-fry",
+    "title": "Crispy Tofu Stir Fry",
+    "ingredients": [
+      "tofu",
+      "broccoli",
+      "bell pepper",
+      "soy sauce",
+      "garlic",
+      "ginger",
+      "rice",
+      "sesame oil"
+    ],
+    "tags": [
+      "asian",
+      "vegan",
+      "high-protein",
+      "dinner"
+    ],
+    "cuisine": "asian"
+  },
+  {
+    "recipe_id": "egg-fried-rice",
+    "title": "Egg Fried Rice",
+    "ingredients": [
+      "rice",
+      "egg",
+      "scallions",
+      "peas",
+      "carrot",
+      "soy sauce",
+      "sesame oil",
+      "garlic"
+    ],
+    "tags": [
+      "asian",
+      "vegetarian",
+      "quick",
+      "dinner"
+    ],
+    "cuisine": "chinese"
+  },
+  {
+    "recipe_id": "carbonara",
+    "title": "Spaghetti Carbonara",
+    "ingredients": [
+      "spaghetti",
+      "egg",
+      "pancetta",
+      "parmesan",
+      "black pepper",
+      "garlic"
+    ],
+    "tags": [
+      "italian",
+      "high-protein",
+      "dinner"
+    ],
+    "cuisine": "italian"
+  },
+  {
+    "recipe_id": "cobb-salad",
+    "title": "Cobb Salad",
+    "ingredients": [
+      "lettuce",
+      "chicken breast",
+      "bacon",
+      "egg",
+      "avocado",
+      "tomato",
+      "blue cheese"
+    ],
+    "tags": [
+      "american",
+      "high-protein",
+      "low-carb",
+      "lunch"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "veggie-sushi-roll",
+    "title": "Veggie Sushi Roll",
+    "ingredients": [
+      "rice",
+      "nori",
+      "avocado",
+      "cucumber",
+      "carrot",
+      "soy sauce",
+      "rice vinegar"
+    ],
+    "tags": [
+      "japanese",
+      "vegan",
+      "lunch"
+    ],
+    "cuisine": "japanese"
+  },
+  {
+    "recipe_id": "smoothie-bowl",
+    "title": "Berry Smoothie Bowl",
+    "ingredients": [
+      "banana",
+      "blueberries",
+      "strawberries",
+      "yogurt",
+      "granola",
+      "honey",
+      "chia seeds"
+    ],
+    "tags": [
+      "breakfast",
+      "vegetarian",
+      "quick",
+      "high-fiber"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "lamb-kebab",
+    "title": "Lamb Kebab",
+    "ingredients": [
+      "lamb",
+      "yogurt",
+      "garlic",
+      "cumin",
+      "coriander",
+      "lemon",
+      "pita",
+      "onion"
+    ],
+    "tags": [
+      "middle-eastern",
+      "high-protein",
+      "dinner"
+    ],
+    "cuisine": "middle-eastern"
+  },
+  {
+    "recipe_id": "tomato-soup",
+    "title": "Roasted Tomato Soup",
+    "ingredients": [
+      "tomato",
+      "onion",
+      "garlic",
+      "basil",
+      "olive oil",
+      "vegetable broth",
+      "cream"
+    ],
+    "tags": [
+      "vegetarian",
+      "soup",
+      "comfort"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "fish-tacos",
+    "title": "Baja Fish Tacos",
+    "ingredients": [
+      "white fish",
+      "tortilla",
+      "cabbage",
+      "lime",
+      "cilantro",
+      "yogurt",
+      "chili powder"
+    ],
+    "tags": [
+      "mexican",
+      "pescatarian",
+      "dinner"
+    ],
+    "cuisine": "mexican"
+  },
+  {
+    "recipe_id": "chicken-caesar",
+    "title": "Chicken Caesar Salad",
+    "ingredients": [
+      "chicken breast",
+      "romaine lettuce",
+      "parmesan",
+      "croutons",
+      "anchovies",
+      "garlic",
+      "lemon",
+      "olive oil"
+    ],
+    "tags": [
+      "american",
+      "high-protein",
+      "lunch"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "veggie-lasagna",
+    "title": "Vegetable Lasagna",
+    "ingredients": [
+      "lasagna noodles",
+      "ricotta",
+      "mozzarella",
+      "spinach",
+      "tomato",
+      "onion",
+      "garlic",
+      "basil"
+    ],
+    "tags": [
+      "italian",
+      "vegetarian",
+      "dinner",
+      "comfort"
+    ],
+    "cuisine": "italian"
+  },
+  {
+    "recipe_id": "korean-bibimbap",
+    "title": "Korean Bibimbap",
+    "ingredients": [
+      "rice",
+      "beef",
+      "spinach",
+      "carrot",
+      "mushroom",
+      "egg",
+      "gochujang",
+      "sesame oil"
+    ],
+    "tags": [
+      "korean",
+      "asian",
+      "high-protein",
+      "dinner"
+    ],
+    "cuisine": "korean"
+  },
+  {
+    "recipe_id": "minestrone",
+    "title": "Minestrone Soup",
+    "ingredients": [
+      "pasta",
+      "kidney beans",
+      "carrot",
+      "celery",
+      "tomato",
+      "zucchini",
+      "onion",
+      "garlic",
+      "vegetable broth"
+    ],
+    "tags": [
+      "italian",
+      "vegetarian",
+      "soup",
+      "high-fiber"
+    ],
+    "cuisine": "italian"
+  },
+  {
+    "recipe_id": "huevos-rancheros",
+    "title": "Huevos Rancheros",
+    "ingredients": [
+      "eggs",
+      "tortilla",
+      "black beans",
+      "tomato",
+      "salsa",
+      "avocado",
+      "cheese",
+      "cilantro"
+    ],
+    "tags": [
+      "mexican",
+      "vegetarian",
+      "breakfast",
+      "high-protein"
+    ],
+    "cuisine": "mexican"
+  },
+  {
+    "recipe_id": "pesto-pasta",
+    "title": "Basil Pesto Pasta",
+    "ingredients": [
+      "pasta",
+      "basil",
+      "pine nuts",
+      "parmesan",
+      "garlic",
+      "olive oil",
+      "lemon"
+    ],
+    "tags": [
+      "italian",
+      "vegetarian",
+      "quick",
+      "dinner"
+    ],
+    "cuisine": "italian"
+  },
+  {
+    "recipe_id": "thai-papaya-salad",
+    "title": "Thai Papaya Salad",
+    "ingredients": [
+      "green papaya",
+      "tomato",
+      "peanut",
+      "lime",
+      "fish sauce",
+      "chili",
+      "garlic"
+    ],
+    "tags": [
+      "thai",
+      "asian",
+      "lunch",
+      "low-carb"
+    ],
+    "cuisine": "thai"
+  },
+  {
+    "recipe_id": "shrimp-scampi",
+    "title": "Shrimp Scampi",
+    "ingredients": [
+      "shrimp",
+      "linguine",
+      "garlic",
+      "white wine",
+      "butter",
+      "lemon",
+      "parsley",
+      "chili flakes"
+    ],
+    "tags": [
+      "italian",
+      "pescatarian",
+      "high-protein",
+      "dinner"
+    ],
+    "cuisine": "italian"
+  },
+  {
+    "recipe_id": "tabbouleh",
+    "title": "Tabbouleh Salad",
+    "ingredients": [
+      "bulgur",
+      "parsley",
+      "mint",
+      "tomato",
+      "cucumber",
+      "lemon",
+      "olive oil"
+    ],
+    "tags": [
+      "middle-eastern",
+      "vegan",
+      "lunch",
+      "high-fiber"
+    ],
+    "cuisine": "middle-eastern"
+  },
+  {
+    "recipe_id": "mac-and-cheese",
+    "title": "Baked Mac and Cheese",
+    "ingredients": [
+      "macaroni",
+      "cheddar cheese",
+      "milk",
+      "butter",
+      "flour",
+      "breadcrumbs",
+      "mustard"
+    ],
+    "tags": [
+      "american",
+      "vegetarian",
+      "dinner",
+      "comfort"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "chia-pudding",
+    "title": "Vanilla Chia Pudding",
+    "ingredients": [
+      "chia seeds",
+      "almond milk",
+      "vanilla",
+      "honey",
+      "berries"
+    ],
+    "tags": [
+      "breakfast",
+      "vegan",
+      "quick",
+      "high-fiber"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "beef-bourguignon",
+    "title": "Beef Bourguignon",
+    "ingredients": [
+      "beef",
+      "red wine",
+      "carrot",
+      "onion",
+      "garlic",
+      "thyme",
+      "bacon",
+      "mushroom"
+    ],
+    "tags": [
+      "french",
+      "high-protein",
+      "dinner",
+      "comfort"
+    ],
+    "cuisine": "french"
+  },
+  {
+    "recipe_id": "roasted-veg",
+    "title": "Sheet Pan Roasted Vegetables",
+    "ingredients": [
+      "sweet potato",
+      "broccoli",
+      "bell pepper",
+      "onion",
+      "olive oil",
+      "garlic",
+      "rosemary"
+    ],
+    "tags": [
+      "vegan",
+      "side",
+      "high-fiber"
+    ],
+    "cuisine": "mediterranean"
+  },
+  {
+    "recipe_id": "chicken-noodle-soup",
+    "title": "Chicken Noodle Soup",
+    "ingredients": [
+      "chicken breast",
+      "egg noodles",
+      "carrot",
+      "celery",
+      "onion",
+      "garlic",
+      "chicken broth",
+      "thyme"
+    ],
+    "tags": [
+      "american",
+      "soup",
+      "comfort",
+      "high-protein"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "spinach-feta-quiche",
+    "title": "Spinach & Feta Quiche",
+    "ingredients": [
+      "pie crust",
+      "egg",
+      "spinach",
+      "feta cheese",
+      "milk",
+      "onion",
+      "nutmeg"
+    ],
+    "tags": [
+      "french",
+      "vegetarian",
+      "breakfast",
+      "high-protein"
+    ],
+    "cuisine": "french"
+  },
+  {
+    "recipe_id": "buddha-bowl",
+    "title": "Vegan Buddha Bowl",
+    "ingredients": [
+      "quinoa",
+      "chickpeas",
+      "kale",
+      "sweet potato",
+      "avocado",
+      "tahini",
+      "lemon"
+    ],
+    "tags": [
+      "vegan",
+      "high-fiber",
+      "lunch"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "butter-chicken",
+    "title": "Butter Chicken",
+    "ingredients": [
+      "chicken thighs",
+      "yogurt",
+      "tomato",
+      "butter",
+      "cream",
+      "garam masala",
+      "ginger",
+      "garlic",
+      "rice"
+    ],
+    "tags": [
+      "indian",
+      "high-protein",
+      "dinner",
+      "comfort"
+    ],
+    "cuisine": "indian"
+  },
+  {
+    "recipe_id": "egg-salad-sandwich",
+    "title": "Egg Salad Sandwich",
+    "ingredients": [
+      "egg",
+      "mayonnaise",
+      "mustard",
+      "bread",
+      "celery",
+      "chives"
+    ],
+    "tags": [
+      "american",
+      "vegetarian",
+      "quick",
+      "lunch"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "veggie-chili",
+    "title": "Vegetarian Chili",
+    "ingredients": [
+      "kidney beans",
+      "black beans",
+      "tomato",
+      "bell pepper",
+      "onion",
+      "garlic",
+      "cumin",
+      "chili powder",
+      "corn"
+    ],
+    "tags": [
+      "mexican",
+      "vegan",
+      "dinner",
+      "high-fiber",
+      "comfort"
+    ],
+    "cuisine": "mexican"
+  },
+  {
+    "recipe_id": "salmon-en-papillote",
+    "title": "Salmon en Papillote",
+    "ingredients": [
+      "salmon",
+      "lemon",
+      "asparagus",
+      "dill",
+      "olive oil",
+      "garlic",
+      "white wine"
+    ],
+    "tags": [
+      "french",
+      "pescatarian",
+      "high-protein",
+      "low-carb",
+      "dinner"
+    ],
+    "cuisine": "french"
+  },
+  {
+    "recipe_id": "banana-bread",
+    "title": "Banana Bread",
+    "ingredients": [
+      "banana",
+      "flour",
+      "sugar",
+      "egg",
+      "butter",
+      "baking soda",
+      "cinnamon",
+      "walnuts"
+    ],
+    "tags": [
+      "american",
+      "vegetarian",
+      "snack",
+      "weekend"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "ramen",
+    "title": "Tonkotsu Ramen",
+    "ingredients": [
+      "ramen noodles",
+      "pork",
+      "egg",
+      "scallions",
+      "miso paste",
+      "soy sauce",
+      "ginger",
+      "garlic"
+    ],
+    "tags": [
+      "japanese",
+      "asian",
+      "soup",
+      "high-protein",
+      "dinner"
+    ],
+    "cuisine": "japanese"
+  },
+  {
+    "recipe_id": "stuffed-peppers",
+    "title": "Stuffed Bell Peppers",
+    "ingredients": [
+      "bell pepper",
+      "ground turkey",
+      "rice",
+      "tomato",
+      "onion",
+      "garlic",
+      "cheese",
+      "oregano"
+    ],
+    "tags": [
+      "american",
+      "high-protein",
+      "dinner"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "gnocchi-sage",
+    "title": "Brown Butter Sage Gnocchi",
+    "ingredients": [
+      "gnocchi",
+      "butter",
+      "sage",
+      "parmesan",
+      "garlic",
+      "lemon"
+    ],
+    "tags": [
+      "italian",
+      "vegetarian",
+      "quick",
+      "dinner"
+    ],
+    "cuisine": "italian"
+  },
+  {
+    "recipe_id": "ceviche",
+    "title": "Shrimp Ceviche",
+    "ingredients": [
+      "shrimp",
+      "lime",
+      "cilantro",
+      "tomato",
+      "onion",
+      "avocado",
+      "cucumber",
+      "chili"
+    ],
+    "tags": [
+      "mexican",
+      "pescatarian",
+      "low-carb",
+      "lunch"
+    ],
+    "cuisine": "mexican"
+  },
+  {
+    "recipe_id": "dal-tadka",
+    "title": "Dal Tadka",
+    "ingredients": [
+      "lentils",
+      "onion",
+      "tomato",
+      "garlic",
+      "ginger",
+      "cumin",
+      "turmeric",
+      "ghee",
+      "rice"
+    ],
+    "tags": [
+      "indian",
+      "vegetarian",
+      "high-fiber",
+      "dinner"
+    ],
+    "cuisine": "indian"
+  },
+  {
+    "recipe_id": "french-toast",
+    "title": "Cinnamon French Toast",
+    "ingredients": [
+      "bread",
+      "egg",
+      "milk",
+      "cinnamon",
+      "vanilla",
+      "butter",
+      "maple syrup"
+    ],
+    "tags": [
+      "breakfast",
+      "vegetarian",
+      "weekend"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "kimchi-fried-rice",
+    "title": "Kimchi Fried Rice",
+    "ingredients": [
+      "rice",
+      "kimchi",
+      "egg",
+      "scallions",
+      "sesame oil",
+      "soy sauce",
+      "gochujang"
+    ],
+    "tags": [
+      "korean",
+      "asian",
+      "quick",
+      "vegetarian"
+    ],
+    "cuisine": "korean"
+  },
+  {
+    "recipe_id": "pumpkin-soup",
+    "title": "Roasted Pumpkin Soup",
+    "ingredients": [
+      "pumpkin",
+      "onion",
+      "garlic",
+      "vegetable broth",
+      "cream",
+      "ginger",
+      "nutmeg"
+    ],
+    "tags": [
+      "vegetarian",
+      "soup",
+      "fall",
+      "comfort"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "tuna-melt",
+    "title": "Tuna Melt Sandwich",
+    "ingredients": [
+      "tuna",
+      "mayonnaise",
+      "celery",
+      "bread",
+      "cheddar cheese",
+      "tomato"
+    ],
+    "tags": [
+      "american",
+      "pescatarian",
+      "quick",
+      "lunch"
+    ],
+    "cuisine": "american"
+  },
+  {
+    "recipe_id": "ethiopian-shiro-wat",
+    "title": "Ethiopian Shiro Wat",
+    "ingredients": [
+      "chickpea flour (shiro powder)",
+      "yellow onion, finely chopped",
+      "garlic, minced",
+      "fresh ginger, grated",
+      "berbere spice blend",
+      "vegetable oil",
+      "tomato paste",
+      "water",
+      "salt",
+      "injera flatbread, for serving"
+    ],
+    "tags": [
+      "vegan",
+      "stew",
+      "spicy",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "ethiopian",
+    "prep_time": 10,
+    "cook_time": 35
+  },
+  {
+    "recipe_id": "peruvian-lomo-saltado",
+    "title": "Peruvian Lomo Saltado",
+    "ingredients": [
+      "beef sirloin, cut into strips",
+      "red onion, cut into thick wedges",
+      "tomatoes, cut into wedges",
+      "frozen french fries",
+      "cooked white rice, for serving",
+      "soy sauce",
+      "red wine vinegar",
+      "garlic, minced",
+      "ground cumin",
+      "vegetable oil",
+      "fresh cilantro, chopped",
+      "salt",
+      "black pepper"
+    ],
+    "tags": [
+      "beef",
+      "stir-fry",
+      "dinner",
+      "gluten-free-option"
+    ],
+    "cuisine": "peruvian",
+    "prep_time": 20,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "filipino-adobo",
+    "title": "Filipino Adobo",
+    "ingredients": [
+      "bone-in chicken thighs",
+      "pork belly, cut into chunks",
+      "soy sauce",
+      "cane vinegar or white vinegar",
+      "garlic, crushed",
+      "bay leaves",
+      "whole black peppercorns",
+      "brown sugar",
+      "water",
+      "vegetable oil",
+      "cooked white rice, for serving"
+    ],
+    "tags": [
+      "braised",
+      "chicken",
+      "pork",
+      "dinner",
+      "one-pot"
+    ],
+    "cuisine": "filipino",
+    "prep_time": 15,
+    "cook_time": 50
+  },
+  {
+    "recipe_id": "brazilian-feijoada",
+    "title": "Brazilian Feijoada",
+    "ingredients": [
+      "dried black beans, soaked overnight",
+      "smoked sausage (linguica or kielbasa), sliced",
+      "pork shoulder, cut into chunks",
+      "bacon, diced",
+      "yellow onion, chopped",
+      "garlic, minced",
+      "bay leaves",
+      "ground cumin",
+      "water",
+      "salt",
+      "black pepper",
+      "cooked white rice, for serving",
+      "oranges, sliced, for serving"
+    ],
+    "tags": [
+      "stew",
+      "beans",
+      "pork",
+      "one-pot",
+      "dinner"
+    ],
+    "cuisine": "brazilian",
+    "prep_time": 20,
+    "cook_time": 120
+  },
+  {
+    "recipe_id": "turkish-imam-bayildi",
+    "title": "Turkish Imam Bayildi",
+    "ingredients": [
+      "medium eggplants",
+      "yellow onions, thinly sliced",
+      "tomatoes, diced",
+      "green bell pepper, diced",
+      "garlic, sliced",
+      "olive oil",
+      "sugar",
+      "salt",
+      "black pepper",
+      "fresh parsley, chopped",
+      "lemon juice"
+    ],
+    "tags": [
+      "vegan",
+      "eggplant",
+      "baked",
+      "mediterranean",
+      "dinner"
+    ],
+    "cuisine": "turkish",
+    "prep_time": 25,
+    "cook_time": 60
+  },
+  {
+    "recipe_id": "vietnamese-goi-cuon",
+    "title": "Vietnamese Goi Cuon Spring Rolls",
+    "ingredients": [
+      "rice paper wrappers",
+      "cooked shrimp, halved lengthwise",
+      "pork belly or loin, boiled and thinly sliced",
+      "rice vermicelli noodles",
+      "butter lettuce leaves",
+      "fresh mint leaves",
+      "fresh cilantro",
+      "cucumber, cut into matchsticks",
+      "peanut butter",
+      "hoisin sauce",
+      "warm water",
+      "lime juice",
+      "chili sauce"
+    ],
+    "tags": [
+      "fresh",
+      "shrimp",
+      "appetizer",
+      "gluten-free",
+      "no-cook-sauce"
+    ],
+    "cuisine": "vietnamese",
+    "prep_time": 35,
+    "cook_time": 15
+  },
+  {
+    "recipe_id": "spanish-paella-valenciana",
+    "title": "Spanish Paella Valenciana",
+    "ingredients": [
+      "bone-in chicken thighs, cut into chunks",
+      "short-grain paella rice (bomba or arborio)",
+      "flat green beans, trimmed and halved",
+      "lima beans (fresh or frozen)",
+      "ripe tomato, grated",
+      "olive oil",
+      "sweet smoked paprika",
+      "saffron threads",
+      "chicken stock",
+      "fresh rosemary sprigs",
+      "salt",
+      "lemon wedges, for serving"
+    ],
+    "tags": [
+      "rice",
+      "chicken",
+      "one-pan",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "spanish",
+    "prep_time": 20,
+    "cook_time": 45
+  },
+  {
+    "recipe_id": "polish-potato-cheese-pierogi",
+    "title": "Polish Potato and Cheese Pierogi",
+    "ingredients": [
+      "all-purpose flour",
+      "warm water",
+      "egg",
+      "salt",
+      "potatoes, peeled and cubed",
+      "farmer cheese or ricotta, drained",
+      "yellow onion, finely diced",
+      "butter",
+      "black pepper",
+      "sour cream, for serving"
+    ],
+    "tags": [
+      "dumplings",
+      "vegetarian",
+      "comfort-food",
+      "dinner"
+    ],
+    "cuisine": "polish",
+    "prep_time": 60,
+    "cook_time": 25
+  },
+  {
+    "recipe_id": "nigerian-jollof-rice",
+    "title": "Nigerian Jollof Rice",
+    "ingredients": [
+      "long-grain parboiled rice, rinsed",
+      "canned chopped tomatoes",
+      "red bell peppers, roughly chopped",
+      "yellow onion, chopped",
+      "scotch bonnet pepper",
+      "tomato paste",
+      "vegetable oil",
+      "chicken or vegetable stock",
+      "dried thyme",
+      "curry powder",
+      "bay leaves",
+      "salt"
+    ],
+    "tags": [
+      "rice",
+      "one-pot",
+      "spicy",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "nigerian",
+    "prep_time": 20,
+    "cook_time": 50
+  },
+  {
+    "recipe_id": "georgian-cheese-khachapuri",
+    "title": "Georgian Cheese Khachapuri",
+    "ingredients": [
+      "all-purpose flour",
+      "warm milk",
+      "instant yeast",
+      "sugar",
+      "salt",
+      "butter, melted",
+      "egg",
+      "sulguni or low-moisture mozzarella, grated",
+      "feta cheese, crumbled"
+    ],
+    "tags": [
+      "bread",
+      "cheese",
+      "vegetarian",
+      "baked",
+      "comfort-food"
+    ],
+    "cuisine": "georgian",
+    "prep_time": 30,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "moroccan-vegetable-tagine",
+    "title": "Moroccan Vegetable Tagine",
+    "ingredients": [
+      "chickpeas, drained and rinsed",
+      "sweet potato, cut into chunks",
+      "zucchini, cut into half-moons",
+      "yellow onion, sliced",
+      "carrots, cut into coins",
+      "canned chopped tomatoes",
+      "dried apricots, halved",
+      "olive oil",
+      "ground cumin",
+      "ground cinnamon",
+      "smoked paprika",
+      "vegetable stock",
+      "couscous, for serving",
+      "fresh cilantro, chopped",
+      "salt"
+    ],
+    "tags": [
+      "vegan",
+      "stew",
+      "one-pot",
+      "dinner"
+    ],
+    "cuisine": "moroccan",
+    "prep_time": 20,
+    "cook_time": 45
+  },
+  {
+    "recipe_id": "egyptian-koshari",
+    "title": "Egyptian Koshari",
+    "ingredients": [
+      "brown lentils, rinsed",
+      "long-grain rice, rinsed",
+      "small elbow macaroni",
+      "chickpeas, drained and rinsed",
+      "yellow onions, thinly sliced",
+      "canned chopped tomatoes",
+      "garlic, minced",
+      "vegetable oil",
+      "ground cumin",
+      "ground coriander",
+      "chili flakes",
+      "white vinegar",
+      "salt",
+      "black pepper"
+    ],
+    "tags": [
+      "vegan",
+      "street-food",
+      "comfort-food",
+      "dinner"
+    ],
+    "cuisine": "egyptian",
+    "prep_time": 25,
+    "cook_time": 45
+  },
+  {
+    "recipe_id": "senegalese-chicken-yassa",
+    "title": "Senegalese Chicken Yassa",
+    "ingredients": [
+      "bone-in chicken thighs",
+      "yellow onions, thinly sliced",
+      "lemon juice",
+      "Dijon mustard",
+      "garlic, minced",
+      "fresh ginger, grated",
+      "vegetable oil",
+      "chicken stock",
+      "bay leaves",
+      "scotch bonnet pepper, halved",
+      "green olives",
+      "cooked white rice, for serving",
+      "salt",
+      "black pepper"
+    ],
+    "tags": [
+      "chicken",
+      "braised",
+      "one-pot",
+      "dinner"
+    ],
+    "cuisine": "senegalese",
+    "prep_time": 25,
+    "cook_time": 50
+  },
+  {
+    "recipe_id": "ghanaian-groundnut-stew",
+    "title": "Ghanaian Groundnut Stew",
+    "ingredients": [
+      "bone-in chicken pieces",
+      "smooth peanut butter",
+      "canned chopped tomatoes",
+      "yellow onion, chopped",
+      "fresh ginger, grated",
+      "garlic, minced",
+      "tomato paste",
+      "chicken stock",
+      "sweet potato, cut into chunks",
+      "vegetable oil",
+      "smoked paprika",
+      "chili flakes",
+      "cooked white rice, for serving",
+      "salt"
+    ],
+    "tags": [
+      "stew",
+      "chicken",
+      "peanut",
+      "one-pot",
+      "dinner"
+    ],
+    "cuisine": "ghanaian",
+    "prep_time": 20,
+    "cook_time": 60
+  },
+  {
+    "recipe_id": "south-african-bobotie",
+    "title": "South African Bobotie",
+    "ingredients": [
+      "ground beef",
+      "yellow onions, chopped",
+      "white bread slices, crusts removed",
+      "milk",
+      "eggs",
+      "dried apricots, chopped",
+      "raisins",
+      "mild curry powder",
+      "ground turmeric",
+      "apricot jam",
+      "lemon juice",
+      "bay leaves",
+      "butter",
+      "salt",
+      "cooked yellow rice, for serving"
+    ],
+    "tags": [
+      "baked",
+      "beef",
+      "comfort-food",
+      "dinner"
+    ],
+    "cuisine": "south-african",
+    "prep_time": 25,
+    "cook_time": 55
+  },
+  {
+    "recipe_id": "lebanese-mujadara",
+    "title": "Lebanese Mujadara",
+    "ingredients": [
+      "brown or green lentils, rinsed",
+      "long-grain rice, rinsed",
+      "yellow onions, thinly sliced",
+      "olive oil",
+      "ground cumin",
+      "ground cinnamon",
+      "water",
+      "salt",
+      "black pepper",
+      "tomatoes, diced, for serving",
+      "cucumber, diced, for serving",
+      "lemon juice",
+      "fresh parsley, chopped"
+    ],
+    "tags": [
+      "vegan",
+      "lentils",
+      "one-pot",
+      "dinner"
+    ],
+    "cuisine": "lebanese",
+    "prep_time": 15,
+    "cook_time": 45
+  },
+  {
+    "recipe_id": "iranian-ghormeh-sabzi",
+    "title": "Iranian Ghormeh Sabzi",
+    "ingredients": [
+      "lamb shoulder, cut into chunks",
+      "flat-leaf parsley, finely chopped",
+      "fresh cilantro, finely chopped",
+      "green onions, finely chopped",
+      "dried fenugreek leaves",
+      "kidney beans, drained and rinsed",
+      "yellow onion, diced",
+      "dried limes (limoo amani), pierced",
+      "ground turmeric",
+      "vegetable oil",
+      "water",
+      "salt",
+      "black pepper",
+      "cooked basmati rice, for serving"
+    ],
+    "tags": [
+      "stew",
+      "lamb",
+      "herbs",
+      "dinner"
+    ],
+    "cuisine": "iranian",
+    "prep_time": 30,
+    "cook_time": 120
+  },
+  {
+    "recipe_id": "uzbek-beef-plov",
+    "title": "Uzbek Beef Plov",
+    "ingredients": [
+      "beef chuck, cut into chunks",
+      "long-grain rice, rinsed and soaked",
+      "carrots, cut into matchsticks",
+      "yellow onions, sliced",
+      "vegetable oil",
+      "garlic bulbs, whole",
+      "ground cumin",
+      "dried barberries or raisins",
+      "hot water",
+      "salt",
+      "black pepper",
+      "chickpeas, drained, optional"
+    ],
+    "tags": [
+      "rice",
+      "beef",
+      "one-pot",
+      "dinner"
+    ],
+    "cuisine": "uzbek",
+    "prep_time": 25,
+    "cook_time": 80
+  },
+  {
+    "recipe_id": "nepali-chicken-momos",
+    "title": "Nepali Chicken Momos",
+    "ingredients": [
+      "all-purpose flour",
+      "warm water",
+      "ground chicken",
+      "yellow onion, very finely chopped",
+      "fresh ginger, grated",
+      "garlic, minced",
+      "fresh cilantro, chopped",
+      "ground cumin",
+      "ground coriander",
+      "vegetable oil",
+      "tomatoes, for the achar",
+      "sesame seeds, toasted, for the achar",
+      "lemon juice, for the achar",
+      "salt"
+    ],
+    "tags": [
+      "dumplings",
+      "chicken",
+      "snack",
+      "steamed"
+    ],
+    "cuisine": "nepali",
+    "prep_time": 50,
+    "cook_time": 15
+  },
+  {
+    "recipe_id": "sri-lankan-egg-hoppers",
+    "title": "Sri Lankan Egg Hoppers",
+    "ingredients": [
+      "rice flour",
+      "coconut milk",
+      "warm water",
+      "instant yeast",
+      "sugar",
+      "eggs",
+      "vegetable oil, for the pan",
+      "salt",
+      "freshly grated coconut, for sambol",
+      "red onion, finely chopped, for sambol",
+      "chili flakes, for sambol",
+      "lime juice, for sambol"
+    ],
+    "tags": [
+      "vegetarian",
+      "breakfast",
+      "pancakes",
+      "snack"
+    ],
+    "cuisine": "sri-lankan",
+    "prep_time": 20,
+    "cook_time": 25
+  },
+  {
+    "recipe_id": "burmese-tea-leaf-salad",
+    "title": "Burmese Tea Leaf Salad",
+    "ingredients": [
+      "fermented tea leaves (laphet), rinsed and chopped",
+      "green cabbage, finely shredded",
+      "tomatoes, diced",
+      "roasted peanuts",
+      "fried broad beans or chickpeas",
+      "sesame seeds, toasted",
+      "garlic, thinly sliced and fried crisp",
+      "lime juice",
+      "peanut oil",
+      "green chilies, sliced",
+      "salt",
+      "dried shrimp, optional, omit for vegan"
+    ],
+    "tags": [
+      "vegan",
+      "salad",
+      "snack",
+      "no-cook"
+    ],
+    "cuisine": "burmese",
+    "prep_time": 20,
+    "cook_time": 10
+  },
+  {
+    "recipe_id": "cambodian-fish-amok",
+    "title": "Cambodian Fish Amok",
+    "ingredients": [
+      "firm white fish fillets, cut into chunks",
+      "coconut milk",
+      "eggs",
+      "lemongrass stalks, tender part minced",
+      "fresh ginger or galangal, grated",
+      "turmeric, grated or ground",
+      "garlic, minced",
+      "shallots, minced",
+      "fish sauce",
+      "palm sugar or brown sugar",
+      "kaffir lime leaves, finely sliced",
+      "spinach leaves",
+      "cooked jasmine rice, for serving",
+      "salt"
+    ],
+    "tags": [
+      "fish",
+      "curry",
+      "steamed",
+      "dinner"
+    ],
+    "cuisine": "cambodian",
+    "prep_time": 25,
+    "cook_time": 25
+  },
+  {
+    "recipe_id": "indonesian-beef-rendang",
+    "title": "Indonesian Beef Rendang",
+    "ingredients": [
+      "beef chuck, cut into large chunks",
+      "coconut milk",
+      "shallots, chopped",
+      "garlic, minced",
+      "fresh ginger, grated",
+      "galangal, grated, optional",
+      "lemongrass stalks, bruised",
+      "dried red chilies, soaked and blended",
+      "ground turmeric",
+      "ground coriander",
+      "kaffir lime leaves",
+      "palm sugar or brown sugar",
+      "salt",
+      "cooked white rice, for serving"
+    ],
+    "tags": [
+      "beef",
+      "curry",
+      "slow-cooked",
+      "dinner"
+    ],
+    "cuisine": "indonesian",
+    "prep_time": 25,
+    "cook_time": 180
+  },
+  {
+    "recipe_id": "malaysian-curry-laksa",
+    "title": "Malaysian Curry Laksa",
+    "ingredients": [
+      "rice vermicelli noodles",
+      "raw prawns, peeled",
+      "tofu puffs, halved",
+      "coconut milk",
+      "chicken stock",
+      "laksa paste or red curry paste",
+      "shallots, minced",
+      "garlic, minced",
+      "bean sprouts",
+      "fish sauce",
+      "sugar",
+      "lime wedges, for serving",
+      "fresh mint or laksa leaves",
+      "vegetable oil"
+    ],
+    "tags": [
+      "soup",
+      "noodles",
+      "seafood",
+      "spicy",
+      "dinner"
+    ],
+    "cuisine": "malaysian",
+    "prep_time": 25,
+    "cook_time": 30
+  },
+  {
+    "recipe_id": "singapore-hainanese-chicken-rice",
+    "title": "Singapore Hainanese Chicken Rice",
+    "ingredients": [
+      "whole chicken, about 1.4 kg",
+      "jasmine rice, rinsed",
+      "fresh ginger, sliced and grated",
+      "green onions",
+      "garlic, minced",
+      "pandan leaves, optional",
+      "sesame oil",
+      "light soy sauce",
+      "cucumber, sliced",
+      "red chilies, blended with lime juice, for sauce",
+      "neutral oil",
+      "salt",
+      "water, for poaching"
+    ],
+    "tags": [
+      "chicken",
+      "rice",
+      "dinner"
+    ],
+    "cuisine": "singaporean",
+    "prep_time": 25,
+    "cook_time": 50
+  },
+  {
+    "recipe_id": "chinese-mapo-tofu",
+    "title": "Chinese Mapo Tofu",
+    "ingredients": [
+      "soft or medium tofu, cut into cubes",
+      "ground pork",
+      "doubanjiang chili bean paste",
+      "fermented black beans, rinsed and chopped",
+      "garlic, minced",
+      "fresh ginger, minced",
+      "Sichuan peppercorns, toasted and ground",
+      "chicken or vegetable stock",
+      "light soy sauce",
+      "sugar",
+      "cornstarch mixed with water",
+      "green onions, sliced",
+      "neutral oil",
+      "cooked white rice, for serving"
+    ],
+    "tags": [
+      "tofu",
+      "spicy",
+      "stir-fry",
+      "dinner"
+    ],
+    "cuisine": "chinese",
+    "prep_time": 15,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "japanese-okonomiyaki",
+    "title": "Japanese Okonomiyaki",
+    "ingredients": [
+      "all-purpose flour",
+      "dashi stock or water",
+      "eggs",
+      "green cabbage, finely shredded",
+      "green onions, sliced",
+      "thinly sliced pork belly",
+      "pickled red ginger, optional",
+      "okonomiyaki sauce or tonkatsu sauce",
+      "Japanese mayonnaise",
+      "bonito flakes",
+      "aonori seaweed flakes",
+      "neutral oil",
+      "salt"
+    ],
+    "tags": [
+      "pancakes",
+      "street-food",
+      "snack",
+      "dinner"
+    ],
+    "cuisine": "japanese",
+    "prep_time": 20,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "korean-japchae",
+    "title": "Korean Japchae",
+    "ingredients": [
+      "sweet potato glass noodles (dangmyeon)",
+      "beef sirloin, cut into thin strips",
+      "spinach",
+      "carrots, cut into matchsticks",
+      "shiitake mushrooms, sliced",
+      "yellow onion, sliced",
+      "red bell pepper, sliced",
+      "soy sauce",
+      "sugar",
+      "sesame oil",
+      "garlic, minced",
+      "sesame seeds, toasted",
+      "neutral oil",
+      "black pepper"
+    ],
+    "tags": [
+      "noodles",
+      "stir-fry",
+      "dinner"
+    ],
+    "cuisine": "korean",
+    "prep_time": 25,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "taiwanese-beef-noodle-soup",
+    "title": "Taiwanese Beef Noodle Soup",
+    "ingredients": [
+      "beef shank, cut into large chunks",
+      "wheat noodles",
+      "bok choy, halved",
+      "yellow onion, quartered",
+      "fresh ginger, sliced",
+      "garlic, smashed",
+      "doubanjiang chili bean paste",
+      "light soy sauce",
+      "dark soy sauce",
+      "rock sugar or brown sugar",
+      "star anise",
+      "cinnamon stick",
+      "dried red chilies",
+      "water",
+      "green onions, sliced, for serving"
+    ],
+    "tags": [
+      "soup",
+      "noodles",
+      "beef",
+      "dinner"
+    ],
+    "cuisine": "taiwanese",
+    "prep_time": 25,
+    "cook_time": 150
+  },
+  {
+    "recipe_id": "hungarian-beef-goulash",
+    "title": "Hungarian Beef Goulash",
+    "ingredients": [
+      "beef chuck, cut into cubes",
+      "yellow onions, diced",
+      "potatoes, cut into chunks",
+      "carrots, cut into coins",
+      "red bell pepper, diced",
+      "tomatoes, diced",
+      "sweet Hungarian paprika",
+      "caraway seeds, lightly crushed",
+      "garlic, minced",
+      "beef stock or water",
+      "lard or vegetable oil",
+      "salt",
+      "black pepper",
+      "fresh parsley, chopped"
+    ],
+    "tags": [
+      "soup",
+      "beef",
+      "one-pot",
+      "dinner"
+    ],
+    "cuisine": "hungarian",
+    "prep_time": 20,
+    "cook_time": 120
+  },
+  {
+    "recipe_id": "swedish-meatballs",
+    "title": "Swedish Meatballs with Lingonberry",
+    "ingredients": [
+      "ground beef",
+      "ground pork",
+      "yellow onion, finely grated",
+      "breadcrumbs",
+      "milk",
+      "egg",
+      "ground allspice",
+      "ground nutmeg",
+      "butter",
+      "beef stock",
+      "heavy cream",
+      "all-purpose flour",
+      "lingonberry jam, for serving",
+      "mashed potatoes, for serving",
+      "salt",
+      "black pepper"
+    ],
+    "tags": [
+      "meatballs",
+      "comfort-food",
+      "dinner"
+    ],
+    "cuisine": "swedish",
+    "prep_time": 30,
+    "cook_time": 30
+  },
+  {
+    "recipe_id": "finnish-salmon-soup",
+    "title": "Finnish Salmon Soup",
+    "ingredients": [
+      "salmon fillets, skin removed, cut into chunks",
+      "potatoes, cut into chunks",
+      "leeks, sliced",
+      "carrots, cut into coins",
+      "butter",
+      "fish or vegetable stock",
+      "heavy cream",
+      "bay leaves",
+      "whole allspice berries",
+      "fresh dill, chopped",
+      "salt",
+      "black pepper",
+      "rye bread, for serving"
+    ],
+    "tags": [
+      "soup",
+      "salmon",
+      "one-pot",
+      "dinner"
+    ],
+    "cuisine": "finnish",
+    "prep_time": 15,
+    "cook_time": 30
+  },
+  {
+    "recipe_id": "greek-spanakopita",
+    "title": "Greek Spanakopita",
+    "ingredients": [
+      "fresh spinach",
+      "feta cheese, crumbled",
+      "filo pastry sheets",
+      "green onions, sliced",
+      "yellow onion, finely chopped",
+      "eggs, beaten",
+      "fresh dill, chopped",
+      "fresh parsley, chopped",
+      "olive oil or melted butter, for brushing",
+      "nutmeg, grated",
+      "salt",
+      "black pepper"
+    ],
+    "tags": [
+      "vegetarian",
+      "baked",
+      "pie",
+      "snack"
+    ],
+    "cuisine": "greek",
+    "prep_time": 35,
+    "cook_time": 45
+  },
+  {
+    "recipe_id": "thai-mango-sticky-rice",
+    "title": "Thai Mango Sticky Rice",
+    "ingredients": [
+      "glutinous sticky rice, soaked overnight",
+      "coconut milk",
+      "sugar",
+      "salt",
+      "ripe mangoes, sliced",
+      "cornstarch, for the sauce",
+      "toasted sesame seeds or mung beans, for serving",
+      "pandan leaves, optional"
+    ],
+    "tags": [
+      "dessert",
+      "vegan",
+      "gluten-free",
+      "snack"
+    ],
+    "cuisine": "thai",
+    "prep_time": 20,
+    "cook_time": 30
+  },
+  {
+    "recipe_id": "cuban-ropa-vieja",
+    "title": "Cuban Ropa Vieja",
+    "ingredients": [
+      "beef flank steak or chuck",
+      "yellow onions, sliced",
+      "red and green bell peppers, sliced",
+      "canned chopped tomatoes",
+      "garlic, minced",
+      "green olives, sliced",
+      "capers",
+      "ground cumin",
+      "smoked paprika",
+      "dried oregano",
+      "bay leaves",
+      "beef stock",
+      "olive oil",
+      "cooked white rice, for serving",
+      "salt"
+    ],
+    "tags": [
+      "beef",
+      "braised",
+      "one-pot",
+      "dinner"
+    ],
+    "cuisine": "cuban",
+    "prep_time": 20,
+    "cook_time": 150
+  },
+  {
+    "recipe_id": "jamaican-jerk-chicken",
+    "title": "Jamaican Jerk Chicken",
+    "ingredients": [
+      "bone-in chicken thighs and drumsticks",
+      "scotch bonnet peppers",
+      "green onions",
+      "yellow onion, quartered",
+      "fresh ginger, chopped",
+      "garlic, peeled",
+      "fresh thyme leaves",
+      "ground allspice",
+      "brown sugar",
+      "soy sauce",
+      "lime juice",
+      "vegetable oil",
+      "ground cinnamon",
+      "salt",
+      "cooked rice and peas, for serving"
+    ],
+    "tags": [
+      "chicken",
+      "grilled",
+      "spicy",
+      "dinner"
+    ],
+    "cuisine": "jamaican",
+    "prep_time": 25,
+    "cook_time": 40
+  },
+  {
+    "recipe_id": "argentine-beef-empanadas",
+    "title": "Argentine Beef Empanadas",
+    "ingredients": [
+      "all-purpose flour",
+      "butter or lard, melted",
+      "warm water",
+      "ground beef",
+      "yellow onions, diced",
+      "red bell pepper, diced",
+      "green olives, chopped",
+      "raisins",
+      "hard-boiled eggs, chopped",
+      "smoked paprika",
+      "ground cumin",
+      "chili flakes",
+      "egg, beaten, for egg wash",
+      "salt"
+    ],
+    "tags": [
+      "snack",
+      "baked",
+      "beef",
+      "street-food"
+    ],
+    "cuisine": "argentine",
+    "prep_time": 45,
+    "cook_time": 25
+  },
+  {
+    "recipe_id": "colombian-cheese-arepas",
+    "title": "Colombian Cheese Arepas",
+    "ingredients": [
+      "precooked white cornmeal (masarepa)",
+      "warm water",
+      "mozzarella or quesillo cheese, grated",
+      "butter, melted",
+      "milk",
+      "sugar",
+      "salt",
+      "vegetable oil, for griddling"
+    ],
+    "tags": [
+      "vegetarian",
+      "snack",
+      "breakfast",
+      "gluten-free"
+    ],
+    "cuisine": "colombian",
+    "prep_time": 15,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "portuguese-pastel-de-nata",
+    "title": "Portuguese Pastel de Nata",
+    "ingredients": [
+      "puff pastry sheet",
+      "whole milk",
+      "egg yolks",
+      "sugar",
+      "all-purpose flour",
+      "water",
+      "cinnamon stick",
+      "lemon peel strips",
+      "ground cinnamon, for dusting",
+      "butter, for greasing",
+      "salt"
+    ],
+    "tags": [
+      "dessert",
+      "baked",
+      "snack"
+    ],
+    "cuisine": "portuguese",
+    "prep_time": 30,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "mexican-horchata",
+    "title": "Mexican Horchata",
+    "ingredients": [
+      "long-grain white rice",
+      "blanched almonds",
+      "cinnamon sticks",
+      "water",
+      "sugar",
+      "vanilla extract",
+      "ground cinnamon, for serving",
+      "ice, for serving",
+      "salt"
+    ],
+    "tags": [
+      "drink",
+      "vegan",
+      "gluten-free",
+      "snack"
+    ],
+    "cuisine": "mexican",
+    "prep_time": 15,
+    "cook_time": 10
+  },
+  {
+    "recipe_id": "indian-chana-masala",
+    "title": "Indian Chana Masala",
+    "ingredients": [
+      "chickpeas, drained and rinsed",
+      "yellow onion, finely chopped",
+      "canned chopped tomatoes",
+      "fresh ginger, grated",
+      "garlic, minced",
+      "green chili, finely chopped",
+      "ground cumin",
+      "ground coriander",
+      "garam masala",
+      "turmeric",
+      "vegetable oil",
+      "fresh cilantro, chopped",
+      "lemon juice",
+      "salt"
+    ],
+    "tags": [
+      "vegan",
+      "curry",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "indian",
+    "prep_time": 15,
+    "cook_time": 30
+  },
+  {
+    "recipe_id": "french-ratatouille",
+    "title": "French Ratatouille",
+    "ingredients": [
+      "eggplant, cut into chunks",
+      "zucchini, cut into half-moons",
+      "red bell pepper, sliced",
+      "yellow onion, sliced",
+      "canned chopped tomatoes",
+      "garlic, sliced",
+      "olive oil",
+      "fresh thyme leaves",
+      "bay leaves",
+      "sugar",
+      "salt",
+      "fresh basil leaves"
+    ],
+    "tags": [
+      "vegan",
+      "stew",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "french",
+    "prep_time": 25,
+    "cook_time": 45
+  },
+  {
+    "recipe_id": "italian-eggplant-parmigiana",
+    "title": "Italian Eggplant Parmigiana",
+    "ingredients": [
+      "eggplant, sliced lengthways",
+      "canned chopped tomatoes",
+      "mozzarella, sliced",
+      "Parmesan, grated",
+      "garlic, minced",
+      "olive oil",
+      "fresh basil leaves",
+      "dried oregano",
+      "sugar",
+      "salt",
+      "black pepper"
+    ],
+    "tags": [
+      "vegetarian",
+      "baked",
+      "comfort-food",
+      "dinner"
+    ],
+    "cuisine": "italian",
+    "prep_time": 30,
+    "cook_time": 45
+  },
+  {
+    "recipe_id": "spanish-tortilla-espanola",
+    "title": "Spanish Tortilla Española",
+    "ingredients": [
+      "potatoes, peeled and thinly sliced",
+      "yellow onion, thinly sliced",
+      "eggs",
+      "olive oil",
+      "salt",
+      "black pepper",
+      "fresh parsley, chopped",
+      "smoked paprika"
+    ],
+    "tags": [
+      "vegetarian",
+      "gluten-free",
+      "snack",
+      "dinner"
+    ],
+    "cuisine": "spanish",
+    "prep_time": 15,
+    "cook_time": 35
+  },
+  {
+    "recipe_id": "levantine-falafel-with-pita",
+    "title": "Levantine Falafel with Pita",
+    "ingredients": [
+      "dried chickpeas, soaked overnight and drained",
+      "yellow onion, roughly chopped",
+      "fresh parsley",
+      "fresh cilantro",
+      "garlic",
+      "ground cumin",
+      "ground coriander",
+      "baking powder",
+      "all-purpose flour",
+      "vegetable oil for frying",
+      "pita breads",
+      "tahini",
+      "lemon juice",
+      "tomatoes, chopped",
+      "cucumber, chopped",
+      "salt"
+    ],
+    "tags": [
+      "vegan",
+      "street-food",
+      "snack",
+      "dinner"
+    ],
+    "cuisine": "levantine",
+    "prep_time": 30,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "greek-gigantes-plaki",
+    "title": "Greek Gigantes Plaki",
+    "ingredients": [
+      "dried giant butter beans, soaked overnight",
+      "canned chopped tomatoes",
+      "yellow onion, chopped",
+      "carrots, diced",
+      "celery stalks, diced",
+      "garlic, minced",
+      "olive oil",
+      "tomato paste",
+      "dried oregano",
+      "bay leaves",
+      "sugar",
+      "fresh parsley, chopped",
+      "salt"
+    ],
+    "tags": [
+      "vegan",
+      "baked",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "greek",
+    "prep_time": 15,
+    "cook_time": 60
+  },
+  {
+    "recipe_id": "nigerian-akara",
+    "title": "Nigerian Akara",
+    "ingredients": [
+      "black-eyed peas, soaked and skins rubbed off",
+      "yellow onion, roughly chopped",
+      "red chili pepper",
+      "bell pepper, chopped",
+      "salt",
+      "baking powder",
+      "vegetable oil for frying",
+      "water",
+      "ground crayfish substitute (smoked paprika)"
+    ],
+    "tags": [
+      "vegan",
+      "snack",
+      "gluten-free",
+      "street-food"
+    ],
+    "cuisine": "nigerian",
+    "prep_time": 25,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "ghanaian-red-red",
+    "title": "Ghanaian Red Red",
+    "ingredients": [
+      "black-eyed peas, soaked overnight",
+      "ripe plantains, sliced",
+      "canned chopped tomatoes",
+      "yellow onion, chopped",
+      "red palm oil (or vegetable oil with paprika)",
+      "ginger, grated",
+      "garlic, minced",
+      "scotch bonnet chili, minced",
+      "smoked paprika",
+      "vegetable oil for plantain",
+      "salt"
+    ],
+    "tags": [
+      "vegan",
+      "stew",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "ghanaian",
+    "prep_time": 20,
+    "cook_time": 40
+  },
+  {
+    "recipe_id": "south-african-chakalaka",
+    "title": "South African Chakalaka",
+    "ingredients": [
+      "yellow onion, chopped",
+      "bell peppers, sliced",
+      "carrots, grated",
+      "cabbage, shredded",
+      "canned baked beans in tomato sauce",
+      "canned chopped tomatoes",
+      "garlic, minced",
+      "fresh ginger, grated",
+      "curry powder",
+      "chili flakes",
+      "vegetable oil",
+      "salt"
+    ],
+    "tags": [
+      "vegan",
+      "spicy",
+      "gluten-free",
+      "side"
+    ],
+    "cuisine": "south-african",
+    "prep_time": 20,
+    "cook_time": 30
+  },
+  {
+    "recipe_id": "egyptian-ful-medames",
+    "title": "Egyptian Ful Medames",
+    "ingredients": [
+      "canned fava beans, drained",
+      "lemon juice",
+      "garlic, crushed",
+      "ground cumin",
+      "olive oil",
+      "tomatoes, finely chopped",
+      "red onion, finely chopped",
+      "fresh parsley, chopped",
+      "chili flakes",
+      "salt",
+      "warm pita breads"
+    ],
+    "tags": [
+      "vegan",
+      "breakfast",
+      "gluten-free",
+      "snack"
+    ],
+    "cuisine": "egyptian",
+    "prep_time": 10,
+    "cook_time": 25
+  },
+  {
+    "recipe_id": "israeli-shakshuka",
+    "title": "Israeli Shakshuka",
+    "ingredients": [
+      "eggs",
+      "canned chopped tomatoes",
+      "red bell pepper, sliced",
+      "yellow onion, sliced",
+      "garlic, minced",
+      "smoked paprika",
+      "ground cumin",
+      "chili flakes",
+      "olive oil",
+      "fresh cilantro, chopped",
+      "salt",
+      "crusty bread, for serving"
+    ],
+    "tags": [
+      "vegetarian",
+      "gluten-free",
+      "breakfast",
+      "dinner"
+    ],
+    "cuisine": "israeli",
+    "prep_time": 10,
+    "cook_time": 25
+  },
+  {
+    "recipe_id": "iranian-ash-reshteh",
+    "title": "Iranian Ash Reshteh",
+    "ingredients": [
+      "chickpeas, soaked overnight",
+      "kidney beans, soaked overnight",
+      "brown lentils",
+      "reshteh noodles or linguine, broken in half",
+      "yellow onion, sliced",
+      "fresh parsley, chopped",
+      "fresh cilantro, chopped",
+      "fresh dill, chopped",
+      "spinach, chopped",
+      "turmeric",
+      "vegetable oil",
+      "kashk or thick yogurt, thinned",
+      "dried mint",
+      "salt"
+    ],
+    "tags": [
+      "vegetarian",
+      "soup",
+      "dinner",
+      "comfort-food"
+    ],
+    "cuisine": "iranian",
+    "prep_time": 20,
+    "cook_time": 60
+  },
+  {
+    "recipe_id": "georgian-lobio",
+    "title": "Georgian Lobio",
+    "ingredients": [
+      "dried kidney beans, soaked overnight",
+      "yellow onion, chopped",
+      "walnuts, finely ground",
+      "garlic, minced",
+      "ground coriander",
+      "dried summer savory or thyme",
+      "ajika or chili paste",
+      "red wine vinegar",
+      "vegetable oil",
+      "fresh cilantro, chopped",
+      "pomegranate seeds",
+      "salt"
+    ],
+    "tags": [
+      "vegan",
+      "stew",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "georgian",
+    "prep_time": 15,
+    "cook_time": 50
+  },
+  {
+    "recipe_id": "ukrainian-vegetarian-borscht",
+    "title": "Ukrainian Vegetarian Borscht",
+    "ingredients": [
+      "beetroots, peeled and grated",
+      "cabbage, shredded",
+      "potatoes, diced",
+      "carrots, grated",
+      "yellow onion, chopped",
+      "canned kidney beans, drained",
+      "canned chopped tomatoes",
+      "garlic, minced",
+      "vegetable stock",
+      "vegetable oil",
+      "lemon juice",
+      "sugar",
+      "fresh dill, chopped",
+      "sour cream, for serving",
+      "salt"
+    ],
+    "tags": [
+      "vegetarian",
+      "soup",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "ukrainian",
+    "prep_time": 25,
+    "cook_time": 50
+  },
+  {
+    "recipe_id": "russian-potato-vareniki",
+    "title": "Russian Potato Vareniki",
+    "ingredients": [
+      "all-purpose flour",
+      "warm water",
+      "egg",
+      "potatoes, peeled",
+      "yellow onion, finely chopped",
+      "butter",
+      "milk",
+      "salt",
+      "black pepper",
+      "sour cream, for serving",
+      "fresh dill, chopped"
+    ],
+    "tags": [
+      "vegetarian",
+      "dumplings",
+      "comfort-food",
+      "dinner"
+    ],
+    "cuisine": "russian",
+    "prep_time": 45,
+    "cook_time": 25
+  },
+  {
+    "recipe_id": "portuguese-caldo-verde-vegetarian",
+    "title": "Portuguese Caldo Verde (Vegetarian)",
+    "ingredients": [
+      "potatoes, peeled and diced",
+      "kale or collard greens, finely shredded",
+      "yellow onion, chopped",
+      "garlic, minced",
+      "vegetable stock",
+      "olive oil",
+      "smoked paprika",
+      "lemon juice",
+      "salt",
+      "black pepper",
+      "crusty bread, for serving"
+    ],
+    "tags": [
+      "vegetarian",
+      "soup",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "portuguese",
+    "prep_time": 15,
+    "cook_time": 35
+  },
+  {
+    "recipe_id": "jamaican-rice-and-peas",
+    "title": "Jamaican Rice and Peas",
+    "ingredients": [
+      "long-grain rice, rinsed",
+      "canned kidney beans, drained",
+      "coconut milk",
+      "water",
+      "scallions, chopped",
+      "garlic, minced",
+      "fresh thyme sprigs",
+      "scotch bonnet chili, whole",
+      "ground allspice",
+      "salt",
+      "black pepper"
+    ],
+    "tags": [
+      "vegan",
+      "gluten-free",
+      "side",
+      "dinner"
+    ],
+    "cuisine": "jamaican",
+    "prep_time": 10,
+    "cook_time": 35
+  },
+  {
+    "recipe_id": "japanese-vegetable-tempura",
+    "title": "Japanese Vegetable Tempura",
+    "ingredients": [
+      "sweet potato, sliced into rounds",
+      "zucchini, sliced",
+      "eggplant, sliced",
+      "bell pepper, cut into strips",
+      "green beans",
+      "all-purpose flour",
+      "cornstarch",
+      "ice-cold sparkling water",
+      "vegetable oil for frying",
+      "soy sauce",
+      "mirin",
+      "water for dipping sauce",
+      "grated ginger",
+      "salt"
+    ],
+    "tags": [
+      "vegan",
+      "fried",
+      "snack",
+      "dinner"
+    ],
+    "cuisine": "japanese",
+    "prep_time": 25,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "thai-vegetarian-pad-thai",
+    "title": "Thai Vegetarian Pad Thai",
+    "ingredients": [
+      "flat rice noodles",
+      "firm tofu, cubed",
+      "eggs",
+      "bean sprouts",
+      "scallions, cut into lengths",
+      "garlic, minced",
+      "tamarind paste",
+      "soy sauce",
+      "brown sugar",
+      "vegetable oil",
+      "roasted peanuts, crushed",
+      "lime wedges",
+      "chili flakes"
+    ],
+    "tags": [
+      "vegetarian",
+      "noodles",
+      "stir-fry",
+      "dinner"
+    ],
+    "cuisine": "thai",
+    "prep_time": 20,
+    "cook_time": 15
+  },
+  {
+    "recipe_id": "indonesian-gado-gado",
+    "title": "Indonesian Gado-Gado",
+    "ingredients": [
+      "potatoes, cubed",
+      "green beans, trimmed",
+      "cabbage, shredded",
+      "bean sprouts",
+      "firm tofu, cubed",
+      "tempeh, sliced",
+      "peanut butter",
+      "coconut milk",
+      "soy sauce",
+      "brown sugar",
+      "lime juice",
+      "garlic, minced",
+      "red chili, minced",
+      "vegetable oil",
+      "salt"
+    ],
+    "tags": [
+      "vegan",
+      "salad",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "indonesian",
+    "prep_time": 25,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "filipino-laing",
+    "title": "Filipino Laing",
+    "ingredients": [
+      "dried taro leaves",
+      "coconut milk",
+      "yellow onion, sliced",
+      "ginger, sliced",
+      "garlic, minced",
+      "red chilies, sliced",
+      "vegetable oil",
+      "soy sauce",
+      "salt",
+      "cooked rice, for serving"
+    ],
+    "tags": [
+      "vegan",
+      "gluten-free",
+      "dinner",
+      "spicy"
+    ],
+    "cuisine": "filipino",
+    "prep_time": 15,
+    "cook_time": 40
+  },
+  {
+    "recipe_id": "nepali-aloo-tama",
+    "title": "Nepali Aloo Tama",
+    "ingredients": [
+      "potatoes, cubed",
+      "fermented bamboo shoots (tama), rinsed",
+      "black-eyed peas, soaked overnight",
+      "yellow onion, chopped",
+      "tomatoes, chopped",
+      "ginger-garlic paste",
+      "fenugreek seeds",
+      "turmeric",
+      "ground cumin",
+      "ground coriander",
+      "mustard oil or vegetable oil",
+      "dried red chilies",
+      "fresh cilantro, chopped",
+      "salt"
+    ],
+    "tags": [
+      "vegan",
+      "curry",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "nepali",
+    "prep_time": 15,
+    "cook_time": 35
+  },
+  {
+    "recipe_id": "kenyan-sukuma-wiki-with-ugali",
+    "title": "Kenyan Sukuma Wiki with Ugali",
+    "ingredients": [
+      "collard greens or kale, finely shredded",
+      "yellow onion, chopped",
+      "tomatoes, chopped",
+      "garlic, minced",
+      "vegetable oil",
+      "white maize flour",
+      "water for ugali",
+      "salt",
+      "chili flakes",
+      "lemon juice"
+    ],
+    "tags": [
+      "vegan",
+      "gluten-free",
+      "dinner",
+      "side"
+    ],
+    "cuisine": "kenyan",
+    "prep_time": 15,
+    "cook_time": 30
+  },
+  {
+    "recipe_id": "german-kasespatzle",
+    "title": "German Käsespätzle",
+    "ingredients": [
+      "all-purpose flour",
+      "eggs",
+      "milk",
+      "grated Emmental or Gruyere",
+      "yellow onions, sliced",
+      "butter",
+      "salt",
+      "nutmeg, grated",
+      "black pepper",
+      "fresh chives, chopped"
+    ],
+    "tags": [
+      "vegetarian",
+      "comfort-food",
+      "dinner",
+      "baked"
+    ],
+    "cuisine": "german",
+    "prep_time": 25,
+    "cook_time": 25
+  },
+  {
+    "recipe_id": "irish-colcannon",
+    "title": "Irish Colcannon",
+    "ingredients": [
+      "potatoes, peeled and quartered",
+      "kale or cabbage, finely shredded",
+      "scallions, sliced",
+      "butter",
+      "milk, warmed",
+      "salt",
+      "black pepper",
+      "nutmeg, grated"
+    ],
+    "tags": [
+      "vegetarian",
+      "gluten-free",
+      "side",
+      "comfort-food"
+    ],
+    "cuisine": "irish",
+    "prep_time": 15,
+    "cook_time": 25
+  },
+  {
+    "recipe_id": "peruvian-papa-a-la-huancaina",
+    "title": "Peruvian Papa a la Huancaína",
+    "ingredients": [
+      "yellow potatoes",
+      "queso fresco or feta, crumbled",
+      "evaporated milk",
+      "yellow chili paste (aji amarillo)",
+      "saltine crackers",
+      "vegetable oil",
+      "garlic",
+      "eggs, hard-boiled and halved",
+      "black olives",
+      "lettuce leaves",
+      "salt"
+    ],
+    "tags": [
+      "vegetarian",
+      "gluten-free",
+      "snack",
+      "dinner"
+    ],
+    "cuisine": "peruvian",
+    "prep_time": 15,
+    "cook_time": 25
+  },
+  {
+    "recipe_id": "chilean-porotos-granados",
+    "title": "Chilean Porotos Granados",
+    "ingredients": [
+      "fresh or frozen cranberry beans",
+      "butternut squash, cubed",
+      "corn kernels",
+      "yellow onion, chopped",
+      "garlic, minced",
+      "smoked paprika",
+      "ground cumin",
+      "vegetable oil",
+      "fresh basil leaves, torn",
+      "vegetable stock",
+      "salt",
+      "chili flakes"
+    ],
+    "tags": [
+      "vegan",
+      "stew",
+      "gluten-free",
+      "dinner"
+    ],
+    "cuisine": "chilean",
+    "prep_time": 20,
+    "cook_time": 45
+  },
+  {
+    "recipe_id": "trinidadian-doubles",
+    "title": "Trinidadian Doubles",
+    "ingredients": [
+      "all-purpose flour",
+      "turmeric",
+      "instant yeast",
+      "sugar",
+      "chickpeas, drained",
+      "curry powder",
+      "ground cumin",
+      "garlic, minced",
+      "yellow onion, chopped",
+      "vegetable oil",
+      "cucumber, grated",
+      "hot pepper sauce",
+      "salt",
+      "warm water"
+    ],
+    "tags": [
+      "vegan",
+      "street-food",
+      "snack",
+      "dinner"
+    ],
+    "cuisine": "trinidadian",
+    "prep_time": 40,
+    "cook_time": 30
+  },
+  {
+    "recipe_id": "bhutanese-ema-datshi",
+    "title": "Bhutanese Ema Datshi",
+    "ingredients": [
+      "fresh green or red chilies, slit lengthways",
+      "yellow onion, sliced",
+      "tomatoes, chopped",
+      "garlic, minced",
+      "grated cheese (feta and mozzarella mix)",
+      "butter or vegetable oil",
+      "water",
+      "salt",
+      "cooked red or white rice, for serving"
+    ],
+    "tags": [
+      "vegetarian",
+      "gluten-free",
+      "spicy",
+      "dinner"
+    ],
+    "cuisine": "bhutanese",
+    "prep_time": 10,
+    "cook_time": 20
+  },
+  {
+    "recipe_id": "lebanese-tabbouleh",
+    "title": "Lebanese Tabbouleh",
+    "ingredients": [
+      "fine bulgur wheat",
+      "fresh parsley, finely chopped",
+      "fresh mint, finely chopped",
+      "tomatoes, finely diced",
+      "scallions, finely sliced",
+      "lemon juice",
+      "olive oil",
+      "salt",
+      "black pepper",
+      "romaine lettuce leaves, for serving"
+    ],
+    "tags": [
+      "vegan",
+      "salad",
+      "snack",
+      "side"
+    ],
+    "cuisine": "lebanese",
+    "prep_time": 20,
+    "cook_time": 10
+  }
+]

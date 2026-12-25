@@ -186,13 +186,116 @@ _NON_WHEAT_FLOUR_QUALIFIERS = (
     "cassava", "buckwheat", "quinoa", "sorghum", "potato", "soy",
 )
 # Compound foods that genuinely contain the allergen as a whole word
-# inside a longer word.
+# inside a longer word, plus named foods that traditionally contain the
+# allergen even though their name never says so ("pecorino" is a cheese,
+# "worcestershire" sauce is made with anchovies, "nutella" is hazelnut
+# and milk, "hummus" is made with tahini). Screening must catch these:
+# a dairy-allergic user offered pecorino as a parmesan substitute, or a
+# fish-allergic user offered worcestershire for soy sauce, is exactly
+# the failure substitution screening exists to prevent. Mirror:
+# ``COMPOUND_ALLERGEN_WORDS`` in server/src/utils/allergens.ts.
 _COMPOUND_ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
-    "milk": ("buttermilk",),
-    "egg": ("eggnog",),
-    "cheese": ("cheesecake",),
+    "milk": ("buttermilk", "nutella", "custard"),
+    "egg": ("eggnog", "aioli", "hollandaise", "bearnaise", "custard", "brioche"),
+    "cheese": (
+        "cheesecake", "pecorino", "gruyere", "gouda", "halloumi",
+        "mascarpone", "burrata", "provolone", "edam",
+    ),
+    "butter": ("croissant", "brioche", "hollandaise", "bearnaise"),
+    "flour": ("brioche", "croissant"),
+    "wheat": ("brioche", "croissant"),
     "bread": ("breadcrumb", "breadcrumbs"),
+    "anchovy": ("worcestershire",),
+    "fish": ("worcestershire",),
+    "hazelnut": ("nutella",),
+    "almond": ("marzipan", "frangipane"),
+    "sesame": ("hummus",),
+    "tahini": ("hummus",),
+    "soy": ("shoyu",),
 }
+
+# "<group>-free <head>" labels: "gluten-free flour" is not wheat flour,
+# "dairy-free cheese" is not cheese, "egg-free mayonnaise" has no egg.
+# The qualifier must sit just before the head (gap of at most two
+# tokens, e.g. "certified gluten-free oat flour") so an unrelated
+# "-free" elsewhere in the string cannot hide a real allergen.
+_FREE_QUALIFIER_SUPPRESSES: dict[str, frozenset[str]] = {
+    "gluten": frozenset({
+        "flour", "bread", "pasta", "couscous", "bulgur", "semolina",
+        "barley", "rye", "seitan", "wheat", "all purpose flour",
+    }),
+    "wheat": frozenset({
+        "flour", "bread", "pasta", "couscous", "bulgur", "semolina",
+        "barley", "rye", "seitan", "gluten", "all purpose flour",
+    }),
+    "dairy": frozenset({
+        "milk", "butter", "cheese", "cream", "yogurt", "yoghurt",
+        "buttermilk", "ghee", "casein", "whey", "ricotta", "parmesan",
+        "mozzarella", "cheddar", "brie", "feta", "paneer",
+        "sour cream", "heavy cream",
+    }),
+    "milk": frozenset({"milk", "cheese", "butter", "cream", "yogurt", "yoghurt"}),
+    "egg": frozenset({"egg", "mayonnaise", "mayo", "meringue", "egg yolk", "egg white"}),
+    "eggs": frozenset({"egg", "mayonnaise", "mayo", "meringue", "egg yolk", "egg white"}),
+    "soy": frozenset({
+        "soy", "tofu", "tempeh", "edamame", "miso", "tamari",
+        "soy sauce", "soy milk", "soy lecithin",
+    }),
+    "sesame": frozenset({"sesame", "tahini", "sesame oil", "sesame seed"}),
+    "nut": frozenset({
+        "almond", "walnut", "cashew", "pecan", "pistachio", "hazelnut",
+        "macadamia", "brazil nut", "pine nut", "chestnut", "peanut",
+        "peanut butter", "nut",
+    }),
+    "peanut": frozenset({"peanut", "peanut butter", "peanut oil"}),
+    "sugar": frozenset({"sugar"}),
+}
+
+# Words that negate the allergen term right after them ("no peanut",
+# "without egg", "avoid adding milk", "free from soy"). One filler
+# verb may sit between the negator and the term.
+_NEGATORS = frozenset({
+    "no", "not", "never", "without", "avoid", "omit", "skip",
+    # "replace/swap the butter with oil" names the food being removed.
+    "replace", "swap", "substitute",
+})
+_NEGATOR_FILLERS = frozenset({"add", "adding", "use", "using", "any", "the"})
+
+
+def _occurrence_is_negated(tokens: list[str], start: int, term_tokens: list[str]) -> bool:
+    """True when this occurrence of the term is explicitly negated:
+    "<term>-free", "free from/of <term>", "no/without <term>", or a
+    "<group>-free" qualifier just before a head it suppresses."""
+    end = start + len(term_tokens)
+    # "<term>-free" / "<term> free" ("gluten-free blend", "sugar free"),
+    # and "<term> substitute/alternative" ("egg substitute" has no egg).
+    if end < len(tokens) and tokens[end] in ("free", "substitute", "alternative"):
+        return True
+    before = tokens[max(0, start - 4) : start]
+    # "instead of butter, use oil" names the food being removed.
+    if "instead" in before:
+        return True
+    # "free from soy", "free of wheat" (also "free from soy and wheat":
+    # the second term sits within the same short window).
+    if "free" in before and any(w in ("from", "of") for w in before):
+        return True
+    if before and before[-1] in _NEGATORS:
+        return True
+    if len(before) >= 2 and before[-2] in _NEGATORS and before[-1] in _NEGATOR_FILLERS:
+        return True
+    # "<group>-free <head>": qualifier pair ending at most one token
+    # before the head ("gluten-free flour", "dairy-free ice cream").
+    # A wider gap would let "peanut-free kitchen, add peanut oil"
+    # hide the real peanut.
+    term_text = " ".join(term_tokens)
+    for i in range(max(0, start - 3), start - 1):
+        if (
+            tokens[i + 1] == "free"
+            and start - (i + 2) <= 1
+            and term_text in _FREE_QUALIFIER_SUPPRESSES.get(tokens[i], frozenset())
+        ):
+            return True
+    return False
 
 
 def _strip_qualified(tokens: list[str], qualifiers: Iterable[str], head: str) -> list[str]:
@@ -231,11 +334,17 @@ def allergen_term_matches(term: str, ingredient: str) -> bool:
         # rely on this the same way plant milks rely on the milk rule).
         ing_tokens = _strip_qualified(ing_tokens, PLANT_MILK_QUALIFIERS, "cream")
     n = len(term_tokens)
-    if any(ing_tokens[i : i + n] == term_tokens for i in range(len(ing_tokens) - n + 1)):
-        return True
+    for i in range(len(ing_tokens) - n + 1):
+        if ing_tokens[i : i + n] == term_tokens and not _occurrence_is_negated(
+            ing_tokens, i, term_tokens
+        ):
+            return True
     if n == 1:
         compounds = _COMPOUND_ALLERGEN_WORDS.get(term_tokens[0], ())
-        return any(tok in compounds for tok in ing_tokens)
+        return any(
+            tok in compounds and not _occurrence_is_negated(ing_tokens, i, [tok])
+            for i, tok in enumerate(ing_tokens)
+        )
     return False
 
 

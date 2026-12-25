@@ -33,7 +33,12 @@ import {
   releaseReverifyRun,
 } from '../services/reverifyStatus';
 import { deriveImageSource, normalizeImageCredit } from '../utils/imageSource';
-import { mergeAllergies } from '../utils/allergens';
+import {
+  findAllergyConflict,
+  generatedRecipeScreenTexts,
+  mergeAllergies,
+} from '../utils/allergens';
+import { findDietaryConflict } from '../utils/dietary';
 import { findCachedImagePath, isAllowedImageUrl } from '../services/imageCache';
 import type { VerifyRecipeResponse } from '../services/aiClient';
 import type {
@@ -403,6 +408,25 @@ export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput
       );
     }
 
+    // Defence in depth: the AI service screens its own output, but
+    // re-screen here (ingredients, title, description and steps)
+    // before the recipe is shown or saved, so a generator regression
+    // cannot hand the user a recipe that breaks their allergies or
+    // hard diets.
+    const screenTexts = generatedRecipeScreenTexts(result.recipe);
+    const allergyConflict = findAllergyConflict(screenTexts, allergyList);
+    if (allergyConflict) {
+      throw AppError.badGateway(
+        `The recipe the AI created contained ${allergyConflict.ingredient}, which conflicts with your saved ${allergyConflict.allergy} allergy, so it was not saved. Please try again.`
+      );
+    }
+    const dietaryConflict = findDietaryConflict(screenTexts, dietary);
+    if (dietaryConflict) {
+      throw AppError.badGateway(
+        `The recipe the AI created contained ${dietaryConflict.ingredient}, which does not fit your ${dietaryConflict.preference} preference, so it was not saved. Please try again.`
+      );
+    }
+
     if (req.body.save === false) {
       const draft = {
         title: result.recipe.title.trim().slice(0, 200),
@@ -445,7 +469,13 @@ export const generateRecipe = asyncHandler<unknown, unknown, GenerateRecipeInput
       return;
     }
 
-    const saved = await saveGeneratedRecipe(req.user.sub, result.recipe, query, allergyList);
+    const saved = await saveGeneratedRecipe(
+      req.user.sub,
+      result.recipe,
+      query,
+      allergyList,
+      dietary
+    );
     if (!saved) {
       throw AppError.badGateway(
         'We could not create that recipe. Please try a different name.'

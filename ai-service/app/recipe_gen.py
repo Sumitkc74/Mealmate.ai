@@ -695,8 +695,30 @@ def _term_matches_ingredient(term: str, ingredient: str) -> bool:
     return allergen_term_matches(term, ingredient)
 
 
+def _recipe_screen_texts(recipe: GeneratedRecipe) -> list[str]:
+    """Every text a generated recipe will show the user, for screening.
+
+    Ingredients are the obvious place an allergen hides, but the model
+    also writes it into steps ("serve with grated parmesan"), the
+    description, or the title while leaving it out of the ingredient
+    list — screening only ingredients let those through. Each text is
+    matched separately so a phrase cannot form across a boundary
+    ("coconut" + "milk" as separate ingredients is not coconut milk).
+    Texture adjectives are not ingredients: "stir until creamy" must
+    not read as cream, so "creamy" (which stems to "cream") is
+    neutralised before matching; explicit negations ("peanut-free",
+    "instead of butter") are handled by the matcher itself.
+    """
+    texts = [i.name for i in recipe.ingredients]
+    texts.append(recipe.title)
+    if recipe.description:
+        texts.append(recipe.description)
+    texts.extend(recipe.instructions)
+    return [re.sub(r"\bcreamy\b", "smooth", t, flags=re.IGNORECASE) for t in texts if t]
+
+
 def _violates_allergy(recipe: GeneratedRecipe, allergies: list[str]) -> str | None:
-    """Return the first allergen substring found in any ingredient name, else None.
+    """Return the first allergen found anywhere in the recipe, else None.
 
     Group terms (e.g. "dairy") are expanded to their concrete members
     (milk, butter, cheese, ...) before matching, so a saved group allergy
@@ -707,22 +729,21 @@ def _violates_allergy(recipe: GeneratedRecipe, allergies: list[str]) -> str | No
     if not allergies:
         return None
     expanded = get_knowledge_graph().expand_allergens(allergies)
-    # Match per ingredient, never over the joined list: "coconut" and
-    # "milk" as separate ingredients are not "coconut milk", and a
-    # phrase must not form across an ingredient boundary.
-    for ingredient in recipe.ingredients:
+    for text in _recipe_screen_texts(recipe):
         for a in expanded:
             token = a.strip().lower()
-            if token and _term_matches_ingredient(token, ingredient.name):
+            if token and _term_matches_ingredient(token, text):
                 return a
     return None
 
 
 def _violates_dietary(recipe: GeneratedRecipe, preferences: list[str]) -> tuple[str, str] | None:
-    """(ingredient, preference) when the recipe breaks a hard diet
-    (vegan/vegetarian/pescatarian/gluten-free/dairy-free). The prompt
-    asks the model to honour preferences; this is the check that it did."""
-    return dietary_conflict([i.name for i in recipe.ingredients], preferences)
+    """(text, preference) when the recipe breaks a hard diet
+    (vegan/vegetarian/pescatarian/gluten-free/dairy-free), in its
+    ingredients or in what its title/description/steps tell the user
+    to add. The prompt asks the model to honour preferences; this is
+    the check that it did."""
+    return dietary_conflict(_recipe_screen_texts(recipe), preferences)
 
 
 def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:

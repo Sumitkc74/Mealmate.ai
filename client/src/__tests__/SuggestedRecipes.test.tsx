@@ -34,7 +34,7 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
   beforeEach(() => {
     mockedPost.mockReset();
     localStorage.clear();
-    useGuestStore.setState({ pantry: [], allergies: [] });
+    useGuestStore.setState({ pantry: [], allergies: [], dietaryPreferences: [] });
     useAuthStore.setState({
       user: {
         id: 'u1',
@@ -176,8 +176,10 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
     await user.click(aiTabBtn);
 
     expect(await screen.findByText(/new recipe ideas/i)).toBeInTheDocument();
-    expect(screen.getByText('Garlic Butter Tuscan Salmon')).toBeInTheDocument();
-    expect(screen.getByText('15-Min Thai Basil Chicken')).toBeInTheDocument();
+    // Default user is vegetarian: salmon/chicken idea chips are hidden.
+    expect(screen.queryByText('Garlic Butter Tuscan Salmon')).not.toBeInTheDocument();
+    expect(screen.queryByText('15-Min Thai Basil Chicken')).not.toBeInTheDocument();
+    expect(screen.getByText('Creamy Lemon Ricotta Pasta')).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/type what you feel like eating/i)).toBeInTheDocument();
   });
 
@@ -355,5 +357,26 @@ describe('SuggestedRecipes & HomePage suggestions flow', () => {
 
     expect(await screen.findByText('Herb Garlic Bread')).toBeInTheDocument();
     expect(screen.getByText(/Not finding what you want\?/i)).toBeInTheDocument();
+  });
+
+  it('applies saved dietary rules to suggestions and sends them to the server', async () => {
+    // Default user is vegetarian.
+    mockedPost.mockResolvedValueOnce({
+      data: {
+        success: true, count: 2, strategy: 'database',
+        results: [
+          { recipe_id: 'beef', title: 'Beef Stew', score: 0.9, availability_score: 0.5, matched_ingredients: ['garlic'], missing_ingredients: ['beef'], reason: '' },
+          { recipe_id: 'pasta', title: 'Garlic Pasta', score: 0.8, availability_score: 0.5, matched_ingredients: ['garlic', 'pasta'], reason: '' },
+        ],
+      },
+    });
+    renderWithClient(<SuggestedRecipes />);
+    expect(await screen.findByText('Garlic Pasta')).toBeInTheDocument();
+    expect(screen.queryByText('Beef Stew')).not.toBeInTheDocument();
+    expect(screen.getByText(/hide recipes that clash/i)).toBeInTheDocument();
+    expect(mockedPost).toHaveBeenCalledWith(
+      '/ai/recipes/recommend',
+      expect.objectContaining({ dietary_preferences: ['vegetarian'] })
+    );
   });
 });

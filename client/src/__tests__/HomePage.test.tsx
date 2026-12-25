@@ -144,9 +144,10 @@ describe('HomePage pantry preview', () => {
     // Two photos: featured spans two columns, second fills the side.
     expect(collageLink.className).toContain('col-span-2');
     expect(collageLink.className).toContain('row-span-2');
-    // AI is discoverable in the hero, and the pantry->grocery path too.
-    expect(screen.getByRole('navigation', { name: /ai features/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /ai fridge photo/i })).toHaveAttribute('href', '/pantry');
+    // No duplicate AI chip row in the hero: the AI cards below are
+    // the single entry point, and the pantry->grocery path stays.
+    expect(screen.queryByRole('navigation', { name: /ai features/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /snap your fridge/i })).toHaveAttribute('href', '/pantry');
     const workflow = screen.getByRole('navigation', { name: /mealmate workflow/i });
     expect(workflow.compareDocumentPosition(demo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: /fill my week for me/i })).toHaveAttribute('href', '/planner');

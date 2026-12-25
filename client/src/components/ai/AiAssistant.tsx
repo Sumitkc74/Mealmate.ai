@@ -263,7 +263,7 @@ export function AiAssistant() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={open ? 'Close cooking assistant' : isAuthed ? 'Open cooking assistant' : 'Open cooking assistant demo'}
+        aria-label={open ? 'Close cooking assistant' : isAuthed ? 'Assistant — open cooking assistant' : 'AI demo — open cooking assistant'}
         className="fixed bottom-24 right-4 z-40 flex h-12 md:bottom-6 md:right-6 px-4 items-center justify-center gap-1.5 rounded-full bg-brand-600 text-sm font-semibold text-white border border-brand-700 shadow-sm hover:bg-brand-700 transition"
       >
         <span aria-hidden>{open ? 'Close' : isAuthed ? 'Assistant' : 'AI demo'}</span>

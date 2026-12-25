@@ -74,16 +74,29 @@ HYBRID_WEIGHTS: dict[str, float] = {
     "collab": 0.15,
 }
 
-# Semantic search blends the two text signals equally. Unlike recommend()
+# Semantic search blends the two text signals, exact-word TF-IDF ahead of
+# meaning-level LSA. Unlike recommend()
 # it uses the *raw* cosines (LSA clipped at 0), not per-query min-max
 # normalisation: min-max would stretch even an unrelated query's best
 # match to 1.0, so no absolute threshold could tell "no good match"
 # apart from "good match". Raw cosines keep scores comparable across
 # queries, which is what SEARCH_MIN_SCORE relies on.
 SEARCH_WEIGHTS: dict[str, float] = {
-    "tfidf": 0.5,
-    "lsa": 0.5,
+    "tfidf": 0.65,
+    "lsa": 0.35,
 }
+# Exact query terms in a recipe's title / tags / cuisine are strong intent
+# signals that bag-of-words cosine dilutes (a "bean stew" query should not
+# rank a noodle dish above every bean stew because their ingredient lists
+# share onion/garlic). Each distinct stemmed query term found there adds a
+# small fixed boost. Calibrated 2026-12-24 on the expanded 134-recipe eval
+# corpus (eval/run_ai_eval.py): search P@5 0.3569 -> 0.3846, hit@5
+# 0.9077 -> 0.9692, with gains on both odd/even case halves and on the
+# original-50 and new-15 query subsets; neighbouring weights/boosts form a
+# plateau (P@5 0.375-0.385), so these round values are not a sharp peak.
+SEARCH_TITLE_TERM_BOOST: float = 0.05
+SEARCH_TAG_TERM_BOOST: float = 0.02
+SEARCH_CUISINE_TERM_BOOST: float = 0.02
 # Below this blended score a recipe is not a believable match for the
 # query, so search returns fewer (or no) results instead of padding the
 # list with unrelated recipes. Calibrated on the bundled corpus: real
@@ -191,6 +204,13 @@ class RecommenderService:
         stop it being recommended, not leave the old corpus in place.
         """
         with self._lock.write():
+            if db_recipes and len(db_recipes) == len(self._recipes) and {
+                r.recipe_id: r for r in db_recipes
+            } == {r.recipe_id: r for r in self._recipes}:
+                # Identical set: indexes already describe it. Re-fitting
+                # TF-IDF/LSA/collab on every request was the dominant
+                # live search/recommend latency (see docs/LATENCY.md).
+                return len(db_recipes)
             if not db_recipes:
                 self._recipes = []
                 self._vectorizer = None
@@ -210,6 +230,14 @@ class RecommenderService:
             if not new_recipes:
                 return 0
             recipe_map = {r.recipe_id: r for r in self._recipes}
+            if self._loaded and all(
+                recipe_map.get(r.recipe_id) == r for r in new_recipes
+            ):
+                # Every incoming recipe is already indexed verbatim (the
+                # server sends the full visible library on each search /
+                # recommend call): no re-fit needed. Any new or edited
+                # recipe falls through to the merge + re-fit below.
+                return 0
             added = 0
             for r in new_recipes:
                 if r.recipe_id not in recipe_map:
@@ -450,10 +478,12 @@ class RecommenderService:
         """Free-text semantic search over the recipe corpus.
 
         The query is scored against every recipe document (title,
-        ingredients, tags, cuisine) with an equal blend of the raw
+        ingredients, tags, cuisine) with a TF-IDF-leaning blend of the raw
         TF-IDF cosine (exact-word match) and the raw LSA cosine clipped
         at 0 (meaning-level match, so related wording can surface a
-        recipe even without shared words). See SEARCH_WEIGHTS for why
+        recipe even without shared words), plus a small fixed boost per
+        query term matched exactly in the title, tags or cuisine
+        (SEARCH_*_TERM_BOOST). See SEARCH_WEIGHTS for why
         raw cosines are used here instead of recommend()'s min-max
         normalisation.
 
@@ -495,10 +525,17 @@ class RecommenderService:
 
             scored: list[tuple[float, Recipe, list[str], int]] = []
             for idx, base_score in enumerate(blended):
+                recipe = self._recipes[idx]
                 score = float(base_score)
+                score += SEARCH_TITLE_TERM_BOOST * len(
+                    query_terms & set(stemmed_tokens(recipe.title)))
+                score += SEARCH_TAG_TERM_BOOST * len(
+                    query_terms & set(stemmed_tokens(" ".join(recipe.tags))))
+                if recipe.cuisine:
+                    score += SEARCH_CUISINE_TERM_BOOST * len(
+                        query_terms & set(stemmed_tokens(recipe.cuisine)))
                 if score <= SEARCH_MIN_SCORE:
                     continue
-                recipe = self._recipes[idx]
                 if allowed_recipe_ids is not None and recipe.recipe_id not in allowed_recipe_ids:
                     continue
 

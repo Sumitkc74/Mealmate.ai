@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
+  convertGroceryPrice,
   formatGroceryPrice,
   groceryPriceTotals,
   groceryPricesStorageKey,
   loadGroceryPrices,
   parseGroceryPrice,
+  saveGroceryPriceCurrency,
   saveGroceryPrices,
 } from '@/lib/groceryPrices';
 import type { GroceryItem } from '@/types';
@@ -25,19 +27,59 @@ describe('groceryPrices', () => {
     expect(parseGroceryPrice('abc')).toBeUndefined();
   });
 
-  it('saves and loads prices per list in localStorage', () => {
-    saveGroceryPrices('list-a', { i1: 2.5, i2: 1 });
-    saveGroceryPrices('list-b', { i1: 9 });
-    expect(loadGroceryPrices('list-a')).toEqual({ i1: 2.5, i2: 1 });
-    expect(loadGroceryPrices('list-b')).toEqual({ i1: 9 });
+  it('saves and loads prices per list, keeping each entered currency', () => {
+    saveGroceryPrices('list-a', {
+      i1: { amount: 2.5, currency: 'USD' },
+      i2: { amount: 500, currency: 'NPR' },
+    });
+    saveGroceryPrices('list-b', { i1: { amount: 9, currency: 'EUR' } });
+    expect(loadGroceryPrices('list-a')).toEqual({
+      i1: { amount: 2.5, currency: 'USD' },
+      i2: { amount: 500, currency: 'NPR' },
+    });
+    expect(loadGroceryPrices('list-b')).toEqual({
+      i1: { amount: 9, currency: 'EUR' },
+    });
     expect(loadGroceryPrices('list-c')).toEqual({});
     localStorage.setItem(groceryPricesStorageKey('bad'), 'not json');
     expect(loadGroceryPrices('bad')).toEqual({});
     localStorage.setItem(
       groceryPricesStorageKey('mixed'),
-      JSON.stringify({ ok: 1.234, neg: -2, text: '3' })
+      JSON.stringify({
+        ok: { amount: 1.234, currency: 'EUR' },
+        neg: { amount: -2, currency: 'USD' },
+        text: '3',
+        badCurrency: { amount: 3, currency: 'GBP' },
+      })
     );
-    expect(loadGroceryPrices('mixed')).toEqual({ ok: 1.23 });
+    expect(loadGroceryPrices('mixed')).toEqual({
+      ok: { amount: 1.23, currency: 'EUR' },
+    });
+  });
+
+  it('labels legacy bare amounts with the list currency they were entered under', () => {
+    saveGroceryPriceCurrency('legacy', 'NPR');
+    localStorage.setItem(
+      groceryPricesStorageKey('legacy'),
+      JSON.stringify({ i1: 500 })
+    );
+    expect(loadGroceryPrices('legacy')).toEqual({
+      i1: { amount: 500, currency: 'NPR' },
+    });
+  });
+
+  it('converts totals instead of relabelling amounts', () => {
+    const items = [item('i1', 'produce'), item('i2', 'dairy')];
+    const prices = {
+      i1: { amount: 133, currency: 'NPR' as const },
+      i2: { amount: 2, currency: 'USD' as const },
+    };
+    const usd = groceryPriceTotals(items, prices, 'USD');
+    expect(usd.total).toBe(3);
+    expect(usd.converted).toBe(true);
+    const npr = groceryPriceTotals(items, prices, 'NPR');
+    expect(npr.total).toBe(399);
+    expect(convertGroceryPrice(500, 'NPR', 'NPR')).toBe(500);
   });
 
   it('totals priced items with store-section subtotals', () => {
