@@ -1,5 +1,5 @@
 import type { GroceryCategory, GroceryItem } from '@/types';
-import { currencyInfo } from '@/lib/sustainability';
+import { currencyInfo, staticRateNote } from '@/lib/sustainability';
 
 /**
  * Manual per-item grocery prices, kept only in this browser
@@ -217,6 +217,26 @@ export function saveGroceryPriceCurrency(
 
 export function groceryPriceSymbol(code: GroceryPriceCurrency): string {
   return GROCERY_PRICE_CURRENCIES.find((c) => c.code === code)?.symbol ?? '$';
+}
+
+/**
+ * Plain-English conversion-rate notes for a grocery total: one per
+ * non-USD currency involved (the display currency plus every
+ * currency a price was entered in), each naming the rate, its source
+ * and the date it took effect. Empty when everything is in USD, so
+ * the UI shows no rate line when nothing was converted.
+ */
+export function groceryRateNotes(
+  displayCurrency: GroceryPriceCurrency,
+  enteredCurrencies: Iterable<GroceryPriceCurrency>
+): string[] {
+  const codes = new Set<GroceryPriceCurrency>([
+    displayCurrency,
+    ...enteredCurrencies,
+  ]);
+  return [...codes]
+    .filter((code) => code !== 'USD')
+    .map((code) => staticRateNote(code, { includeRegionalNote: false }));
 }
 
 export function formatGroceryPriceIn(

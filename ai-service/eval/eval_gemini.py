@@ -106,6 +106,14 @@ def main() -> int:
     parser.add_argument("--max-calls", type=int, default=8,
                         help=f"generation cap (default 8, hard cap {HARD_CAP})")
     args = parser.parse_args()
+    # Load ai-service/.env if present (values never printed).
+    env_file = ROOT / ".env"
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
     max_calls = max(0, min(args.max_calls, HARD_CAP))
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 

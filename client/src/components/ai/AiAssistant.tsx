@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
-import { findAllergyConflict } from '@/lib/allergens';
+import { isSubstitutionSafe } from '@/lib/substitutions';
 import ReactMarkdown from 'react-markdown';
 
 import {
@@ -64,6 +64,8 @@ export function AiAssistant() {
   const isAuthed = useAuthStore((s) => Boolean(s.user));
   const userAllergies = useAuthStore((s) => s.user?.allergies);
   const guestAllergies = useGuestStore((s) => s.allergies);
+  const userDietary = useAuthStore((s) => s.user?.dietaryPreferences);
+  const guestDietaryPrefs = useGuestStore((s) => s.dietaryPreferences);
 
   async function searchSubstitutes(ing: string) {
     const clean = ing.trim();
@@ -77,12 +79,16 @@ export function AiAssistant() {
       const res = await api.get<{ substitutions?: Array<{ target: string; substitute: string; ratio: string; context: string; notes: string }> }>(
         '/ai/knowledge/substitutes',
         {
-          // Guests send local allergies so swaps are screened the same
-          // way a signed-in profile's are (server merges profile ones).
+          // Guests send local allergies and dietary rules so swaps
+          // are screened the same way a signed-in profile's are
+          // (server merges profile ones).
           params: {
             ingredient: clean,
             ...(!isAuthed && guestAllergies.length > 0
               ? { allergies: guestAllergies.join(',') }
+              : {}),
+            ...(!isAuthed && guestDietaryPrefs.length > 0
+              ? { dietary_preferences: guestDietaryPrefs.join(',') }
               : {}),
           },
           // 30s so the call can outlast a sleeping free-tier AI service waking up.
@@ -90,11 +96,13 @@ export function AiAssistant() {
         },
       );
       const data = res.data;
-      // Hard-exclude any swap conflicting with saved allergies,
+      // Hard-exclude any swap conflicting with saved allergies or
+      // hard dietary rules (including instructions in its notes),
       // whatever the service returned.
-      const saved = isAuthed ? (userAllergies ?? []) : guestAllergies;
-      const screened = (data.substitutions || []).filter(
-        (sub) => saved.length === 0 || !findAllergyConflict([sub.substitute], saved)
+      const savedAllergies = isAuthed ? (userAllergies ?? []) : guestAllergies;
+      const savedDietary = isAuthed ? (userDietary ?? []) : guestDietaryPrefs;
+      const screened = (data.substitutions || []).filter((sub) =>
+        isSubstitutionSafe(sub, savedAllergies, savedDietary)
       );
       setSubResults(screened);
       if (screened.length === 0) {

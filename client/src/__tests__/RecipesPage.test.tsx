@@ -581,4 +581,38 @@ describe('RecipesPage full-library filtering', () => {
     expect(screen.getByText('Mushroom Risotto')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /search these words exactly/i })).toBeInTheDocument();
   });
+
+  it('labels which filter a closest alternative relaxed', async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        success: true, page: 1, limit: 12, total: 1, pages: 1,
+        items: [
+          makeRecipe('a', {
+            title: 'Mushroom Rice Soup',
+            cuisine: 'Thai',
+            ingredients: [{ name: 'mushroom' }, { name: 'rice' }],
+          }),
+        ],
+      },
+    });
+    mockedPost.mockImplementation((url: string) =>
+      url === '/ai/recipes/search'
+        ? Promise.resolve({ data: { success: true, mode: 'meaning', query: 'mushroom rice', count: 0, items: [] } })
+        : Promise.resolve({ data: { success: true, count: 0, results: [] } })
+    );
+    renderPage('/recipes?cuisine=Italian');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /search by meaning/i }));
+    await user.type(screen.getByLabelText(/search recipes/i), 'mushroom rice');
+    expect(await screen.findByRole('heading', { name: /closest alternatives/i })).toBeInTheDocument();
+    expect(screen.getByText('Mushroom Rice Soup')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_content, element) =>
+          element?.tagName === 'P' &&
+          /Relaxed:.*Not Italian cuisine/i.test(element.textContent ?? '')
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText(/allergies and dietary rules still apply and are never relaxed/i)).toBeInTheDocument();
+  });
 });

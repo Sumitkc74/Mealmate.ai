@@ -114,6 +114,11 @@ export function createApp(): Express {
         success: health.status !== 'down',
         status: health.status,
         checks: health.checks,
+        // Recent-probe history for the public /status page. In-process
+        // only (resets on restart); contains no operational secrets.
+        history: health.history,
+        uptime: health.uptime,
+        incidents: health.incidents,
       });
       return;
     }
@@ -121,10 +126,13 @@ export function createApp(): Express {
       success: health.status !== 'down',
       status: health.status,
       checks: health.checks,
+      history: health.history,
+      uptime: health.uptime,
+      incidents: health.incidents,
       service: 'mealmate-server',
       version: '0.3.0',
       env: env.NODE_ENV,
-      uptime: process.uptime(),
+      uptimeSeconds: process.uptime(),
       timestamp: new Date().toISOString(),
     });
   });

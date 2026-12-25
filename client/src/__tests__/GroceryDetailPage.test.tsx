@@ -663,6 +663,22 @@ describe('GroceryDetailPage', () => {
       i2: { amount: 6.5, currency: 'USD' },
     });
   });
+  it('shows the conversion rate, source and effective date for a non-USD currency', async () => {
+    get.mockResolvedValue({ data: { list: sampleList } });
+    const user = userEvent.setup();
+    renderAt('g1');
+    expect(await screen.findByText('chicken')).toBeInTheDocument();
+    // All-USD: no rate line.
+    expect(screen.queryByText(/1 USD ≈/)).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(/currency for entered prices/i), 'NPR');
+    expect(
+      await screen.findByText(/Converted at 1 USD ≈ 133 NPR/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/built-in approximate rate/)).toBeInTheDocument();
+    expect(screen.getByText(/from 24 Dec 2026/)).toBeInTheDocument();
+    expect(screen.getAllByText(/not a live exchange rate/).length).toBeGreaterThan(0);
+  });
+
   it('shows BLS reference prices with source label and a use-price action', async () => {
     get.mockResolvedValue({ data: { list: sampleList } });
     const fetchMock = vi.fn(async () => ({

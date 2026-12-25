@@ -26,9 +26,15 @@
  *
  * `libraryRecipes3.json` (+30 vegan/vegetarian international recipes,
  * Wikimedia Commons photos verified via the Commons API with HEAD
- * checks, Dec 24, 2026) is prepared only: it is not in the live
- * library until someone deliberately runs this script with `--apply`
- * (use `--file libraryRecipes3.json` to seed just that batch).
+ * checks, Dec 24, 2026) was added to the live library on
+ * Dec 24-25, 2026: all 70 seed recipes are live (100 recipes total,
+ * including 30 older ones that predate these files). A few seed
+ * recipes are regional variants of those older live recipes (e.g.
+ * "Nepali Aloo Tama" alongside the older "Aloo Tama", "Israeli
+ * Shakshuka" alongside "Shakshuka"); the seed files themselves hold
+ * no exact or same-dish duplicates, and validation below rejects
+ * both, plus double-encoded (mojibake) text, so a future batch
+ * cannot quietly reintroduce either problem.
  */
 import 'dotenv/config';
 import { existsSync, readFileSync } from 'node:fs';
@@ -90,14 +96,61 @@ const libraryRecipeSchema = createRecipeSchema.extend({
 export type LibraryRecipe = z.infer<typeof libraryRecipeSchema>;
 
 /**
+ * Double-encoded UTF-8 (mojibake): text that was decoded as Latin-1 /
+ * Windows-1252 and re-encoded, e.g. "Provençal" arriving as
+ * "ProvenÃ§al", "180°C" as "180Â°C", a curly quote as "â€™", or the
+ * U+FFFD replacement character. The seed files are clean UTF-8; this
+ * guard keeps a garbled batch (the live library picked up a few such
+ * fields through a CSV import) from being seeded as-is. Correct
+ * accented text ("Provençal", "180°C", "©") does not match.
+ */
+const MOJIBAKE_PATTERN = /\u00c3[\u0080-\u00bf]|\u00e2\u20ac|\u00c2[\u00b0\u00a9\u00b1]|\ufffd/;
+
+function findMojibake(value: unknown): string | null {
+  if (typeof value === 'string') {
+    return MOJIBAKE_PATTERN.test(value) ? value : null;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findMojibake(item);
+      if (found) return found;
+    }
+  } else if (value && typeof value === 'object') {
+    for (const item of Object.values(value)) {
+      const found = findMojibake(item);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * The dish a title names, with its leading cuisine word dropped:
+ * "Nepali Aloo Tama" (cuisine "nepali") and "Aloo Tama" both reduce
+ * to "aloo-tama", and "Israeli Shakshuka" to "shakshuka". Variants
+ * that differ beyond the cuisine word stay distinct ("Moroccan
+ * Vegetable Tagine" vs "Moroccan Chickpea Tagine").
+ */
+function coreDishTitle(recipe: LibraryRecipe): string {
+  const title = slugifyRecipeTitle(recipe.title);
+  const cuisine = recipe.cuisine ? slugifyRecipeTitle(recipe.cuisine) : '';
+  if (cuisine && title.startsWith(`${cuisine}-`)) {
+    return title.slice(cuisine.length + 1);
+  }
+  return title;
+}
+
+/**
  * Validate the seed data exactly as the API would, plus the library
- * rules above and uniqueness of slug/title within the file. Throws on
- * the first problem so a bad seed can never reach the database.
+ * rules above, uniqueness of slug/title/dish within the file, and
+ * clean (not double-encoded) text. Throws on the first problem so a
+ * bad seed can never reach the database.
  */
 export function validateLibraryRecipes(data: unknown): LibraryRecipe[] {
   const recipes = z.array(libraryRecipeSchema).min(1).parse(data);
   const slugs = new Set<string>();
   const titles = new Set<string>();
+  const coreTitles = new Map<string, string>();
   for (const recipe of recipes) {
     if (slugs.has(recipe.slug)) throw new Error(`Duplicate slug in seed data: ${recipe.slug}`);
     slugs.add(recipe.slug);
@@ -106,6 +159,21 @@ export function validateLibraryRecipes(data: unknown): LibraryRecipe[] {
       throw new Error(`Duplicate title in seed data: ${recipe.title}`);
     }
     titles.add(normalizedTitle);
+    const coreTitle = coreDishTitle(recipe);
+    const sameDish = coreTitles.get(coreTitle);
+    if (sameDish) {
+      throw new Error(
+        `Duplicate dish in seed data: "${recipe.title}" and "${sameDish}" ` +
+          `both reduce to "${coreTitle}" once the cuisine prefix is dropped`
+      );
+    }
+    coreTitles.set(coreTitle, recipe.title);
+    const garbled = findMojibake(recipe);
+    if (garbled) {
+      throw new Error(
+        `${recipe.title}: text looks double-encoded (mojibake): "${garbled.slice(0, 80)}"`
+      );
+    }
     for (const ingredient of recipe.ingredients) {
       if (ingredient.quantity === undefined || !ingredient.unit) {
         throw new Error(

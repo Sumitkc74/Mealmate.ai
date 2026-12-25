@@ -115,6 +115,27 @@ def test_gluten_free_diet_keeps_labelled_gluten_free_flour_substitutes() -> None
     )
 
 
+def test_notes_instruction_blocks_substitute_but_comparison_does_not() -> None:
+    # Almond flour's notes say "requires extra egg": never offer it to
+    # an egg-allergic or vegan user.
+    assert not any(
+        "almond flour" in s
+        for s in _subs("all-purpose flour", avoid_allergens=["eggs"])
+    )
+    assert not any(
+        "almond flour" in s
+        for s in _subs("all-purpose flour", dietary_preferences=["vegan"])
+    )
+    # Aquafaba "whips like egg whites" is a comparison, not an
+    # instruction: it stays available to egg-allergic vegans.
+    assert any(
+        "aquafaba" in s
+        for s in _subs(
+            "egg", avoid_allergens=["eggs"], dietary_preferences=["vegan"]
+        )
+    )
+
+
 def test_unknown_ingredient_and_complements_branches() -> None:
     kg = get_knowledge_graph()
     assert kg.find_substitutes("unobtainium") == []
@@ -316,3 +337,14 @@ def test_experiment_manager_branches() -> None:
         variants=[Variant(name="only", weight=1, config={})], active=True,
     )
     assert single.assign_variant("anyone").name == "only"
+
+
+def test_agent_heuristic_substitutes_respect_hard_diet() -> None:
+    from app.agent import CulinaryAgent
+
+    agent = CulinaryAgent.__new__(CulinaryAgent)
+    result = agent._heuristic_fallback(
+        "What can I substitute for butter?", None, None, ["vegan"]
+    )
+    assert "ghee" not in result.response.lower()
+    assert "olive oil" in result.response.lower()

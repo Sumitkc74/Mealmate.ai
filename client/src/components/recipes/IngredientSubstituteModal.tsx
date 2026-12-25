@@ -3,7 +3,7 @@ import axios from 'axios';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
-import { findAllergyConflict } from '@/lib/allergens';
+import { isSubstitutionSafe } from '@/lib/substitutions';
 
 interface SubstitutionItem {
   target: string;
@@ -34,6 +34,8 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
   const isAuthed = useAuthStore((s) => Boolean(s.user));
   const guestAllergies = useGuestStore((s) => s.allergies);
   const userAllergies = useAuthStore((s) => s.user?.allergies);
+  const guestDietary = useGuestStore((s) => s.dietaryPreferences);
+  const userDietary = useAuthStore((s) => s.user?.dietaryPreferences);
 
   const fetchSubstitutes = useCallback(async (ingredientName: string) => {
     const clean = ingredientName.trim();
@@ -45,23 +47,27 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
       const res = await api.get<SubstitutesResponse>('/ai/knowledge/substitutes', {
         params: {
           ingredient: clean,
-          // Guests send local allergies so substitutes are screened;
-          // signed-in profiles are read server-side.
+          // Guests send local allergies and dietary rules so
+          // substitutes are screened; signed-in profiles are read
+          // server-side.
           ...(!isAuthed && guestAllergies.length > 0
             ? { allergies: guestAllergies.join(',') }
+            : {}),
+          ...(!isAuthed && guestDietary.length > 0
+            ? { dietary_preferences: guestDietary.join(',') }
             : {}),
         },
         timeout: 30_000,
       });
-      // The server screens swaps against saved allergies; check again
-      // here with the same matcher used everywhere else, so a swap
-      // that conflicts is never shown.
-      const saved = isAuthed ? (userAllergies ?? []) : guestAllergies;
+      // The server screens swaps against saved allergies and hard
+      // dietary rules; check again here (substitute, context and any
+      // instruction in the notes), so a conflicting swap is never
+      // shown whatever the service returned.
+      const savedAllergies = isAuthed ? (userAllergies ?? []) : guestAllergies;
+      const savedDietary = isAuthed ? (userDietary ?? []) : guestDietary;
       setSubstitutions(
-        (res.data.substitutions || []).filter(
-          (sub) =>
-            saved.length === 0 ||
-            !findAllergyConflict([sub.substitute], saved)
+        (res.data.substitutions || []).filter((sub) =>
+          isSubstitutionSafe(sub, savedAllergies, savedDietary)
         )
       );
       setSearchedIngredient(clean);
@@ -81,7 +87,7 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
     } finally {
       setLoading(false);
     }
-  }, [guestAllergies, isAuthed, userAllergies]);
+  }, [guestAllergies, guestDietary, isAuthed, userAllergies, userDietary]);
 
   useEffect(() => {
     if (isOpen && initialIngredient) {
@@ -105,7 +111,7 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
             <h2 id="substitute-modal-title" className="text-lg font-bold text-ink">
               Ingredient swaps
             </h2>
-            <p className="text-xs text-ink-soft">Find a substitute for an ingredient. Swaps are checked against your saved allergies, but always read the label yourself.</p>
+            <p className="text-xs text-ink-soft">Find a substitute for an ingredient. Swaps are checked against your saved allergies and dietary rules, but always read the label yourself.</p>
           </div>
           <button
             type="button"

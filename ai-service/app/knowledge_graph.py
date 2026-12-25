@@ -243,6 +243,22 @@ def _term_matches(term: str, ingredient: str) -> bool:
     return allergen_term_matches(term, ingredient)
 
 
+_DIRECTIVE_RE = re.compile(
+    r"\b(requires?|needs?|add|adding|use|using|mix|stir|whisk|fold|top|"
+    r"serve|garnish|made from|made with|contains?|with)\b",
+    re.IGNORECASE,
+)
+
+
+def _instruction_clauses(notes: str) -> list[str]:
+    """Note clauses that instruct adding/using an ingredient."""
+    return [
+        clause.strip()
+        for clause in re.split(r"[.;]", notes or "")
+        if clause.strip() and _DIRECTIVE_RE.search(clause)
+    ]
+
+
 class CulinaryKnowledgeGraph:
     """In-memory Knowledge Graph for culinary entities and substitutions."""
 
@@ -290,9 +306,11 @@ class CulinaryKnowledgeGraph:
         (vegan/vegetarian/gluten-free/... — a vegan must not be offered
         "plain Greek yogurt" for sour cream, nor a vegetarian
         worcestershire sauce for soy sauce). Soft preferences never
-        filter. The substitute text is what gets screened — it is what
-        the user would actually add; notes are advisory ("whips like
-        egg whites" must not hide aquafaba from an egg-allergic user).
+        filter. The substitute text is screened, plus its context
+        label and any instruction in its notes ("requires extra egg"
+        must not reach an egg-allergic user); comparisons in notes
+        ("whips like egg whites") are not instructions and do not
+        filter.
         """
         # Deferred import: dietary imports _text only, but keeping it
         # local avoids any import-order coupling with this module.
@@ -312,13 +330,25 @@ class CulinaryKnowledgeGraph:
         for sub in node.substitutions:
             if context and context.lower() not in sub.context.lower() and sub.context != "general":
                 continue
-            sub_name_lower = sub.substitute.lower()
+            # Screen the substitute, its context label ("sheep-dairy"
+            # names what it is) and any note clause that instructs
+            # adding/using something ("requires extra egg", "made
+            # from sheep's milk"). A comparison ("whips like egg
+            # whites") is not an instruction and must not hide
+            # aquafaba from an egg-allergic user. Mirrors
+            # client/src/lib/substitutions.ts and
+            # server/src/utils/substitutionSafety.ts.
+            screen_texts = [sub.substitute, sub.context]
+            screen_texts.extend(_instruction_clauses(sub.notes))
             violates = any(
-                _term_matches(term, sub_name_lower) for term in expanded if term
+                _term_matches(term, text.lower())
+                for text in screen_texts
+                for term in expanded
+                if term
             )
             if violates:
                 continue
-            if dietary_conflict([sub.substitute], dietary_preferences):
+            if dietary_conflict(screen_texts, dietary_preferences):
                 continue
             results.append(sub)
 

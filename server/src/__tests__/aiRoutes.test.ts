@@ -1216,7 +1216,10 @@ describe('AI routes', () => {
         .query({ ingredient: 'egg' });
       expect(res.status).toBe(200);
       expect(res.body.substitutions).toHaveLength(1);
-      expect(mockedSubstitutes).toHaveBeenCalledWith('egg', undefined);
+      expect(mockedSubstitutes).toHaveBeenCalledWith('egg', undefined, {
+        allergies: [],
+        dietaryPreferences: [],
+      });
     });
 
     it('filters substitutes conflicting with guest allergies', async () => {
@@ -1254,6 +1257,41 @@ describe('AI routes', () => {
       expect(res.body.substitutions.map((x: { substitute: string }) => x.substitute)).toEqual([
         'cashew cream + lemon juice',
       ]);
+    });
+
+    it('filters substitutes whose notes instruct adding a conflicting ingredient', async () => {
+      mockedSubstitutes.mockResolvedValueOnce({
+        success: true,
+        ingredient: 'all-purpose flour',
+        substitutions: [
+          {
+            target: 'all-purpose flour',
+            substitute: 'almond flour',
+            ratio: '1:0.75',
+            context: 'low-carb',
+            notes: 'Moister, requires extra egg or binder.',
+          },
+          {
+            target: 'all-purpose flour',
+            substitute: 'oat flour (certified gluten-free)',
+            ratio: '1:1',
+            context: 'gluten-free',
+            notes: 'More tender crumb; denser texture.',
+          },
+        ],
+      });
+      const res = await request(app)
+        .get('/api/ai/knowledge/substitutes')
+        .query({ ingredient: 'all-purpose flour', allergies: 'eggs', dietary_preferences: 'vegan' });
+      expect(res.status).toBe(200);
+      expect(res.body.substitutions.map((x: { substitute: string }) => x.substitute)).toEqual([
+        'oat flour (certified gluten-free)',
+      ]);
+      // Constraints are also passed to the AI service so it screens there.
+      expect(mockedSubstitutes).toHaveBeenCalledWith('all-purpose flour', undefined, {
+        allergies: ['eggs'],
+        dietaryPreferences: ['vegan'],
+      });
     });
   });
 

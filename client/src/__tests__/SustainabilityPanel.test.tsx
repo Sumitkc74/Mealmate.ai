@@ -50,7 +50,7 @@ describe('SustainabilityPanel', () => {
     // Daily breakdown converts too: $6.50 × 133 = Rs 865 (rounded).
     expect(screen.getByText(/Rs 865/)).toBeInTheDocument();
     expect(
-      screen.getByText(/1 USD ≈ 133 NPR.*approximate, not a live/i)
+      screen.getByText(/1 USD ≈ 133 NPR.*built-in approximate rate.*24 Dec 2026.*not a live/i)
     ).toBeInTheDocument();
     expect(localStorage.getItem(SUSTAINABILITY_CURRENCY_STORAGE_KEY)).toBe(
       'NPR'

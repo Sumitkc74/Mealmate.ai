@@ -673,6 +673,7 @@ def create_app() -> FastAPI:
             history=payload.history,
             pantry=payload.pantry,
             allergies=payload.allergies,
+            dietary_preferences=payload.dietary_preferences,
         )
         traces = [
             AgentToolTraceOut(

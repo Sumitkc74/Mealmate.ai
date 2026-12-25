@@ -23,6 +23,10 @@ export interface CurrencyInfo {
   symbol: string;
   /** Static, approximate units per 1 USD. NOT a live exchange rate. */
   rateFromUsd: number;
+  /** Date this built-in rate took effect in the app (ISO YYYY-MM-DD). */
+  rateEffectiveDate: string;
+  /** Where the rate comes from, in plain English for the UI. */
+  rateSource: string;
   /** Regional-pricing caveat shown with converted amounts. */
   regionalNote: string;
   decimals: number;
@@ -32,19 +36,31 @@ export interface CurrencyInfo {
  * Static approximate conversion rates, fixed in code on purpose: the
  * underlying cost is itself a rough estimate, so a live rate would
  * imply false precision. The panel labels these as approximate.
+ *
+ * The rates are MealMate's own built-in approximations — not a bank
+ * or live market rate — and each carries the date it took effect in
+ * the app so the UI can show "1 USD ≈ 133 NPR, built-in rate from
+ * 24 Dec 2026" instead of an undated number. When a rate is changed,
+ * update its effective date with it.
  */
+export const STATIC_RATE_SOURCE =
+  "MealMate's built-in approximate rate (set in the app, not a bank or live market rate)";
+export const STATIC_RATE_EFFECTIVE_DATE = '2026-12-24';
 export const SUSTAINABILITY_CURRENCIES: CurrencyInfo[] = [
   {
     code: 'USD', label: 'USD ($)', symbol: '$', rateFromUsd: 1, decimals: 2,
+    rateEffectiveDate: STATIC_RATE_EFFECTIVE_DATE, rateSource: STATIC_RATE_SOURCE,
     regionalNote: 'Costs use approximate US prices; your local prices may differ.',
   },
   {
     code: 'NPR', label: 'NPR (Rs)', symbol: 'Rs ', rateFromUsd: 133, decimals: 0,
+    rateEffectiveDate: STATIC_RATE_EFFECTIVE_DATE, rateSource: STATIC_RATE_SOURCE,
     regionalNote:
       'This is the approximate US cost converted to rupees, not a Nepal price estimate — local prices are often lower.',
   },
   {
     code: 'EUR', label: 'EUR (€)', symbol: '€', rateFromUsd: 0.92, decimals: 2,
+    rateEffectiveDate: STATIC_RATE_EFFECTIVE_DATE, rateSource: STATIC_RATE_SOURCE,
     regionalNote:
       'This is the approximate US cost converted to euros, not a European price estimate — local prices vary by country.',
   },
@@ -99,11 +115,38 @@ export function formatSustainabilityCost(
   return `${info.symbol}${amount}`;
 }
 
-/** "1 USD ≈ 133 NPR (approximate, not live)" — null for USD itself. */
-export function staticRateNote(code: SustainabilityCurrency): string {
+const MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/** "2026-12-24" -> "24 Dec 2026" (no timezone shifting). */
+export function formatRateEffectiveDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  if (!year || !month || !day || month < 1 || month > 12) return isoDate;
+  return `${day} ${MONTHS[month - 1]} ${year}`;
+}
+
+/**
+ * "Converted at 1 USD ≈ 133 NPR — MealMate's built-in approximate
+ * rate from 24 Dec 2026, not a live exchange rate. …" For USD itself
+ * there is no conversion, so only the regional note is returned.
+ */
+export function staticRateNote(
+  code: SustainabilityCurrency,
+  options?: { includeRegionalNote?: boolean }
+): string {
   const info = currencyInfo(code);
   if (code === 'USD') return info.regionalNote;
-  return `Converted at a static rate of 1 USD ≈ ${info.rateFromUsd} ${code} — approximate, not a live exchange rate. ${info.regionalNote}`;
+  const note =
+    `Converted at 1 USD ≈ ${info.rateFromUsd} ${code} — ` +
+    `${info.rateSource}, from ${formatRateEffectiveDate(info.rateEffectiveDate)}, ` +
+    `not a live exchange rate.`;
+  // The grocery page converts the user's own entered prices, where
+  // the sustainability regional-pricing caveat would not make sense.
+  return options?.includeRegionalNote === false
+    ? note
+    : `${note} ${info.regionalNote}`;
 }
 
 // ---------------------------------------------------------------------------

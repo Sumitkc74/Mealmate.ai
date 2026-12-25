@@ -786,11 +786,23 @@ export interface SubstitutesResponse {
 
 export async function getKnowledgeSubstitutes(
   ingredient: string,
-  context?: string
+  context?: string,
+  constraints?: { allergies?: string[]; dietaryPreferences?: string[] }
 ): Promise<SubstitutesResponse> {
   try {
     const { data } = await getClient().get<SubstitutesResponse>('/knowledge/substitutes', {
-      params: { ingredient, context },
+      params: {
+        ingredient,
+        context,
+        // Comma-separated, matching the AI service's query contract, so
+        // it screens substitutes before they reach the server filter.
+        ...(constraints?.allergies?.length
+          ? { allergies: constraints.allergies.join(',') }
+          : {}),
+        ...(constraints?.dietaryPreferences?.length
+          ? { dietary_preferences: constraints.dietaryPreferences.join(',') }
+          : {}),
+      },
     });
     return data;
   } catch (err) {
@@ -842,6 +854,7 @@ export async function agentChat(payload: {
   history?: { role: string; content: string }[];
   pantry?: string[];
   allergies?: string[];
+  dietary_preferences?: string[];
 }): Promise<AgentChatResponse> {
   try {
     const { data } = await getClient().post<AgentChatResponse>('/agent/chat', payload, {

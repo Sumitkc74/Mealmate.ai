@@ -10,11 +10,72 @@ import { usePageMetadata } from '@/hooks/usePageMetadata';
  */
 
 type CheckState = 'ok' | 'unreachable';
+type AiModelState = 'gemini' | 'fallback' | 'not_configured' | 'unknown';
+
+interface HistoryEntry {
+  at: string;
+  status: 'ok' | 'degraded' | 'down';
+  mongo: CheckState;
+  ai: CheckState;
+  aiModel: AiModelState;
+}
+
+interface Incident {
+  startedAt: string;
+  endedAt: string | null;
+  worstStatus: 'degraded' | 'down';
+  checks: number;
+}
 
 interface HealthResponse {
   success: boolean;
   status: 'ok' | 'degraded' | 'down';
-  checks: { mongo: CheckState; ai: CheckState };
+  checks: { mongo: CheckState; ai: CheckState; aiModel?: AiModelState };
+  // Optional so an older server without history still renders.
+  history?: HistoryEntry[];
+  uptime?: { samples: number; okPercent: number | null; since: string | null };
+  incidents?: Incident[];
+}
+
+const MODEL_LABEL: Record<AiModelState, { badge: string; detail: string }> = {
+  gemini: {
+    badge: 'Gemini ready',
+    detail:
+      'The AI model behind the assistant (Gemini) is set up. This only checks that it is configured — it does not send it a message, so it cannot promise the model will answer.',
+  },
+  fallback: {
+    badge: 'Backup model ready',
+    detail:
+      'Gemini is not set up, but a backup AI model is. AI features should still answer, possibly with different quality.',
+  },
+  not_configured: {
+    badge: 'No model set up',
+    detail:
+      'The AI helper is running, but no AI model is set up behind it, so assistant-style features cannot answer. Recipe search by meaning does not need the model and can still work.',
+  },
+  unknown: {
+    badge: 'Unknown',
+    detail:
+      'We could not tell whether an AI model is set up. This usually means the AI helper itself is not responding, so there was nothing to ask.',
+  },
+};
+
+const STATUS_LABEL: Record<HistoryEntry['status'], string> = {
+  ok: 'Working',
+  degraded: 'AI unavailable',
+  down: 'Not working',
+};
+
+function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleString([], {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
 }
 
 type LoadState =
@@ -46,13 +107,16 @@ function CheckCard({
   title,
   detail,
   state,
+  badge,
 }: {
   title: string;
   detail: string;
   state: CheckState | 'unknown';
+  badge?: string;
 }) {
   const label =
-    state === 'ok' ? 'Working' : state === 'unreachable' ? 'Not responding' : 'Unknown';
+    badge ??
+    (state === 'ok' ? 'Working' : state === 'unreachable' ? 'Not responding' : 'Unknown');
   return (
     <div className="rounded-2xl border border-line bg-card p-5">
       <div className="flex items-start justify-between gap-3">
@@ -185,10 +249,98 @@ export function HealthPage() {
         />
         <CheckCard
           title="AI helper"
-          detail="Powers the assistant, AI recipe ideas and fridge-photo scanning. MealMate still works without it; it also sleeps when idle and wakes on use."
+          detail="The service behind the assistant, AI recipe ideas, fridge-photo scanning and search by meaning. MealMate still works without it; it also sleeps when idle and wakes on use."
           state={state.kind === 'loaded' ? state.health.checks.ai : 'unknown'}
         />
+        <CheckCard
+          title="AI model"
+          detail={
+            MODEL_LABEL[
+              state.kind === 'loaded'
+                ? (state.health.checks.aiModel ?? 'unknown')
+                : 'unknown'
+            ].detail
+          }
+          state={
+            state.kind === 'loaded' &&
+            (state.health.checks.aiModel === 'gemini' ||
+              state.health.checks.aiModel === 'fallback')
+              ? 'ok'
+              : 'unknown'
+          }
+          badge={
+            MODEL_LABEL[
+              state.kind === 'loaded'
+                ? (state.health.checks.aiModel ?? 'unknown')
+                : 'unknown'
+            ].badge
+          }
+        />
       </div>
+
+      {state.kind === 'loaded' && state.health.uptime && (
+        <section className="rounded-2xl border border-line bg-card p-5">
+          <h2 className="font-serif text-lg font-semibold text-ink">
+            Recent checks
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+            {state.health.uptime.okPercent !== null
+              ? `Working in ${state.health.uptime.okPercent}% of the last ${state.health.uptime.samples} checks`
+              : 'No checks recorded yet'}
+            {state.health.uptime.since
+              ? `, since ${formatWhen(state.health.uptime.since)}.`
+              : '.'}{' '}
+            This history is kept in the server's memory only, so it starts
+            again whenever the server restarts — it is a recent snapshot,
+            not a full uptime record.
+          </p>
+
+          {state.health.incidents && state.health.incidents.length > 0 ? (
+            <ul className="mt-4 space-y-2">
+              {[...state.health.incidents].reverse().map((incident) => (
+                <li
+                  key={incident.startedAt}
+                  className="rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink-soft"
+                >
+                  <span className="font-semibold text-ink">
+                    {incident.worstStatus === 'down'
+                      ? 'MealMate was not working'
+                      : 'AI was unavailable'}
+                  </span>{' '}
+                  from {formatWhen(incident.startedAt)}
+                  {incident.endedAt
+                    ? ` until ${formatWhen(incident.endedAt)}`
+                    : ' — still ongoing'}
+                  {' '}({incident.checks}{' '}
+                  {incident.checks === 1 ? 'check' : 'checks'})
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-ink-soft">
+              No problems seen in the recorded checks.
+            </p>
+          )}
+
+          {state.health.history && state.health.history.length > 0 && (
+            <ul className="mt-4 space-y-1 text-xs text-ink-mute">
+              {[...state.health.history].slice(-10).reverse().map((entry) => (
+                <li key={entry.at} className="flex flex-wrap gap-x-2">
+                  <span>{formatWhen(entry.at)}</span>
+                  <span className="font-semibold text-ink-soft">
+                    {STATUS_LABEL[entry.status]}
+                  </span>
+                  <span>
+                    data {entry.mongo === 'ok' ? 'working' : 'not responding'} ·
+                    AI helper {entry.ai === 'ok' ? 'working' : 'not responding'} ·
+                    model {MODEL_LABEL[entry.aiModel ?? 'unknown'].badge.toLowerCase()}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <p className="text-xs leading-relaxed text-ink-mute">
         This page asks the service directly each time you check. A

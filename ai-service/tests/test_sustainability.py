@@ -206,3 +206,60 @@ def test_matched_percent_and_known_vs_estimated_split() -> None:
     breakdown = {item["name"]: item for item in payload["breakdown"]}
     assert breakdown["sugar"]["density_g_per_ml"] == 0.85
     assert breakdown["fictional_unicorn_meat"]["matched"] is False
+
+
+def test_library_ingredients_previously_unmatched_now_match() -> None:
+    # Every ingredient line in the 70-recipe library seed (and the 30
+    # older live recipes) now matches a specific factor instead of
+    # the generic pantry fallback. These were the last unmatched
+    # names; "ice" must not shadow the longer "ice cream" entry.
+    names = [
+        "ice, for serving",
+        "ice cubes",
+        "fresh raspberries",
+        "canned cannellini beans",
+        "italian seasoning",
+        "ground cardamom",
+        "cardamom",
+        "biryani masala",
+        "dosa batter",
+        "curry leaves",
+        "molasses",
+        "canned mixed beans",
+        "gundruk (fermented greens)",
+        "mixed vegetables",
+    ]
+    fp = compute_footprint("library-coverage", names)
+    assert fp.matched_ingredient_count == len(names)
+    by_name = {item.name: item for item in fp.breakdown}
+    assert by_name["ice, for serving"].co2_kg == 0.0
+    cream = compute_footprint("dessert", ["ice cream"])
+    assert cream.breakdown[0].category == "dairy"
+    assert cream.breakdown[0].co2_kg > 0
+
+
+def test_coverage_entries_carry_estimate_basis() -> None:
+    import json
+    from pathlib import Path
+
+    meta = json.loads(
+        (Path(__file__).parent.parent / "data" / "ingredient_metadata.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert len(meta["ingredients"]) >= 312
+    for name in (
+        "biryani masala",
+        "cannellini beans",
+        "cardamom",
+        "curry leaves",
+        "dosa batter",
+        "gundruk",
+        "ice",
+        "italian seasoning",
+        "mixed beans",
+        "mixed vegetables",
+        "molasses",
+        "raspberries",
+    ):
+        assert meta["ingredients"][name]["estimate_basis"], name

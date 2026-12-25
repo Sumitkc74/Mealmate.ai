@@ -3,6 +3,7 @@ import {
   convertGroceryPrice,
   formatGroceryPrice,
   groceryPriceTotals,
+  groceryRateNotes,
   groceryPricesStorageKey,
   loadGroceryPrices,
   parseGroceryPrice,
@@ -96,5 +97,25 @@ describe('groceryPrices', () => {
     expect(totals.byCategory.get('dairy')).toEqual({ subtotal: 4, pricedCount: 1 });
     expect(totals.byCategory.has('meat')).toBe(false);
     expect(formatGroceryPrice(totals.total)).toBe('$7.75');
+  });
+});
+
+describe('groceryRateNotes', () => {
+  it('shows rate, source and effective date for each non-USD currency involved', () => {
+    const notes = groceryRateNotes('USD', ['NPR', 'EUR', 'NPR']);
+    expect(notes).toHaveLength(2);
+    expect(notes[0]).toContain('1 USD ≈ 133 NPR');
+    expect(notes[0]).toContain("MealMate's built-in approximate rate");
+    expect(notes[0]).toContain('from 24 Dec 2026');
+    expect(notes[0]).toContain('not a live exchange rate');
+    // Grocery notes convert the user's own prices, so no
+    // sustainability regional-pricing caveat.
+    expect(notes[0]).not.toContain('not a Nepal price estimate');
+    expect(notes[1]).toContain('1 USD ≈ 0.92 EUR');
+  });
+
+  it('is empty when everything is in USD', () => {
+    expect(groceryRateNotes('USD', ['USD'])).toEqual([]);
+    expect(groceryRateNotes('NPR', ['USD'])).toHaveLength(1);
   });
 });

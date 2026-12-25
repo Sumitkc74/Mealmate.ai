@@ -196,3 +196,45 @@ describe('third library recipe seed file (libraryRecipes3.json)', () => {
     }
   });
 });
+
+describe('seed duplicate-dish and encoding guards', () => {
+  const [first] = loadLibraryRecipes();
+
+  it('rejects the same dish with and without its cuisine prefix', () => {
+    // "Ethiopian Shiro Wat" + "Shiro Wat" is one dish twice, the same
+    // shape as the live "Nepali Aloo Tama" / "Aloo Tama" pair.
+    expect(() =>
+      validateLibraryRecipes([first, { ...first, slug: 'shiro-wat', title: 'Shiro Wat' }])
+    ).toThrow(/Duplicate dish/);
+  });
+
+  it('rejects double-encoded (mojibake) text anywhere in a recipe', () => {
+    const garbledCedilla = String.fromCharCode(0xc3, 0xa7); // ç mis-decoded
+    const garbledDegree = String.fromCharCode(0xc2, 0xb0); // ° mis-decoded
+    expect(() =>
+      validateLibraryRecipes([
+        { ...first, description: `A Proven${garbledCedilla}al stew.` },
+      ])
+    ).toThrow(/mojibake/);
+    expect(() =>
+      validateLibraryRecipes([
+        {
+          ...first,
+          instructions: [`Heat the oven to 180${garbledDegree}C.`, ...(first?.instructions ?? [])],
+        },
+      ])
+    ).toThrow(/mojibake/);
+  });
+
+  it('accepts correctly encoded accented text', () => {
+    const cedilla = String.fromCharCode(0xe7);
+    const degree = String.fromCharCode(0xb0);
+    expect(
+      validateLibraryRecipes([
+        { ...first, description: `A Proven${cedilla}al stew, baked at 180${degree}C.` },
+      ])
+    ).toHaveLength(1);
+    // And the bundled seed files pass both guards as they stand.
+    expect(loadAllLibraryRecipes()).toHaveLength(70);
+  });
+});

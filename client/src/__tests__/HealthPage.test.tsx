@@ -79,4 +79,51 @@ describe('HealthPage', () => {
       await screen.findByText(/could not check the service/i)
     ).toBeInTheDocument();
   });
+
+  it('separates AI helper from AI model: service up, no model set up', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockHealth({
+        success: true,
+        status: 'ok',
+        checks: { mongo: 'ok', ai: 'ok', aiModel: 'not_configured' },
+      })
+    );
+    render(<HealthPage />);
+    expect(await screen.findByText('No model set up')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /ai model/i })).toBeInTheDocument();
+    expect(screen.getByText(/no ai model is set up behind it/i)).toBeInTheDocument();
+    // Helper itself still shows Working; only the model is missing.
+    expect(screen.getAllByText('Working')).toHaveLength(2);
+  });
+
+  it('shows Gemini ready, uptime, incidents and the resets-on-restart label', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockHealth({
+        success: true,
+        status: 'ok',
+        checks: { mongo: 'ok', ai: 'ok', aiModel: 'gemini' },
+        history: [
+          { at: '2026-12-25T00:00:00.000Z', status: 'degraded', mongo: 'ok', ai: 'unreachable', aiModel: 'unknown' },
+          { at: '2026-12-25T00:05:00.000Z', status: 'ok', mongo: 'ok', ai: 'ok', aiModel: 'gemini' },
+        ],
+        uptime: { samples: 2, okPercent: 50, since: '2026-12-25T00:00:00.000Z' },
+        incidents: [
+          {
+            startedAt: '2026-12-25T00:00:00.000Z',
+            endedAt: '2026-12-25T00:05:00.000Z',
+            worstStatus: 'degraded',
+            checks: 1,
+          },
+        ],
+      })
+    );
+    render(<HealthPage />);
+    expect(await screen.findByText('Gemini ready')).toBeInTheDocument();
+    expect(screen.getByText(/working in 50% of the last 2 checks/i)).toBeInTheDocument();
+    expect(screen.getByText(/starts again whenever the server restarts/i)).toBeInTheDocument();
+    expect(screen.getByText(/ai was unavailable/i)).toBeInTheDocument();
+    expect(screen.getByText(/not a full uptime record/i)).toBeInTheDocument();
+  });
 });

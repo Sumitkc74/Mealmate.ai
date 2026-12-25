@@ -660,6 +660,7 @@ class AgentChatRequest(BaseModel):
     history: list[dict[str, str]] = Field(default_factory=list)
     pantry: list[str] = Field(default_factory=list)
     allergies: list[str] = Field(default_factory=list)
+    dietary_preferences: list[str] = Field(default_factory=list)
 
 
 class AgentChatResponse(BaseModel):

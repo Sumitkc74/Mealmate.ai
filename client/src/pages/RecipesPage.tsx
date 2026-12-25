@@ -34,8 +34,7 @@ import {
   matchesClientFilters,
 } from '@/lib/recipeFilters';
 import { DIET_PRESETS } from '@/components/pantry/dietPresets';
-import { findAllergyConflict } from '@/lib/allergens';
-import { findDietaryConflict } from '@/lib/dietary';
+import { rankRecipeAlternatives } from '@/lib/recipeAlternatives';
 
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 const SORTS = [
@@ -282,9 +281,12 @@ export function RecipesPage() {
       (!cookableOnly || Boolean(pantryMatchFor(r, pantry)?.cookable)) &&
       matchesClientFilters(r, clientFilters)
   );
-  // No meaning matches: offer the closest library recipes instead of
-  // a dead end. Loaded only once that search has settled empty, and
-  // screened by the same saved allergies / hard dietary rules.
+  // No meaning matches: offer the closest recipes instead of a dead
+  // end. Loaded only once that search has settled empty. Saved
+  // allergies and hard dietary rules (saved, selected, or named in
+  // the search words) are never relaxed; other filters are
+  // preferences that rank a recipe lower and are labelled per recipe
+  // in plain English (see lib/recipeAlternatives).
   const meaningEmpty =
     meaningActive &&
     Boolean(meaningDataCurrent) &&
@@ -293,30 +295,45 @@ export function RecipesPage() {
   const alternativesLibrary = useAllRecipes({}, meaningEmpty);
   const meaningAlternatives = useMemo(() => {
     if (!meaningEmpty) return [];
-    const words = debouncedSearch
-      .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .filter((w) => w.length > 2);
-    return (alternativesLibrary.data?.items ?? [])
-      .filter((r) => {
-        const names = [r.title, ...(r.ingredients ?? []).map((i) => i.name)];
-        return (
-          !findAllergyConflict(names, savedAllergies) &&
-          !findDietaryConflict(names, savedDietary) &&
-          matchesClientFilters(r, clientFilters)
-        );
-      })
-      .map((r) => {
-        const hay =
-          `${r.title} ${r.cuisine ?? ''} ${(r.tags ?? []).join(' ')} ${(r.ingredients ?? []).map((i) => i.name).join(' ')}`.toLowerCase();
-        return { recipe: r, score: words.filter((w) => hay.includes(w)).length };
-      })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6)
-      .map((x) => x.recipe);
-    // clientFilters is rebuilt each render from the values below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meaningEmpty, alternativesLibrary.data, debouncedSearch, savedAllergies, savedDietary, maxTotalTime, mealType, diet, allergenFilterActive]);
+    return rankRecipeAlternatives(
+      [...guestRecipes, ...(alternativesLibrary.data?.items ?? [])],
+      {
+        query: debouncedSearch,
+        savedAllergies,
+        savedDietaryPreferences: savedDietary,
+        diet,
+        mealType,
+        maxTotalMinutes: maxTotalTime,
+        maxPrepMinutes: maxPrepTimeRaw ? Number(maxPrepTimeRaw) : null,
+        cuisine,
+        tag,
+        difficulty,
+        favoritesOnly,
+        favoriteIds,
+        cookableOnly,
+        isCookable: (r) => Boolean(pantryMatchFor(r, pantry)?.cookable),
+        limit: 6,
+      }
+    );
+  }, [
+    meaningEmpty,
+    guestRecipes,
+    alternativesLibrary.data,
+    debouncedSearch,
+    savedAllergies,
+    savedDietary,
+    diet,
+    mealType,
+    maxTotalTime,
+    maxPrepTimeRaw,
+    cuisine,
+    tag,
+    difficulty,
+    favoritesOnly,
+    favoriteIds,
+    cookableOnly,
+    pantry,
+  ]);
 
   // Cuisine/tag options come from the full library: the filtered load
   // above already has it; otherwise opening Filters loads it.
@@ -826,13 +843,23 @@ export function RecipesPage() {
             </h2>
             <p className="mt-1 text-sm text-ink-soft">
               Nothing matched that description closely, so here are the
-              nearest recipes in the library. Your saved allergies and
-              dietary rules still apply.
+              nearest recipes. Your saved allergies and dietary rules
+              still apply and are never relaxed. If a recipe below
+              relaxes another filter you picked, it says so under the
+              recipe.
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {meaningAlternatives.map((recipe) => (
-              <RecipeCard key={recipe.id} recipe={recipe} pantry={pantry} />
+            {meaningAlternatives.map(({ recipe, relaxed }) => (
+              <div key={recipe.id} className="space-y-1.5">
+                <RecipeCard recipe={recipe} pantry={pantry} />
+                {relaxed.length > 0 && (
+                  <p className="text-xs text-ink-soft">
+                    <span className="font-semibold">Relaxed:</span>{' '}
+                    {relaxed.map((r) => r.label).join('; ')}.
+                  </p>
+                )}
+              </div>
             ))}
           </div>
         </section>

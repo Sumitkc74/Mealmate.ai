@@ -39,6 +39,7 @@ import {
 } from '../utils/dietary';
 import { freshPantryNames, pantryMatchFor, type PantryEntryLike } from '../utils/pantryMatch';
 import { keywordRank } from '../utils/semanticFallback';
+import { isSubstitutionSafe } from '../utils/substitutionSafety';
 import { logger } from '../config/logger';
 import { aiCostLimiter } from '../middleware/aiCostLimiter';
 import { MEAL_PLAN_SLOTS, MAX_RECIPES_PER_SLOT, type MealPlanSlot } from '../models/MealPlan';
@@ -1536,15 +1537,18 @@ router.get(
     const allergies = await resolveAllergies(req, splitParam(allergiesParam));
     const prefs = await resolveDietaryPreferences(req, splitParam(prefsParam));
     try {
-      const result = await getKnowledgeSubstitutes(ingredient, context);
-      // Never suggest a substitute that itself violates an allergy
-      // (e.g. almond milk for a tree-nuts allergy, pecorino for a
-      // dairy allergy) or breaks a hard diet (e.g. Greek yogurt for
-      // a vegan, worcestershire sauce for a vegetarian).
-      const substitutions = (result.substitutions ?? []).filter(
-        (s) =>
-          !findAllergyConflict([s.substitute], allergies) &&
-          !findDietaryConflict([s.substitute], prefs)
+      // Pass the caller's constraints to the AI service so it screens
+      // there too, then screen again here: never suggest a substitute
+      // that violates an allergy (almond milk for tree-nuts, pecorino
+      // for dairy) or breaks a hard diet (Greek yogurt for a vegan,
+      // worcestershire sauce for a vegetarian) — including through an
+      // instruction in its notes ("requires extra egg").
+      const result = await getKnowledgeSubstitutes(ingredient, context, {
+        allergies,
+        dietaryPreferences: prefs,
+      });
+      const substitutions = (result.substitutions ?? []).filter((s) =>
+        isSubstitutionSafe(s, allergies, prefs)
       );
       res.json({ ...result, substitutions });
     } catch {
@@ -1588,6 +1592,7 @@ const agentChatSchema = z.object({
     .optional(),
   pantry: z.array(z.string().trim()).optional(),
   allergies: z.array(z.string().trim()).optional(),
+  dietary_preferences: z.array(z.string().trim()).optional(),
 });
 
 router.post(
@@ -1602,8 +1607,14 @@ router.post(
     // allergies can only add to the profile list, never replace it
     // (an empty list previously screened nothing).
     const allergies = await resolveAllergies(req, body.allergies);
+    // Same for hard dietary rules: the agent's substitution tool must
+    // screen against the profile's rules, not only what the client sent.
+    const dietary_preferences = await resolveDietaryPreferences(
+      req,
+      body.dietary_preferences
+    );
     try {
-      const result = await agentChat({ ...body, allergies });
+      const result = await agentChat({ ...body, allergies, dietary_preferences });
       res.json(result);
     } catch {
       throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);

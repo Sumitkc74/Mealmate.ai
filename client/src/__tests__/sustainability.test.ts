@@ -50,11 +50,14 @@ describe('sustainability currency', () => {
     expect(loadSustainabilityCurrency()).toBe('USD');
   });
 
-  it('labels non-USD rates approximate and not live', () => {
+  it('labels non-USD rates with rate, source and effective date', () => {
     expect(staticRateNote('USD')).toContain('approximate US prices');
     expect(staticRateNote('NPR')).toContain('1 USD ≈ 133 NPR');
-    expect(staticRateNote('NPR')).toContain('approximate, not a live');
+    expect(staticRateNote('NPR')).toContain("MealMate's built-in approximate rate");
+    expect(staticRateNote('NPR')).toContain('from 24 Dec 2026');
+    expect(staticRateNote('NPR')).toContain('not a live exchange rate');
     expect(staticRateNote('EUR')).toContain('1 USD ≈ 0.92 EUR');
+    expect(staticRateNote('EUR')).toContain('from 24 Dec 2026');
   });
 });
 

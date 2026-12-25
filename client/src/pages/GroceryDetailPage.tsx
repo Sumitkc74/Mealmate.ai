@@ -50,6 +50,7 @@ import {
   formatGroceryPriceIn,
   groceryPriceSymbol,
   groceryPriceTotals,
+  groceryRateNotes,
   loadGroceryPriceCurrency,
   loadGroceryPrices,
   parseGroceryPrice,
@@ -445,6 +446,17 @@ export function GroceryDetailPage() {
   const priceTotals = useMemo(
     () => groceryPriceTotals(assessedItems, prices, priceCurrency),
     [assessedItems, prices, priceCurrency]
+  );
+  // Rate + source + effective date for every non-USD currency in
+  // play (display currency and entered-price currencies), so a
+  // converted total never shows an undated, unsourced rate.
+  const rateNotes = useMemo(
+    () =>
+      groceryRateNotes(
+        priceCurrency,
+        Object.values(prices).map((entry) => entry.currency)
+      ),
+    [priceCurrency, prices]
   );
 
   // Online regional reference prices for the chosen currency (USD:
@@ -1181,6 +1193,11 @@ export function GroceryDetailPage() {
             rate (not a live exchange rate) and never relabels your
             amounts. Prices you enter are saved only in this browser.
           </p>
+          {rateNotes.map((note) => (
+            <p key={note} className="mt-1 text-xs text-ink-mute">
+              {note}
+            </p>
+          ))}
           {referencePrices === null ? (
             <p className="mt-1 text-sm text-ink-soft">
               Checking for online reference prices…
