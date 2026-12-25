@@ -36,6 +36,7 @@ import {
 import { DIET_PRESETS } from '@/components/pantry/dietPresets';
 import { rankRecipeAlternatives } from '@/lib/recipeAlternatives';
 
+const EMPTY_STRINGS: string[] = [];
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 const SORTS = [
   { value: 'recent', label: 'Most recent' },
@@ -112,8 +113,8 @@ export function RecipesPage() {
   const userDietary = useAuthStore((s) => s.user?.dietaryPreferences);
   const guestAllergies = useGuestStore((s) => s.allergies);
   const guestDietary = useGuestStore((s) => s.dietaryPreferences);
-  const savedAllergies = isAuthedForFavorites ? (userAllergies ?? []) : guestAllergies;
-  const savedDietary = isAuthedForFavorites ? (userDietary ?? []) : guestDietary;
+  const savedAllergies = isAuthedForFavorites ? (userAllergies ?? EMPTY_STRINGS) : guestAllergies;
+  const savedDietary = isAuthedForFavorites ? (userDietary ?? EMPTY_STRINGS) : guestDietary;
   const allergenFilterActive = allergenFreeOnly && savedAllergies.length > 0;
   const clientFilters = {
     maxTotalMinutes: maxTotalTime,
