@@ -6,9 +6,16 @@ import { useMe } from '@/hooks/useAuth';
 import { useGuestMigrationOnSignIn } from '@/hooks/useGuestMigration';
 import { useCrossTabSync } from '@/hooks/useCrossTabSync';
 import { PageSkeleton } from '@/components/ui/Skeleton';
+// Landing/legal pages are eager, not lazy: they are the entry points
+// (home, footer legal links), and the lazy-chunk waterfall plus
+// skeleton-to-page swap cost them LCP (3.5-3.8s) and home CLS
+// (0.088) in PageSpeed. Their chunks are small text pages; every
+// other route stays code-split.
+import { HomePage } from '@/pages/HomePage';
+import { PrivacyPolicyPage } from '@/pages/PrivacyPolicyPage';
+import { TermsPage } from '@/pages/TermsPage';
 
 // Route-level code splitting for performance and bundle size optimization
-const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })));
 const LoginPage = lazy(() => import('@/pages/LoginPage').then((m) => ({ default: m.LoginPage })));
 const RegisterPage = lazy(() => import('@/pages/RegisterPage').then((m) => ({ default: m.RegisterPage })));
 const ForgotPasswordPage = lazy(() =>
@@ -61,8 +68,6 @@ const PantryPage = lazy(() => import('@/pages/PantryPage').then((m) => ({ defaul
 const GroceryPage = lazy(() => import('@/pages/GroceryPage').then((m) => ({ default: m.GroceryPage })));
 const GroceryDetailPage = lazy(() => import('@/pages/GroceryDetailPage').then((m) => ({ default: m.GroceryDetailPage })));
 const NutritionPage = lazy(() => import('@/pages/NutritionPage').then((m) => ({ default: m.NutritionPage })));
-const PrivacyPolicyPage = lazy(() => import('@/pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
-const TermsPage = lazy(() => import('@/pages/TermsPage').then((m) => ({ default: m.TermsPage })));
 const AttributionsPage = lazy(() => import('@/pages/AttributionsPage').then((m) => ({ default: m.AttributionsPage })));
 const AboutPage = lazy(() => import('@/pages/AboutPage').then((m) => ({ default: m.AboutPage })));
 const ProfilePrivacyPage = lazy(() => import('@/pages/ProfilePrivacyPage').then((m) => ({ default: m.ProfilePrivacyPage })));

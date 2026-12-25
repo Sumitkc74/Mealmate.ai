@@ -7,6 +7,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="MealMate: algorithmic meal planning, pantry inventory tracking, and automated grocery consolidation." />
     <meta name="theme-color" content="#FAF7F2" />
+    <!-- Recipe photos come from Wikimedia; warm that connection early
+         so the home hero image is not paying DNS+TLS after the API reply. -->
+    <link rel="preconnect" href="https://upload.wikimedia.org" crossorigin />
     <!-- Fonts are self-hosted (Fontsource variable subsets, imported in index.css). -->
     <title>MealMate | Meal Planning & Pantry Management</title>
     <!-- Critical CSS: paint the canvas before the main stylesheet loads. -->

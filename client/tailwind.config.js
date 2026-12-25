@@ -55,8 +55,8 @@ export default {
         },
       },
       fontFamily: {
-        serif: ['"Fraunces Variable"', '"Fraunces"', '"Source Serif 4"', 'Georgia', 'serif'],
-        sans: ['"Plus Jakarta Sans Variable"', '"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        serif: ['"Fraunces Variable"', '"Fraunces"', '"Fraunces Fallback"', '"Source Serif 4"', 'Georgia', 'serif'],
+        sans: ['"Plus Jakarta Sans Variable"', '"Plus Jakarta Sans"', '"Jakarta Fallback"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono Variable"', '"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {

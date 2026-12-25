@@ -1,12 +1,39 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'node:path';
+
+
+// Preload the two latin variable fonts every page uses (headings +
+// body). Without this the browser only discovers them after the CSS
+// downloads and parses, so text paints in a fallback font and swaps
+// (LCP text re-paint). Hashed filenames are only known at bundle
+// time, hence a transformIndexHtml plugin instead of a static link.
+function preloadLatinFonts(): Plugin {
+  return {
+    name: 'preload-latin-fonts',
+    transformIndexHtml(html, ctx) {
+      if (!ctx.bundle) return html;
+      const wanted = [
+        /^assets\/fraunces-latin-wght-normal-[^/]+\.woff2$/,
+        /^assets\/plus-jakarta-sans-latin-wght-normal-[^/]+\.woff2$/,
+      ];
+      const tags = Object.keys(ctx.bundle)
+        .filter((name) => wanted.some((re) => re.test(name)))
+        .map(
+          (name) =>
+            `<link rel="preload" href="/${name}" as="font" type="font/woff2" crossorigin />`
+        );
+      return html.replace('</head>', `${tags.join('\n    ')}\n  </head>`);
+    },
+  };
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
+    preloadLatinFonts(),
     VitePWA({
       registerType: 'autoUpdate',
       // Registration is done explicitly in src/main.tsx via

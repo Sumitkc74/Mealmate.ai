@@ -2,6 +2,22 @@
 @import '@fontsource-variable/plus-jakarta-sans';
 @import '@fontsource-variable/jetbrains-mono';
 
+/* Metric-matched fallbacks: Fraunces is ~11% wider than Georgia and
+   Plus Jakarta Sans ~4% narrower than system-ui (canvas-measured),
+   so an unadjusted swap re-wraps headings/body and shifts layout.
+   size-adjust makes the fallback occupy the same space until the
+   webfont arrives. */
+@font-face {
+  font-family: 'Fraunces Fallback';
+  src: local('Georgia');
+  size-adjust: 111.4%;
+}
+@font-face {
+  font-family: 'Jakarta Fallback';
+  src: local('Segoe UI'), local('Roboto'), local('Helvetica Neue'), local('Arial');
+  size-adjust: 96.2%;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -19,7 +35,7 @@
 
   html,
   body {
-    font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Jakarta Fallback', system-ui, -apple-system, sans-serif;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -59,7 +75,7 @@
   h1,
   h2,
   h3 {
-    font-family: 'Fraunces Variable', 'Fraunces', 'Source Serif 4', Georgia, serif;
+    font-family: 'Fraunces Variable', 'Fraunces', 'Fraunces Fallback', 'Source Serif 4', Georgia, serif;
     font-feature-settings: 'ss01';
     letter-spacing: -0.015em;
   }

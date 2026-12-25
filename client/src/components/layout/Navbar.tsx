@@ -80,23 +80,69 @@ export function Navbar() {
   // removes the code-download part of it. Same import paths as the
   // lazy routes in App, so Vite serves the already-fetched chunks.
   useEffect(() => {
-    const prefetchTabs = () => {
-      void import('@/pages/RecipesPage').catch(() => {});
-      void import('@/pages/PlannerPage').catch(() => {});
-      void import('@/pages/PantryPage').catch(() => {});
-      void import('@/pages/GroceryPage').catch(() => {});
-      void import('@/pages/NutritionPage').catch(() => {});
+    // Prefetching must never compete with the landing page's own
+    // LCP: five tab chunks (Planner alone pulls in framer-motion)
+    // starting at 1.5-3s on a slow connection delayed first paint
+    // content on text pages like /privacy. Wait for window load,
+    // then idle, skip data-saver / 2G connections, and fetch the
+    // chunks one at a time instead of five in parallel.
+    let cancelled = false;
+    let idleId: number | undefined;
+    let timerId: number | undefined;
+    const prefetchTabs = async () => {
+      const connection = (
+        navigator as { connection?: { saveData?: boolean; effectiveType?: string } }
+      ).connection;
+      if (
+        connection?.saveData ||
+        connection?.effectiveType === '2g' ||
+        connection?.effectiveType === 'slow-2g'
+      ) {
+        return;
+      }
+      const loaders = [
+        () => import('@/pages/RecipesPage'),
+        () => import('@/pages/PlannerPage'),
+        () => import('@/pages/PantryPage'),
+        () => import('@/pages/GroceryPage'),
+        () => import('@/pages/NutritionPage'),
+      ];
+      for (const load of loaders) {
+        if (cancelled) return;
+        try {
+          await load();
+        } catch {
+          // Prefetch is best-effort; navigation retries the chunk.
+        }
+      }
     };
-    const idleWindow = window as {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
+    const schedule = () => {
+      const idleWindow = window as {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (idleWindow.requestIdleCallback) {
+        idleId = idleWindow.requestIdleCallback(() => void prefetchTabs(), {
+          timeout: 5000,
+        });
+      } else {
+        timerId = window.setTimeout(() => void prefetchTabs(), 2000);
+      }
     };
-    if (idleWindow.requestIdleCallback) {
-      const id = idleWindow.requestIdleCallback(prefetchTabs, { timeout: 3000 });
-      return () => idleWindow.cancelIdleCallback?.(id);
+    if (document.readyState === 'complete') {
+      schedule();
+    } else {
+      window.addEventListener('load', schedule, { once: true });
     }
-    const id = window.setTimeout(prefetchTabs, 1500);
-    return () => window.clearTimeout(id);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('load', schedule);
+      const idleWindow = window as {
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId);
+      if (timerId !== undefined) window.clearTimeout(timerId);
+    };
   }, []);
 
   // Close the admin dropdown on Escape key press

@@ -74,6 +74,7 @@ export function HomePage() {
   const guestAddItem = useGuestStore((s) => s.addPantryItem);
   // Hero collage uses real recipe photos from the library — no new assets.
   const heroRecipes = useRecipes({ limit: 8 });
+  const collageLoading = heroRecipes.isLoading;
   const collage = (heroRecipes.data?.items ?? [])
     .filter((r) => r.imageUrl)
     .slice(0, 3);
@@ -164,7 +165,7 @@ export function HomePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 sm:space-y-8">
       <header className="pt-1 md:pt-4">
-        <div className={collage.length > 0 ? 'grid items-center gap-5 lg:grid-cols-2 lg:gap-8' : undefined}>
+        <div className={collage.length > 0 || collageLoading ? 'grid items-center gap-5 lg:grid-cols-2 lg:gap-8' : undefined}>
         <div>
         <p className="mm-eyebrow">Meal planning without the guesswork</p>
         <h1 className="mt-2 max-w-3xl font-serif text-4xl leading-tight tracking-tight text-ink md:text-5xl">
@@ -212,6 +213,20 @@ export function HomePage() {
         <WorkflowSteps className="mt-1" />
         </div>
 
+        {collageLoading && collage.length === 0 && (
+          // Reserve the collage's exact box while recipes load: the
+          // photos arriving used to push the demo section down
+          // (home CLS 0.088). Same aspect/gap classes as the real
+          // collage, so nothing moves when it swaps in.
+          <div
+            aria-hidden="true"
+            className="grid aspect-[4/3] grid-cols-3 grid-rows-2 gap-2.5 sm:aspect-[16/10] sm:gap-3"
+          >
+            <div className="col-span-2 row-span-2 animate-pulse rounded-2xl border border-line bg-card" />
+            <div className="animate-pulse rounded-2xl border border-line bg-card" />
+            <div className="animate-pulse rounded-2xl border border-line bg-card" />
+          </div>
+        )}
         {collage.length > 0 && (
           <div
             aria-label="Recipes from the MealMate library"
@@ -242,6 +257,8 @@ export function HomePage() {
                   sizes={featured ? '(min-width: 1024px) 320px, 66vw' : '(min-width: 1024px) 160px, 33vw'}
                   alt=""
                   loading={featured ? 'eager' : 'lazy'}
+                  fetchPriority={featured ? 'high' : 'auto'}
+                  decoding="async"
                   className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-[1.02]"
                 />
                 <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-ink/70 via-ink/40 to-transparent px-3 pb-2 pt-6 text-left text-xs font-medium text-canvas">
