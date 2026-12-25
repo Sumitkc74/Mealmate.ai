@@ -353,7 +353,25 @@ export function NutritionPage() {
             )}
           </p>
 
-          <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+          {/* Fallback mirrors both chart sections (title + h-64 chart
+              in a p-5 card) so the daily breakdown below does not
+              jump when the lazy charts land. */}
+          <Suspense
+            fallback={
+              <>
+                {[0, 1].map((i) => (
+                  <section
+                    key={i}
+                    aria-hidden="true"
+                    className="rounded-2xl border border-line bg-card p-5 shadow-soft"
+                  >
+                    <Skeleton className="h-7 w-56 max-w-full" />
+                    <Skeleton className="mt-3 h-64 w-full" />
+                  </section>
+                ))}
+              </>
+            }
+          >
             <NutritionCharts chartData={chartData ?? []} />
           </Suspense>
 

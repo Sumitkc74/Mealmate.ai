@@ -147,7 +147,9 @@ export function GroceryPage() {
       {isLoading ? (
         <div className="grid min-h-[320px] gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 w-full" />
+            // h-40 matches a real list card's height, so cards do
+            // not jump when the lists land.
+            <Skeleton key={i} className="h-40 w-full" />
           ))}
         </div>
       ) : isAuthed && serverIsError && !data ? (

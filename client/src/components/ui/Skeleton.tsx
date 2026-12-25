@@ -35,7 +35,14 @@ export function RecipeCardSkeleton() {
  */
 export function PageSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading page">
+    // Clipped to the reserved content height in AppLayout: an
+    // unclipped six-card grid is far taller than short final pages,
+    // and the footer jumping up when it lands is layout shift.
+    <div
+      aria-busy="true"
+      aria-label="Loading page"
+      className="max-h-[calc(100dvh-12.5625rem)] overflow-hidden sm:max-h-[calc(100dvh-13.0625rem)] md:max-h-[calc(100dvh-8.5625rem)]"
+    >
       <Skeleton className="h-8 w-56 max-w-full" />
       <Skeleton className="mt-3 h-4 w-80 max-w-full" />
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

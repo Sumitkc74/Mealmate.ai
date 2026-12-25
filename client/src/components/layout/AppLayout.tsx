@@ -35,7 +35,16 @@ export function AppLayout() {
         <ScheduledDeletionBanner />
         <UserNotices />
         <OfflineSyncNotice />
-        <div key={location.pathname} className="mm-page-enter">
+        {/* Reserve a full viewport of content height (100dvh minus the
+            navbar and main padding) so the footer starts below the
+            fold on short pages. Without it, a tall loading skeleton
+            pushes the footer down and the short final page (e.g. an
+            empty Nutrition/Grocery state) pulls it back into view —
+            that footer jump was the pages' CLS. */}
+        <div
+          key={location.pathname}
+          className="mm-page-enter min-h-[calc(100dvh-12.5625rem)] sm:min-h-[calc(100dvh-13.0625rem)] md:min-h-[calc(100dvh-8.5625rem)]"
+        >
             {/* Inner boundary: a lazy route chunk loading must not
                 unmount the navbar/footer shell (the root boundary in
                 App would blank the whole page until the chunk lands).
