@@ -1,8 +1,12 @@
 import {
   BLS_CATALOG,
   createBlsProvider,
+  createFallbackRegionalPriceProvider,
+  createFredProvider,
+  FRED_MAX_SERIES_PER_REQUEST,
   getRegionalReferencePrices,
   parseBlsResponse,
+  parseFredCsv,
   registerRegionalPriceProvider,
   resetRegionalPriceProviders,
   type RegionalPriceProvider,
@@ -222,5 +226,185 @@ describe('regionalPrices', () => {
     // failure does not pin `available: false` for an hour.
     await getRegionalReferencePrices('USD', () => t0 + 5 * 60_000 + 1);
     expect(calls).toBe(2);
+  });
+
+  // Wide CSV as fredgraph.csv returns it (verified live Dec 24, 2026):
+  // empty cells for missing months, discontinued series simply stop.
+  const fredCsv = [
+    'observation_date,APU0000701312,APU0000708111,APU0000712406,APU0000999999',
+    '2020-03-01,0.900,1.500,2.437,9.99',
+    '2026-10-01,1.101,,2.500,9.99',
+    '2026-11-01,1.115,2.301,,9.99',
+    '2027-01-01,9.999,9.999,,9.99',
+  ].join('\n');
+
+  it('parses FRED CSV, dropping stale, future and unknown series', () => {
+    const prices = parseFredCsv(fredCsv, new Date('2026-12-24T00:00:00Z'));
+    // Peppers (APU0000712406) last real value is 2020-03 on FRED;
+    // the 2026-10 cell here is >6 months before a 2027 "now" check
+    // below, and the future 2027 row never wins.
+    expect(prices).toEqual([
+      expect.objectContaining({
+        key: 'rice',
+        price: 1.115,
+        unit: 'lb',
+        period: '2026-11',
+        seriesId: 'APU0000701312',
+      }),
+      expect.objectContaining({ key: 'eggs', price: 2.301, period: '2026-11' }),
+      expect.objectContaining({ key: 'peppers', price: 2.5, period: '2026-10' }),
+    ]);
+    const later = parseFredCsv(fredCsv, new Date('2027-05-01T00:00:00Z'));
+    expect(later.map((p) => p.key)).toEqual(['rice', 'eggs']);
+    expect(parseFredCsv('', new Date())).toEqual([]);
+    expect(parseFredCsv('nope\n2026-11-01,1', new Date())).toEqual([]);
+  });
+
+  it('FRED provider chunks at 12 series and sends an explicit user agent', async () => {
+    const urls: string[] = [];
+    const agents: string[] = [];
+    const fetchFn = (async (
+      url: string,
+      init: { headers: Record<string, string> }
+    ) => {
+      urls.push(url);
+      agents.push(init.headers['User-Agent'] ?? '');
+      const ids = (url.split('id=')[1] ?? '').split(',');
+      const csv = [
+        `observation_date,${ids.join(',')}`,
+        `2026-11-01,${ids.map(() => '1.234').join(',')}`,
+      ].join('\n');
+      return { ok: true, status: 200, text: async () => csv };
+    }) as unknown as typeof fetch;
+
+    const provider = createFredProvider({
+      fetchFn,
+      now: () => new Date('2026-12-24T00:00:00Z'),
+      logger: () => undefined,
+    });
+    const prices = await provider.fetchPrices();
+    expect(prices).toHaveLength(BLS_CATALOG.length);
+    expect(urls).toHaveLength(
+      Math.ceil(BLS_CATALOG.length / FRED_MAX_SERIES_PER_REQUEST)
+    );
+    for (const url of urls) {
+      expect(url.startsWith('https://fred.stlouisfed.org/graph/fredgraph.csv?id=')).toBe(true);
+      expect((url.split('id=')[1] ?? '').split(',').length).toBeLessThanOrEqual(12);
+    }
+    expect(agents.every((a) => a.includes('MealMate'))).toBe(true);
+    expect(provider.source).toMatch(/FRED, Federal Reserve Bank of St\. Louis/);
+    expect(provider.source).toMatch(/Bureau of Labor Statistics/);
+  });
+
+  it('FRED provider keeps one chunk when the other fails', async () => {
+    let calls = 0;
+    const fetchFn = (async (url: string) => {
+      calls += 1;
+      if (url.includes('APU0000701111')) {
+        return { ok: false, status: 404, text: async () => '' };
+      }
+      const ids = (url.split('id=')[1] ?? '').split(',');
+      const csv = [
+        `observation_date,${ids.join(',')}`,
+        `2026-11-01,${ids.map(() => '2.500').join(',')}`,
+      ].join('\n');
+      return { ok: true, status: 200, text: async () => csv };
+    }) as unknown as typeof fetch;
+    const provider = createFredProvider({
+      fetchFn,
+      now: () => new Date('2026-12-24T00:00:00Z'),
+      logger: () => undefined,
+    });
+    const prices = await provider.fetchPrices();
+    expect(prices).toHaveLength(BLS_CATALOG.length - 12);
+    expect(calls).toBe(2); // 404 is not retried
+  });
+
+  it('fallback chain: BLS first, FRED labeled as FRED when BLS fails', async () => {
+    const order: string[] = [];
+    const bls: RegionalPriceProvider = {
+      currency: 'USD',
+      source: 'BLS Source',
+      sourceUrl: 'https://bls.example',
+      async fetchPrices() {
+        order.push('bls');
+        return null;
+      },
+    };
+    const fred: RegionalPriceProvider = {
+      currency: 'USD',
+      source: 'FRED Source',
+      sourceUrl: 'https://fred.example',
+      async fetchPrices() {
+        order.push('fred');
+        return parseBlsResponse(blsBody);
+      },
+    };
+    registerRegionalPriceProvider(
+      createFallbackRegionalPriceProvider(bls, fred, {
+        logger: () => undefined,
+      })
+    );
+    const result = await getRegionalReferencePrices(
+      'USD',
+      () => Date.parse('2026-12-24T00:00:00Z')
+    );
+    expect(order).toEqual(['bls', 'fred']);
+    expect(result.available).toBe(true);
+    expect(result.source).toBe('FRED Source');
+    expect(result.sourceUrl).toBe('https://fred.example');
+    expect(result.prices).toHaveLength(2);
+  });
+
+  it('fallback chain does not call FRED when BLS answers, and both failing is plain', async () => {
+    let fredCalls = 0;
+    const chain = createFallbackRegionalPriceProvider(
+      {
+        currency: 'USD',
+        source: 'BLS Source',
+        sourceUrl: 'https://bls.example',
+        async fetchPrices() {
+          return parseBlsResponse(blsBody);
+        },
+      },
+      {
+        currency: 'USD',
+        source: 'FRED Source',
+        sourceUrl: 'https://fred.example',
+        async fetchPrices() {
+          fredCalls += 1;
+          return null;
+        },
+      },
+      { logger: () => undefined }
+    );
+    const ok = await chain.fetchPrices();
+    expect(ok).toMatchObject({ source: 'BLS Source' });
+    expect(fredCalls).toBe(0);
+
+    registerRegionalPriceProvider(
+      createFallbackRegionalPriceProvider(
+        {
+          currency: 'USD',
+          source: 'BLS Source',
+          sourceUrl: 'https://bls.example',
+          async fetchPrices() {
+            throw new Error('blocked');
+          },
+        },
+        {
+          currency: 'USD',
+          source: 'FRED Source',
+          sourceUrl: 'https://fred.example',
+          async fetchPrices() {
+            return null;
+          },
+        },
+        { logger: () => undefined }
+      )
+    );
+    const down = await getRegionalReferencePrices('USD');
+    expect(down.available).toBe(false);
+    expect(down.message).toMatch(/not available right now/);
   });
 });

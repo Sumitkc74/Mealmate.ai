@@ -37,10 +37,39 @@ Research date: December 23, 2026.
 
 Implementation: `server/src/services/regionalPrices.ts` (provider
 interface + BLS provider + 24-hour in-memory cache with stale-on-error
-and a 1-hour failure cache, so the free quota is not burned),
+and a 5-minute failure cache, so the free quota is not burned),
 `GET /api/grocery/reference-prices?currency=USD|NPR|EUR` (public,
 read-only), and `client/src/lib/regionalPrices.ts` (ingredient
 matching, unit conversion, source/date labeling).
+
+## Fallback source: FRED (USD, same BLS series)
+
+Added December 24, 2026, after the BLS API proved unreachable from
+the production host (Render) while working from elsewhere — the
+endpoint kept answering `available: false` despite the v2→v1 key
+fallback. Provider order is now **BLS → FRED → plain fallback**, and
+the result names whichever source actually answered.
+
+- FRED (Federal Reserve Bank of St. Louis) mirrors the BLS average
+  retail price series under the same `APU0000…` ids, downloadable
+  without a key: `https://fred.stlouisfed.org/graph/fredgraph.csv?id=…`
+  (wide CSV: `observation_date` plus one column per series, empty
+  cells for missing months). Values match BLS (verified live:
+  flour 2026-11 $0.525/lb from both).
+- Quirks handled in code: one CSV request returns at most **12
+  series** (more are silently dropped), so the 24-item catalog is
+  fetched in two parallel chunks; a multi-series request ignores
+  the `cosd` start-date parameter and returns full history (~40 KB
+  per chunk, cached a day); requests carrying Node's default user
+  agent hang until timeout, so an explicit MealMate user agent is
+  sent (also added to BLS requests); peppers and broccoli stop at
+  2020-03 on FRED, so any series whose latest value is over
+  6 months old is dropped instead of shown as current — FRED
+  currently serves 22 of the 24 catalog items.
+- Source label when FRED answers: "FRED, Federal Reserve Bank of
+  St. Louis (average retail prices from the U.S. Bureau of Labor
+  Statistics, U.S. city average)", with the same price-month and
+  retrieval-date labeling as BLS.
 
 ## Researched and not used
 

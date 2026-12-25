@@ -7,14 +7,24 @@
  * entered prices / current estimates — a provider failure must never
  * break the grocery list, and no price is ever invented here.
  *
- * Implemented provider: U.S. Bureau of Labor Statistics (BLS) CPI
- * Average Price Data (U.S. city average, monthly) via the BLS Public
- * Data API. Version 1 needs no key (25 queries/day, 25 series/query);
- * an optional free registration key (BLS_API_KEY, server env only)
- * switches to version 2 (500 queries/day). Results are cached in
- * memory for 24 hours (the data changes monthly), with stale data
- * served if a refresh fails, so normal traffic makes at most about
- * one BLS query per day per server instance.
+ * Implemented providers (USD, tried in this order):
+ * 1. U.S. Bureau of Labor Statistics (BLS) CPI Average Price Data
+ *    (U.S. city average, monthly) via the BLS Public Data API.
+ *    Version 1 needs no key (25 queries/day, 25 series/query); an
+ *    optional free registration key (BLS_API_KEY, server env only)
+ *    switches to version 2 (500 queries/day).
+ * 2. FRED (Federal Reserve Bank of St. Louis), which mirrors the
+ *    same BLS average-price series under the same `APU0000…` ids,
+ *    via its no-key `graph/fredgraph.csv` download. This exists
+ *    because the BLS API proved unreachable from the production
+ *    host (Render) while working elsewhere; whichever source
+ *    actually answered is the one named in the result, so the UI
+ *    source label always matches where the prices came from.
+ *
+ * Results are cached in memory for 24 hours (the data changes
+ * monthly), with stale data served if a refresh fails, so normal
+ * traffic makes at most about one upstream fetch per day per
+ * server instance.
  *
  * No provider is registered for NPR or EUR: research found no free,
  * reliable source of absolute retail prices for Nepal or the EU that
@@ -55,13 +65,44 @@ export interface RegionalPriceResult {
   message?: string;
 }
 
+/**
+ * What a provider may return: just the prices (labeled with the
+ * provider's own source), or prices plus the source that actually
+ * served them — a fallback chain uses the latter so the UI never
+ * credits the wrong source.
+ */
+export interface RegionalPriceFetchResult {
+  prices: RegionalReferencePrice[];
+  source?: string;
+  sourceUrl?: string;
+}
+
 export interface RegionalPriceProvider {
   currency: RegionalPriceCurrency;
   source: string;
   sourceUrl: string;
   /** Latest reference prices, or null when nothing usable came back. */
-  fetchPrices(): Promise<RegionalReferencePrice[] | null>;
+  fetchPrices(): Promise<
+    RegionalReferencePrice[] | RegionalPriceFetchResult | null
+  >;
 }
+
+function normalizeFetchResult(
+  provider: RegionalPriceProvider,
+  fetched: RegionalReferencePrice[] | RegionalPriceFetchResult | null
+): RegionalPriceFetchResult | null {
+  if (!fetched) return null;
+  const result = Array.isArray(fetched) ? { prices: fetched } : fetched;
+  if (!result.prices || result.prices.length === 0) return null;
+  return {
+    prices: result.prices,
+    source: result.source ?? provider.source,
+    sourceUrl: result.sourceUrl ?? provider.sourceUrl,
+  };
+}
+
+export const REFERENCE_PRICE_USER_AGENT =
+  'MealMate reference prices (+https://mealmate-ai.sumitkc74.com.np)';
 
 const providers = new Map<RegionalPriceCurrency, RegionalPriceProvider>();
 
@@ -118,9 +159,9 @@ export async function getRegionalReferencePrices(
     };
   }
 
-  let prices: RegionalReferencePrice[] | null = null;
+  let fetched: RegionalPriceFetchResult | null = null;
   try {
-    prices = await provider.fetchPrices();
+    fetched = normalizeFetchResult(provider, await provider.fetchPrices());
   } catch (error) {
     // Plain server-side reason only; never the raw upstream body,
     // which can echo credentials back (BLS does this for bad keys).
@@ -129,17 +170,17 @@ export async function getRegionalReferencePrices(
         error instanceof Error ? error.name : 'unknown error'
       }`
     );
-    prices = null;
+    fetched = null;
   }
 
-  if (prices && prices.length > 0) {
+  if (fetched) {
     const result: RegionalPriceResult = {
       available: true,
       currency,
-      source: provider.source,
-      sourceUrl: provider.sourceUrl,
+      source: fetched.source,
+      sourceUrl: fetched.sourceUrl,
       retrievedAt: new Date(now()).toISOString(),
-      prices,
+      prices: fetched.prices,
     };
     resultCache.set(currency, {
       result,
@@ -323,7 +364,13 @@ export function createBlsProvider(
         `https://api.bls.gov/publicAPI/${version}/timeseries/data/`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            // Identify ourselves: some public-data hosts hang or
+            // refuse requests carrying Node's default user agent
+            // (verified against FRED, Dec 2026).
+            'User-Agent': REFERENCE_PRICE_USER_AGENT,
+          },
           body: JSON.stringify(payload),
           signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
         }
@@ -405,12 +452,263 @@ export function createBlsProvider(
   };
 }
 
+// ---------------------------------------------------------------------------
+// FRED provider (USD fallback)
+// ---------------------------------------------------------------------------
+
 /**
- * Register the built-in providers. The BLS key is optional and read
- * from the server environment only; without it the no-key API is used.
+ * FRED (Federal Reserve Bank of St. Louis) mirrors the BLS average
+ * retail price series under the same `APU0000…` ids, downloadable
+ * without a key as CSV from `graph/fredgraph.csv?id=…`. Verified
+ * live Dec 24, 2026: all 24 catalog series exist there with values
+ * matching BLS (flour 2026-11 $0.525/lb from both), but
+ * - one CSV request returns at most 12 series — asking for more
+ *   silently drops the rest, so the catalog is fetched in chunks;
+ * - a multi-series request ignores the `cosd` start-date parameter
+ *   and returns full history (~40 KB per chunk; fine, monthly data
+ *   cached for a day);
+ * - missing observations are empty cells (`.` also occurs on FRED);
+ * - requests with Node's default user agent hang until timeout,
+ *   while an explicit user agent answers in ~2 s;
+ * - peppers and broccoli stop at 2020-03 there (discontinued), so
+ *   stale observations are dropped rather than shown as current.
+ */
+export const FRED_MAX_SERIES_PER_REQUEST = 12;
+/** Drop a series whose latest value is older than this many months. */
+export const FRED_MAX_PRICE_AGE_MONTHS = 6;
+
+/**
+ * Latest usable monthly value per catalog item from a FRED CSV
+ * download (`observation_date,APU0000…,APU0000…` wide format).
+ * Unknown series, missing/unparseable/non-positive values, future
+ * periods, and series whose latest value is stale (discontinued)
+ * are skipped. Returns prices in catalog order.
+ */
+export function parseFredCsv(
+  csv: string,
+  now: Date = new Date()
+): RegionalReferencePrice[] {
+  const lines = csv.split(/\r?\n/).filter((line) => line.trim() !== '');
+  if (lines.length < 2) return [];
+  const header = (lines[0] ?? '').split(',').map((cell) => cell.trim());
+  if (header[0] !== 'observation_date') return [];
+
+  const bySeriesId = new Map<string, BlsCatalogItem>(
+    BLS_CATALOG.map((item) => [blsSeriesId(item), item])
+  );
+  const columns = header
+    .slice(1)
+    .map((seriesId) => bySeriesId.get(seriesId) ?? null);
+  const nowMonth = now.getUTCFullYear() * 12 + now.getUTCMonth();
+
+  const best = new Map<string, { period: string; price: number }>();
+  for (const line of lines.slice(1)) {
+    const cells = line.split(',');
+    const date = /^(\d{4})-(\d{2})-\d{2}$/.exec((cells[0] ?? '').trim());
+    if (!date) continue;
+    const period = `${date[1]}-${date[2]}`;
+    const ageMonths =
+      nowMonth - (Number(date[1]) * 12 + (Number(date[2]) - 1));
+    if (ageMonths < 0 || ageMonths > FRED_MAX_PRICE_AGE_MONTHS) continue;
+    columns.forEach((item, index) => {
+      if (!item) return;
+      const raw = (cells[index + 1] ?? '').trim();
+      if (raw === '' || raw === '.') return;
+      const price = Number(raw);
+      if (!Number.isFinite(price) || price <= 0) return;
+      const current = best.get(item.key);
+      if (!current || period > current.period) {
+        best.set(item.key, { period, price });
+      }
+    });
+  }
+
+  const prices: RegionalReferencePrice[] = [];
+  for (const item of BLS_CATALOG) {
+    const found = best.get(item.key);
+    if (!found) continue;
+    prices.push({
+      key: item.key,
+      label: item.label,
+      price: Math.round(found.price * 1000) / 1000,
+      unit: item.unit,
+      currency: 'USD',
+      period: found.period,
+      seriesId: blsSeriesId(item),
+    });
+  }
+  return prices;
+}
+
+export interface FredProviderOptions {
+  fetchFn?: typeof fetch;
+  now?: () => Date;
+  timeoutMs?: number;
+  /** Delay before the single retry of a transient failure. */
+  retryDelayMs?: number;
+  sleepFn?: (ms: number) => Promise<void>;
+  /** Server-side plain-English diagnostics. */
+  logger?: (message: string) => void;
+}
+
+export function createFredProvider(
+  options: FredProviderOptions = {}
+): RegionalPriceProvider {
+  const fetchFn = options.fetchFn ?? fetch;
+  const now = options.now ?? (() => new Date());
+  const sleep =
+    options.sleepFn ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const log =
+    options.logger ??
+    ((message: string) => console.warn(`[regionalPrices] ${message}`));
+
+  async function fetchChunk(
+    items: BlsCatalogItem[]
+  ): Promise<RegionalReferencePrice[] | null> {
+    const url =
+      'https://fred.stlouisfed.org/graph/fredgraph.csv?id=' +
+      items.map(blsSeriesId).join(',');
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      let response: Response;
+      try {
+        response = await fetchFn(url, {
+          headers: {
+            'User-Agent': REFERENCE_PRICE_USER_AGENT,
+            Accept: 'text/csv',
+          },
+          signal: AbortSignal.timeout(options.timeoutMs ?? 20000),
+        });
+      } catch (error) {
+        if (attempt === 0) {
+          log(
+            `FRED request did not complete (${
+              error instanceof Error ? error.name : 'unknown error'
+            }); retrying once.`
+          );
+          await sleep(options.retryDelayMs ?? 800);
+          continue;
+        }
+        log('FRED request did not complete after a retry.');
+        return null;
+      }
+      if (!response.ok) {
+        const transient = response.status >= 500 || response.status === 429;
+        if (transient && attempt === 0) {
+          log(`FRED answered HTTP ${response.status}; retrying once.`);
+          await sleep(options.retryDelayMs ?? 800);
+          continue;
+        }
+        log(`FRED answered HTTP ${response.status}.`);
+        return null;
+      }
+      let csv: string;
+      try {
+        csv = await response.text();
+      } catch {
+        log('FRED returned an unreadable response.');
+        return null;
+      }
+      const prices = parseFredCsv(csv, now());
+      if (prices.length === 0) {
+        log('FRED returned no usable prices.');
+        return null;
+      }
+      return prices;
+    }
+    return null;
+  }
+
+  return {
+    currency: 'USD',
+    source:
+      'FRED, Federal Reserve Bank of St. Louis (average retail prices from the U.S. Bureau of Labor Statistics, U.S. city average)',
+    sourceUrl: 'https://fred.stlouisfed.org/',
+    async fetchPrices(): Promise<RegionalReferencePrice[] | null> {
+      const chunks: BlsCatalogItem[][] = [];
+      for (
+        let i = 0;
+        i < BLS_CATALOG.length;
+        i += FRED_MAX_SERIES_PER_REQUEST
+      ) {
+        chunks.push(BLS_CATALOG.slice(i, i + FRED_MAX_SERIES_PER_REQUEST));
+      }
+      // Chunks in parallel; a failed chunk still leaves the other
+      // chunk's prices usable rather than failing the whole lookup.
+      const results = await Promise.all(chunks.map(fetchChunk));
+      const byKey = new Map<string, RegionalReferencePrice>();
+      for (const prices of results) {
+        for (const price of prices ?? []) byKey.set(price.key, price);
+      }
+      if (byKey.size === 0) return null;
+      return BLS_CATALOG.map((item) => byKey.get(item.key)).filter(
+        (price): price is RegionalReferencePrice => price !== undefined
+      );
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Fallback chain
+// ---------------------------------------------------------------------------
+
+/**
+ * Try the primary provider, then the fallback, returning whichever
+ * answered with its own source label. Only when both fail does the
+ * caller show the plain "not available" fallback.
+ */
+export function createFallbackRegionalPriceProvider(
+  primary: RegionalPriceProvider,
+  fallback: RegionalPriceProvider,
+  options: { logger?: (message: string) => void } = {}
+): RegionalPriceProvider {
+  const log =
+    options.logger ??
+    ((message: string) => console.warn(`[regionalPrices] ${message}`));
+
+  async function tryProvider(
+    provider: RegionalPriceProvider
+  ): Promise<RegionalPriceFetchResult | null> {
+    try {
+      return normalizeFetchResult(provider, await provider.fetchPrices());
+    } catch (error) {
+      log(
+        `${provider.source} failed (${
+          error instanceof Error ? error.name : 'unknown error'
+        }).`
+      );
+      return null;
+    }
+  }
+
+  return {
+    currency: primary.currency,
+    source: primary.source,
+    sourceUrl: primary.sourceUrl,
+    async fetchPrices(): Promise<RegionalPriceFetchResult | null> {
+      const first = await tryProvider(primary);
+      if (first) return first;
+      log(
+        `Primary reference-price source unavailable; trying fallback (${fallback.source}).`
+      );
+      return tryProvider(fallback);
+    },
+  };
+}
+
+/**
+ * Register the built-in providers: USD from BLS, falling back to
+ * FRED's mirror of the same series when BLS cannot be reached.
+ * The BLS key is optional and read from the server environment
+ * only; without it the no-key BLS API is used. FRED needs no key.
  */
 export function registerDefaultRegionalPriceProviders(
   apiKey: string | undefined = process.env.BLS_API_KEY
 ): void {
-  registerRegionalPriceProvider(createBlsProvider({ apiKey: apiKey || undefined }));
+  registerRegionalPriceProvider(
+    createFallbackRegionalPriceProvider(
+      createBlsProvider({ apiKey: apiKey || undefined }),
+      createFredProvider()
+    )
+  );
 }

@@ -5,9 +5,11 @@ import type { GroceryItem } from '@/types';
 /**
  * Online regional reference prices, fetched from the MealMate server
  * (`GET /grocery/reference-prices`), which caches public statistics
- * (currently U.S. Bureau of Labor Statistics average retail prices
- * for USD; no free source is wired up for NPR/EUR yet — see
- * docs/REGIONAL_PRICING.md).
+ * (U.S. Bureau of Labor Statistics average retail prices for USD,
+ * with FRED's mirror of the same series as fallback when BLS is
+ * unreachable; no free source is wired up for NPR/EUR yet — see
+ * docs/REGIONAL_PRICING.md). The result's `source` names whichever
+ * source actually answered.
  *
  * These are suggestions only: they never overwrite a price the user
  * entered, and when they are unavailable the UI falls back to the
