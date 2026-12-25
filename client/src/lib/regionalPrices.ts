@@ -7,7 +7,8 @@ import type { GroceryItem } from '@/types';
  * (`GET /grocery/reference-prices`), which caches public statistics
  * (U.S. Bureau of Labor Statistics average retail prices for USD,
  * with FRED's mirror of the same series as fallback when BLS is
- * unreachable; no free source is wired up for NPR/EUR yet — see
+ * unreachable; WFP market prices for Nepal via HDX for NPR; no
+ * free source is wired up for EUR yet — see
  * docs/REGIONAL_PRICING.md). The result's `source` names whichever
  * source actually answered.
  *
@@ -16,7 +17,7 @@ import type { GroceryItem } from '@/types';
  * user's own prices with a plain-English note.
  */
 
-export type RegionalPriceUnit = 'lb' | 'dozen' | 'gallon';
+export type RegionalPriceUnit = 'lb' | 'dozen' | 'gallon' | 'kg' | 'L';
 
 export interface RegionalReferencePrice {
   key: string;
@@ -127,6 +128,21 @@ const MATCH_KEYWORDS: Array<{ key: string; phrases: string[]; exclude?: string[]
   { key: 'pork-chops', phrases: ['pork chop', 'pork chops'] },
   { key: 'cheddar', phrases: ['cheddar'] },
   { key: 'beans-dried', phrases: ['dried beans', 'dry beans', 'black beans', 'kidney beans', 'pinto beans'], exclude: ['canned'] },
+  { key: 'beans-black', phrases: ['black beans', 'black bean'], exclude: ['canned'] },
+  { key: 'chicken', phrases: ['chicken'], exclude: ['chicken breast', 'chicken leg', 'chicken wing', 'chicken thigh', 'chicken stock', 'chicken broth'] },
+  { key: 'mustard-oil', phrases: ['mustard oil'] },
+  { key: 'soybean-oil', phrases: ['soybean oil', 'soya oil'] },
+  { key: 'mustard-leaves', phrases: ['mustard leaves', 'mustard greens'] },
+  { key: 'lentils', phrases: ['lentil', 'lentils', 'dal', 'daal'] },
+  { key: 'chickpeas', phrases: ['chickpea', 'chickpeas', 'chana'] },
+  { key: 'fish', phrases: ['fish'], exclude: ['fish sauce'] },
+  { key: 'cabbage', phrases: ['cabbage'] },
+  { key: 'carrots', phrases: ['carrot', 'carrots'] },
+  { key: 'pumpkin', phrases: ['pumpkin'] },
+  { key: 'apples', phrases: ['apple', 'apples'], exclude: ['apple cider', 'apple juice'] },
+  { key: 'oranges', phrases: ['orange', 'oranges'], exclude: ['orange juice'] },
+  { key: 'peanuts', phrases: ['peanut', 'peanuts'], exclude: ['peanut butter'] },
+  { key: 'salt', phrases: ['salt'], exclude: ['salted'] },
   { key: 'flour', phrases: ['flour'], exclude: ['almond flour', 'coconut flour', 'rice flour', 'corn flour', 'oat flour'] },
   { key: 'rice', phrases: ['rice'], exclude: ['rice flour', 'rice vinegar', 'rice milk', 'cauliflower rice', 'fried rice'] },
   { key: 'pasta', phrases: ['spaghetti', 'macaroni', 'pasta', 'penne', 'fusilli', 'noodles'], exclude: ['rice noodles'] },
@@ -188,6 +204,18 @@ const TO_GALLON: Record<string, number> = {
   ml: 1 / 3785.41, milliliter: 1 / 3785.41, milliliters: 1 / 3785.41,
   cup: 1 / 16, cups: 1 / 16,
 };
+const TO_KG: Record<string, number> = {
+  kg: 1, kilogram: 1, kilograms: 1,
+  g: 1 / 1000, gram: 1 / 1000, grams: 1 / 1000,
+  lb: 0.453592, lbs: 0.453592, pound: 0.453592, pounds: 0.453592,
+  oz: 0.0283495, ounce: 0.0283495, ounces: 0.0283495,
+};
+const TO_LITRE: Record<string, number> = {
+  l: 1, liter: 1, liters: 1, litre: 1, litres: 1,
+  ml: 1 / 1000, milliliter: 1 / 1000, milliliters: 1 / 1000,
+  gallon: 3.78541, gallons: 3.78541, gal: 3.78541,
+  cup: 0.236588, cups: 0.236588,
+};
 const TO_DOZEN: Record<string, number> = {
   dozen: 1, doz: 1,
   pc: 1 / 12, pcs: 1 / 12, piece: 1 / 12, pieces: 1 / 12,
@@ -213,7 +241,15 @@ export function estimateLinePrice(
   }
   const unit = (item.unit ?? '').trim().toLowerCase();
   const table =
-    reference.unit === 'lb' ? TO_LB : reference.unit === 'gallon' ? TO_GALLON : TO_DOZEN;
+    reference.unit === 'lb'
+      ? TO_LB
+      : reference.unit === 'gallon'
+        ? TO_GALLON
+        : reference.unit === 'kg'
+          ? TO_KG
+          : reference.unit === 'L'
+            ? TO_LITRE
+            : TO_DOZEN;
   const factor = table[unit];
   if (factor == null) return null;
   return Math.round(quantity * factor * reference.price * 100) / 100;
@@ -237,9 +273,11 @@ export function regionalPriceSuggestions(
   return suggestions;
 }
 
-/** "$1.10 per lb" style per-unit label. */
+/** "$1.10 per lb" / "Rs 105.00 per kg" style per-unit label. */
 export function formatReferenceUnitPrice(
   reference: RegionalReferencePrice
 ): string {
-  return `$${reference.price.toFixed(2)} per ${reference.unit}`;
+  const symbol =
+    reference.currency === 'NPR' ? 'Rs ' : reference.currency === 'EUR' ? '€' : '$';
+  return `${symbol}${reference.price.toFixed(2)} per ${reference.unit}`;
 }

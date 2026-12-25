@@ -106,3 +106,21 @@ describe('regionalPrices', () => {
     expect(npr.message).toMatch(/Nepal/);
   });
 });
+
+import { formatReferenceUnitPrice } from '@/lib/regionalPrices';
+
+describe('NPR reference prices', () => {
+  const npr: RegionalReferencePrice[] = [
+    { key: 'rice', label: 'Rice (medium grain)', price: 105, unit: 'kg', currency: 'NPR', period: '2026-10', seriesId: 'wfp-npl:Rice (medium grain)' },
+    { key: 'mustard-oil', label: 'Mustard oil', price: 320, unit: 'L', currency: 'NPR', period: '2026-10', seriesId: 'wfp-npl:Oil (mustard)' },
+    { key: 'lentils', label: 'Lentils (broken)', price: 170, unit: 'kg', currency: 'NPR', period: '2026-10', seriesId: 'wfp-npl:Lentils (broken)' },
+  ];
+  it('matches and converts kg/L lines', () => {
+    expect(matchReferencePrice('Basmati rice', npr)?.key).toBe('rice');
+    expect(matchReferencePrice('Mustard oil', npr)?.key).toBe('mustard-oil');
+    expect(matchReferencePrice('Dal', npr)?.key).toBe('lentils');
+    expect(estimateLinePrice(item('rice', 500, 'g'), npr[0]!)).toBe(52.5);
+    expect(estimateLinePrice(item('oil', 250, 'ml'), npr[1]!)).toBe(80);
+    expect(formatReferenceUnitPrice(npr[0]!)).toBe('Rs 105.00 per kg');
+  });
+});

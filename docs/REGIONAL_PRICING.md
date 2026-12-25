@@ -77,7 +77,7 @@ the result names whichever source actually answered.
 | --- | --- | --- | --- |
 | Open Prices (Open Food Facts) — https://openfoodfacts.github.io/openfoodfacts-server/api/tutorials/product-prices/ , data under ODbL (https://huggingface.co/datasets/openfoodfacts/open-prices) | Worldwide in principle, crowdsourced by barcode + store | Free, no key for reads | Coverage is thin and heavily skewed to France; prices attach to barcoded products, not generic ingredients like "rice", so most grocery lines would not match. A possible future EU provider behind the same interface. |
 | Eurostat HICP / Statistics API — https://ec.europa.eu/eurostat/web/user-guides/data-browser/api-data-access/api-introduction , reuse policy https://ec.europa.eu/eurostat/help/copyright-notice | EU member states | Free, no key, attribution required | Publishes price **indices** (change over time), not absolute prices per item, so it cannot price a grocery line without a base price from elsewhere. |
-| WFP food prices on HDX — https://centre.humdata.org/wfp-showcases-hunger-data-on-hdx/ (CC BY-IGO) | ~76 low/middle-income countries incl. Nepal, market staple prices, monthly | Free dataset downloads | Bulk CSV per country, staple commodities at monitored markets rather than retail grocery items; no small query API suited to a per-list lookup. Best candidate for a future NPR provider via a scheduled import. |
+| WFP food prices on HDX — https://centre.humdata.org/wfp-showcases-hunger-data-on-hdx/ (CC BY-IGO) | ~76 low/middle-income countries incl. Nepal, market staple prices, monthly | Free dataset downloads | **Now used for NPR** (see below): bulk CSV per country, reduced server-side to a monthly median. |
 | World Bank Real Time Food Prices (Nepal) — https://microdata.worldbank.org/catalog/8666 | Nepal, 42 markets, ~19 staple products, monthly estimates | Open data download | Model-estimated (partly machine-learned) staple prices as bulk downloads, not a query API; same future-import shape as WFP. |
 | FAO FPMA / GIEWS — https://data.apps.fao.org/catalog/dataset/domestic-market-prices-fpma , https://www.fao.org/prices/en/ | ~90 countries, monthly retail/wholesale staple prices | Free tool/downloads | Download/tool oriented, staple commodities; no lightweight per-item API. |
 | Numbeo Supermarket / Cost of Living API — https://www.numbeo.com/api/supermarket-prices-api , https://www.numbeo.com/api/cost-of-living-api | Worldwide cities/countries incl. Nepal and EU, generic groceries | **Paid** API plans, key required | Paid — excluded by the no-paid-APIs rule, despite good coverage. |
@@ -94,3 +94,29 @@ extend the client keyword matching if its item keys differ, and keep
 the same rules: label source + price date + retrieval date in the
 UI, never overwrite entered prices, never invent a price, and fall
 back plainly when the source is down.
+
+## Chosen source: WFP market prices for Nepal via HDX (NPR)
+
+Added December 24, 2026.
+
+- Dataset `wfp-food-prices-for-nepal` on HDX
+  (https://data.humdata.org/dataset/wfp-food-prices-for-nepal),
+  CC BY-IGO, no key. One bulk CSV (~6 MB, monthly retail prices at
+  ~25 monitored markets, NPR per KG / L / Dozen / Unit; verified
+  live Dec 24, 2026: latest month 2026-10, 24 commodities).
+- The server downloads the file whole and shows the **median price
+  across markets for each commodity's latest month** (eggs converted
+  from per-unit to per-dozen). Commodities over 6 months old are
+  dropped. 23 items are wired up (rice, wheat flour, lentils,
+  chickpeas, black beans, chicken, fish, eggs, milk, mustard and
+  soybean oil, potatoes, tomatoes, cabbage, carrots, pumpkin,
+  mustard leaves, apples, bananas, oranges, peanuts, sugar, salt).
+- Because the file changes monthly and is large, the NPR result is
+  cached in memory for **30 days** (USD stays 24 hours), with the
+  same stale-on-error and 5-minute failure cache. No snapshot is
+  bundled: if HDX is unreachable on a cold start, the plain
+  "not available right now" fallback shows and entered prices work.
+- Source label: "World Food Programme (WFP) market prices for
+  Nepal, via HDX (median across monitored markets)", with the same
+  price-month and retrieval-date labeling as USD. Market medians are
+  not Kathmandu retail prices; the UI says stores may differ.

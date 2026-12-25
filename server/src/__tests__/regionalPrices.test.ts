@@ -408,3 +408,49 @@ describe('regionalPrices', () => {
     expect(down.message).toMatch(/not available right now/);
   });
 });
+
+import { createWfpNepalProvider, parseWfpNepalCsv } from '../services/regionalPrices';
+
+describe('WFP Nepal provider', () => {
+  const header = 'date,admin1,admin2,market,market_id,latitude,longitude,category,commodity,commodity_id,unit,priceflag,pricetype,currency,price,usdprice';
+  const row = (date: string, commodity: string, unit: string, price: number, type = 'Retail', currency = 'NPR') =>
+    `${date},Bagmati,KATHMANDU,Kathmandu,1,27.7,85.3,cat,${commodity},1,${unit},actual,${type},${currency},${price},0`;
+  const csv = [
+    header,
+    row('2026-09-15', 'Rice (medium grain)', 'KG', 90),
+    row('2026-10-15', 'Rice (medium grain)', 'KG', 100),
+    row('2026-10-15', 'Rice (medium grain)', 'KG', 110),
+    row('2026-10-15', 'Rice (medium grain)', 'KG', 300),
+    row('2026-10-15', 'Eggs', 'Unit', 25),
+    row('2026-10-15', 'Eggs', 'Unit', 27),
+    row('2026-10-15', 'Milk', 'L', 100, 'Wholesale'),
+    row('2025-01-15', 'Sugar', 'KG', 100),
+    row('2026-10-15', 'Unknown thing', 'KG', 50),
+  ].join('\n');
+  const now = new Date('2026-12-24T00:00:00Z');
+
+  it('median across markets for latest month, eggs per dozen, stale dropped', () => {
+    const prices = parseWfpNepalCsv(csv, now);
+    expect(prices).toEqual([
+      expect.objectContaining({ key: 'rice', price: 110, unit: 'kg', currency: 'NPR', period: '2026-10' }),
+      expect.objectContaining({ key: 'eggs', price: 312, unit: 'dozen', currency: 'NPR' }),
+    ]);
+  });
+
+  it('provider labels WFP via HDX and fails plainly', async () => {
+    const ok = createWfpNepalProvider({
+      now: () => now,
+      fetchFn: (async () => ({ ok: true, text: async () => csv })) as unknown as typeof fetch,
+    });
+    expect(ok.currency).toBe('NPR');
+    expect(ok.source).toMatch(/WFP.*HDX/);
+    const fetched = await ok.fetchPrices();
+    expect(Array.isArray(fetched) ? fetched.length : fetched?.prices.length).toBe(2);
+    const down = createWfpNepalProvider({
+      now: () => now,
+      logger: () => undefined,
+      fetchFn: (async () => { throw new Error('down'); }) as unknown as typeof fetch,
+    });
+    expect(await down.fetchPrices()).toBeNull();
+  });
+});

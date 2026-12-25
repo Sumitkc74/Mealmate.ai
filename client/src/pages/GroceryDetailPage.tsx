@@ -416,7 +416,7 @@ export function GroceryDetailPage() {
   );
 
   // Online regional reference prices for the chosen currency (USD:
-  // BLS averages via the server; NPR/EUR: none wired up yet). These
+  // BLS averages via the server; NPR: WFP Nepal via HDX; EUR: none yet). These
   // only suggest prices — they never overwrite entered ones, and any
   // failure falls back to entered prices with a plain-English note.
   const [referencePrices, setReferencePrices] =

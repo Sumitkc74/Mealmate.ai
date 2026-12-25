@@ -26,14 +26,16 @@
  * traffic makes at most about one upstream fetch per day per
  * server instance.
  *
- * No provider is registered for NPR or EUR: research found no free,
- * reliable source of absolute retail prices for Nepal or the EU that
- * fits this use (see docs/REGIONAL_PRICING.md). Register one with
- * `registerRegionalPriceProvider` when a viable source appears.
+ * NPR is served by WFP market prices for Nepal via HDX (monthly
+ * retail staple prices across monitored markets; the median across
+ * markets for the latest month is shown). No provider is registered
+ * for EUR: research found no free, reliable source of absolute
+ * retail prices for the EU that fits this use (see
+ * docs/REGIONAL_PRICING.md).
  */
 
 export type RegionalPriceCurrency = 'USD' | 'NPR' | 'EUR';
-export type RegionalPriceUnit = 'lb' | 'dozen' | 'gallon';
+export type RegionalPriceUnit = 'lb' | 'dozen' | 'gallon' | 'kg' | 'L';
 
 export interface RegionalReferencePrice {
   /** Stable key the client matches ingredient names against. */
@@ -125,6 +127,11 @@ interface CachedResult {
 
 const resultCache = new Map<RegionalPriceCurrency, CachedResult>();
 const SUCCESS_TTL_MS = 24 * 60 * 60 * 1000;
+// The WFP Nepal file is a ~6 MB bulk CSV that changes monthly, so
+// its result is cached for 30 days instead of a day.
+const SUCCESS_TTL_BY_CURRENCY: Partial<Record<RegionalPriceCurrency, number>> = {
+  NPR: 30 * 24 * 60 * 60 * 1000,
+};
 // Failures are cached only briefly: a transient outage (or a bad
 // optional API key, now worked around by the v1 fallback below) must
 // not pin `available: false` for an hour. Five minutes still keeps a
@@ -133,7 +140,7 @@ const FAILURE_TTL_MS = 5 * 60 * 1000;
 
 const UNAVAILABLE_MESSAGES: Record<RegionalPriceCurrency, string> = {
   USD: 'Online U.S. reference prices are not available right now. You can still enter your own prices.',
-  NPR: 'Online reference prices for Nepal are not available yet. Enter your local prices — they are saved only in this browser.',
+  NPR: 'Online reference prices for Nepal are not available right now. You can still enter your own prices.',
   EUR: 'Online reference prices for Europe are not available yet. Enter your local prices — they are saved only in this browser.',
 };
 
@@ -184,7 +191,7 @@ export async function getRegionalReferencePrices(
     };
     resultCache.set(currency, {
       result,
-      expiresAt: now() + SUCCESS_TTL_MS,
+      expiresAt: now() + (SUCCESS_TTL_BY_CURRENCY[currency] ?? SUCCESS_TTL_MS),
     });
     return result;
   }
@@ -648,6 +655,215 @@ export function createFredProvider(
   };
 }
 
+
+// ---------------------------------------------------------------------------
+// WFP provider (NPR, Nepal via HDX)
+// ---------------------------------------------------------------------------
+
+/**
+ * WFP food prices for Nepal, published on HDX as one bulk CSV
+ * (dataset `wfp-food-prices-for-nepal`, CC BY-IGO): monthly retail
+ * prices per commodity at ~25 monitored markets, in NPR per KG / L /
+ * Dozen / Unit. Verified live Dec 24, 2026: 6.0 MB, 49k rows back
+ * to 2001, latest month 2026-10, 24 commodities. There is no query
+ * API, so the file is downloaded whole (hence the 30-day result
+ * cache above) and reduced here to the median price across markets
+ * for each commodity's latest month — a median, not a mean, so one
+ * remote market cannot skew the suggestion. Series whose latest
+ * month is over 6 months old are dropped rather than shown current.
+ */
+export const WFP_NEPAL_CSV_URL =
+  'https://data.humdata.org/dataset/0e8b1b84-8e55-4aec-bc45-0c7d2c92d32e/resource/10bae3d7-82bf-4caf-a216-5fb4a8ff6e43/download/wfp_food_prices_npl.csv';
+export const WFP_MAX_PRICE_AGE_MONTHS = 6;
+
+interface WfpCatalogItem {
+  key: string;
+  label: string;
+  /** Commodity name exactly as it appears in the WFP CSV. */
+  commodity: string;
+  /** Unit as priced in the CSV. */
+  csvUnit: 'KG' | 'L' | 'Dozen' | 'Unit';
+  /** Unit exposed to the client (eggs: per-unit price × 12). */
+  unit: RegionalPriceUnit;
+  multiplier?: number;
+}
+
+export const WFP_NEPAL_CATALOG: WfpCatalogItem[] = [
+  { key: 'rice', label: 'Rice (medium grain)', commodity: 'Rice (medium grain)', csvUnit: 'KG', unit: 'kg' },
+  { key: 'flour', label: 'Wheat flour', commodity: 'Wheat flour', csvUnit: 'KG', unit: 'kg' },
+  { key: 'lentils', label: 'Lentils (broken)', commodity: 'Lentils (broken)', csvUnit: 'KG', unit: 'kg' },
+  { key: 'chickpeas', label: 'Chickpeas', commodity: 'Chickpeas', csvUnit: 'KG', unit: 'kg' },
+  { key: 'beans-black', label: 'Beans (black)', commodity: 'Beans (black)', csvUnit: 'KG', unit: 'kg' },
+  { key: 'chicken', label: 'Chicken meat', commodity: 'Meat (chicken)', csvUnit: 'KG', unit: 'kg' },
+  { key: 'fish', label: 'Fish', commodity: 'Fish', csvUnit: 'KG', unit: 'kg' },
+  { key: 'eggs', label: 'Eggs', commodity: 'Eggs', csvUnit: 'Unit', unit: 'dozen', multiplier: 12 },
+  { key: 'milk', label: 'Milk', commodity: 'Milk', csvUnit: 'L', unit: 'L' },
+  { key: 'mustard-oil', label: 'Mustard oil', commodity: 'Oil (mustard)', csvUnit: 'L', unit: 'L' },
+  { key: 'soybean-oil', label: 'Soybean oil', commodity: 'Oil (soybean)', csvUnit: 'L', unit: 'L' },
+  { key: 'potatoes', label: 'Potatoes (red)', commodity: 'Potatoes (red)', csvUnit: 'KG', unit: 'kg' },
+  { key: 'tomatoes', label: 'Tomatoes', commodity: 'Tomatoes', csvUnit: 'KG', unit: 'kg' },
+  { key: 'cabbage', label: 'Cabbage', commodity: 'Cabbage', csvUnit: 'KG', unit: 'kg' },
+  { key: 'carrots', label: 'Carrots', commodity: 'Carrots', csvUnit: 'KG', unit: 'kg' },
+  { key: 'pumpkin', label: 'Pumpkin', commodity: 'Pumpkin', csvUnit: 'KG', unit: 'kg' },
+  { key: 'mustard-leaves', label: 'Mustard leaves', commodity: 'Mustard leaves', csvUnit: 'KG', unit: 'kg' },
+  { key: 'apples', label: 'Apples', commodity: 'Apples', csvUnit: 'KG', unit: 'kg' },
+  { key: 'bananas', label: 'Bananas', commodity: 'Bananas', csvUnit: 'Dozen', unit: 'dozen' },
+  { key: 'oranges', label: 'Oranges', commodity: 'Oranges', csvUnit: 'KG', unit: 'kg' },
+  { key: 'peanuts', label: 'Peanuts', commodity: 'Peanut', csvUnit: 'KG', unit: 'kg' },
+  { key: 'sugar', label: 'Sugar', commodity: 'Sugar', csvUnit: 'KG', unit: 'kg' },
+  { key: 'salt', label: 'Salt', commodity: 'Salt', csvUnit: 'KG', unit: 'kg' },
+];
+
+/** Minimal CSV row splitter handling quoted fields. */
+function splitCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') { cell += '"'; i += 1; } else quoted = false;
+      } else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { cells.push(cell); cell = ''; }
+    else cell += ch;
+  }
+  cells.push(cell);
+  return cells;
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? (sorted[mid] as number)
+    : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
+}
+
+/**
+ * Median NPR price per catalog commodity for its latest month in a
+ * WFP Nepal CSV. Only Retail NPR rows in the catalog unit count;
+ * stale (>6 months), future, and unparseable rows are skipped.
+ */
+export function parseWfpNepalCsv(
+  csv: string,
+  now: Date = new Date()
+): RegionalReferencePrice[] {
+  const lines = csv.split(/\r?\n/).filter((line) => line.trim() !== '');
+  if (lines.length < 2) return [];
+  const header = splitCsvLine(lines[0] ?? '').map((c) => c.trim());
+  const col = (name: string) => header.indexOf(name);
+  const [iDate, iCommodity, iUnit, iType, iCurrency, iPrice] = [
+    col('date'), col('commodity'), col('unit'),
+    col('pricetype'), col('currency'), col('price'),
+  ];
+  if ([iDate, iCommodity, iUnit, iType, iCurrency, iPrice].some((i) => i < 0)) {
+    return [];
+  }
+  const byCommodity = new Map(WFP_NEPAL_CATALOG.map((i) => [i.commodity, i]));
+  const nowMonth = now.getUTCFullYear() * 12 + now.getUTCMonth();
+  // key -> latest period -> prices across markets that month
+  const latest = new Map<string, { period: string; values: number[] }>();
+
+  for (const line of lines.slice(1)) {
+    const cells = splitCsvLine(line);
+    const item = byCommodity.get((cells[iCommodity] ?? '').trim());
+    if (!item) continue;
+    if ((cells[iUnit] ?? '').trim() !== item.csvUnit) continue;
+    if ((cells[iType] ?? '').trim() !== 'Retail') continue;
+    if ((cells[iCurrency] ?? '').trim() !== 'NPR') continue;
+    const date = /^(\d{4})-(\d{2})-\d{2}$/.exec((cells[iDate] ?? '').trim());
+    if (!date) continue;
+    const period = `${date[1]}-${date[2]}`;
+    const age = nowMonth - (Number(date[1]) * 12 + (Number(date[2]) - 1));
+    if (age < 0 || age > WFP_MAX_PRICE_AGE_MONTHS) continue;
+    const price = Number(cells[iPrice]);
+    if (!Number.isFinite(price) || price <= 0) continue;
+    const current = latest.get(item.key);
+    if (!current || period > current.period) {
+      latest.set(item.key, { period, values: [price] });
+    } else if (period === current.period) {
+      current.values.push(price);
+    }
+  }
+
+  const prices: RegionalReferencePrice[] = [];
+  for (const item of WFP_NEPAL_CATALOG) {
+    const found = latest.get(item.key);
+    if (!found || found.values.length === 0) continue;
+    prices.push({
+      key: item.key,
+      label: item.label,
+      price: Math.round(median(found.values) * (item.multiplier ?? 1) * 100) / 100,
+      unit: item.unit,
+      currency: 'NPR',
+      period: found.period,
+      seriesId: `wfp-npl:${item.commodity}`,
+    });
+  }
+  return prices;
+}
+
+export interface WfpProviderOptions {
+  fetchFn?: typeof fetch;
+  now?: () => Date;
+  timeoutMs?: number;
+  logger?: (message: string) => void;
+}
+
+export function createWfpNepalProvider(
+  options: WfpProviderOptions = {}
+): RegionalPriceProvider {
+  const fetchFn = options.fetchFn ?? fetch;
+  const now = options.now ?? (() => new Date());
+  const log =
+    options.logger ??
+    ((message: string) => console.warn(`[regionalPrices] ${message}`));
+  return {
+    currency: 'NPR',
+    source:
+      'World Food Programme (WFP) market prices for Nepal, via HDX (median across monitored markets)',
+    sourceUrl: 'https://data.humdata.org/dataset/wfp-food-prices-for-nepal',
+    async fetchPrices(): Promise<RegionalReferencePrice[] | null> {
+      let response: Response;
+      try {
+        response = await fetchFn(WFP_NEPAL_CSV_URL, {
+          headers: {
+            'User-Agent': REFERENCE_PRICE_USER_AGENT,
+            Accept: 'text/csv',
+          },
+          signal: AbortSignal.timeout(options.timeoutMs ?? 60000),
+        });
+      } catch (error) {
+        log(
+          `WFP Nepal request did not complete (${
+            error instanceof Error ? error.name : 'unknown error'
+          }).`
+        );
+        return null;
+      }
+      if (!response.ok) {
+        log(`WFP Nepal answered HTTP ${response.status}.`);
+        return null;
+      }
+      let csv: string;
+      try {
+        csv = await response.text();
+      } catch {
+        log('WFP Nepal returned an unreadable response.');
+        return null;
+      }
+      const prices = parseWfpNepalCsv(csv, now());
+      if (prices.length === 0) {
+        log('WFP Nepal returned no usable prices.');
+        return null;
+      }
+      return prices;
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Fallback chain
 // ---------------------------------------------------------------------------
@@ -698,9 +914,10 @@ export function createFallbackRegionalPriceProvider(
 
 /**
  * Register the built-in providers: USD from BLS, falling back to
- * FRED's mirror of the same series when BLS cannot be reached.
- * The BLS key is optional and read from the server environment
- * only; without it the no-key BLS API is used. FRED needs no key.
+ * FRED's mirror of the same series when BLS cannot be reached;
+ * NPR from WFP market prices for Nepal via HDX. The BLS key is
+ * optional and read from the server environment only; without it
+ * the no-key BLS API is used. FRED and WFP/HDX need no key.
  */
 export function registerDefaultRegionalPriceProviders(
   apiKey: string | undefined = process.env.BLS_API_KEY
@@ -711,4 +928,5 @@ export function registerDefaultRegionalPriceProviders(
       createFredProvider()
     )
   );
+  registerRegionalPriceProvider(createWfpNepalProvider());
 }
