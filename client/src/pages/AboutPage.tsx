@@ -440,10 +440,14 @@ export function AboutPage() {
               (client, excluding test files) was 83.31% lines, 83.31%
               statements, 75.53% functions, and 80.45% branches; the
               server was 83.83% lines, 80.76% statements, 85.34%
-              functions, and 67.16% branches. Reproduce it with{' '}
-              <code>cd client &amp;&amp; npm run test:coverage -- --minWorkers=1 --maxWorkers=1</code>{' '}
-              and{' '}
-              <code>cd server &amp;&amp; npm run test:coverage -- --runInBand</code>.
+              functions, and 67.16% branches; the AI service,
+              measured on Dec 24, 2026 (358 tests passed), was
+              78.95% statements (about 79 of every 100 statements
+              were run by tests) and 63.27% branches (about 63 of
+              every 100 decision paths were taken). Reproduce it with{' '}
+              <code>cd client &amp;&amp; npm run test:coverage -- --minWorkers=1 --maxWorkers=1</code>,{' '}
+              <code>cd server &amp;&amp; npm run test:coverage -- --runInBand</code>, and{' '}
+              <code>cd ai-service &amp;&amp; pytest --cov=app --cov-branch</code>.
               It is a dated snapshot, so it will drift as code changes;
               the project README lists the same figures.
             </p>
