@@ -439,11 +439,13 @@ export function AboutPage() {
               . Test coverage measured on Dec 23, 2026: the website
               (client, excluding test files) was 83.31% lines, 83.31%
               statements, 75.53% functions, and 80.45% branches; the
-              server was 83.83% lines, 80.76% statements, 85.34%
-              functions, and 67.16% branches; the AI service,
-              measured on Dec 24, 2026 (358 tests passed), was
-              78.95% statements (about 79 of every 100 statements
-              were run by tests) and 63.27% branches (about 63 of
+              server, re-measured in full on Dec 25, 2026 (795 tests
+              passed), was 84.25% lines, 81.24% statements, 85.20%
+              functions, and 68.24% branches (about 68 of every 100
+              decision paths were taken); the AI service, also
+              re-measured in full on Dec 25, 2026 (425 tests passed),
+              was 80.40% statements (about 80 of every 100 statements
+              were run by tests) and 66.03% branches (about 66 of
               every 100 decision paths were taken). Reproduce it with{' '}
               <code>cd client &amp;&amp; npm run test:coverage -- --minWorkers=1 --maxWorkers=1</code>,{' '}
               <code>cd server &amp;&amp; npm run test:coverage -- --runInBand</code>, and{' '}
