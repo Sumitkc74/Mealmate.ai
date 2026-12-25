@@ -20,3 +20,7 @@ independent validation and no inter-rater agreement between humans can be
 computed. The corpus is the small 64-recipe bundled set. Treat as a sanity
 check that the labeled metrics are not wildly off human judgment, not as a
 user study.
+
+## Rater note (2026-12-24)
+
+The rater accepted recipes that were similar but needed an extra element (for example, adding spices to make a dish spicy), reasoning that a user can see that and adjust. Recipes where a tweak would not fix the mismatch (for example, a sweet dish for a spicy query) were not accepted. Human relevance here therefore means "usable as-is or with a small obvious adjustment", which is broader than the strict expected labels.
