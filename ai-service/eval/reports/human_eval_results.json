@@ -1,0 +1,16 @@
+{
+  "rated_rows": 233,
+  "cases": 50,
+  "raters": 1,
+  "agreement_count": 191,
+  "disagreement_count": 42,
+  "agreement": 0.8197,
+  "cohen_kappa": 0.6363,
+  "human_precision_at_5": 0.4823,
+  "expected_precision_at_5": 0.4353,
+  "both_relevant": 82,
+  "human_relevant_expected_not": 29,
+  "human_not_expected_relevant": 13,
+  "both_not_relevant": 109,
+  "date": "2026-12-24"
+}

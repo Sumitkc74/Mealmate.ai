@@ -62,6 +62,10 @@ const measured = [
     line: 'Hit@5 1.00 (a right answer in the top five for all 30 pantry cases), MRR 1.00, precision@5 0.39, recall@10 0.90.',
   },
   {
+    title: 'Human rating check (233 results, 1 rater)',
+    line: 'Agreement 0.82 (human judgment matched the expected labels on 191 of 233 results), Cohen kappa 0.64 (agreement well above chance; 1 would be perfect), human precision@5 0.48 (about 48% of shown results judged relevant). Single rater, the project author, so this is a sanity check, not independent validation.',
+  },
+  {
     title: 'Similar recipes (30 seeds)',
     line: 'Hit@5 0.93 (a right answer in the top five for 28 of 30 seed recipes), MRR 0.87, precision@5 0.42, recall@10 0.72.',
   },

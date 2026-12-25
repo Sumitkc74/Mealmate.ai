@@ -810,14 +810,19 @@ describe('AI routes', () => {
         strategy: 'heuristic',
         days: [day('wednesday'), day('thursday'), day('friday')],
       });
+      // Future date: a hardcoded date goes stale and the route
+      // correctly rejects past start dates.
+      const startDate = new Date(Date.now() + 86400000)
+        .toISOString()
+        .slice(0, 10);
       const res = await request(app)
         .post('/api/ai/plan/week')
         .set('Authorization', `Bearer ${token}`)
-        .send({ duration_days: 2, start_date: '2026-12-23' });
+        .send({ duration_days: 2, start_date: startDate });
       expect(res.status).toBe(200);
       expect(res.body.days).toHaveLength(2);
       expect(mockedWeek).toHaveBeenCalledWith(
-        expect.objectContaining({ duration_days: 2, start_date: '2026-12-23' })
+        expect.objectContaining({ duration_days: 2, start_date: startDate })
       );
       const over = await request(app)
         .post('/api/ai/plan/week')
@@ -865,7 +870,14 @@ describe('AI routes', () => {
       const res = await request(app)
         .post('/api/ai/plan/week')
         .set('Authorization', `Bearer ${token}`)
-        .send({ useProfile: true });
+        .send({
+          useProfile: true,
+          // Tomorrow, so today's passed-meal skipping cannot drop
+          // breakfast/lunch depending on the time tests run.
+          start_date: new Date(Date.now() + 86400000)
+            .toISOString()
+            .slice(0, 10),
+        });
 
       expect(res.status).toBe(200);
       const meals = res.body.days.flatMap(
