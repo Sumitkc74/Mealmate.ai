@@ -20,7 +20,7 @@ import re
 from typing import Any, Iterator
 
 from .cache import get_cache, make_key
-from .metrics import record_llm_call
+from .metrics import record_llm_call, record_llm_tokens
 
 # Free-tier Flash-Lite default (Nov 2026). `gemini-1.5-flash` was retired by
 # Google and shut down on the Gemini API on 2025-09-29, so every call to it
@@ -34,6 +34,31 @@ from .metrics import record_llm_call
 DEFAULT_MODEL = "models/gemini-3.5-flash-lite"
 
 _logger = logging.getLogger(__name__)
+
+
+def _text_prompt_chars(system: str, user: str) -> int:
+    """Prompt size in characters (counts only; no text is stored)."""
+    return len(system or "") + len(user or "")
+
+
+def _chat_prompt_chars(system: str, history: list[dict[str, str]], user_message: str) -> int:
+    return (
+        len(system or "")
+        + sum(len(h.get("content") or "") for h in history or [])
+        + len(user_message or "")
+    )
+
+
+def _record(operation: str, outcome: str, prompt_chars: int, output_chars: int = 0) -> None:
+    """Record one Gemini attempt: call outcome + estimated tokens.
+
+    Cache hits and the no-key path never reach here (no provider call
+    was made); a fallback provider records its own call/tokens, so a
+    failed Gemini attempt followed by a fallback counts both prompts,
+    which is what was actually sent.
+    """
+    record_llm_call(operation, outcome)
+    record_llm_tokens(operation, prompt_chars=prompt_chars, output_chars=output_chars)
 
 
 class GeminiQuotaError(RuntimeError):
@@ -213,6 +238,7 @@ def generate_text(
 
     Returns the text reply, or ``None`` on total failure.
     """
+    prompt_chars = _text_prompt_chars(system, user)
     cache = get_cache("text")
     key = make_key("text", _model_name(), system, user, temperature, json_mode, max_output_tokens)
     cached_val = cache.get(key)
@@ -264,7 +290,8 @@ def generate_text(
                 )
                 if res:
                     cache.set(key, res)
-                    record_llm_call("text_failover", "ok")
+                    record_llm_call("text_failover", "ok", provider=fallback.name)
+                    record_llm_tokens("text", prompt_chars=prompt_chars)
                     return res
             except Exception as fb_exc:
                 _logger.warning("Secondary provider %s also failed in generate_text: %s", fallback.name, fb_exc)
@@ -275,7 +302,7 @@ def generate_text(
                 quota.retry_after,
                 quota,
             )
-            record_llm_call("text", "quota_exceeded")
+            _record("text", "quota_exceeded", prompt_chars)
             raise quota from exc
 
         _logger.warning(
@@ -283,7 +310,7 @@ def generate_text(
             type(exc).__name__,
             exc,
         )
-        record_llm_call("text", "api_error")
+        _record("text", "api_error", prompt_chars)
         return None
 
     text = getattr(resp, "text", None)
@@ -306,16 +333,17 @@ def generate_text(
                 )
                 if res:
                     cache.set(key, res)
-                    record_llm_call("text_failover", "ok")
+                    record_llm_call("text_failover", "ok", provider=fallback.name)
+                    record_llm_tokens("text", prompt_chars=prompt_chars)
                     return res
             except Exception as fb_exc:
                 _logger.warning("Secondary provider %s failed on empty gemini text: %s", fallback.name, fb_exc)
-        record_llm_call("text", "empty_response")
+        _record("text", "empty_response", prompt_chars)
         return None
 
     if text:
         cache.set(key, text)
-        record_llm_call("text", "ok")
+        _record("text", "ok", prompt_chars, len(text))
         return text
     return None
 
@@ -330,6 +358,7 @@ def generate_chat(
     max_output_tokens: int | None = None,
 ) -> str | None:
     """Multi-turn chat with automatic multi-provider failover."""
+    prompt_chars = _chat_prompt_chars(system, history, user_message)
     cache = get_cache("chat")
     key = make_key(
         "chat", _model_name(), system, history, user_message, temperature, json_mode, max_output_tokens
@@ -393,7 +422,8 @@ def generate_chat(
                 )
                 if res:
                     cache.set(key, res)
-                    record_llm_call("chat_failover", "ok")
+                    record_llm_call("chat_failover", "ok", provider=fallback.name)
+                    record_llm_tokens("chat", prompt_chars=prompt_chars)
                     return res
             except Exception as fb_exc:
                 _logger.warning("Secondary provider %s also failed in generate_chat: %s", fallback.name, fb_exc)
@@ -404,7 +434,7 @@ def generate_chat(
                 quota.retry_after,
                 quota,
             )
-            record_llm_call("chat", "quota_exceeded")
+            _record("chat", "quota_exceeded", prompt_chars)
             raise quota from exc
 
         model_err = _maybe_model_error(exc, _model_name())
@@ -417,7 +447,7 @@ def generate_chat(
                 model_err.model,
                 model_err,
             )
-            record_llm_call("chat", "model_not_found")
+            _record("chat", "model_not_found", prompt_chars)
             raise model_err from exc
 
         _logger.warning(
@@ -425,7 +455,7 @@ def generate_chat(
             type(exc).__name__,
             exc,
         )
-        record_llm_call("chat", "api_error")
+        _record("chat", "api_error", prompt_chars)
         return None
 
     text: str | None
@@ -453,7 +483,8 @@ def generate_chat(
                 )
                 if res:
                     cache.set(key, res)
-                    record_llm_call("chat_failover", "ok")
+                    record_llm_call("chat_failover", "ok", provider=fallback.name)
+                    record_llm_tokens("chat", prompt_chars=prompt_chars)
                     return res
             except Exception as fb_exc:
                 _logger.warning("Secondary provider %s failed on empty gemini chat response: %s", fallback.name, fb_exc)
@@ -463,11 +494,11 @@ def generate_chat(
             finish = getattr(resp.candidates[0], "finish_reason", None)
         except Exception:
             pass
-        record_llm_call("chat", f"empty_response:{finish}" if finish else "empty_response")
+        _record("chat", f"empty_response:{finish}" if finish else "empty_response", prompt_chars)
         return None
 
     cache.set(key, text)
-    record_llm_call("chat", "ok")
+    _record("chat", "ok", prompt_chars, len(text))
     return text
 
 
@@ -481,6 +512,7 @@ def generate_chat_stream(
     max_output_tokens: int | None = 1024,
 ) -> Iterator[str]:
     """Yield incremental text chunks for multi-turn chat."""
+    prompt_chars = _chat_prompt_chars(system, history, user_message)
     genai = _configure()
     if genai is None:
         fallback = _get_fallback_provider()
@@ -497,9 +529,11 @@ def generate_chat_stream(
             if res:
                 yield res
             return
+        record_llm_call("chat_stream", "no_sdk_or_key")
         return
 
     yielded_any = False
+    output_chars = 0
     try:
         model = genai.GenerativeModel(
             model_name=_model_name(),
@@ -524,6 +558,7 @@ def generate_chat_stream(
             text = getattr(chunk, "text", None)
             if text:
                 yielded_any = True
+                output_chars += len(text)
                 yield text
         if not yielded_any:
             # Empty stream: same failover as an empty non-stream reply.
@@ -538,20 +573,29 @@ def generate_chat_stream(
                     max_output_tokens=max_output_tokens,
                 )
                 if res:
+                    record_llm_call("chat_stream_failover", "ok", provider=fallback.name)
+                    record_llm_tokens("chat_stream", prompt_chars=prompt_chars)
                     yield res
+                    return
+            _record("chat_stream", "empty_response", prompt_chars)
+            return
+        _record("chat_stream", "ok", prompt_chars, output_chars)
         return
     except Exception as exc:  # pragma: no cover - network path
         quota = _maybe_quota_error(exc, _model_name())
         if quota is not None:
+            _record("chat_stream", "quota_exceeded", prompt_chars, output_chars)
             raise quota from exc
         model_err = _maybe_model_error(exc, _model_name())
         if model_err is not None:
+            _record("chat_stream", "model_not_found", prompt_chars, output_chars)
             raise model_err from exc
         if yielded_any:
             # Partial reply already sent to the client: appending a
             # full fallback reply would garble it. Surface the failure
             # so the caller can end the stream with an honest error.
             _logger.warning("gemini.generate_chat_stream failed mid-stream: %s", exc)
+            _record("chat_stream", "api_error", prompt_chars, output_chars)
             raise RuntimeError("Gemini stream failed after a partial response") from exc
 
         _logger.warning("gemini.generate_chat_stream failed: %s. Attempting fallback...", exc)
@@ -567,10 +611,13 @@ def generate_chat_stream(
                     max_output_tokens=max_output_tokens,
                 )
                 if res:
+                    record_llm_call("chat_stream_failover", "ok", provider=fallback.name)
+                    record_llm_tokens("chat_stream", prompt_chars=prompt_chars)
                     yield res
                     return
             except Exception:
                 pass
+        _record("chat_stream", "api_error", prompt_chars, output_chars)
         return
 
 
@@ -604,14 +651,15 @@ def embed_text(text: str) -> list[float] | None:
             if res:
                 cache.set(key, res)
                 return res
-        record_llm_call("embed", "api_error")
+        _record("embed", "api_error", len(text))
         return None
     vec = resp.get("embedding") if isinstance(resp, dict) else getattr(resp, "embedding", None)
     if not vec:
-        record_llm_call("embed", "empty_response")
+        _record("embed", "empty_response", len(text))
         return None
     cache.set(key, list(vec))
-    record_llm_call("embed", "ok")
+    # Embedding output is a vector, not text: prompt chars only.
+    _record("embed", "ok", len(text))
     return list(vec)
 
 

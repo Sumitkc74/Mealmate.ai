@@ -23,9 +23,28 @@ import httpx
 
 from . import gemini
 from .cache import get_cache, make_key
-from .metrics import record_llm_call
+from .metrics import record_llm_call, record_llm_tokens
 
 _logger = logging.getLogger(__name__)
+
+
+def _messages_chars(messages: list[dict[str, str]]) -> int:
+    """Prompt size in characters (counts only; no text is stored)."""
+    return sum(len(m.get("content") or "") for m in messages or [])
+
+
+def _record(
+    operation: str, outcome: str, provider: str, prompt_chars: int, output_chars: int = 0
+) -> None:
+    """Record one provider attempt: call outcome + estimated tokens.
+
+    Cache hits / no-key paths record no tokens (no provider call was
+    made). FailoverLLMProvider and GeminiProvider delegate and do not
+    record tokens themselves, so each attempt is counted exactly once
+    by the provider that made it.
+    """
+    record_llm_call(operation, outcome, provider=provider)
+    record_llm_tokens(operation, prompt_chars=prompt_chars, output_chars=output_chars)
 
 
 class LLMProvider(abc.ABC):
@@ -225,7 +244,7 @@ class AzureOpenAIProvider(LLMProvider):
         max_output_tokens: int | None = None,
     ) -> str | None:
         if not self.is_available():
-            record_llm_call("azure_chat", "no_sdk_or_key")
+            record_llm_call("azure_chat", "no_sdk_or_key", provider=self.name)
             return None
 
         cache = get_cache("chat")
@@ -250,15 +269,18 @@ class AzureOpenAIProvider(LLMProvider):
                 data = res.json()
                 text = data["choices"][0]["message"]["content"]
                 cache.set(key, text)
-                record_llm_call("azure_chat", "ok")
+                _record("azure_chat", "ok", self.name, _messages_chars(messages), len(str(text)))
                 return str(text)
         except Exception as exc:
             _logger.warning("Azure OpenAI chat call failed: %s", exc)
-            record_llm_call("azure_chat", "api_error")
+            _record("azure_chat", "api_error", self.name, _messages_chars(messages))
             return None
 
     def embed_text(self, text: str) -> list[float] | None:
-        if not text or not text.strip() or not self.is_available():
+        if not text or not text.strip():
+            return None
+        if not self.is_available():
+            record_llm_call("azure_embed", "no_sdk_or_key", provider=self.name)
             return None
 
         cache = get_cache("embed")
@@ -278,11 +300,11 @@ class AzureOpenAIProvider(LLMProvider):
                 data = res.json()
                 vec = data["data"][0]["embedding"]
                 cache.set(key, vec)
-                record_llm_call("azure_embed", "ok")
+                _record("azure_embed", "ok", self.name, len(text))
                 return list(vec)
         except Exception as exc:
             _logger.warning("Azure OpenAI embed call failed: %s", exc)
-            record_llm_call("azure_embed", "api_error")
+            _record("azure_embed", "api_error", self.name, len(text))
             return None
 
 
@@ -361,7 +383,7 @@ class OpenAIProvider(LLMProvider):
         max_output_tokens: int | None = None,
     ) -> str | None:
         if not self.is_available():
-            record_llm_call("openai_chat", "no_sdk_or_key")
+            record_llm_call("openai_chat", "no_sdk_or_key", provider=self.name)
             return None
 
         cache = get_cache("chat")
@@ -387,15 +409,18 @@ class OpenAIProvider(LLMProvider):
                 data = res.json()
                 text = data["choices"][0]["message"]["content"]
                 cache.set(key, text)
-                record_llm_call("openai_chat", "ok")
+                _record("openai_chat", "ok", self.name, _messages_chars(messages), len(str(text)))
                 return str(text)
         except Exception as exc:
             _logger.warning("OpenAI chat failed: %s", exc)
-            record_llm_call("openai_chat", "api_error")
+            _record("openai_chat", "api_error", self.name, _messages_chars(messages))
             return None
 
     def embed_text(self, text: str) -> list[float] | None:
-        if not text or not text.strip() or not self.is_available():
+        if not text or not text.strip():
+            return None
+        if not self.is_available():
+            record_llm_call("openai_embed", "no_sdk_or_key", provider=self.name)
             return None
         cache = get_cache("embed")
         key = make_key("openai_embed", self.embed_model, text)
@@ -414,11 +439,11 @@ class OpenAIProvider(LLMProvider):
                 data = res.json()
                 vec = data["data"][0]["embedding"]
                 cache.set(key, vec)
-                record_llm_call("openai_embed", "ok")
+                _record("openai_embed", "ok", self.name, len(text))
                 return list(vec)
         except Exception as exc:
             _logger.warning("OpenAI embedding failed: %s", exc)
-            record_llm_call("openai_embed", "api_error")
+            _record("openai_embed", "api_error", self.name, len(text))
             return None
 
 
@@ -447,10 +472,13 @@ class MockLLMProvider(LLMProvider):
     ) -> str | None:
         self.call_history.append({"type": "text", "user": user, "system": system, "max_tokens": max_output_tokens})
         if user in self.responses:
-            return self.responses[user]
-        if json_mode:
-            return json.dumps({"reply": f"Mock response to: {user[:30]}"})
-        return self.responses.get(user, f"Mock generated text for: {user}")
+            result = self.responses[user]
+        elif json_mode:
+            result = json.dumps({"reply": f"Mock response to: {user[:30]}"})
+        else:
+            result = f"Mock generated text for: {user}"
+        _record("mock_text", "ok", self.name, len(system or "") + len(user or ""), len(result))
+        return result
 
     def generate_chat(
         self,
@@ -469,17 +497,26 @@ class MockLLMProvider(LLMProvider):
             "max_tokens": max_output_tokens,
         })
         if user_message in self.responses:
-            return self.responses[user_message]
-        if json_mode:
-            return json.dumps({
+            result = self.responses[user_message]
+        elif json_mode:
+            result = json.dumps({
                 "reply": f"I can help with {user_message}",
                 "actions": [],
                 "suggestions": [{"label": "Ask more", "prompt": "Tell me more"}],
             })
-        return self.responses.get(user_message, f"Mock chat reply to {user_message}")
+        else:
+            result = f"Mock chat reply to {user_message}"
+        prompt_chars = (
+            len(system or "")
+            + sum(len(h.get("content") or "") for h in history or [])
+            + len(user_message or "")
+        )
+        _record("mock_chat", "ok", self.name, prompt_chars, len(result))
+        return result
 
     def embed_text(self, text: str) -> list[float] | None:
         # Return deterministic 32-dim vector based on text hash
+        _record("mock_embed", "ok", self.name, len(text or ""))
         val = abs(hash(text)) % 1000
         return [((val + i) % 10) / 10.0 for i in range(32)]
 
@@ -539,12 +576,12 @@ class FailoverLLMProvider(LLMProvider):
                 if res is not None:
                     if idx > 0:
                         _logger.info("Failover succeeded with provider '%s' (attempt %d)", provider.name, idx + 1)
-                        record_llm_call("failover_text", "ok")
+                        record_llm_call("failover_text", "ok", provider=provider.name)
                     return res
                 _logger.warning("Provider '%s' returned empty text, failing over...", provider.name)
             except Exception as exc:
                 _logger.warning("Provider '%s' failed in generate_text: %s. Failing over...", provider.name, exc)
-                record_llm_call("failover_text", f"error_{provider.name}")
+                record_llm_call("failover_text", f"error_{provider.name}", provider=provider.name)
         return None
 
     def generate_chat(
@@ -571,23 +608,26 @@ class FailoverLLMProvider(LLMProvider):
                 if res is not None:
                     if idx > 0:
                         _logger.info("Failover succeeded with provider '%s' (attempt %d)", provider.name, idx + 1)
-                        record_llm_call("failover_chat", "ok")
+                        record_llm_call("failover_chat", "ok", provider=provider.name)
                     return res
                 _logger.warning("Provider '%s' returned empty chat reply, failing over...", provider.name)
             except Exception as exc:
                 _logger.warning("Provider '%s' failed in generate_chat: %s. Failing over...", provider.name, exc)
-                record_llm_call("failover_chat", f"error_{provider.name}")
+                record_llm_call("failover_chat", f"error_{provider.name}", provider=provider.name)
         return None
 
     def embed_text(self, text: str) -> list[float] | None:
         chain = self.get_chain()
-        for provider in chain:
+        for idx, provider in enumerate(chain):
             try:
                 res = provider.embed_text(text)
                 if res is not None:
+                    if idx > 0:
+                        record_llm_call("failover_embed", "ok", provider=provider.name)
                     return res
             except Exception as exc:
                 _logger.warning("Provider '%s' failed in embed_text: %s. Failing over...", provider.name, exc)
+                record_llm_call("failover_embed", f"error_{provider.name}", provider=provider.name)
         return None
 
 

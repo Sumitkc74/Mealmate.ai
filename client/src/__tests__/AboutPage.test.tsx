@@ -77,7 +77,7 @@ describe('AboutPage', () => {
     // Dated coverage snapshot with the exact reproduce commands.
     expect(
       screen.getByText(
-        /Test coverage measured on Dec 23, 2026: the website \(client, excluding test files\) was 83\.31% lines, 83\.31% statements, 75\.53% functions, and 80\.45% branches; the server, re-measured in full on Dec 25, 2026 \(835 tests passed\), was 84\.53% lines, 81\.53% statements, 84\.96% functions, and 68\.51% branches/
+        /Test coverage re-measured in full on Dec 26, 2026: the website \(client, 810 tests passed, excluding test files\) was 85\.90% lines, 85\.90% statements, 76\.98% functions, and 80\.54% branches; the server \(853 tests passed\) was 84\.86% lines, 81\.88% statements, 85\.34% functions, and 69\.31% branches/
       )
     ).toBeInTheDocument();
     expect(

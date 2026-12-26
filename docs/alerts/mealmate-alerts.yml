@@ -1,0 +1,53 @@
+# MealMate Prometheus alert rules — extracted from
+# docs/PERFORMANCE_RELIABILITY.md ("Failure alerts").
+#
+# NOT DEPLOYED: no Prometheus/Alertmanager is signed up for or running
+# (owner decision, free tier). This file is ready to load if one is
+# ever attached; until then the once-daily health-check hook (wakes
+# the owner after two failures) plus the admin operations page
+# alert state (server/src/services/aiMonitoring.ts: evaluateAiAlerts)
+# are the alerting path.
+#
+# Assumes a scrape job named "mealmate-ai" targeting the AI service
+# /metrics endpoint. Caveat: a sleeping free-tier instance looks
+# "down" to a probe that does not wait out the ~15s wake, so
+# AiServiceDown can fire on cold starts if the scrape timeout is
+# shorter than the wake time.
+groups:
+  - name: mealmate
+    rules:
+      - alert: AiServiceDown
+        expr: up{job="mealmate-ai"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MealMate AI service is not answering scrapes for 5 minutes."
+      - alert: AiErrorRateHigh
+        # sum() on both sides: the raw series carry different label
+        # sets (status), so an unsummed division would never match.
+        expr: |
+          sum(rate(ai_requests_total{status=~"5.."}[10m]))
+            / sum(rate(ai_requests_total[10m])) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 10% of AI service requests are failing (5xx) over 10 minutes."
+      - alert: LlmQuotaFailures
+        expr: increase(llm_calls_total{outcome="quota_exceeded"}[1h]) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5 LLM quota failures in the last hour."
+      - alert: AiLatencyP95High
+        # sum by (le): histogram_quantile needs buckets aggregated
+        # across endpoints, keeping only the le label.
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(ai_request_duration_seconds_bucket[10m]))) > 10
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI service p95 request latency is above 10 seconds for 15 minutes."

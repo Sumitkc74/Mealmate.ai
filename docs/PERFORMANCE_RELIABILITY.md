@@ -78,30 +78,27 @@ once-daily health-check hook that wakes the owner after two
 failures. No external alerting service is signed up for.
 
 Suggested alert rules if a Prometheus/Alertmanager is ever attached
-(not deployed; thresholds from the data above):
-
-```yaml
-groups:
-  - name: mealmate
-    rules:
-      - alert: AiServiceDown
-        expr: up{job="mealmate-ai"} == 0
-        for: 5m
-      - alert: AiErrorRateHigh
-        expr: rate(ai_requests_total{status=~"5.."}[10m])
-              / rate(ai_requests_total[10m]) > 0.1
-        for: 10m
-      - alert: LlmQuotaFailures
-        expr: increase(llm_calls_total{outcome="quota_exceeded"}[1h]) > 5
-      - alert: AiLatencyP95High
-        expr: histogram_quantile(0.95,
-                rate(ai_request_duration_seconds_bucket[10m])) > 10
-        for: 15m
-```
+(not deployed; thresholds from the data above) live in
+[`docs/alerts/mealmate-alerts.yml`](alerts/mealmate-alerts.yml)
+(`AiServiceDown`, `AiErrorRateHigh`, `LlmQuotaFailures`,
+`AiLatencyP95High`; YAML-validated, `promtool` was not available to
+check them). Two expressions were corrected while extracting them:
+the error-rate division and the latency `histogram_quantile` now
+`sum()` / `sum by (le)` first, because the raw series carry
+different label sets and the unsummed forms would never match.
 
 Until then, the daily health check + admin page are the alerting
-path, and a sleeping free-tier instance will look "down" to any
-probe that does not wait out the ~15 s wake.
+path: the admin operations metrics summary now also returns an
+`alerts` list evaluated in `server/src/services/aiMonitoring.ts`
+(`evaluateAiAlerts`: AI not answering, error rate above 10% once at
+least 20 requests have run since the AI process started, more than
+5 LLM quota failures since it started, LLM not configured), shown
+on the admin operations page. These are point-in-time states from
+the same counters, not windowed rates like the Prometheus rules,
+and nothing sends a notification by itself. A sleeping free-tier
+instance will look "down" to any probe that does not wait out the
+~15 s wake, so a single failed probe is a warning there, not proof
+the service is down.
 
 ## Cost / token monitoring
 
@@ -111,8 +108,14 @@ probe that does not wait out the ~15 s wake.
   2026, `app/metrics.py: record_llm_tokens`) estimates prompt/output
   tokens at ~4 chars/token for trend and alerting. It is an
   estimate, not provider-billed usage, and stores no prompt text.
-  Call sites pass character counts they already have; wiring it into
-  each Gemini call site is a small follow-up that should ride along
-  with the next `gemini.py` change rather than a standalone edit.
+  Wired into every LLM call site at the provider boundary
+  (`app/gemini.py` text/chat/stream/embed, `app/llm_provider.py`
+  Azure/OpenAI/mock, `app/vision.py` pantry vision; chat, planner,
+  recipe generation, RAG, verifier and agent reach an LLM only
+  through those, so each attempt is counted once — cache hits and
+  no-key paths count nothing, a failed attempt that fails over
+  counts both prompts, embedding/vision image bytes are not
+  counted as characters). Covered by
+  `ai-service/tests/test_llm_metrics_wiring.py`.
 - Per-account AI rate/cost limiting already exists server-side
   (`server/src/middleware/aiCostLimiter.ts`).

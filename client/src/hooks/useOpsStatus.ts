@@ -129,6 +129,12 @@ export interface AiMonitoringSummary {
     failed: number;
     byOutcome: Record<string, number>;
   } | null;
+  /** Alert states from the server; absent on older payloads. */
+  alerts?: Array<{
+    id: string;
+    severity: 'warning' | 'critical';
+    message: string;
+  }>;
   history: {
     samples: number;
     availabilityPercent: number | null;

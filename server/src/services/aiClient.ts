@@ -1,6 +1,6 @@
 /** Thin axios client for the Python AI microservice. */
 import type { Readable } from 'stream';
-import axios, { type AxiosInstance } from 'axios';
+import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
 
@@ -20,6 +20,7 @@ let client: AxiosInstance | undefined;
 // - at most two retries, after 0.8s and 2.5s.
 // - an overall deadline (attempt timeout + 15s, capped at 65s) caps
 //   the whole sequence; a retry only starts if it can still finish.
+//   Ranking calls below carry a tighter explicit total budget instead.
 // - a long attempt that already timed out does not retry (the service
 //   had its chance); short-timeout calls (footprint, interactions)
 //   may, since 4s is not a wake-up allowance.
@@ -28,12 +29,37 @@ let client: AxiosInstance | undefined;
 export const AI_RETRY_DELAYS_MS = [800, 2500] as const;
 const AI_MAX_TOTAL_MS = 65_000;
 
+/**
+ * Read-only ranking calls (semantic search, recommend, similar) all
+ * degrade to a non-AI fallback instead of erroring, so waiting out a
+ * 30s+ cold start buys nothing the fallback cannot cover sooner:
+ * - /search falls back to server-side keyword ranking,
+ * - /recommend falls back to server-side database pantry ranking,
+ * - /similar errors to the client, which shows tag/cuisine matches.
+ * Cap one attempt at 10s and the whole retry sequence (backoff
+ * included) at ~12s, then let the fallback answer. The total budget
+ * matters: a 10s ECONNABORTED is retryable in isolation (<= 10s
+ * rule below), and without it the retry would double the wait to
+ * ~21s before falling back.
+ */
+export const AI_RANKING_TIMEOUT_MS = 10_000;
+export const AI_RANKING_TOTAL_BUDGET_MS = 12_000;
+
 interface AiRetryConfig {
   __aiRetryCount?: number;
   __aiDeadline?: number;
+  /** Explicit cap on attempts + backoff, overriding the default deadline. */
+  __aiTotalBudgetMs?: number;
   timeout?: number;
   method?: string;
   url?: string;
+}
+
+function rankingConfig(): AxiosRequestConfig & AiRetryConfig {
+  return {
+    timeout: AI_RANKING_TIMEOUT_MS,
+    __aiTotalBudgetMs: AI_RANKING_TOTAL_BUDGET_MS,
+  };
 }
 
 const READ_ONLY_PATHS = [
@@ -88,7 +114,9 @@ function installRetryInterceptor(instance: AxiosInstance): void {
     const cfg = config as typeof config & AiRetryConfig;
     if (cfg.__aiDeadline === undefined) {
       const attemptTimeout = cfg.timeout ?? 30_000;
-      cfg.__aiDeadline = Date.now() + Math.min(AI_MAX_TOTAL_MS, attemptTimeout + 15_000);
+      const totalBudget =
+        cfg.__aiTotalBudgetMs ?? Math.min(AI_MAX_TOTAL_MS, attemptTimeout + 15_000);
+      cfg.__aiDeadline = Date.now() + totalBudget;
       cfg.__aiRetryCount = 0;
     }
     return config;
@@ -103,6 +131,10 @@ function installRetryInterceptor(instance: AxiosInstance): void {
       const delay = AI_RETRY_DELAYS_MS[attempt]!;
       const remaining = (config.__aiDeadline ?? 0) - Date.now() - delay;
       // Only retry if the next attempt still has a usable window.
+      // For ranking calls this is what stops a 10s timeout from
+      // retrying: ~1.2s of the 12s budget would remain after backoff.
+      // Fast failures (waking 503) still retry, with the next
+      // attempt's timeout clamped to the remaining budget below.
       if (remaining < 2_000) throw err;
       config.__aiRetryCount = attempt + 1;
       config.timeout = Math.min(config.timeout ?? 30_000, remaining);
@@ -176,7 +208,11 @@ export async function getRecommendations(payload: {
   recipes?: unknown[];
 }): Promise<RecommendResponse> {
   try {
-    const { data } = await getClient().post<RecommendResponse>('/recommend', payload);
+    const { data } = await getClient().post<RecommendResponse>(
+      '/recommend',
+      payload,
+      rankingConfig()
+    );
     return data;
   } catch (err) {
     logger.error({ err }, 'AI service recommend call failed');
@@ -201,7 +237,8 @@ export async function getSimilarRecipes(
   try {
     const { data } = await getClient().post<SimilarResponse>(
       `/similar/${encodeURIComponent(recipeId)}`,
-      { top_k: topK, strategy, ...constraints }
+      { top_k: topK, strategy, ...constraints },
+      rankingConfig()
     );
     return data;
   } catch (err) {
@@ -226,7 +263,11 @@ export async function searchRecipesByMeaning(payload: {
   recipes?: unknown[];
 }): Promise<SemanticSearchResponse> {
   try {
-    const { data } = await getClient().post<SemanticSearchResponse>('/search', payload);
+    const { data } = await getClient().post<SemanticSearchResponse>(
+      '/search',
+      payload,
+      rankingConfig()
+    );
     return data;
   } catch (err) {
     logger.error({ err }, 'AI service semantic search call failed');

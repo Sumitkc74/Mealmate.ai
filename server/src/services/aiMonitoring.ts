@@ -43,6 +43,13 @@ export interface AiEndpointStat {
   meanSeconds: number | null;
 }
 
+export interface AiAlert {
+  id: 'ai_down' | 'ai_error_rate_high' | 'llm_quota_failures' | 'llm_unavailable';
+  severity: 'warning' | 'critical';
+  /** Plain-English state for the admin operations page. */
+  message: string;
+}
+
 export interface AiMonitoring {
   reachable: boolean;
   checkedAt: string;
@@ -55,6 +62,8 @@ export interface AiMonitoring {
   failureRate: number | null;
   slowestEndpoints: AiEndpointStat[];
   llmCalls: { total: number; ok: number; failed: number; byOutcome: Record<string, number> } | null;
+  /** Point-in-time alert states (evaluateAiAlerts); empty when healthy. */
+  alerts: AiAlert[];
   history: {
     samples: number;
     availabilityPercent: number | null;
@@ -265,6 +274,67 @@ export function summarizeAiMetrics(text: string): {
   };
 }
 
+/**
+ * Simple alert-state evaluation for the admin operations page: the
+ * point-in-time counterpart of docs/alerts/mealmate-alerts.yml (the
+ * Prometheus rules, not deployed — no external alerting service).
+ * Thresholds mirror those rules where the available counters allow:
+ * counts here are since the AI process started, not windowed rates,
+ * so the error-rate alert also requires a minimum request count and
+ * the quota alert counts since start rather than per hour. Nothing
+ * notifies by itself; the daily health-check hook remains the path
+ * that wakes the owner. A single failed probe is only a warning —
+ * a sleeping free-tier instance looks down to a short probe.
+ */
+export function evaluateAiAlerts(input: {
+  reachable: boolean;
+  consecutiveFailures: number;
+  totalRequests: number | null;
+  failureRate: number | null;
+  llmCalls: AiMonitoring['llmCalls'];
+  llmAvailable: boolean | null;
+}): AiAlert[] {
+  const alerts: AiAlert[] = [];
+  if (!input.reachable) {
+    const repeated = input.consecutiveFailures >= 2;
+    alerts.push({
+      id: 'ai_down',
+      severity: repeated ? 'critical' : 'warning',
+      message: repeated
+        ? `AI service is not answering (last ${input.consecutiveFailures} health checks failed).`
+        : 'AI service did not answer the last health check (it may just be asleep).',
+    });
+  }
+  if (
+    input.totalRequests !== null &&
+    input.totalRequests >= 20 &&
+    input.failureRate !== null &&
+    input.failureRate > 10
+  ) {
+    alerts.push({
+      id: 'ai_error_rate_high',
+      severity: 'warning',
+      message: `${input.failureRate}% of AI requests have failed since the AI service last started.`,
+    });
+  }
+  const quotaFailures = input.llmCalls?.byOutcome.quota_exceeded ?? 0;
+  if (quotaFailures > 5) {
+    alerts.push({
+      id: 'llm_quota_failures',
+      severity: 'warning',
+      message: `${quotaFailures} AI model calls have hit the quota limit since the AI service last started.`,
+    });
+  }
+  if (input.llmAvailable === false) {
+    alerts.push({
+      id: 'llm_unavailable',
+      severity: 'warning',
+      message: 'No AI model provider is configured, so AI features are using fallbacks.',
+    });
+  }
+  return alerts;
+}
+
 export interface AiMonitoringFetchers {
   health: () => Promise<boolean>;
   metricsText: () => Promise<string | null>;
@@ -328,6 +398,11 @@ export async function getAiMonitoring(
   recordAiHealth(healthOk, probeLatencyMs);
 
   const summary = metricsText ? summarizeAiMetrics(metricsText) : null;
+  const historySummary = aiHealthHistorySummary();
+  const failureRate =
+    summary && summary.totalRequests > 0
+      ? Math.round((summary.failedRequests / summary.totalRequests) * 1000) / 10
+      : null;
   return {
     reachable: healthOk,
     checkedAt: new Date().toISOString(),
@@ -335,12 +410,17 @@ export async function getAiMonitoring(
     llm,
     totalRequests: summary?.totalRequests ?? null,
     failedRequests: summary?.failedRequests ?? null,
-    failureRate:
-      summary && summary.totalRequests > 0
-        ? Math.round((summary.failedRequests / summary.totalRequests) * 1000) / 10
-        : null,
+    failureRate,
     slowestEndpoints: summary?.slowestEndpoints ?? [],
     llmCalls: summary?.llmCalls ?? null,
-    history: aiHealthHistorySummary(),
+    alerts: evaluateAiAlerts({
+      reachable: healthOk,
+      consecutiveFailures: historySummary.consecutiveFailures,
+      totalRequests: summary?.totalRequests ?? null,
+      failureRate,
+      llmCalls: summary?.llmCalls ?? null,
+      llmAvailable: llm.available,
+    }),
+    history: historySummary,
   };
 }

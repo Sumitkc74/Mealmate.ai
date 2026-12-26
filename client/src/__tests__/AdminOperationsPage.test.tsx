@@ -323,6 +323,14 @@ describe('AdminOperationsPage', () => {
                 { endpoint: '/chat', requests: 42, failures: 2, meanSeconds: 2 },
               ],
               llmCalls: { total: 40, ok: 35, failed: 5, byOutcome: { ok: 35 } },
+              alerts: [
+                {
+                  id: 'llm_quota_failures',
+                  severity: 'warning',
+                  message:
+                    '9 AI model calls have hit the quota limit since the AI service last started.',
+                },
+              ],
               history: {
                 samples: 20,
                 availabilityPercent: 95,
@@ -345,6 +353,9 @@ describe('AdminOperationsPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/100 AI requests since it last started/)).toBeInTheDocument();
     expect(screen.getByText(/model calls 35 ok \/ 5 failed/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Warning: 9 AI model calls have hit the quota limit/)
+    ).toBeInTheDocument();
     expect(screen.getByText(/\/chat — 2\.000s average, 42 requests, 2 failed/)).toBeInTheDocument();
     expect(
       screen.getByText(/95% answered \(20 checks since the server started\)/)

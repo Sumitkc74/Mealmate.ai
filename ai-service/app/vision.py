@@ -21,7 +21,7 @@ from typing import Any
 
 from . import gemini
 from .cache import get_cache, make_key
-from .metrics import record_llm_call
+from .metrics import record_llm_call, record_llm_tokens
 from .schemas import ParsedPantryItem
 
 
@@ -87,8 +87,13 @@ def _call_gemini_vision_uncached(
         {"mime_type": mime, "data": data},
         system,
     ]
+    # Prompt size in characters for token estimation; the image bytes
+    # are not text and are deliberately not counted.
+    prompt_chars = len(system)
     if hint:
-        user_prompt.append(f"Additional context from the user: {hint[:500]}")
+        hint_text = f"Additional context from the user: {hint[:500]}"
+        user_prompt.append(hint_text)
+        prompt_chars += len(hint_text)
     try:
         model = genai.GenerativeModel(model_name=_vision_model_name())
         resp = model.generate_content(
@@ -100,6 +105,7 @@ def _call_gemini_vision_uncached(
         )
     except Exception:
         record_llm_call("vision_pantry", "api_error")
+        record_llm_tokens("vision_pantry", prompt_chars=prompt_chars)
         return None
 
     text = getattr(resp, "text", None)
@@ -108,6 +114,7 @@ def _call_gemini_vision_uncached(
             text = resp.candidates[0].content.parts[0].text  # type: ignore[index]
         except Exception:
             record_llm_call("vision_pantry", "empty_response")
+            record_llm_tokens("vision_pantry", prompt_chars=prompt_chars)
             return None
 
     data_obj = gemini.parse_json(text)
@@ -119,8 +126,14 @@ def _call_gemini_vision_uncached(
                 break
     if not isinstance(data_obj, list):
         record_llm_call("vision_pantry", "bad_shape")
+        record_llm_tokens(
+            "vision_pantry", prompt_chars=prompt_chars, output_chars=len(text or "")
+        )
         return None
     record_llm_call("vision_pantry", "ok")
+    record_llm_tokens(
+        "vision_pantry", prompt_chars=prompt_chars, output_chars=len(text or "")
+    )
     return data_obj  # type: ignore[return-value]
 
 

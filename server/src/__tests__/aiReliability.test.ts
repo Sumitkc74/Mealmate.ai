@@ -34,13 +34,28 @@ jest.mock('axios', () => ({
 }));
 
 import {
+  AI_RANKING_TIMEOUT_MS,
+  AI_RANKING_TOTAL_BUDGET_MS,
   getRecommendations,
+  getSimilarRecipes,
   isRetryableAiError,
+  searchRecipesByMeaning,
   setAiRetrySleepForTests,
 } from '../services/aiClient';
 
-function aiError(status?: number, code?: string, url = '/recommend', timeout = 30_000) {
-  const config: Record<string, unknown> = { url, method: 'post', timeout };
+function aiError(
+  status?: number,
+  code?: string,
+  url = '/recommend',
+  timeout = 30_000,
+  totalBudgetMs?: number
+) {
+  const config: Record<string, unknown> = {
+    url,
+    method: 'post',
+    timeout,
+    ...(totalBudgetMs !== undefined ? { __aiTotalBudgetMs: totalBudgetMs } : {}),
+  };
   // Run the request interceptor so deadline/retry counters are set.
   for (const h of requestHandlers) h(config as never);
   return {
@@ -88,6 +103,61 @@ describe('aiClient wake/retry', () => {
     }
     expect(err.config.__aiRetryCount).toBe(2);
     expect(mockRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('ranking calls (search/recommend/similar) use a 10s attempt within a 12s total budget', async () => {
+    mockPost.mockResolvedValue({
+      data: { success: true, count: 0, results: [], query: 'soup', recipe_id: 'r1' },
+    });
+    await searchRecipesByMeaning({ query: 'soup' });
+    await getRecommendations({ ingredients: ['rice'] });
+    await getSimilarRecipes('r1');
+
+    expect(AI_RANKING_TIMEOUT_MS).toBe(10_000);
+    expect(AI_RANKING_TOTAL_BUDGET_MS).toBe(12_000);
+    expect(mockPost.mock.calls.map((c) => c[0])).toEqual(['/search', '/recommend', '/similar/r1']);
+    for (const call of mockPost.mock.calls) {
+      expect(call[2]).toEqual(
+        expect.objectContaining({ timeout: 10_000, __aiTotalBudgetMs: 12_000 })
+      );
+    }
+    // The request interceptor turns the budget into a ~12s deadline,
+    // not the default attempt + 15s (which would allow ~21s of waits).
+    const config: Record<string, unknown> = {
+      ...(mockPost.mock.calls[0]![2] as object),
+      url: '/search',
+    };
+    const before = Date.now();
+    for (const h of requestHandlers) h(config as never);
+    const deadline = config.__aiDeadline as number;
+    expect(deadline - before).toBeGreaterThan(11_000);
+    expect(deadline - before).toBeLessThanOrEqual(12_000);
+  });
+
+  it('a ranking call that times out at 10s does not retry into a second wait', async () => {
+    // ECONNABORTED at exactly 10s is retryable in isolation...
+    expect(isRetryableAiError({ code: 'ECONNABORTED' }, { timeout: 10_000 })).toBe(true);
+    const err = aiError(undefined, 'ECONNABORTED', '/search', 10_000, 12_000);
+    // ...but 10s of the 12s budget is already spent, so after the 0.8s
+    // backoff only ~1.2s would remain: fall back instead of retrying.
+    err.config.__aiDeadline = Date.now() + 2_000;
+    await expect(responseErrorHandlers[0]!(err as never)).rejects.toBe(err);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('a fast waking 503 on a ranking call still retries, clamped to the budget', async () => {
+    const err = aiError(503, undefined, '/search', 10_000, 12_000);
+    // 7s of the budget already spent when the 503 arrives.
+    err.config.__aiDeadline = Date.now() + 5_000;
+    mockRequest.mockResolvedValue({ data: { success: true, count: 0, results: [] } });
+    const res = (await responseErrorHandlers[0]!(err as never)) as { data: { success: boolean } };
+    expect(res.data.success).toBe(true);
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    // Retry timeout is the remaining budget after backoff (~4.2s),
+    // never a fresh 10s, so attempts + backoff stay within ~12s.
+    const retryTimeout = (mockRequest.mock.calls[0]![0] as { timeout: number }).timeout;
+    expect(retryTimeout).toBeGreaterThan(4_000);
+    expect(retryTimeout).toBeLessThanOrEqual(4_200);
   });
 
   it('never retries 4xx, 429, or a long timeout; retries fast network errors', () => {

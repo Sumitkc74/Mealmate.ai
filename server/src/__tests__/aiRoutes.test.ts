@@ -560,6 +560,22 @@ describe('AI routes', () => {
       expect(res.body.note).toMatch(/keyword matches/);
     });
 
+    it('falls back to keyword matches when meaning search times out (cold AI service)', async () => {
+      await seedTwo();
+      // Shape of the aiClient 10s ranking timeout rejection.
+      mockedSearch.mockRejectedValueOnce(
+        Object.assign(new Error('timeout of 10000ms exceeded'), { code: 'ECONNABORTED' })
+      );
+
+      const res = await request(app)
+        .post('/api/ai/recipes/search')
+        .send({ query: 'spicy soup' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.mode).toBe('keyword-fallback');
+      expect(res.body.items[0].title).toBe('Spicy Noodle Soup');
+    });
+
     it('"quick meatless dinner" hard-excludes meat/fish/slow before ranking and in fallback', async () => {
       const mk = (title: string, slug: string, ing: string, prepTime: number, cookTime: number) => ({
         title, slug, ingredients: [{ name: ing }], instructions: ['cook'],

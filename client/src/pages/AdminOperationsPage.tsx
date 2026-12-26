@@ -422,6 +422,16 @@ function AiMonitoringCard({
               ? ' · AI model not confirmed (the capabilities check got no answer; that alone does not mean the model is down)'
               : ` · AI model ${ai.llm.available ? `configured${ai.llm.provider ? ` via ${ai.llm.provider}` : ''}${ai.llm.model ? ` (${ai.llm.model})` : ''}` : 'not configured'}`}
           </p>
+          {ai.alerts && ai.alerts.length > 0 && (
+            <ul className="mt-2 space-y-1 text-sm text-ink">
+              {ai.alerts.map((alert) => (
+                <li key={alert.id}>
+                  {alert.severity === 'critical' ? 'Alert: ' : 'Warning: '}
+                  {alert.message}
+                </li>
+              ))}
+            </ul>
+          )}
           {ai.totalRequests !== null && (
             <p className="mt-1 text-sm text-ink-soft">
               {ai.totalRequests} AI requests since it last started

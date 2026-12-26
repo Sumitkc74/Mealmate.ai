@@ -1,5 +1,6 @@
 import {
   aiHealthHistorySummary,
+  evaluateAiAlerts,
   getAiMonitoring,
   parsePrometheusText,
   recordAiHealth,
@@ -97,5 +98,41 @@ describe('AI monitoring', () => {
     expect(ai.totalRequests).toBeNull();
     expect(ai.slowestEndpoints).toEqual([]);
     expect(ai.history.consecutiveFailures).toBe(1);
+    expect(ai.alerts).toEqual([
+      expect.objectContaining({ id: 'ai_down', severity: 'warning' }),
+    ]);
+  });
+
+  it('evaluates alert states with plain messages', () => {
+    const healthy = {
+      reachable: true,
+      consecutiveFailures: 0,
+      totalRequests: 100,
+      failureRate: 2,
+      llmCalls: { total: 40, ok: 35, failed: 5, byOutcome: { ok: 35, quota_exceeded: 3 } },
+      llmAvailable: true,
+    };
+    expect(evaluateAiAlerts(healthy)).toEqual([]);
+    // Small samples do not trip the error-rate alert (1 of 2 = 50%).
+    expect(
+      evaluateAiAlerts({ ...healthy, totalRequests: 2, failureRate: 50 })
+    ).toEqual([]);
+    const alerts = evaluateAiAlerts({
+      reachable: false,
+      consecutiveFailures: 3,
+      totalRequests: 100,
+      failureRate: 25,
+      llmCalls: { total: 40, ok: 20, failed: 20, byOutcome: { quota_exceeded: 9 } },
+      llmAvailable: false,
+    });
+    expect(alerts.map((a) => [a.id, a.severity])).toEqual([
+      ['ai_down', 'critical'],
+      ['ai_error_rate_high', 'warning'],
+      ['llm_quota_failures', 'warning'],
+      ['llm_unavailable', 'warning'],
+    ]);
+    expect(alerts[0]?.message).toContain('last 3 health checks failed');
+    // Unknown LLM availability (probe got no answer) is not an alert.
+    expect(evaluateAiAlerts({ ...healthy, llmAvailable: null })).toEqual([]);
   });
 });
