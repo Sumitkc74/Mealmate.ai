@@ -418,8 +418,9 @@ function AiMonitoringCard({
             {ai.reachable
               ? `Answering${ai.probeLatencyMs !== null ? ` (${ai.probeLatencyMs} ms health check)` : ''}`
               : 'Not answering right now (it may be asleep or down; the rest of the app keeps working)'}
-            {ai.llm.available !== null &&
-              ` · AI model ${ai.llm.available ? `available${ai.llm.provider ? ` via ${ai.llm.provider}` : ''}` : 'not available'}`}
+            {ai.llm.available === null
+              ? ' · AI model not confirmed (the capabilities check got no answer; that alone does not mean the model is down)'
+              : ` · AI model ${ai.llm.available ? `configured${ai.llm.provider ? ` via ${ai.llm.provider}` : ''}${ai.llm.model ? ` (${ai.llm.model})` : ''}` : 'not configured'}`}
           </p>
           {ai.totalRequests !== null && (
             <p className="mt-1 text-sm text-ink-soft">

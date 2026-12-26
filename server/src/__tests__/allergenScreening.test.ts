@@ -132,10 +132,12 @@ describe('dietary helper branches', () => {
     expect(parseSearchIntent('quick vegan dinner under 20 minutes')).toEqual({
       dietaryPreferences: ['vegan'],
       maxTotalMinutes: 20,
+      requiredIngredients: [],
     });
     expect(parseSearchIntent('fast lunch')).toEqual({
       dietaryPreferences: [],
       maxTotalMinutes: 30,
+      requiredIngredients: [],
     });
     expect(parseSearchIntent('non-vegetarian curry').dietaryPreferences).toEqual([]);
     expect(findDietaryConflict(['', 'rice'], ['vegan'])).toBeNull();

@@ -595,6 +595,44 @@ describe('AI routes', () => {
       ]);
     });
 
+    it('"chicken dinner in under 20 minutes" never sends salmon/tofu/beef to ranking', async () => {
+      const mk = (title: string, slug: string, ing: string, prepTime: number, cookTime: number) => ({
+        title, slug, ingredients: [{ name: ing }], instructions: ['cook'],
+        prepTime, cookTime, servings: 2, difficulty: 'easy', tags: ['dinner'],
+      });
+      await Recipe.create([
+        mk('Lemon Garlic Salmon', 'salmon-dinner', 'salmon', 5, 12),
+        mk('Teriyaki Tofu Bowl', 'tofu-dinner', 'tofu', 5, 15),
+        mk('Beef Tacos', 'beef-tacos', 'ground beef', 10, 10),
+        mk('Greek Chicken Souvlaki', 'chicken-souvlaki', 'chicken breast', 20, 20),
+        mk('Quick Chicken Stir Fry', 'quick-chicken', 'chicken breast', 5, 10),
+      ]);
+      mockedSearch.mockResolvedValueOnce({
+        success: true, count: 0,
+        query: 'Chicken dinner in under 20 minutes', results: [],
+      });
+      const res = await request(app)
+        .post('/api/ai/recipes/search')
+        .send({ query: 'Chicken dinner in under 20 minutes' });
+      expect(res.status).toBe(200);
+      const sent = mockedSearch.mock.calls[0]?.[0];
+      const sentIds = (sent?.recipes as Array<{ id: string }>).map((r) => r.id);
+      // Only chicken inside the time limit is even rankable; the
+      // slower chicken recipe is left for labelled alternatives.
+      expect(sentIds).toEqual(['quick-chicken']);
+
+      mockedSearch.mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
+      const fallback = await request(app)
+        .post('/api/ai/recipes/search')
+        .send({ query: 'Chicken dinner in under 20 minutes' });
+      expect(fallback.body.mode).toBe('keyword-fallback');
+      expect(fallback.body.items.map((i: { title: string }) => i.title)).toEqual([
+        'Quick Chicken Stir Fry',
+      ]);
+      expect(fallback.body.items[0].searchReason).toMatch(/has chicken/);
+      expect(fallback.body.items[0].searchReason).toMatch(/20-minute limit/);
+    });
+
     it('rejects an empty query with a plain message', async () => {
       const res = await request(app).post('/api/ai/recipes/search').send({ query: '  ' });
       expect(res.status).toBe(400);

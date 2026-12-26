@@ -263,3 +263,43 @@ def test_coverage_entries_carry_estimate_basis() -> None:
         "raspberries",
     ):
         assert meta["ingredients"][name]["estimate_basis"], name
+
+
+def test_seed_library_ingredients_all_match_sustainability_table() -> None:
+    """Every ingredient in the 70 curated seed recipes must match the
+    sustainability table (no generic pantry-default factor), so the
+    planner's matched-share for library recipes stays honest.
+    Verified 862/862 matched on Dec 25, 2026. Skipped when the server
+    seed files are not present (ai-service-only checkout)."""
+    import glob
+    import json
+    from pathlib import Path
+
+    from app.sustainability import _lookup_ingredient
+
+    seed_files = sorted(
+        glob.glob(
+            str(
+                Path(__file__).resolve().parents[2]
+                / "server"
+                / "src"
+                / "scripts"
+                / "libraryRecipes*.json"
+            )
+        )
+    )
+    if not seed_files:
+        import pytest
+
+        pytest.skip("server seed recipe files not present")
+    unmatched: list[str] = []
+    total = 0
+    for seed_file in seed_files:
+        for recipe in json.loads(Path(seed_file).read_text(encoding="utf-8")):
+            for ingredient in recipe["ingredients"]:
+                total += 1
+                *_rest, matched = _lookup_ingredient(ingredient["name"])
+                if not matched:
+                    unmatched.append(f"{recipe['title']}: {ingredient['name']}")
+    assert total >= 800
+    assert unmatched == []

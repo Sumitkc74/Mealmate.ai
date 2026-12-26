@@ -1,9 +1,12 @@
-# Public generative AI demo — proposal (not enabled)
+# Public generative AI demo — enabled Dec 25, 2026
 
-Status: **proposal only**. Enabling spends the owner's Gemini quota on
-anonymous visitors, so it needs the owner's explicit decision. The current
-guest demo is a local TF-IDF recommender (4 fixed prompts, 10/day/browser,
-no quota) and is labelled as such.
+Status: **enabled** by the owner's decision on Dec 25, 2026, with the
+caps below (30 generated answers/day global, 3/day per IP). The code
+default stays off (`GUEST_GEN_DEMO_ENABLED` must be exactly `true`),
+so disabling is one env flip. Alongside it, the local TF-IDF guest
+demo (4 fixed prompts, 10/day/browser, no quota) remains and is
+labelled as such; capped or failed generative answers fall back to
+it in plain English.
 
 ## Proposed capped design
 
@@ -25,12 +28,13 @@ no quota) and is labelled as such.
 
 Enable with the caps above, change caps, or keep local-only demo.
 
-## Built behind the flag (December 25, 2026) — still OFF
+## Built behind the flag (December 25, 2026) — enabled the same day
 
-The capped design above is now implemented, default off, so
-enabling is only an env flip. No quota is spent while off: the
-status endpoint reports disabled with no prompts, the client shows
-nothing extra, and the generator is never called.
+The capped design above is implemented, default off in code, and
+was enabled in production by env flip on Dec 25, 2026. While off,
+no quota is spent: the status endpoint reports disabled with no
+prompts, the client shows nothing extra, and the generator is
+never called.
 
 - Server: `server/src/services/guestGenDemo.ts` (kill switch
   `GUEST_GEN_DEMO_ENABLED`, only the exact string `true` enables;
@@ -58,6 +62,8 @@ nothing extra, and the generator is never called.
   bound abuse; move counters to the database before relying on the
   global cap as a hard quota guarantee.
 
-## Decision still needed
+## Decision record
 
-Enable with the caps above, change caps, or keep local-only demo.
+Enabled Dec 25, 2026 with the caps above (30/day global, 3/day per
+IP). Revisit only if quota pressure from signed-in users grows; the
+kill switch is `GUEST_GEN_DEMO_ENABLED=false`.

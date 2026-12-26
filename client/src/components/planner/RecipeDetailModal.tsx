@@ -40,7 +40,7 @@ export function RecipeDetailModal({ recipe, onClose }: RecipeDetailModalProps) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
-          <h3 className="text-lg font-semibold text-ink">{recipe.title}</h3>
+          <h2 className="text-lg font-semibold text-ink">{recipe.title}</h2>
           <button
             onClick={onClose}
             aria-label="Close recipe details"
@@ -74,7 +74,7 @@ export function RecipeDetailModal({ recipe, onClose }: RecipeDetailModalProps) {
           <p className="mt-2 text-sm text-ink-soft">{recipe.description}</p>
         )}
 
-        <h4 className="mt-4 text-sm font-semibold text-ink">Ingredients</h4>
+        <h3 className="mt-4 text-sm font-semibold text-ink">Ingredients</h3>
         {recipe.ingredients.length > 0 ? (
           <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-soft">
             {recipe.ingredients.map((ing, i) => (
@@ -88,7 +88,7 @@ export function RecipeDetailModal({ recipe, onClose }: RecipeDetailModalProps) {
           <p className="mt-1 text-sm text-ink-soft">No ingredients listed.</p>
         )}
 
-        <h4 className="mt-4 text-sm font-semibold text-ink">Steps</h4>
+        <h3 className="mt-4 text-sm font-semibold text-ink">Steps</h3>
         {recipe.instructions.length > 0 ? (
           <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-ink-soft">
             {recipe.instructions.map((step, i) => (

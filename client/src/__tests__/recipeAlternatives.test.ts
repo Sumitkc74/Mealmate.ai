@@ -238,7 +238,9 @@ describe('rankRecipeAlternatives screening and degree ranking', () => {
         }),
         recipe('plain-but-quick', {
           title: 'Weeknight Bowl', prepTime: 5, cookTime: 10,
-          ingredients: [{ name: 'rice' }],
+          // Still has the named mushroom: lacking it would screen
+          // the recipe out entirely, however quick it is.
+          ingredients: [{ name: 'mushroom' }, { name: 'rice' }],
         }),
       ],
       { query: 'mushroom rice bowl', maxTotalMinutes: 30 }
@@ -268,5 +270,110 @@ describe('rankRecipeAlternatives screening and degree ranking', () => {
     expect(byPantry.map((r) => r.recipe.id)).toEqual(['medium', 'hard']);
     expect(byPantry[1]!.violation).toBeGreaterThan(byPantry[0]!.violation);
     expect(byPantry[1]!.relaxed[0]!.label).toContain('90%');
+  });
+});
+
+
+describe('rankRecipeAlternatives mandatory ingredient + hard rules', () => {
+  it('chicken dinner under 20: relaxes time, never the chicken', () => {
+    const ranked = rankRecipeAlternatives(
+      [
+        recipe('salmon', {
+          title: 'Lemon Garlic Salmon', prepTime: 7, cookTime: 15,
+          ingredients: [{ name: 'salmon fillets' }, { name: 'lemon' }],
+        }),
+        recipe('tofu', {
+          title: 'Teriyaki Tofu Rice Bowl', prepTime: 10, cookTime: 15,
+          ingredients: [{ name: 'tofu' }, { name: 'rice' }],
+        }),
+        recipe('beef-tacos', {
+          title: 'Beef Tacos', prepTime: 15, cookTime: 15,
+          ingredients: [{ name: 'ground beef' }, { name: 'tortilla' }],
+        }),
+        recipe('mapo', {
+          title: 'Chinese Mapo Tofu', prepTime: 15, cookTime: 20,
+          ingredients: [{ name: 'tofu' }, { name: 'chicken or vegetable stock' }],
+        }),
+        recipe('souvlaki', {
+          title: 'Greek Chicken Souvlaki', prepTime: 20, cookTime: 20,
+          ingredients: [{ name: 'chicken breast' }, { name: 'lemon' }],
+        }),
+        recipe('choila', {
+          title: 'Chicken Choila', prepTime: 15, cookTime: 25,
+          ingredients: [{ name: 'chicken' }, { name: 'onion' }],
+        }),
+      ],
+      { query: 'Chicken dinner in under 20 minutes' }
+    );
+    // No salmon/tofu/beef-taco padding, and stock-only "chicken"
+    // does not count. Chicken recipes are offered with the time
+    // limit relaxed and labelled, kept ingredient stated.
+    expect(ranked.map((r) => r.recipe.id).sort()).toEqual(['choila', 'souvlaki']);
+    for (const alt of ranked) {
+      expect(alt.kept).toContain('Has chicken');
+      expect(alt.relaxed.map((r) => r.key)).toContain('max-total-time');
+      expect(alt.relaxed[0]!.label).toMatch(/over your 20-minute limit/);
+    }
+  });
+
+  it('vegan dinner without soy under 5: time relaxes, vegan/no-soy never do', () => {
+    const ranked = rankRecipeAlternatives(
+      [
+        recipe('vegan-slow', {
+          title: 'Lentil Dinner Stew', prepTime: 15, cookTime: 30,
+          ingredients: [{ name: 'lentils' }, { name: 'tomato' }, { name: 'onion' }],
+        }),
+        recipe('vegan-slower', {
+          title: 'Chickpea Dinner Curry', prepTime: 10, cookTime: 40,
+          ingredients: [{ name: 'chickpeas' }, { name: 'coconut milk' }],
+        }),
+        // Quick but contains soy (tofu/soy sauce): never offered.
+        recipe('tofu-quick', {
+          title: 'Tofu Dinner', prepTime: 2, cookTime: 3,
+          ingredients: [{ name: 'tofu' }, { name: 'soy sauce' }],
+        }),
+        // Quick and soy-free but not vegan: never offered.
+        recipe('egg-quick', {
+          title: 'Egg Dinner', prepTime: 2, cookTime: 3,
+          ingredients: [{ name: 'egg' }, { name: 'rice' }],
+        }),
+        recipe('honey', {
+          title: 'Honey Glazed Carrot Dinner', prepTime: 5, cookTime: 20,
+          ingredients: [{ name: 'carrot' }, { name: 'honey' }],
+        }),
+        recipe('fish-sauce', {
+          title: 'Vegetable Dinner', prepTime: 5, cookTime: 20,
+          ingredients: [{ name: 'broccoli' }, { name: 'fish sauce' }],
+        }),
+      ],
+      { query: 'Vegan dinner without soy in under 5 minutes' }
+    );
+    expect(ranked.map((r) => r.recipe.id).sort()).toEqual([
+      'vegan-slow',
+      'vegan-slower',
+    ]);
+    for (const alt of ranked) {
+      expect(alt.kept).toEqual(expect.arrayContaining(['Keeps vegan', 'Keeps soy-free']));
+      expect(alt.relaxed.map((r) => r.key)).toContain('max-total-time');
+      expect(alt.relaxed[0]!.label).toMatch(/over your 5-minute limit/);
+    }
+  });
+
+  it('saved allergies still screen alternatives with a named ingredient', () => {
+    const ranked = rankRecipeAlternatives(
+      [
+        recipe('peanut-chicken', {
+          title: 'Peanut Chicken Dinner', prepTime: 10, cookTime: 30,
+          ingredients: [{ name: 'chicken' }, { name: 'peanut' }],
+        }),
+        recipe('plain-chicken', {
+          title: 'Herb Chicken Dinner', prepTime: 10, cookTime: 30,
+          ingredients: [{ name: 'chicken' }, { name: 'parsley' }],
+        }),
+      ],
+      { query: 'chicken dinner in under 20 minutes', savedAllergies: ['peanuts'] }
+    );
+    expect(ranked.map((r) => r.recipe.id)).toEqual(['plain-chicken']);
+    expect(ranked[0]!.kept).toContain('Avoids your saved allergies');
   });
 });

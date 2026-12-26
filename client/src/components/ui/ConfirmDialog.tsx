@@ -48,7 +48,7 @@ export function ConfirmDialog({
         className="w-full max-w-md rounded-lg bg-card border border-line p-5 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-base font-semibold text-ink">{title}</h3>
+        <h2 className="text-base font-semibold text-ink">{title}</h2>
         <p className="mt-2 text-sm text-ink-soft">{message}</p>
         <div className="mt-4 flex justify-end gap-2">
           <Button ref={cancelRef} variant="secondary" size="sm" onClick={onCancel} disabled={busy}>

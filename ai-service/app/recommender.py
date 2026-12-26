@@ -45,14 +45,19 @@ from ._text import (
     query_text,
     stemmed_tokens,
 )
-from .dietary import parse_search_intent, violates_dietary, within_max_total_minutes
 from .collab import CollabFilter
+from .dietary import (
+    has_required_ingredients,
+    parse_search_intent,
+    required_ingredient_groups,
+    violates_dietary,
+    within_max_total_minutes,
+)
 from .embeddings import LsaEmbedder
 from .knowledge_graph import get_knowledge_graph
 from .metrics import record_recommender_call
 from .rwlock import ReadWriteLock
 from .schemas import RecommendedRecipe, SignalContribution, Strategy
-
 
 # Backwards-compatibility re-exports — older modules import these names from
 # ``recommender`` and the rename happened in the same release.
@@ -115,13 +120,23 @@ SEARCH_MIN_SCORE: float = 0.07
 # server/src/utils/allergens.ts and client/src/lib/allergens.ts.
 # Do not change the 12-group allergen hierarchy.
 PLANT_MILK_QUALIFIERS: tuple[str, ...] = (
-    "almond", "cashew", "coconut", "flax", "hazelnut", "hemp",
-    "macadamia", "oat", "pea", "pecan", "pistachio", "rice",
-    "soy", "sunflower", "walnut",
+    "almond",
+    "cashew",
+    "coconut",
+    "flax",
+    "hazelnut",
+    "hemp",
+    "macadamia",
+    "oat",
+    "pea",
+    "pecan",
+    "pistachio",
+    "rice",
+    "soy",
+    "sunflower",
+    "walnut",
 )
-_PLANT_MILK_RE = re.compile(
-    r"\b(?:" + "|".join(PLANT_MILK_QUALIFIERS) + r")[-\s]+milks?\b"
-)
+_PLANT_MILK_RE = re.compile(r"\b(?:" + "|".join(PLANT_MILK_QUALIFIERS) + r")[-\s]+milks?\b")
 
 
 def _strip_plant_milks(text: str) -> str:
@@ -154,7 +169,9 @@ class RecommenderService:
     """Trains and serves a multi-strategy recipe recommender."""
 
     def __init__(self, data_path: Path | None = None) -> None:
-        self._data_path = data_path or Path(__file__).resolve().parent.parent / "data" / "recipes.json"
+        self._data_path = (
+            data_path or Path(__file__).resolve().parent.parent / "data" / "recipes.json"
+        )
         self._loaded = False
         self._recipes: list[Recipe] = []
         self._vectorizer: TfidfVectorizer | None = None
@@ -204,9 +221,11 @@ class RecommenderService:
         stop it being recommended, not leave the old corpus in place.
         """
         with self._lock.write():
-            if db_recipes and len(db_recipes) == len(self._recipes) and {
-                r.recipe_id: r for r in db_recipes
-            } == {r.recipe_id: r for r in self._recipes}:
+            if (
+                db_recipes
+                and len(db_recipes) == len(self._recipes)
+                and {r.recipe_id: r for r in db_recipes} == {r.recipe_id: r for r in self._recipes}
+            ):
                 # Identical set: indexes already describe it. Re-fitting
                 # TF-IDF/LSA/collab on every request was the dominant
                 # live search/recommend latency (see docs/LATENCY.md).
@@ -230,9 +249,7 @@ class RecommenderService:
             if not new_recipes:
                 return 0
             recipe_map = {r.recipe_id: r for r in self._recipes}
-            if self._loaded and all(
-                recipe_map.get(r.recipe_id) == r for r in new_recipes
-            ):
+            if self._loaded and all(recipe_map.get(r.recipe_id) == r for r in new_recipes):
                 # Every incoming recipe is already indexed verbatim (the
                 # server sends the full visible library on each search /
                 # recommend call): no re-fit needed. Any new or edited
@@ -350,11 +367,7 @@ class RecommenderService:
                 base = collab_n
             else:  # hybrid
                 w = HYBRID_WEIGHTS
-                base = (
-                    w["tfidf"] * tfidf_n
-                    + w["lsa"] * lsa_n
-                    + w["collab"] * collab_n
-                )
+                base = w["tfidf"] * tfidf_n + w["lsa"] * lsa_n + w["collab"] * collab_n
 
             if not query.strip() and strategy != "collab":
                 return []
@@ -502,6 +515,12 @@ class RecommenderService:
         # and anything over 30 minutes total.
         intent_prefs, max_total_minutes = parse_search_intent(query)
         dietary_preferences = [*(dietary_preferences or []), *intent_prefs]
+        # An ingredient named in the query ("chicken dinner in under
+        # 20 minutes") is mandatory: a quick salmon/tofu dinner is not
+        # a match. Returning nothing here lets the client offer
+        # chicken alternatives with the time limit relaxed/labelled,
+        # instead of ranking non-chicken ahead of chicken.
+        required_groups = required_ingredient_groups(query)
         with self._lock.read():
             if not self._loaded or self._vectorizer is None or self._matrix is None:
                 raise RuntimeError("Recommender is not loaded. Call load() first.")
@@ -513,10 +532,7 @@ class RecommenderService:
             expanded = expand_search_query(cleaned)
             tfidf_raw = self._signal_tfidf(expanded)
             lsa_raw = np.clip(self._signal_lsa(expanded), 0.0, None)
-            blended = (
-                SEARCH_WEIGHTS["tfidf"] * tfidf_raw
-                + SEARCH_WEIGHTS["lsa"] * lsa_raw
-            )
+            blended = SEARCH_WEIGHTS["tfidf"] * tfidf_raw + SEARCH_WEIGHTS["lsa"] * lsa_raw
 
             norm_allergies = set(
                 _normalize_list(get_knowledge_graph().expand_allergens(allergies or []))
@@ -528,12 +544,15 @@ class RecommenderService:
                 recipe = self._recipes[idx]
                 score = float(base_score)
                 score += SEARCH_TITLE_TERM_BOOST * len(
-                    query_terms & set(stemmed_tokens(recipe.title)))
+                    query_terms & set(stemmed_tokens(recipe.title))
+                )
                 score += SEARCH_TAG_TERM_BOOST * len(
-                    query_terms & set(stemmed_tokens(" ".join(recipe.tags))))
+                    query_terms & set(stemmed_tokens(" ".join(recipe.tags)))
+                )
                 if recipe.cuisine:
                     score += SEARCH_CUISINE_TERM_BOOST * len(
-                        query_terms & set(stemmed_tokens(recipe.cuisine)))
+                        query_terms & set(stemmed_tokens(recipe.cuisine))
+                    )
                 if score <= SEARCH_MIN_SCORE:
                     continue
                 if allowed_recipe_ids is not None and recipe.recipe_id not in allowed_recipe_ids:
@@ -548,26 +567,32 @@ class RecommenderService:
                     continue
                 if violates_dietary([recipe.title, *recipe.ingredients], dietary_preferences):
                     continue
+                if not has_required_ingredients(
+                    [recipe.title, *recipe.ingredients, *recipe.tags], required_groups
+                ):
+                    continue
                 if not within_max_total_minutes(
                     recipe.prep_time, recipe.cook_time, recipe.tags, max_total_minutes
                 ):
                     continue
 
-                matched = sorted(
-                    ing for ing in ing_set if query_terms & set(stemmed_tokens(ing))
-                )
+                matched = sorted(ing for ing in ing_set if query_terms & set(stemmed_tokens(ing)))
                 scored.append((score, recipe, matched, idx))
 
             scored.sort(key=lambda t: (-t[0], t[1].recipe_id))
 
             results: list[RecommendedRecipe] = []
             for score, recipe, matched, idx in scored[:top_k]:
+                reason_parts = ["Matches your search"]
+                if required_groups:
+                    reason_parts.append("has " + ", ".join(group[0] for group in required_groups))
+                if max_total_minutes is not None:
+                    reason_parts.append(f"fits your {max_total_minutes}-minute limit")
                 if matched:
                     shown = ", ".join(matched[:3])
                     more = "…" if len(matched) > 3 else ""
-                    reason = f"Matches your search; uses {shown}{more}"
-                else:
-                    reason = "Matches your search"
+                    reason_parts.append(f"uses {shown}{more}")
+                reason = "; ".join(reason_parts)
                 results.append(
                     RecommendedRecipe(
                         recipe_id=recipe.recipe_id,
@@ -601,17 +626,25 @@ class RecommenderService:
         collab_n: np.ndarray,
     ) -> list[SignalContribution]:
         if strategy == "tfidf":
-            return [SignalContribution(name="tfidf", score=round(float(tfidf_n[idx]), 4), weight=1.0)]
+            return [
+                SignalContribution(name="tfidf", score=round(float(tfidf_n[idx]), 4), weight=1.0)
+            ]
         if strategy == "lsa":
             return [SignalContribution(name="lsa", score=round(float(lsa_n[idx]), 4), weight=1.0)]
         if strategy == "collab":
-            return [SignalContribution(name="collab", score=round(float(collab_n[idx]), 4), weight=1.0)]
+            return [
+                SignalContribution(name="collab", score=round(float(collab_n[idx]), 4), weight=1.0)
+            ]
         # hybrid
         w = HYBRID_WEIGHTS
         return [
-            SignalContribution(name="tfidf", score=round(float(tfidf_n[idx]), 4), weight=w["tfidf"]),
+            SignalContribution(
+                name="tfidf", score=round(float(tfidf_n[idx]), 4), weight=w["tfidf"]
+            ),
             SignalContribution(name="lsa", score=round(float(lsa_n[idx]), 4), weight=w["lsa"]),
-            SignalContribution(name="collab", score=round(float(collab_n[idx]), 4), weight=w["collab"]),
+            SignalContribution(
+                name="collab", score=round(float(collab_n[idx]), 4), weight=w["collab"]
+            ),
         ]
 
     def similar(
@@ -668,7 +701,9 @@ class RecommenderService:
                     for ing in recipe.ingredients
                 ):
                     return False
-                return not violates_dietary([recipe.title, *recipe.ingredients], dietary_preferences)
+                return not violates_dietary(
+                    [recipe.title, *recipe.ingredients], dietary_preferences
+                )
 
             scored = [
                 (float(sims[i]), self._recipes[i])
@@ -690,7 +725,9 @@ class RecommenderService:
                 if shared_tags:
                     reason_parts.append(f"also tagged {', '.join(shared_tags[:3])}")
                 if shared_ings:
-                    reason_parts.append(f"shares {len(shared_ings)} ingredient{'s' if len(shared_ings) != 1 else '' }")
+                    reason_parts.append(
+                        f"shares {len(shared_ings)} ingredient{'s' if len(shared_ings) != 1 else '' }"
+                    )
                 reason = "; ".join(reason_parts) if reason_parts else "Similar flavours"
                 out.append(
                     RecommendedRecipe(

@@ -41,6 +41,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { z } from 'zod';
 import { Recipe, COMMUNITY_OWNER_ID, slugifyRecipeTitle } from '../models/Recipe';
+import { findDietaryConflict } from '../utils/dietary';
 import { createRecipeSchema } from '../validators/recipeSchemas';
 
 export const LIBRARY_RECIPE_FILES = [
@@ -141,10 +142,87 @@ function coreDishTitle(recipe: LibraryRecipe): string {
 }
 
 /**
+ * Dietary tags that make a checkable promise about the ingredient
+ * list. A seed recipe carrying one must actually satisfy it, using
+ * the same hard-constraint term lists the app enforces at search
+ * time (`utils/dietary`), so a "vegan" library recipe can never
+ * quietly list dried shrimp and a "gluten-free" one wheat bread or
+ * regular soy sauce (both found and fixed Dec 25, 2026).
+ */
+const CHECKABLE_DIETARY_TAGS = ['vegan', 'vegetarian', 'gluten-free', 'dairy-free'];
+
+/**
+ * Ingredient names whose plain reading is dietary-safe but which a
+ * term matcher would misread: naturally gluten-free flours (the
+ * generic "flour" term means wheat flour), explicitly gluten-free
+ * breads, and plant "butters"/beans that are not dairy. Normalised
+ * away before the conflict check only; the stored name is unchanged.
+ * Note the search-time matcher still sees the raw names, so e.g. a
+ * chickpea-flour recipe is correctly tagged gluten-free here yet is
+ * excluded by a gluten-free search filter — a matcher limitation,
+ * not a data error.
+ */
+function dietaryCheckName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(
+      /\b(chickpea|maize|corn|rice|almond|coconut|tapioca|buckwheat|sorghum|teff) flour\b/g,
+      '$1'
+    )
+    .replace(/\bgluten-free (crusty )?(bread|pita breads?|pita)\b/g, 'gluten-free serving')
+    .replace(/\bpeanut butter\b/g, 'peanut')
+    .replace(/\bbutter beans?\b/g, 'beans');
+}
+
+/**
+ * Per-serving nutrition plausibility: reference ranges wide enough
+ * for any real dish (the current 70 seed recipes span 210–780 kcal,
+ * sodium 40–1420 mg) but tight enough to catch a misplaced decimal
+ * or a per-recipe total entered as per-serving. The Atwater check
+ * (4/4/9 kcal per gram of protein/carbs/fat) allows rounding and
+ * fibre effects; the seed data's largest deviation is 26 kcal.
+ */
+function checkNutritionPlausibility(recipe: LibraryRecipe): void {
+  const n = recipe.nutrition ?? {};
+  const ranges = {
+    calories: [20, 1500],
+    protein: [0, 120],
+    carbs: [0, 200],
+    fat: [0, 120],
+    fiber: [0, 60],
+    sugar: [0, 120],
+    sodium: [0, 3000],
+  } as const;
+  for (const [field, [min, max]] of Object.entries(ranges)) {
+    const value = n[field as keyof typeof ranges];
+    if (value === undefined || value < min || value > max) {
+      throw new Error(
+        `${recipe.title}: nutrition.${field}=${value} is outside the plausible ` +
+          `per-serving range ${min}–${max}`
+      );
+    }
+  }
+  if ((n.fiber ?? 0) > (n.carbs ?? 0) + 1 || (n.sugar ?? 0) > (n.carbs ?? 0) + 1) {
+    throw new Error(
+      `${recipe.title}: fiber/sugar cannot exceed total carbs ` +
+        `(carbs ${n.carbs}g, fiber ${n.fiber}g, sugar ${n.sugar}g)`
+    );
+  }
+  const atwater = 4 * (n.protein ?? 0) + 4 * (n.carbs ?? 0) + 9 * (n.fat ?? 0);
+  if (Math.abs(atwater - (n.calories ?? 0)) > Math.max(60, 0.2 * (n.calories ?? 0))) {
+    throw new Error(
+      `${recipe.title}: calories ${n.calories} do not match protein/carbs/fat ` +
+        `(Atwater estimate ${atwater} kcal)`
+    );
+  }
+}
+
+/**
  * Validate the seed data exactly as the API would, plus the library
- * rules above, uniqueness of slug/title/dish within the file, and
- * clean (not double-encoded) text. Throws on the first problem so a
- * bad seed can never reach the database.
+ * rules above, uniqueness of slug/title/dish within the file, clean
+ * (not double-encoded) text, dietary tags that match the ingredient
+ * list, and plausible per-serving nutrition. Throws on the first
+ * problem so a bad seed can never reach the database.
  */
 export function validateLibraryRecipes(data: unknown): LibraryRecipe[] {
   const recipes = z.array(libraryRecipeSchema).min(1).parse(data);
@@ -194,6 +272,28 @@ export function validateLibraryRecipes(data: unknown): LibraryRecipe[] {
       if (nutrition[field] === undefined) {
         throw new Error(`${recipe.title}: nutrition.${field} is missing`);
       }
+    }
+    checkNutritionPlausibility(recipe);
+    const dietaryTags = recipe.tags.filter((tag) =>
+      CHECKABLE_DIETARY_TAGS.includes(tag.toLowerCase())
+    );
+    if (dietaryTags.length > 0) {
+      const conflict = findDietaryConflict(
+        recipe.ingredients.map((ingredient) => dietaryCheckName(ingredient.name)),
+        dietaryTags
+      );
+      if (conflict) {
+        throw new Error(
+          `${recipe.title}: tagged ${conflict.preference} but ingredient ` +
+            `"${conflict.ingredient}" breaks that rule`
+        );
+      }
+    }
+    const ingredientNames = recipe.ingredients.map((ingredient) =>
+      ingredient.name.toLowerCase().trim()
+    );
+    if (new Set(ingredientNames).size !== ingredientNames.length) {
+      throw new Error(`${recipe.title}: duplicate ingredient in seed data`);
     }
   }
   return recipes;

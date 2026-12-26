@@ -646,7 +646,8 @@ export function GroceryDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading grocery list">
+        <span className="sr-only">Loading grocery list…</span>
         <Skeleton className="h-8 w-1/2" />
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-16 w-full" />

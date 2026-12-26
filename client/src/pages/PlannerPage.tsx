@@ -1525,7 +1525,13 @@ export function PlannerPage() {
               </div>
             </div>
             {loadingPlans || loadingPlan ? (
-              <div className="grid grid-cols-[64px_repeat(4,minmax(0,1fr))] gap-2.5 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))]">
+              <div
+                role="status"
+                aria-busy="true"
+                aria-label="Loading your meal plan"
+                className="grid grid-cols-[64px_repeat(4,minmax(0,1fr))] gap-2.5 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))]"
+              >
+                <span className="sr-only">Loading your meal plan…</span>
                 {Array.from({ length: 5 * 8 }).map((_, i) => (
                   <Skeleton key={i} className="h-16 w-full" />
                 ))}
@@ -1770,7 +1776,7 @@ export function PlannerPage() {
               className="w-full max-w-md rounded-lg border border-line bg-card p-5 shadow-lg"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-semibold text-ink">Clear these 7 days?</h3>
+              <h2 className="text-base font-semibold text-ink">Clear these 7 days?</h2>
               <p className="mt-2 text-sm text-ink-soft">
                 All meals in the 7 days shown will be removed. Past days stay.
               </p>
@@ -1798,7 +1804,7 @@ export function PlannerPage() {
               className="w-full max-w-md rounded-lg border border-line bg-card p-5 shadow-lg"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-semibold text-ink">Replace saved template?</h3>
+              <h2 className="text-base font-semibold text-ink">Replace saved template?</h2>
               <p className="mt-2 text-sm text-ink-soft">
                 You already have a template saved in this browser. Saving now
                 replaces it with these 7 days.
@@ -1827,7 +1833,7 @@ export function PlannerPage() {
               className="w-full max-w-md rounded-lg border border-line bg-card p-5 shadow-lg"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-base font-semibold text-ink">Recipes already there</h3>
+              <h2 className="text-base font-semibold text-ink">Recipes already there</h2>
               <p className="mt-2 text-sm text-ink-soft">
                 AI can replace meals in boxes it fills, or add only missing
                 meals. Locked boxes stay as they are either way.

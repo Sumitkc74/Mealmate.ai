@@ -1,0 +1,30 @@
+{
+  "queries": 65,
+  "corpus_recipes": 134,
+  "rankers": {
+    "keyword": {
+      "p_at_5": 0.3692,
+      "hit_at_5": 0.9385,
+      "mrr": 0.816,
+      "recall_at_10": 0.7345,
+      "median_latency_ms": 2.14,
+      "p95_latency_ms": 56.49
+    },
+    "semantic": {
+      "p_at_5": 0.3846,
+      "hit_at_5": 0.9692,
+      "mrr": 0.8313,
+      "recall_at_10": 0.7318,
+      "median_latency_ms": 11.42,
+      "p95_latency_ms": 315.95
+    },
+    "hybrid_rrf": {
+      "p_at_5": 0.3908,
+      "hit_at_5": 0.9846,
+      "mrr": 0.8669,
+      "recall_at_10": 0.7613,
+      "median_latency_ms": 8.55,
+      "p95_latency_ms": 356.49
+    }
+  }
+}

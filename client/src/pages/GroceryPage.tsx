@@ -145,7 +145,8 @@ export function GroceryPage() {
       )}
 
       {isLoading ? (
-        <div className="grid min-h-[320px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div role="status" aria-busy="true" aria-label="Loading grocery lists" className="grid min-h-[320px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <span className="sr-only">Loading grocery lists…</span>
           {Array.from({ length: 4 }).map((_, i) => (
             // h-40 matches a real list card's height, so cards do
             // not jump when the lists land.

@@ -138,6 +138,21 @@ describe('semantic keyword fallback', () => {
     expect(titles).not.toContain('Beef Burger');
   });
 
+  it('a named ingredient is mandatory in the fallback too', () => {
+    const timed = [
+      { title: 'Lemon Garlic Salmon', tags: ['dinner'], prepTime: 5, cookTime: 12, ingredients: [{ name: 'salmon' }] },
+      { title: 'Teriyaki Tofu Bowl', tags: ['dinner'], prepTime: 5, cookTime: 15, ingredients: [{ name: 'tofu' }] },
+      { title: 'Beef Tacos', tags: ['dinner'], prepTime: 10, cookTime: 10, ingredients: [{ name: 'ground beef' }] },
+      { title: 'Greek Chicken Souvlaki', tags: ['dinner'], prepTime: 15, cookTime: 25, ingredients: [{ name: 'chicken breast' }] },
+      { title: 'Quick Chicken Stir Fry', tags: ['dinner'], prepTime: 5, cookTime: 10, ingredients: [{ name: 'chicken breast' }] },
+    ];
+    // Only the chicken recipe inside the time limit; quick
+    // salmon/tofu/beef dinners are not matches for "chicken".
+    expect(
+      keywordRank(timed, 'Chicken dinner in under 20 minutes', 5).map((r) => r.recipe.title)
+    ).toEqual(['Quick Chicken Stir Fry']);
+  });
+
   it('"egg" does not match eggplant; unrelated queries return nothing', () => {
     expect(keywordRank(recipes, 'egg', 5)).toEqual([]);
     expect(keywordRank(recipes, 'quantum rocket', 5)).toEqual([]);

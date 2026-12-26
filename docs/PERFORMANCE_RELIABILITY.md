@@ -1,0 +1,118 @@
+# MealMate performance and reliability notes
+
+Last updated Dec 25, 2026. Raw measurements and method:
+`docs/LATENCY.md`. This page adds p95 [95th percentile — 95% of
+samples at or below this] computed from those raw samples, local
+load-test results, cold-start handling, monitoring/alerting, and
+cost instrumentation. Nothing here was deployed by writing it.
+
+## Latency: median and p95 (from LATENCY.md raw samples)
+
+Guest requests via the live site, fresh connection per sample,
+`curl` time_total [DNS + TLS + server + full body], single vantage
+point, free-tier hosting. Small samples: p95 with n≤20 is close to
+the max, so read it as "slow end", not a stable percentile.
+
+| Endpoint / run | n | Median [typical] | p95 [slow end] | Max |
+| --- | ---: | ---: | ---: | ---: |
+| Health, Dec 25 warm | 10 | 1.00 s | 1.28 s | 1.28 s |
+| Recipes list (99 recipes), Dec 25 | 6 | 1.31 s | 1.50 s | 1.50 s |
+| Meaning search, Dec 25 warm excl. first | 19 | 1.20 s | 3.10 s | 3.10 s |
+| Meaning search, Dec 24 warm excl. first | 11 | 0.90 s | 3.18 s | 3.18 s |
+| Keyword-fallback search during cold start, Dec 25 | 7 | 0.98 s | 1.48 s | 1.48 s |
+| Meaning search after cold first call, Dec 25 | 4 | 0.89 s | 2.67 s | 2.67 s |
+
+Cold start (captured Dec 25, ~18 min idle): first health 14.85 s
+[server waking], first two searches 31.18 s and 34.11 s before
+keyword fallback, true meaning search after ~2.5 min plus a 14.31 s
+first call. A real visitor's page load wakes both services earlier,
+so their first search overlaps part of that wake-up.
+
+## Cold-start handling: current state and the one open decision
+
+- The client wakes both Render services on first page load; there is
+  no continuous keep-alive (once-daily health check only, by owner
+  decision).
+- The 31–34 s cold searches are consistent with the 30 s AI-client
+  timeout for semantic search (`server/src/services/aiClient.ts`)
+  expiring before keyword fallback. Shortening that timeout (e.g.
+  to 8–10 s) would return keyword results much sooner during a cold
+  start, at the cost of giving up on meaning search for slow-but-
+  awake calls; warm meaning search p95 is ~3.1 s, so 10 s keeps
+  warm behavior intact on this data. **Not changed here**: search
+  timeout/ranking is owned by a separate change, and the trade-off
+  (fast fallback vs waiting for meaning results) is an owner
+  decision. Recommendation: 10 s for search specifically, keeping
+  longer timeouts for generation/planning calls.
+
+## Load / concurrency (local, in-process, Dec 25, 2026)
+
+`ai-service/eval/load_test.py`, 300 calls rotating
+search/recommend/similar over the bundled 64-recipe corpus, shared
+development VM (noisy CPU; compare shapes, not absolutes):
+
+| Workers | Throughput [calls/s] | Median | p95 | Max |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 19.7 | 4.15 ms | 267 ms | 583 ms |
+| 8 | 9.7 | 273 ms | 3.93 s | 6.02 s |
+
+Reading: concurrency makes it *worse*, not better — the recommender
+read lock plus Python GIL serialize CPU-bound ranking, so threads
+queue. This is an in-process ranking measurement, not HTTP/auth/DB.
+Practical implication: on the free tier, parallel AI requests
+degrade each other; horizontal scaling (more processes) would help,
+threads do not. HTTP-level script: `server/scripts/load-test.mjs`
+(local/staging only, never production). Graceful-degradation
+branches (unloaded service, empty/nonsense query, unknown similar
+seed) are covered by `ai-service/tests/test_graceful_degradation.py`.
+
+## Failure alerts (existing monitoring, no new service)
+
+Already in place: AI-service Prometheus `/metrics`
+(`ai_requests_total`, `ai_request_duration_seconds`,
+`llm_calls_total{provider,operation,outcome}`,
+`llm_tokens_estimated_total{operation,direction}` — see below),
+server Prometheus summary, admin operations page with AI health
+history ring (persisted, 30-day TTL), deep health check, and the
+once-daily health-check hook that wakes the owner after two
+failures. No external alerting service is signed up for.
+
+Suggested alert rules if a Prometheus/Alertmanager is ever attached
+(not deployed; thresholds from the data above):
+
+```yaml
+groups:
+  - name: mealmate
+    rules:
+      - alert: AiServiceDown
+        expr: up{job="mealmate-ai"} == 0
+        for: 5m
+      - alert: AiErrorRateHigh
+        expr: rate(ai_requests_total{status=~"5.."}[10m])
+              / rate(ai_requests_total[10m]) > 0.1
+        for: 10m
+      - alert: LlmQuotaFailures
+        expr: increase(llm_calls_total{outcome="quota_exceeded"}[1h]) > 5
+      - alert: AiLatencyP95High
+        expr: histogram_quantile(0.95,
+                rate(ai_request_duration_seconds_bucket[10m])) > 10
+        for: 15m
+```
+
+Until then, the daily health check + admin page are the alerting
+path, and a sleeping free-tier instance will look "down" to any
+probe that does not wait out the ~15 s wake.
+
+## Cost / token monitoring
+
+- `llm_calls_total{provider,operation,outcome}` counts every LLM
+  call by outcome (ok / quota_exceeded / api_error / failover...).
+- `llm_tokens_estimated_total{operation,direction}` (added Dec 25,
+  2026, `app/metrics.py: record_llm_tokens`) estimates prompt/output
+  tokens at ~4 chars/token for trend and alerting. It is an
+  estimate, not provider-billed usage, and stores no prompt text.
+  Call sites pass character counts they already have; wiring it into
+  each Gemini call site is a small follow-up that should ride along
+  with the next `gemini.py` change rather than a standalone edit.
+- Per-account AI rate/cost limiting already exists server-side
+  (`server/src/middleware/aiCostLimiter.ts`).

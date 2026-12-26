@@ -5,6 +5,7 @@ import {
   resetHealthCache,
   HEALTH_CACHE_MS,
 } from '../services/healthCheck';
+import { env } from '../config/env';
 
 jest.mock('axios');
 jest.mock('mongoose', () => {
@@ -50,7 +51,10 @@ beforeEach(() => {
   mockedAxiosGet.mockImplementation((url: string) =>
     Promise.resolve(
       String(url).endsWith('/capabilities')
-        ? { status: 200, data: { llm: { provider: 'gemini', available: true } } }
+        ? {
+            status: 200,
+            data: { llm: { provider: 'gemini', available: true, model: 'gemini-test' } },
+          }
         : { status: 200, data: { success: true, model_loaded: true } }
     )
   );
@@ -63,7 +67,13 @@ describe('getDeepHealth probe logic', () => {
       ai: async () => ({ ok: true, model: 'gemini' as const }),
     });
     expect(result.status).toBe('ok');
-    expect(result.checks).toEqual({ mongo: 'ok', ai: 'ok', aiModel: 'gemini' });
+    expect(result.checks).toEqual({
+      mongo: 'ok',
+      ai: 'ok',
+      aiModel: 'gemini',
+      aiProvider: null,
+      aiModelName: null,
+    });
   });
 
   it('degraded, not ok, when AI model availability is unknown', async () => {
@@ -73,7 +83,13 @@ describe('getDeepHealth probe logic', () => {
       mongo: async () => true,
       ai: async () => true,
     });
-    expect(result.checks).toEqual({ mongo: 'ok', ai: 'ok', aiModel: 'unknown' });
+    expect(result.checks).toEqual({
+      mongo: 'ok',
+      ai: 'ok',
+      aiModel: 'unknown',
+      aiProvider: null,
+      aiModelName: null,
+    });
     expect(result.status).toBe('degraded');
   });
 
@@ -102,6 +118,8 @@ describe('getDeepHealth probe logic', () => {
       mongo: 'ok',
       ai: 'unreachable',
       aiModel: 'unknown',
+      aiProvider: null,
+      aiModelName: null,
     });
   });
 
@@ -115,6 +133,8 @@ describe('getDeepHealth probe logic', () => {
       mongo: 'unreachable',
       ai: 'ok',
       aiModel: 'unknown',
+      aiProvider: null,
+      aiModelName: null,
     });
     expect(result.status).toBe('down');
   });
@@ -170,6 +190,8 @@ describe('getDeepHealth default probes + cache', () => {
       mongo: 'ok',
       ai: 'unreachable',
       aiModel: 'unknown',
+      aiProvider: null,
+      aiModelName: null,
     });
   });
 
@@ -193,9 +215,17 @@ describe('AI service vs AI model distinction', () => {
   }
 
   it('service up + Gemini configured reports aiModel gemini', async () => {
-    mockAi({ llm: { provider: 'gemini', available: true, fallback_active: false } });
+    mockAi({
+      llm: { provider: 'gemini', available: true, fallback_active: false, model: 'gemini-test' },
+    });
     const result = await getDeepHealth();
-    expect(result.checks).toEqual({ mongo: 'ok', ai: 'ok', aiModel: 'gemini' });
+    expect(result.checks).toEqual({
+      mongo: 'ok',
+      ai: 'ok',
+      aiModel: 'gemini',
+      aiProvider: 'gemini',
+      aiModelName: 'gemini-test',
+    });
     expect(result.status).toBe('ok');
   });
 
@@ -223,7 +253,13 @@ describe('AI service vs AI model distinction', () => {
         : Promise.resolve({ status: 200, data: { success: true, model_loaded: true } })
     );
     const result = await getDeepHealth();
-    expect(result.checks).toEqual({ mongo: 'ok', ai: 'ok', aiModel: 'unknown' });
+    expect(result.checks).toEqual({
+      mongo: 'ok',
+      ai: 'ok',
+      aiModel: 'unknown',
+      aiProvider: null,
+      aiModelName: null,
+    });
     expect(result.status).toBe('degraded');
   });
 
@@ -233,6 +269,90 @@ describe('AI service vs AI model distinction', () => {
     expect(result.checks.ai).toBe('unreachable');
     expect(result.checks.aiModel).toBe('unknown');
     expect(result.status).toBe('degraded');
+  });
+
+  it('sends the AI service key to /capabilities and reports provider + model name', async () => {
+    // Regression: /capabilities is not a public path on the AI
+    // service, so without X-AI-Service-Key production answered 401
+    // and the model read as "unknown" forever.
+    const originalKey = env.AI_SERVICE_KEY;
+    env.AI_SERVICE_KEY = 'test-service-key';
+    try {
+      mockedAxiosGet.mockImplementation((url: string, config?: { headers?: Record<string, string> }) => {
+        if (String(url).endsWith('/capabilities')) {
+          return Promise.resolve(
+            config?.headers?.['X-AI-Service-Key'] === 'test-service-key'
+              ? {
+                  status: 200,
+                  data: {
+                    llm: {
+                      provider: 'gemini',
+                      available: true,
+                      fallback_active: false,
+                      model: 'gemini-2.5-flash',
+                    },
+                  },
+                }
+              : { status: 401, data: { success: false } }
+          );
+        }
+        return Promise.resolve({ status: 200, data: { success: true, model_loaded: true } });
+      });
+      const result = await getDeepHealth();
+      expect(result.status).toBe('ok');
+      expect(result.checks).toEqual({
+        mongo: 'ok',
+        ai: 'ok',
+        aiModel: 'gemini',
+        aiProvider: 'gemini',
+        aiModelName: 'gemini-2.5-flash',
+      });
+    } finally {
+      env.AI_SERVICE_KEY = originalKey;
+    }
+  });
+
+  it('a configured fallback provider without fallback_active still reads as fallback', async () => {
+    mockAi({ llm: { provider: 'groq', available: true, model: 'llama-test' } });
+    const result = await getDeepHealth();
+    expect(result.checks.aiModel).toBe('fallback');
+    expect(result.checks.aiProvider).toBe('groq');
+    expect(result.checks.aiModelName).toBe('llama-test');
+    expect(result.status).toBe('ok');
+  });
+
+  it('uptime separates fully-ok from core-ok and model-unconfirmed probes', async () => {
+    const unknownModel = {
+      mongo: async () => true,
+      ai: async () => ({ ok: true, model: 'unknown' as const }),
+    };
+    await getDeepHealth(unknownModel);
+    await getDeepHealth(unknownModel);
+    const result = await getDeepHealth({
+      mongo: async () => true,
+      ai: async () => ({ ok: true, model: 'gemini' as const }),
+    });
+    // 0%-style misleading headline avoided: fully-ok is 33.3%, but
+    // the core app and AI helper answered in every check, and the
+    // two degraded probes were only "model not confirmed".
+    expect(result.uptime.okPercent).toBe(33.3);
+    expect(result.uptime.coreOkPercent).toBe(100);
+    expect(result.uptime.aiOkPercent).toBe(100);
+    expect(result.uptime.modelUnknownSamples).toBe(2);
+    expect(result.incidents).toHaveLength(1);
+    expect(result.incidents[0]!.kind).toBe('model_unknown');
+    expect(result.incidents[0]!.worstStatus).toBe('degraded');
+  });
+
+  it('an AI-helper outage incident is ai_unavailable, not model_unknown', async () => {
+    const result = await getDeepHealth({
+      mongo: async () => true,
+      ai: async () => false,
+    });
+    expect(result.incidents[0]!.kind).toBe('ai_unavailable');
+    expect(result.uptime.coreOkPercent).toBe(100);
+    expect(result.uptime.aiOkPercent).toBe(0);
+    expect(result.uptime.modelUnknownSamples).toBe(0);
   });
 });
 

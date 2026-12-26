@@ -196,7 +196,8 @@ export function NutritionPage() {
 
   if (loadingPlans) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading nutrition">
+        <span className="sr-only">Loading nutrition…</span>
         <Skeleton className="h-8 w-1/2" />
         <Skeleton className="h-64 w-full" />
       </div>

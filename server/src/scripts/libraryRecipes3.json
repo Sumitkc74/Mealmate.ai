@@ -927,7 +927,7 @@
         "unit": "tsp"
       },
       {
-        "name": "warm pita breads",
+        "name": "warm gluten-free pita breads",
         "quantity": 4,
         "unit": "pcs"
       }
@@ -938,7 +938,7 @@
       "Stir in lemon juice, garlic, cumin, salt and half the olive oil; simmer 5 minutes.",
       "Spoon into bowls and top with tomato, red onion and parsley.",
       "Drizzle with the remaining olive oil and chili flakes.",
-      "Serve with warm pita for scooping."
+      "Serve with warm gluten-free pita for scooping."
     ],
     "cuisine": "egyptian",
     "tags": ["vegan", "breakfast", "gluten-free", "snack"],
@@ -1025,7 +1025,7 @@
         "unit": "tsp"
       },
       {
-        "name": "crusty bread, for serving",
+        "name": "gluten-free crusty bread, for serving",
         "quantity": 4,
         "unit": "pcs"
       }
@@ -1036,7 +1036,7 @@
       "Pour in the tomatoes, season with salt and simmer 10 minutes until thick.",
       "Make wells in the sauce and crack in the eggs; cover and cook 6-8 minutes until whites set and yolks stay soft.",
       "Scatter with cilantro.",
-      "Serve straight from the pan with crusty bread."
+      "Serve straight from the pan with gluten-free crusty bread."
     ],
     "cuisine": "israeli",
     "tags": ["vegetarian", "gluten-free", "breakfast", "dinner"],
@@ -1530,7 +1530,7 @@
         "unit": "tsp"
       },
       {
-        "name": "crusty bread, for serving",
+        "name": "gluten-free crusty bread, for serving",
         "quantity": 4,
         "unit": "pcs"
       }
@@ -1541,7 +1541,7 @@
       "Blend or mash the soup until mostly smooth but still textured.",
       "Stir in the shredded kale and simmer 5 minutes until bright green and tender.",
       "Season with salt, pepper and lemon juice.",
-      "Serve with a drizzle of the remaining olive oil and crusty bread."
+      "Serve with a drizzle of the remaining olive oil and gluten-free crusty bread."
     ],
     "cuisine": "portuguese",
     "tags": ["vegetarian", "soup", "gluten-free", "dinner"],
@@ -1917,7 +1917,7 @@
         "unit": "ml"
       },
       {
-        "name": "soy sauce",
+        "name": "tamari",
         "quantity": 2,
         "unit": "tbsp"
       },
@@ -1955,7 +1955,7 @@
     "instructions": [
       "Boil the potatoes until tender; blanch beans, cabbage and sprouts briefly and drain.",
       "Fry tofu and tempeh in oil until golden.",
-      "Simmer peanut butter, coconut milk, soy sauce, sugar, garlic, chili and salt, thinning with water to a pourable sauce.",
+      "Simmer peanut butter, coconut milk, tamari, sugar, garlic, chili and salt, thinning with water to a pourable sauce.",
       "Stir lime juice into the sauce.",
       "Arrange vegetables, tofu and tempeh on a platter.",
       "Spoon over plenty of peanut sauce and serve."
@@ -2025,7 +2025,7 @@
         "unit": "tbsp"
       },
       {
-        "name": "soy sauce",
+        "name": "tamari",
         "quantity": 1,
         "unit": "tbsp"
       },
@@ -2045,7 +2045,7 @@
       "Pour in the coconut milk and bring to a gentle simmer.",
       "Add the dried taro leaves without stirring at first; press them down as they soften.",
       "Simmer on low for 30-35 minutes, stirring occasionally, until the leaves are tender and the sauce thickens and oils slightly.",
-      "Season with soy sauce and salt.",
+      "Season with tamari and salt.",
       "Serve over hot rice."
     ],
     "cuisine": "filipino",

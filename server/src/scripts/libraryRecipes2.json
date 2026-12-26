@@ -1127,11 +1127,6 @@
         "name": "salt",
         "quantity": 0.5,
         "unit": "tsp"
-      },
-      {
-        "name": "dried shrimp, optional, omit for vegan",
-        "quantity": 30,
-        "unit": "g"
       }
     ],
     "instructions": [
@@ -1140,7 +1135,7 @@
       "Add the dressed tea leaves in a mound in the centre.",
       "Arrange the peanuts, fried beans, sesame seeds, crispy garlic and chilies in small piles around the tea leaves, as it is traditionally served.",
       "Toss everything together at the table just before eating so the crunchy elements stay crisp.",
-      "Taste and adjust with more lime or salt, and serve as a snack or starter."
+      "Taste and adjust with more lime or salt, and serve as a snack or starter. (A traditional non-vegan version adds dried shrimp; it is left out here so the recipe stays vegan.)"
     ],
     "cuisine": "burmese",
     "tags": ["vegan", "salad", "snack", "no-cook"],
@@ -3013,7 +3008,7 @@
       "Cool slightly, dust with cinnamon and serve warm."
     ],
     "cuisine": "portuguese",
-    "tags": ["dessert", "baked", "snack"],
+    "tags": ["vegetarian", "dessert", "baked", "snack"],
     "prepTime": 30,
     "cookTime": 20,
     "servings": 6,

@@ -6,6 +6,9 @@ counters and histograms are deliberately small and high-signal:
 - ``ai_requests_total{endpoint,status}`` — request volume per route
 - ``ai_request_duration_seconds{endpoint}`` — latency histogram per route
 - ``llm_calls_total{provider,operation,outcome}`` — Gemini call outcomes
+- ``llm_tokens_estimated_total{operation,direction}`` — estimated
+  prompt/output tokens (chars/4) for cost monitoring; an estimate,
+  not provider-billed usage
 - ``llm_cache_hits_total{bucket}`` / ``llm_cache_misses_total{bucket}``
 - ``recommender_requests_total{strategy}`` — split of TF-IDF vs LSA vs hybrid
 
@@ -53,6 +56,12 @@ try:
         ["provider", "operation", "outcome"],
         registry=REGISTRY,
     )
+    LLM_TOKENS = Counter(
+        "llm_tokens_estimated_total",
+        "Estimated LLM tokens (chars/4), not provider-billed usage",
+        ["operation", "direction"],
+        registry=REGISTRY,
+    )
     RECOMMENDER_CALLS = Counter(
         "recommender_requests_total",
         "Recommender invocations by strategy",
@@ -64,7 +73,7 @@ try:
 except Exception:  # pragma: no cover - lib optional
     PROMETHEUS_AVAILABLE = False
     REGISTRY = None  # type: ignore[assignment]
-    REQUESTS = LATENCY = LLM_CALLS = RECOMMENDER_CALLS = None  # type: ignore[assignment]
+    REQUESTS = LATENCY = LLM_CALLS = LLM_TOKENS = RECOMMENDER_CALLS = None  # type: ignore[assignment]
     CONTENT_TYPE_LATEST = "text/plain; charset=utf-8"  # type: ignore[assignment]
 
     def generate_latest(_registry=None) -> bytes:  # type: ignore[no-redef]
@@ -121,3 +130,24 @@ def install(app: FastAPI) -> None:
     @app.get("/metrics", include_in_schema=False)
     def _metrics() -> Response:  # pragma: no cover - simple passthrough
         return metrics_response()
+
+
+def record_llm_tokens(operation: str, prompt_chars: int = 0,
+                      output_chars: int = 0) -> None:
+    """Cost-monitoring counter: estimated tokens at ~4 chars/token.
+
+    Deliberately never raises -- instrumentation must not break a
+    user request. Call sites pass character counts they already have;
+    no prompt/response text is stored. This is an estimate for
+    trend/alerting, not provider-billed usage.
+    """
+    try:
+        if not PROMETHEUS_AVAILABLE or LLM_TOKENS is None:
+            return
+        op = operation or "unknown"
+        if prompt_chars and prompt_chars > 0:
+            LLM_TOKENS.labels(operation=op, direction="prompt").inc(prompt_chars / 4)
+        if output_chars and output_chars > 0:
+            LLM_TOKENS.labels(operation=op, direction="output").inc(output_chars / 4)
+    except Exception:
+        pass

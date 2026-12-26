@@ -23,9 +23,9 @@ export function MedicalDisclaimerBanner({ compact = false, className = '' }: Med
       className={`rounded-lg border border-amber-200 bg-amber-50/80 p-4 md:p-5 text-amber-950 shadow-xs ${className}`}
     >
       <div className="space-y-1 text-xs md:text-sm">
-        <h4 className="font-semibold text-amber-900 tracking-tight">
+        <h2 className="font-semibold text-amber-900 tracking-tight">
           Important Medical, Dietary &amp; Allergen Notice
-        </h4>
+        </h2>
         <p className="text-amber-800/90 leading-relaxed text-xs">
           MealMate helps you plan meals and learn about food. It is <strong className="font-semibold text-amber-950">not</strong> a doctor, dietitian, or medical device.
         </p>

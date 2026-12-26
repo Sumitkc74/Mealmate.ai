@@ -16,6 +16,7 @@ import { stemWord, stemmedTokens } from './ingredientMatch';
 import { findAllergyConflict } from './allergens';
 import {
   findDietaryConflict,
+  hasRequiredIngredients,
   parseSearchIntent,
   withinMaxTotalMinutes,
 } from './dietary';
@@ -123,6 +124,12 @@ export function keywordRank<T extends SearchableRecipeLike>(
     return (
       !findAllergyConflict(names, constraints.allergies ?? []) &&
       !findDietaryConflict(names, prefs) &&
+      // An ingredient named in the query ("chicken dinner") is
+      // mandatory, exactly as in meaning search and alternatives.
+      hasRequiredIngredients(
+        [...names, ...(recipe.tags ?? [])],
+        intent.requiredIngredients
+      ) &&
       withinMaxTotalMinutes(recipe, maxTotal)
     );
   });

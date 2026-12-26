@@ -168,7 +168,10 @@ def test_search_plural_stemming_and_synonym_ranking() -> None:
     results = s.search("pastas", top_k=5)
     assert results
     assert "pasta" in results[0].recipe_id or results[0].recipe_id in {
-        "carbonara", "veggie-lasagna", "mac-and-cheese", "gnocchi-sage",
+        "carbonara",
+        "veggie-lasagna",
+        "mac-and-cheese",
+        "gnocchi-sage",
     }
 
 
@@ -177,11 +180,26 @@ def test_search_healthy_concept() -> None:
     results = s.search("healthy", top_k=5)
     assert results
     healthyish = {
-        "greek-salad", "caprese-salad", "quinoa-bowl", "buddha-bowl",
-        "tabbouleh", "thai-papaya-salad", "cobb-salad", "lentil-soup",
-        "roasted-veg", "salmon-bowl", "veggie-sushi-roll", "minestrone",
-        "chickpea-curry", "smoothie-bowl", "chia-pudding", "dal-tadka",
-        "falafel-wrap", "veggie-burger", "tofu-stir-fry", "ceviche",
+        "greek-salad",
+        "caprese-salad",
+        "quinoa-bowl",
+        "buddha-bowl",
+        "tabbouleh",
+        "thai-papaya-salad",
+        "cobb-salad",
+        "lentil-soup",
+        "roasted-veg",
+        "salmon-bowl",
+        "veggie-sushi-roll",
+        "minestrone",
+        "chickpea-curry",
+        "smoothie-bowl",
+        "chia-pudding",
+        "dal-tadka",
+        "falafel-wrap",
+        "veggie-burger",
+        "tofu-stir-fry",
+        "ceviche",
     }
     assert results[0].recipe_id in healthyish
     assert "beef-tacos" not in {r.recipe_id for r in results[:2]}
@@ -192,10 +210,19 @@ def test_search_warm_comforting_concept() -> None:
     results = s.search("warm comforting", top_k=5)
     assert results
     comfort = {
-        "tomato-soup", "chicken-noodle-soup", "pumpkin-soup",
-        "lentil-soup", "miso-soup", "minestrone", "beef-pho", "ramen",
-        "mac-and-cheese", "veggie-lasagna", "beef-bourguignon",
-        "butter-chicken", "veggie-chili",
+        "tomato-soup",
+        "chicken-noodle-soup",
+        "pumpkin-soup",
+        "lentil-soup",
+        "miso-soup",
+        "minestrone",
+        "beef-pho",
+        "ramen",
+        "mac-and-cheese",
+        "veggie-lasagna",
+        "beef-bourguignon",
+        "butter-chicken",
+        "veggie-chili",
     }
     assert results[0].recipe_id in comfort
     assert "greek-salad" not in {r.recipe_id for r in results[:2]}
@@ -215,9 +242,13 @@ def test_search_quick_meatless_dinner_excludes_meat_fish_and_slow() -> None:
     s.fit(
         [
             Recipe("beef", "Beef Dinner", ("beef", "rice"), ("dinner", "quick"), "x", 5, 10),
-            Recipe("chicken", "Chicken Dinner", ("chicken breast", "rice"), ("dinner",), "x", 5, 10),
+            Recipe(
+                "chicken", "Chicken Dinner", ("chicken breast", "rice"), ("dinner",), "x", 5, 10
+            ),
             Recipe("salmon", "Salmon Dinner", ("salmon", "rice"), ("dinner",), "x", 5, 10),
-            Recipe("slow-tofu", "Slow Tofu Dinner", ("tofu", "rice"), ("dinner", "quick"), "x", 40, 50),
+            Recipe(
+                "slow-tofu", "Slow Tofu Dinner", ("tofu", "rice"), ("dinner", "quick"), "x", 40, 50
+            ),
             Recipe("tofu", "Tofu Dinner", ("tofu", "rice"), ("dinner",), "x", 10, 15),
         ]
     )
@@ -263,9 +294,11 @@ def test_upsert_identical_recipes_skips_refit() -> None:
     assert s._matrix is matrix_before
     # A changed recipe still re-fits so stale ingredients leave the index.
     changed = Recipe(
-        recipe_id="tomato-pasta", title="Tomato Basil Pasta",
+        recipe_id="tomato-pasta",
+        title="Tomato Basil Pasta",
         ingredients=("spaghetti", "tomato", "unicornfruit"),
-        tags=("italian",), cuisine="italian",
+        tags=("italian",),
+        cuisine="italian",
     )
     s.upsert_recipes([changed])
     assert s._matrix is not matrix_before
@@ -277,3 +310,106 @@ def test_sync_identical_recipes_skips_refit() -> None:
     matrix_before = s._matrix
     assert s.sync_db_recipes(s.recipes) == s.recipe_count
     assert s._matrix is matrix_before
+
+
+def test_search_named_ingredient_is_mandatory_before_time() -> None:
+    # Live-library shape: no chicken dinner fits 20 minutes, while
+    # salmon/tofu/beef dinners are quicker. Those are not matches for
+    # "chicken" — search returns nothing so the client can offer
+    # chicken alternatives with the time limit relaxed and labelled.
+    s = RecommenderService()
+    s.fit(
+        [
+            Recipe("salmon", "Lemon Garlic Salmon", ("salmon", "lemon"), ("dinner",), "x", 7, 15),
+            Recipe("tofu", "Teriyaki Tofu Rice Bowl", ("tofu", "rice"), ("dinner",), "x", 10, 15),
+            Recipe(
+                "beef-tacos", "Beef Tacos", ("ground beef", "tortilla"), ("dinner",), "x", 15, 15
+            ),
+            Recipe(
+                "mapo",
+                "Chinese Mapo Tofu",
+                ("tofu", "chicken or vegetable stock"),
+                ("dinner",),
+                "x",
+                15,
+                20,
+            ),
+            Recipe(
+                "souvlaki",
+                "Greek Chicken Souvlaki",
+                ("chicken breast", "lemon"),
+                ("dinner",),
+                "x",
+                20,
+                20,
+            ),
+            Recipe(
+                "quick-chicken",
+                "Quick Chicken Stir Fry",
+                ("chicken breast", "broccoli"),
+                ("dinner",),
+                "x",
+                5,
+                10,
+            ),
+        ]
+    )
+    results = s.search("Chicken dinner in under 20 minutes", top_k=10)
+    assert [r.recipe_id for r in results] == ["quick-chicken"]
+    assert "has chicken" in results[0].reason
+    assert "20-minute limit" in results[0].reason
+    # Without the quick chicken recipe there is no match at all —
+    # never salmon/tofu/beef padding.
+    s.fit(
+        [
+            Recipe("salmon", "Lemon Garlic Salmon", ("salmon", "lemon"), ("dinner",), "x", 7, 15),
+            Recipe(
+                "souvlaki",
+                "Greek Chicken Souvlaki",
+                ("chicken breast", "lemon"),
+                ("dinner",),
+                "x",
+                20,
+                20,
+            ),
+        ]
+    )
+    assert s.search("Chicken dinner in under 20 minutes", top_k=10) == []
+
+
+def test_search_vegan_without_soy_keeps_hard_rules_when_time_cannot_fit() -> None:
+    s = RecommenderService()
+    s.fit(
+        [
+            Recipe(
+                "lentil",
+                "Lentil Dinner Stew",
+                ("lentils", "tomato"),
+                ("dinner", "vegan"),
+                "x",
+                15,
+                30,
+            ),
+            Recipe("tofu", "Tofu Dinner", ("tofu", "soy sauce"), ("dinner",), "x", 2, 3),
+            Recipe("egg", "Egg Dinner", ("egg", "rice"), ("dinner",), "x", 2, 3),
+        ]
+    )
+    # Nothing vegan + soy-free fits 5 minutes: empty, not a quick
+    # tofu/egg substitute. Alternatives may relax time only.
+    assert s.search("Vegan dinner without soy in under 5 minutes", top_k=10) == []
+    results = s.search("Vegan dinner without soy", top_k=10)
+    assert [r.recipe_id for r in results] == ["lentil"]
+
+
+def test_required_ingredient_groups_parsing() -> None:
+    from app.dietary import required_ingredient_groups
+
+    assert required_ingredient_groups("Chicken dinner in under 20 minutes") == [("chicken",)]
+    assert required_ingredient_groups("Vegan dinner without soy in under 5 minutes") == []
+    assert required_ingredient_groups("egg or tuna sandwich") == [("egg", "tuna")]
+    assert required_ingredient_groups("coconut milk curry") == [("coconut milk", "coconut")]
+    assert required_ingredient_groups("no mushroom or onion rice") == []
+    assert required_ingredient_groups("pastas") == []
+    assert required_ingredient_groups("healthy salmon dinner with lemon") == [("salmon",)]
+    assert required_ingredient_groups("quinoa salad with feta") == [("quinoa",)]
+    assert required_ingredient_groups("leafy green salad with chicken") == [("chicken",)]

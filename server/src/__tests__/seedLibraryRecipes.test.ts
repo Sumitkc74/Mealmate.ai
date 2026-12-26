@@ -238,3 +238,86 @@ describe('seed duplicate-dish and encoding guards', () => {
     expect(loadAllLibraryRecipes()).toHaveLength(70);
   });
 });
+
+describe('seed dietary-tag and nutrition plausibility guards', () => {
+  const all = loadAllLibraryRecipes();
+
+  it('every vegan/vegetarian/gluten-free tag matches its ingredients', () => {
+    // loadAllLibraryRecipes already ran the guard; assert the known
+    // Dec 25, 2026 fixes are in the data itself.
+    const byTitle = new Map(all.map((r) => [r.title, r]));
+    const names = (title: string) =>
+      byTitle.get(title)?.ingredients.map((i) => i.name.toLowerCase()) ?? [];
+    expect(names('Burmese Tea Leaf Salad').join(' ')).not.toContain('shrimp');
+    expect(names('Indonesian Gado-Gado')).toContain('tamari');
+    expect(names('Filipino Laing')).toContain('tamari');
+    expect(names('Egyptian Ful Medames').join(' ')).toContain('gluten-free pita');
+    expect(names('Israeli Shakshuka').join(' ')).toContain('gluten-free crusty bread');
+    expect(byTitle.get('Portuguese Pastel de Nata')?.tags).toContain('vegetarian');
+  });
+
+  it('rejects a vegan tag on a recipe listing shrimp', () => {
+    const vegan = all.find((r) => r.tags.includes('vegan'))!;
+    expect(() =>
+      validateLibraryRecipes([
+        {
+          ...vegan,
+          ingredients: [
+            ...vegan.ingredients,
+            { name: 'dried shrimp', quantity: 30, unit: 'g' },
+          ],
+        },
+      ])
+    ).toThrow(/tagged vegan/);
+  });
+
+  it('rejects a gluten-free tag with wheat bread or soy sauce, allows chickpea flour', () => {
+    const gf = all.find((r) => r.title === 'Ethiopian Shiro Wat')!;
+    // Chickpea flour + injera as written passes.
+    expect(validateLibraryRecipes([gf])).toHaveLength(1);
+    expect(() =>
+      validateLibraryRecipes([
+        {
+          ...gf,
+          ingredients: [
+            ...gf.ingredients,
+            { name: 'crusty bread, for serving', quantity: 4, unit: 'pcs' },
+          ],
+        },
+      ])
+    ).toThrow(/tagged gluten-free/);
+    expect(() =>
+      validateLibraryRecipes([
+        {
+          ...gf,
+          ingredients: [
+            ...gf.ingredients,
+            { name: 'soy sauce', quantity: 1, unit: 'tbsp' },
+          ],
+        },
+      ])
+    ).toThrow(/tagged gluten-free/);
+  });
+
+  it('rejects implausible nutrition (Atwater mismatch, fiber over carbs, sodium spike)', () => {
+    const [first] = all;
+    expect(() =>
+      validateLibraryRecipes([
+        { ...first, nutrition: { ...first!.nutrition, calories: 5000 } },
+      ])
+    ).toThrow(/plausible/);
+    expect(() =>
+      validateLibraryRecipes([
+        {
+          ...first,
+          nutrition: { ...first!.nutrition, calories: 100, protein: 50, carbs: 50, fat: 50 },
+        },
+      ])
+    ).toThrow(/Atwater/);
+    expect(() =>
+      validateLibraryRecipes([
+        { ...first, nutrition: { ...first!.nutrition, fiber: 50, carbs: 10 } },
+      ])
+    ).toThrow(/fiber\/sugar/);
+  });
+});

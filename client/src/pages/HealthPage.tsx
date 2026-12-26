@@ -25,15 +25,30 @@ interface Incident {
   endedAt: string | null;
   worstStatus: 'degraded' | 'down';
   checks: number;
+  // Optional so an older server without it still renders.
+  kind?: 'down' | 'ai_unavailable' | 'model_unknown';
 }
 
 interface HealthResponse {
   success: boolean;
   status: 'ok' | 'degraded' | 'down';
-  checks: { mongo: CheckState; ai: CheckState; aiModel?: AiModelState };
+  checks: {
+    mongo: CheckState;
+    ai: CheckState;
+    aiModel?: AiModelState;
+    aiProvider?: string | null;
+    aiModelName?: string | null;
+  };
   // Optional so an older server without history still renders.
   history?: HistoryEntry[];
-  uptime?: { samples: number; okPercent: number | null; since: string | null };
+  uptime?: {
+    samples: number;
+    okPercent: number | null;
+    coreOkPercent?: number | null;
+    aiOkPercent?: number | null;
+    modelUnknownSamples?: number;
+    since: string | null;
+  };
   incidents?: Incident[];
 }
 
@@ -54,15 +69,15 @@ const MODEL_LABEL: Record<AiModelState, { badge: string; detail: string }> = {
       'The AI helper is running, but no AI model is set up behind it, so assistant-style features cannot answer. Recipe search by meaning does not need the model and can still work.',
   },
   unknown: {
-    badge: 'Unknown',
+    badge: 'Not confirmed',
     detail:
-      'We could not tell whether an AI model is set up. This usually means the AI helper itself is not responding, so there was nothing to ask.',
+      'We could not confirm whether an AI model is set up. That is not proof the model is down — the check itself could not get an answer, so assistant-style features may or may not reply.',
   },
 };
 
 const STATUS_LABEL: Record<HistoryEntry['status'], string> = {
   ok: 'Working',
-  degraded: 'AI unavailable',
+  degraded: 'Partly working',
   down: 'Not working',
 };
 
@@ -84,7 +99,7 @@ type LoadState =
   | { kind: 'unreachable'; checkedAt: Date };
 
 const OVERALL: Record<
-  HealthResponse['status'],
+  HealthResponse['status'] | 'degradedUnknownModel' | 'degradedNoModel',
   { label: string; detail: string }
 > = {
   ok: {
@@ -95,6 +110,16 @@ const OVERALL: Record<
     label: 'Mostly working — AI is unavailable',
     detail:
       'Recipes, pantry, planner and grocery lists work as normal. AI features (assistant, AI ideas, fridge photo) may not answer right now. The AI helper sometimes sleeps when nobody is using it and wakes up on its own, so this often clears in a minute.',
+  },
+  degradedUnknownModel: {
+    label: 'Mostly working — AI model not confirmed',
+    detail:
+      'Recipes, pantry, planner and grocery lists work as normal, and the AI helper is responding. We just could not confirm which AI model is set up behind it, so assistant-style features may or may not answer. This check does not send the model a message.',
+  },
+  degradedNoModel: {
+    label: 'Mostly working — no AI model set up',
+    detail:
+      'Recipes, pantry, planner and grocery lists work as normal, and search by meaning can still work. No AI model is set up behind the AI helper, so assistant-style features cannot answer right now.',
   },
   down: {
     label: 'MealMate is not working right now',
@@ -201,7 +226,15 @@ export function HealthPage() {
         : 'degraded';
   const overall =
     state.kind === 'loaded'
-      ? OVERALL[effectiveStatus]
+      ? effectiveStatus === 'degraded' &&
+        state.health.checks.ai === 'ok' &&
+        state.health.checks.aiModel === 'unknown'
+        ? OVERALL.degradedUnknownModel
+        : effectiveStatus === 'degraded' &&
+            state.health.checks.ai === 'ok' &&
+            state.health.checks.aiModel === 'not_configured'
+          ? OVERALL.degradedNoModel
+          : OVERALL[effectiveStatus]
       : state.kind === 'unreachable'
         ? {
             label: 'We could not check the service',
@@ -272,7 +305,10 @@ export function HealthPage() {
               state.kind === 'loaded'
                 ? (state.health.checks.aiModel ?? 'unknown')
                 : 'unknown'
-            ].detail
+            ].detail +
+            (state.kind === 'loaded' && state.health.checks.aiModelName
+              ? ` The AI helper reports the configured model as ${state.health.checks.aiModelName}.`
+              : '')
           }
           state={
             state.kind === 'loaded' &&
@@ -298,7 +334,13 @@ export function HealthPage() {
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
             {state.health.uptime.okPercent !== null
-              ? `Working in ${state.health.uptime.okPercent}% of the last ${state.health.uptime.samples} checks`
+              ? `Fully working, including a confirmed AI model, in ${state.health.uptime.okPercent}% of the last ${state.health.uptime.samples} checks` +
+                (state.health.uptime.coreOkPercent != null
+                  ? `; recipes, pantry and lists answered in ${state.health.uptime.coreOkPercent}%`
+                  : '') +
+                (state.health.uptime.modelUnknownSamples
+                  ? `; in ${state.health.uptime.modelUnknownSamples} ${state.health.uptime.modelUnknownSamples === 1 ? 'check' : 'checks'} the AI model simply could not be confirmed, which is not counted as fully working`
+                  : '')
               : 'No checks recorded yet'}
             {state.health.uptime.since
               ? `, since ${formatWhen(state.health.uptime.since)}.`
@@ -316,9 +358,11 @@ export function HealthPage() {
                   className="rounded-xl border border-line bg-canvas px-4 py-3 text-sm text-ink-soft"
                 >
                   <span className="font-semibold text-ink">
-                    {incident.worstStatus === 'down'
-                      ? 'MealMate was not working'
-                      : 'AI was unavailable'}
+                    {incident.kind === 'model_unknown'
+                      ? 'AI model could not be confirmed'
+                      : incident.worstStatus === 'down' || incident.kind === 'down'
+                        ? 'MealMate was not working'
+                        : 'AI was unavailable'}
                   </span>{' '}
                   from {formatWhen(incident.startedAt)}
                   {incident.endedAt

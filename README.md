@@ -86,6 +86,7 @@ Chat, planner, recommendations, substitutes and vision degrade to local/heuristi
 - **Open Source License Catalog** — transparent third-party attribution portal at `/attributions` documenting all MIT, Apache 2.0, and BSD-3 dependencies.
 - **FTC Claim Substantiation** — documented offline benchmark citations (`NDCG@10`) for homepage recommendation claims.
 - **Audit Documentation** — comprehensive regulatory evaluation matrix in [`docs/LEGAL_COMPLIANCE_AUDIT.md`](docs/LEGAL_COMPLIANCE_AUDIT.md).
+- **Data Quality & Trade-offs** — seed-library audit and guards in [`docs/DATA_QUALITY.md`](docs/DATA_QUALITY.md), plain-English architecture trade-offs in [`docs/ARCHITECTURE_TRADEOFFS.md`](docs/ARCHITECTURE_TRADEOFFS.md), generated metrics summary in [`docs/METRICS.md`](docs/METRICS.md) (`node scripts/metrics-summary.mjs`).
 
 ---
 

@@ -92,12 +92,14 @@ describe('HealthPage', () => {
     );
     render(<HealthPage />);
     expect(await screen.findByText('No model set up')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /ai model/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'AI model' })).toBeInTheDocument();
     expect(screen.getByText(/no ai model is set up behind it/i)).toBeInTheDocument();
     // Helper itself still shows Working; only the model is missing.
     expect(screen.getAllByText('Working')).toHaveLength(2);
     expect(screen.queryByText(/everything is working/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/mostly working — ai is unavailable/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/mostly working — no ai model set up/i)
+    ).toBeInTheDocument();
   });
 
   it('does not call it healthy when AI model availability is unknown', async () => {
@@ -110,11 +112,59 @@ describe('HealthPage', () => {
       })
     );
     render(<HealthPage />);
+    // Unknown is "not confirmed", not a claimed outage.
     expect(
-      await screen.findByText(/mostly working — ai is unavailable/i)
+      await screen.findByText(/mostly working — ai model not confirmed/i)
     ).toBeInTheDocument();
     expect(screen.queryByText(/everything is working/i)).not.toBeInTheDocument();
-    expect(screen.getByText('Unknown')).toBeInTheDocument();
+    expect(screen.getByText('Not confirmed')).toBeInTheDocument();
+    expect(screen.getByText(/not proof the model is down/i)).toBeInTheDocument();
+  });
+
+  it('shows the configured model name and separates fully-ok from core-ok uptime', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockHealth({
+        success: true,
+        status: 'ok',
+        checks: {
+          mongo: 'ok',
+          ai: 'ok',
+          aiModel: 'gemini',
+          aiProvider: 'gemini',
+          aiModelName: 'gemini-2.5-flash',
+        },
+        history: [],
+        uptime: {
+          samples: 200,
+          okPercent: 0,
+          coreOkPercent: 100,
+          aiOkPercent: 100,
+          modelUnknownSamples: 200,
+          since: '2026-12-25T00:00:00.000Z',
+        },
+        incidents: [
+          {
+            startedAt: '2026-12-25T00:00:00.000Z',
+            endedAt: null,
+            worstStatus: 'degraded',
+            checks: 200,
+            kind: 'model_unknown',
+          },
+        ],
+      })
+    );
+    render(<HealthPage />);
+    expect(await screen.findByText('Gemini ready')).toBeInTheDocument();
+    expect(screen.getByText(/configured model as gemini-2.5-flash/i)).toBeInTheDocument();
+    // 0% fully-ok must not read as "the app was down": core answered
+    // in 100% and the model was simply unconfirmed in those checks.
+    expect(
+      screen.getByText(/fully working, including a confirmed ai model, in 0% of the last 200 checks/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/recipes, pantry and lists answered in 100%/i)).toBeInTheDocument();
+    expect(screen.getByText(/ai model could not be confirmed/i)).toBeInTheDocument();
+    expect(screen.queryByText(/ai was unavailable/i)).not.toBeInTheDocument();
   });
 
   it('shows Gemini ready, uptime, incidents and the resets-on-restart label', async () => {
@@ -141,7 +191,9 @@ describe('HealthPage', () => {
     );
     render(<HealthPage />);
     expect(await screen.findByText('Gemini ready')).toBeInTheDocument();
-    expect(screen.getByText(/working in 50% of the last 2 checks/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/fully working, including a confirmed ai model, in 50% of the last 2 checks/i)
+    ).toBeInTheDocument();
     expect(screen.getByText(/survives server\s+restarts/i)).toBeInTheDocument();
     expect(screen.getByText(/ai was unavailable/i)).toBeInTheDocument();
     expect(screen.getByText(/not a full uptime record/i)).toBeInTheDocument();

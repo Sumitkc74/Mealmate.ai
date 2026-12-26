@@ -34,7 +34,7 @@ export function AllergyConfirmDialog({ conflict, onConfirm, onCancel }: AllergyC
         className="w-full max-w-md rounded-lg bg-card border border-line p-5 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-base font-semibold text-ink">Allergy warning</h3>
+        <h2 className="text-base font-semibold text-ink">Allergy warning</h2>
         <p className="mt-2 text-sm text-ink-soft">
           This recipe contains <span className="font-medium text-ink">{conflict.ingredient}</span>,
           which conflicts with your saved{' '}

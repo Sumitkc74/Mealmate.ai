@@ -64,18 +64,46 @@ export interface HealthIncident {
   endedAt: string | null;
   worstStatus: 'degraded' | 'down';
   checks: number;
+  /**
+   * Why the run was not fully ok, in the most specific honest terms:
+   * `down` (core data unreachable), `ai_unavailable` (AI helper not
+   * responding, or responding with no model set up), or
+   * `model_unknown` (core + AI helper responded, but the model config
+   * could not be confirmed — that is not proof AI was down).
+   */
+  kind: 'down' | 'ai_unavailable' | 'model_unknown';
 }
 
 export interface DeepHealth {
   status: 'ok' | 'degraded' | 'down';
-  checks: { mongo: CheckState; ai: CheckState; aiModel: AiModelState };
+  checks: {
+    mongo: CheckState;
+    ai: CheckState;
+    aiModel: AiModelState;
+    /** Provider the AI service reports (e.g. "gemini"); null if unknown/none. */
+    aiProvider: string | null;
+    /** Model name the AI service reports as configured; null if unknown/none. */
+    aiModelName: string | null;
+  };
   /** Recent probes, oldest first. Persisted in MongoDB; survives restarts. */
   history: HealthHistoryEntry[];
   uptime: {
     /** Probes in the recent-history window (capped ring, persisted). */
     samples: number;
-    /** Percent of recorded probes with status ok; null before any. */
+    /**
+     * Percent of recorded probes that were fully ok (core + AI helper
+     * + a confirmed model); null before any. A probe where only the
+     * model config could not be confirmed is not counted here, so
+     * read it with coreOkPercent / modelUnknownSamples — 0% here does
+     * not mean the app itself was down.
+     */
     okPercent: number | null;
+    /** Percent of probes where the core app (Mongo) answered. */
+    coreOkPercent: number | null;
+    /** Percent of probes where the AI helper answered. */
+    aiOkPercent: number | null;
+    /** Probes that were degraded only because the model was unconfirmed. */
+    modelUnknownSamples: number;
     /** ISO time of the oldest recorded probe; null before any. */
     since: string | null;
   };
@@ -85,6 +113,8 @@ export interface DeepHealth {
 export interface AiProbeResult {
   ok: boolean;
   model: AiModelState;
+  provider?: string | null;
+  modelName?: string | null;
   /** Timed AI /health latency; null when unreachable or not timed. */
   latencyMs?: number | null;
 }
@@ -99,6 +129,13 @@ const history: HealthHistoryEntry[] = [];
 
 function summarize(): Pick<DeepHealth, 'history' | 'uptime' | 'incidents'> {
   const okCount = history.filter((h) => h.status === 'ok').length;
+  const coreOkCount = history.filter((h) => h.mongo === 'ok').length;
+  const aiOkCount = history.filter((h) => h.ai === 'ok').length;
+  const modelUnknownSamples = history.filter(
+    (h) => h.status === 'degraded' && h.mongo === 'ok' && h.ai === 'ok' && h.aiModel === 'unknown'
+  ).length;
+  const percent = (count: number): number | null =>
+    history.length === 0 ? null : Math.round((count / history.length) * 1000) / 10;
   // An incident is a run of consecutive non-ok probes; it ends at the
   // first ok probe after the run (endedAt null while still ongoing).
   const incidents: HealthIncident[] = [];
@@ -117,20 +154,31 @@ function summarize(): Pick<DeepHealth, 'history' | 'uptime' | 'incidents'> {
         endedAt: null,
         worstStatus: entry.status,
         checks: 0,
+        kind: 'model_unknown',
       };
       incidents.push(open);
     }
     open.checks += 1;
     if (entry.status === 'down') open.worstStatus = 'down';
+    // The run's kind is its worst honest cause: down beats a real AI
+    // outage, which beats "model could not be confirmed".
+    if (entry.status === 'down' || entry.mongo !== 'ok') {
+      open.kind = 'down';
+    } else if (
+      open.kind !== 'down' &&
+      (entry.ai !== 'ok' || entry.aiModel === 'not_configured')
+    ) {
+      open.kind = 'ai_unavailable';
+    }
   }
   return {
     history: [...history],
     uptime: {
       samples: history.length,
-      okPercent:
-        history.length === 0
-          ? null
-          : Math.round((okCount / history.length) * 1000) / 10,
+      okPercent: percent(okCount),
+      coreOkPercent: percent(coreOkCount),
+      aiOkPercent: percent(aiOkCount),
+      modelUnknownSamples,
       since: history[0]?.at ?? null,
     },
     incidents,
@@ -153,24 +201,41 @@ async function probeMongo(): Promise<boolean> {
   return true;
 }
 
-async function probeAiModel(): Promise<AiModelState> {
+interface AiModelProbe {
+  model: AiModelState;
+  provider: string | null;
+  modelName: string | null;
+}
+
+async function probeAiModel(): Promise<AiModelProbe> {
   // Config presence only: /capabilities checks whether a Gemini key (or
-  // a fallback provider) is configured. It makes no Gemini call and
-  // spends no quota, so it is safe on every health probe.
+  // a fallback provider) is configured and reports the provider/model
+  // names. It makes no Gemini call and spends no quota, so it is safe
+  // on every health probe. /capabilities is NOT a public path on the
+  // AI service (only /health is), so the shared service key must go
+  // with it — without the header production answered 401 and the model
+  // read as "unknown" forever, however healthy it was.
+  const unknown: AiModelProbe = { model: 'unknown', provider: null, modelName: null };
   try {
     const res = await axios.get(`${env.AI_SERVICE_URL}/capabilities`, {
       timeout: PROBE_TIMEOUT_MS,
       validateStatus: () => true,
+      headers: env.AI_SERVICE_KEY ? { 'X-AI-Service-Key': env.AI_SERVICE_KEY } : undefined,
     });
-    if (res.status !== 200) return 'unknown';
+    if (res.status !== 200) return unknown;
     const llm = (res.data as { llm?: Record<string, unknown> } | undefined)?.llm;
-    if (!llm) return 'unknown';
-    if (llm.provider === 'gemini' && llm.available === true) return 'gemini';
-    if (llm.fallback_active === true) return 'fallback';
-    if (llm.available === false) return 'not_configured';
-    return 'unknown';
+    if (!llm || typeof llm.available !== 'boolean') return unknown;
+    const provider = typeof llm.provider === 'string' && llm.provider ? llm.provider : null;
+    const modelName = typeof llm.model === 'string' && llm.model ? llm.model : null;
+    if (!llm.available) return { model: 'not_configured', provider, modelName };
+    if (!provider) return unknown;
+    return {
+      model: provider === 'gemini' && llm.fallback_active !== true ? 'gemini' : 'fallback',
+      provider,
+      modelName,
+    };
   } catch {
-    return 'unknown';
+    return unknown;
   }
 }
 
@@ -201,7 +266,9 @@ async function probeAi(): Promise<AiProbeResult> {
   recordAiHealth(ok, latencyMs, new Date(), { persist: false });
   // If the service itself is unreachable we know nothing about its
   // model config, whatever the parallel capabilities call said.
-  return { ok, model: ok ? await modelPromise : 'unknown', latencyMs };
+  if (!ok) return { ok, model: 'unknown', provider: null, modelName: null, latencyMs };
+  const probed = await modelPromise;
+  return { ok, model: probed.model, provider: probed.provider, modelName: probed.modelName, latencyMs };
 }
 
 const defaultProbes: HealthProbes = { mongo: probeMongo, ai: probeAi };
@@ -217,6 +284,8 @@ async function runProbes(probes: HealthProbes): Promise<DeepHealth> {
     mongo: mongoOk ? ('ok' as const) : ('unreachable' as const),
     ai: ai.ok ? ('ok' as const) : ('unreachable' as const),
     aiModel: ai.ok ? ai.model : ('unknown' as const),
+    aiProvider: ai.ok ? (ai.provider ?? null) : null,
+    aiModelName: ai.ok ? (ai.modelName ?? null) : null,
   };
   const modelKnownAvailable =
     checks.aiModel === 'gemini' || checks.aiModel === 'fallback';

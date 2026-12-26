@@ -150,3 +150,17 @@ search on metadata queries (0.6216 vs 0.60 P@5) — expected, those words
 are indexed verbatim. Re-run with `--fetch` to refresh the snapshot;
 without it, the committed snapshot is used. This adds full-library
 coverage; the hand-labeled harness above remains the relevance signal.
+
+## Expanded harness + baseline comparison (Dec 25, 2026)
+
+`eval/eval_expanded.py`: 48 synthetic cases (12 each chat grounding /
+meal plan / recipe generation / pantry photo) scoring hallucinated
+dishes, invented ingredients, quantity/nutrition/instruction
+plausibility, dietary compliance, plan coverage/variety, and
+photo-item precision/recall. **Mock mode only so far** (48/48,
+harness validation, not a model result); live needs
+`--live --confirm-quota` and a quota decision — not run.
+`eval/baseline_compare.py`: keyword vs semantic vs hybrid-RRF on the
+65 labeled queries (hybrid P@5 0.3908, hit@5 0.9846, MRR 0.8669;
+see `reports/baseline_compare_report.md`). Methodology/limitations:
+`docs/EVALUATION_METHODOLOGY.md`.

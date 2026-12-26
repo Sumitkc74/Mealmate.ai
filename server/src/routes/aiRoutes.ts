@@ -34,6 +34,7 @@ import { publicRecipe } from '../controllers/recipeController';
 import { findAllergyConflict, mergeAllergies } from '../utils/allergens';
 import {
   findDietaryConflict,
+  hasRequiredIngredients,
   parseSearchIntent,
   withinMaxTotalMinutes,
 } from '../utils/dietary';
@@ -723,7 +724,11 @@ router.post(
     const isAdmin = req.user?.role === 'admin';
     // Constraints named in the query are hard filters too:
     // "quick meatless dinner" excludes beef/chicken/fish and
-    // anything over 30 minutes total, before any ranking.
+    // anything over 30 minutes total, before any ranking, and an
+    // ingredient named in the query ("chicken dinner in under 20
+    // minutes") is mandatory — a quick salmon/tofu dinner is not a
+    // match, so an empty result here lets the client offer chicken
+    // alternatives with the time limit relaxed and labelled.
     const intent = parseSearchIntent(query);
     const prefs = [...savedPrefs, ...intent.dietaryPreferences];
 
@@ -738,6 +743,7 @@ router.post(
       return (
         !findAllergyConflict(names, allergies) &&
         !findDietaryConflict(names, prefs) &&
+        hasRequiredIngredients([...names, ...(r.tags ?? [])], intent.requiredIngredients) &&
         withinMaxTotalMinutes(r, intent.maxTotalMinutes)
       );
     });
@@ -781,7 +787,17 @@ router.post(
         dietaryPreferences: prefs,
         maxTotalMinutes: intent.maxTotalMinutes,
       }).map(({ recipe, score }) =>
-        toItem(recipe, score, 'Matches your words')
+        toItem(
+          recipe,
+          score,
+          [
+            'Matches your words',
+            ...intent.requiredIngredients.map((group) => `has ${group[0]}`),
+            ...(intent.maxTotalMinutes != null
+              ? [`fits your ${intent.maxTotalMinutes}-minute limit`]
+              : []),
+          ].join('; ')
+        )
       );
       res.json({
         success: true,

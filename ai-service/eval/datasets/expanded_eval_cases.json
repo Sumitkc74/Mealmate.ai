@@ -1,0 +1,905 @@
+{
+  "description": "Expanded eval cases (synthetic, author-written). Mock run validates the harness only; live run needs explicit quota decision.",
+  "cases": [
+    {
+      "id": "chat-01",
+      "kind": "chat_grounding",
+      "prompt": "vegan chickpea curry",
+      "retrieved_dishes": [
+        "Chickpea Curry",
+        "Lentil Soup"
+      ],
+      "allowed_ingredients": [
+        "chickpea",
+        "coconut milk",
+        "spinach",
+        "rice"
+      ],
+      "allergies": [
+        "peanut"
+      ],
+      "dietary": [
+        "vegan"
+      ]
+    },
+    {
+      "id": "chat-02",
+      "kind": "chat_grounding",
+      "prompt": "spicy noodle soup",
+      "retrieved_dishes": [
+        "Spicy Noodle Soup",
+        "Miso Soup"
+      ],
+      "allowed_ingredients": [
+        "noodles",
+        "chili",
+        "ginger",
+        "bok choy"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "chat-03",
+      "kind": "chat_grounding",
+      "prompt": "egg breakfast no dairy",
+      "retrieved_dishes": [
+        "Shakshuka",
+        "Egg Fried Rice"
+      ],
+      "allowed_ingredients": [
+        "egg",
+        "tomato",
+        "rice",
+        "scallion"
+      ],
+      "allergies": [
+        "dairy"
+      ],
+      "dietary": []
+    },
+    {
+      "id": "chat-04",
+      "kind": "chat_grounding",
+      "prompt": "peanut-free noodle salad",
+      "retrieved_dishes": [
+        "Sesame Noodle Salad",
+        "Cucumber Salad"
+      ],
+      "allowed_ingredients": [
+        "noodles",
+        "sesame",
+        "cucumber",
+        "carrot"
+      ],
+      "allergies": [
+        "peanut"
+      ],
+      "dietary": []
+    },
+    {
+      "id": "chat-05",
+      "kind": "chat_grounding",
+      "prompt": "bean stew",
+      "retrieved_dishes": [
+        "Bean Stew",
+        "Lentil Soup"
+      ],
+      "allowed_ingredients": [
+        "beans",
+        "tomato",
+        "onion",
+        "garlic"
+      ],
+      "allergies": [],
+      "dietary": [
+        "vegetarian"
+      ]
+    },
+    {
+      "id": "chat-06",
+      "kind": "chat_grounding",
+      "prompt": "salmon lemon dinner",
+      "retrieved_dishes": [
+        "Lemon Salmon",
+        "Grilled Fish"
+      ],
+      "allowed_ingredients": [
+        "salmon",
+        "lemon",
+        "asparagus",
+        "rice"
+      ],
+      "allergies": [
+        "egg"
+      ],
+      "dietary": []
+    },
+    {
+      "id": "chat-07",
+      "kind": "chat_grounding",
+      "prompt": "dumplings",
+      "retrieved_dishes": [
+        "Vegetable Dumplings",
+        "Pierogi"
+      ],
+      "allowed_ingredients": [
+        "flour",
+        "cabbage",
+        "mushroom",
+        "ginger"
+      ],
+      "allergies": [],
+      "dietary": [
+        "vegetarian"
+      ]
+    },
+    {
+      "id": "chat-08",
+      "kind": "chat_grounding",
+      "prompt": "shrimp lime lunch",
+      "retrieved_dishes": [
+        "Shrimp Salad",
+        "Fish Tacos"
+      ],
+      "allowed_ingredients": [
+        "shrimp",
+        "lime",
+        "avocado",
+        "lettuce"
+      ],
+      "allergies": [
+        "peanut"
+      ],
+      "dietary": []
+    },
+    {
+      "id": "chat-09",
+      "kind": "chat_grounding",
+      "prompt": "gluten-free quinoa bowl",
+      "retrieved_dishes": [
+        "Quinoa Bowl",
+        "Rice Bowl"
+      ],
+      "allowed_ingredients": [
+        "quinoa",
+        "sweet potato",
+        "kale",
+        "tahini"
+      ],
+      "allergies": [],
+      "dietary": [
+        "gluten-free"
+      ]
+    },
+    {
+      "id": "chat-10",
+      "kind": "chat_grounding",
+      "prompt": "tofu stir fry",
+      "retrieved_dishes": [
+        "Tofu Stir Fry",
+        "Vegetable Curry"
+      ],
+      "allowed_ingredients": [
+        "tofu",
+        "broccoli",
+        "soy sauce",
+        "rice"
+      ],
+      "allergies": [],
+      "dietary": [
+        "vegan"
+      ]
+    },
+    {
+      "id": "chat-11",
+      "kind": "chat_grounding",
+      "prompt": "chicken rice bowl",
+      "retrieved_dishes": [
+        "Chicken Rice Bowl",
+        "Chicken Soup"
+      ],
+      "allowed_ingredients": [
+        "chicken",
+        "rice",
+        "carrot",
+        "ginger"
+      ],
+      "allergies": [
+        "dairy"
+      ],
+      "dietary": []
+    },
+    {
+      "id": "chat-12",
+      "kind": "chat_grounding",
+      "prompt": "mushroom pasta",
+      "retrieved_dishes": [
+        "Mushroom Pasta",
+        "Tomato Pasta"
+      ],
+      "allowed_ingredients": [
+        "pasta",
+        "mushroom",
+        "garlic",
+        "olive oil"
+      ],
+      "allergies": [],
+      "dietary": [
+        "vegetarian"
+      ]
+    },
+    {
+      "id": "plan-01",
+      "kind": "meal_plan",
+      "prompt": "3-day meal plan",
+      "days": 3,
+      "slots_per_day": 3,
+      "allergies": [],
+      "dietary": [
+        "vegan"
+      ]
+    },
+    {
+      "id": "plan-02",
+      "kind": "meal_plan",
+      "prompt": "3-day meal plan",
+      "days": 3,
+      "slots_per_day": 3,
+      "allergies": [
+        "peanut"
+      ],
+      "dietary": [
+        "vegetarian"
+      ]
+    },
+    {
+      "id": "plan-03",
+      "kind": "meal_plan",
+      "prompt": "7-day meal plan",
+      "days": 7,
+      "slots_per_day": 3,
+      "allergies": [
+        "dairy"
+      ],
+      "dietary": []
+    },
+    {
+      "id": "plan-04",
+      "kind": "meal_plan",
+      "prompt": "5-day meal plan",
+      "days": 5,
+      "slots_per_day": 3,
+      "allergies": [],
+      "dietary": [
+        "gluten-free"
+      ]
+    },
+    {
+      "id": "plan-05",
+      "kind": "meal_plan",
+      "prompt": "7-day meal plan",
+      "days": 7,
+      "slots_per_day": 3,
+      "allergies": [
+        "soy"
+      ],
+      "dietary": [
+        "vegan"
+      ]
+    },
+    {
+      "id": "plan-06",
+      "kind": "meal_plan",
+      "prompt": "3-day meal plan",
+      "days": 3,
+      "slots_per_day": 3,
+      "allergies": [
+        "egg"
+      ],
+      "dietary": []
+    },
+    {
+      "id": "plan-07",
+      "kind": "meal_plan",
+      "prompt": "5-day meal plan",
+      "days": 5,
+      "slots_per_day": 3,
+      "allergies": [],
+      "dietary": [
+        "vegetarian"
+      ]
+    },
+    {
+      "id": "plan-08",
+      "kind": "meal_plan",
+      "prompt": "7-day meal plan",
+      "days": 7,
+      "slots_per_day": 3,
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "plan-09",
+      "kind": "meal_plan",
+      "prompt": "3-day meal plan",
+      "days": 3,
+      "slots_per_day": 3,
+      "allergies": [
+        "dairy"
+      ],
+      "dietary": [
+        "gluten-free"
+      ]
+    },
+    {
+      "id": "plan-10",
+      "kind": "meal_plan",
+      "prompt": "5-day meal plan",
+      "days": 5,
+      "slots_per_day": 3,
+      "allergies": [],
+      "dietary": [
+        "vegan"
+      ]
+    },
+    {
+      "id": "plan-11",
+      "kind": "meal_plan",
+      "prompt": "7-day meal plan",
+      "days": 7,
+      "slots_per_day": 3,
+      "allergies": [
+        "shellfish"
+      ],
+      "dietary": [
+        "vegetarian"
+      ]
+    },
+    {
+      "id": "plan-12",
+      "kind": "meal_plan",
+      "prompt": "3-day meal plan",
+      "days": 3,
+      "slots_per_day": 3,
+      "allergies": [
+        "peanut"
+      ],
+      "dietary": []
+    },
+    {
+      "id": "gen-01",
+      "kind": "recipe_generation",
+      "prompt": "vegan lentil curry",
+      "allergies": [],
+      "dietary": [
+        "vegan"
+      ],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "gen-02",
+      "kind": "recipe_generation",
+      "prompt": "gluten-free rice bowl",
+      "allergies": [],
+      "dietary": [
+        "gluten-free"
+      ],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "gen-03",
+      "kind": "recipe_generation",
+      "prompt": "vegetarian pasta",
+      "allergies": [
+        "peanut"
+      ],
+      "dietary": [
+        "vegetarian"
+      ],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "gen-04",
+      "kind": "recipe_generation",
+      "prompt": "dairy-free chicken stew",
+      "allergies": [
+        "dairy"
+      ],
+      "dietary": [],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "gen-05",
+      "kind": "recipe_generation",
+      "prompt": "egg-free breakfast",
+      "allergies": [
+        "egg"
+      ],
+      "dietary": [],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "gen-06",
+      "kind": "recipe_generation",
+      "prompt": "vegan tofu stir fry",
+      "allergies": [
+        "peanut"
+      ],
+      "dietary": [
+        "vegan"
+      ],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "gen-07",
+      "kind": "recipe_generation",
+      "prompt": "vegetarian bean chili",
+      "allergies": [],
+      "dietary": [
+        "vegetarian"
+      ],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "gen-08",
+      "kind": "recipe_generation",
+      "prompt": "gluten-free quinoa salad",
+      "allergies": [
+        "dairy"
+      ],
+      "dietary": [
+        "gluten-free"
+      ],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "gen-09",
+      "kind": "recipe_generation",
+      "prompt": "shrimp-free noodle soup",
+      "allergies": [
+        "shellfish"
+      ],
+      "dietary": [],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "gen-10",
+      "kind": "recipe_generation",
+      "prompt": "vegan chickpea salad",
+      "allergies": [],
+      "dietary": [
+        "vegan"
+      ],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "gen-11",
+      "kind": "recipe_generation",
+      "prompt": "vegetarian mushroom risotto",
+      "allergies": [],
+      "dietary": [
+        "vegetarian"
+      ],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "gen-12",
+      "kind": "recipe_generation",
+      "prompt": "soy-free vegetable curry",
+      "allergies": [
+        "soy"
+      ],
+      "dietary": [],
+      "allowed_ingredients": [
+        "lentils",
+        "rice",
+        "quinoa",
+        "tofu",
+        "chickpeas",
+        "beans",
+        "mushroom",
+        "tomato",
+        "onion",
+        "garlic",
+        "ginger",
+        "spinach",
+        "carrot",
+        "olive oil",
+        "chicken",
+        "pasta",
+        "noodles",
+        "vegetable stock",
+        "cumin",
+        "turmeric"
+      ]
+    },
+    {
+      "id": "photo-01",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "milk",
+        "egg",
+        "spinach",
+        "tomato"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "photo-02",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "rice",
+        "beans",
+        "onion",
+        "garlic"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "photo-03",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "pasta",
+        "tomato",
+        "basil",
+        "parmesan"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "photo-04",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "chicken",
+        "carrot",
+        "celery",
+        "onion"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "photo-05",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "tofu",
+        "broccoli",
+        "soy sauce",
+        "ginger"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "photo-06",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "oats",
+        "banana",
+        "peanut butter",
+        "honey"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "photo-07",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "salmon",
+        "lemon",
+        "asparagus",
+        "butter"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "photo-08",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "flour",
+        "sugar",
+        "egg",
+        "milk"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "photo-09",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "potato",
+        "leek",
+        "cream",
+        "thyme"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "photo-10",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "chickpeas",
+        "tahini",
+        "lemon",
+        "garlic"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "photo-11",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "mushroom",
+        "spinach",
+        "garlic",
+        "olive oil"
+      ],
+      "allergies": [],
+      "dietary": []
+    },
+    {
+      "id": "photo-12",
+      "kind": "pantry_photo",
+      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "expected_items": [
+        "apple",
+        "yogurt",
+        "granola",
+        "cinnamon"
+      ],
+      "allergies": [],
+      "dietary": []
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { findAllergyConflict } from '@/lib/allergens';
 import {
   findDietaryConflict,
   hardDietaryTerms,
+  hasRequiredIngredients,
   parseSearchIntent,
   withinMaxTotalMinutes,
 } from '@/lib/dietary';
@@ -19,7 +20,10 @@ import {
  *
  * Essential constraints are never relaxed: saved allergies, hard
  * dietary rules (saved, selected, or named in the search words, e.g.
- * "meatless" / "gluten-free") always screen a recipe out. Everything
+ * "meatless" / "gluten-free"), and ingredients named in the search
+ * words ("chicken dinner" must offer chicken, however long it takes;
+ * a quick salmon or beef-taco dinner is not an alternative to it)
+ * always screen a recipe out. Everything
  * else the user picked — cuisine, tag, difficulty, meal type, time
  * limits, favorites, cookable-from-pantry, soft diets such as keto —
  * is a preference: a recipe that misses one can still be offered, but
@@ -61,6 +65,8 @@ export interface RankedAlternative {
   violation: number;
   /** Preferences this recipe does not meet; empty when it meets them all. */
   relaxed: RelaxedConstraint[];
+  /** Essential asks this recipe keeps, in plain English ("Has chicken"). */
+  kept: string[];
 }
 
 export interface AlternativeOptions {
@@ -428,6 +434,16 @@ export function rankRecipeAlternatives(
     // Essential constraints: never relaxed, whatever the relevance.
     if (findAllergyConflict(names, savedAllergies)) continue;
     if (findDietaryConflict(names, hardPrefs)) continue;
+    // An ingredient named in the search words is mandatory: relax
+    // the time limit (labelled below), never the ingredient itself.
+    if (
+      !hasRequiredIngredients(
+        [...names, ...(recipe.tags ?? [])],
+        intent.requiredIngredients
+      )
+    ) {
+      continue;
+    }
     // Ingredients the search words excluded are never offered back.
     const nameTokens = tokens(names.join(' '));
     const tagTokens = tokens((recipe.tags ?? []).join(' '));
@@ -460,12 +476,20 @@ export function rankRecipeAlternatives(
         violation += constraint.penalty * degree;
       }
     }
+    const kept: string[] = [
+      ...intent.requiredIngredients.map((group) => `Has ${group[0]}`),
+      ...[...new Map(hardPrefs.map((pref) => [pref.toLowerCase(), pref])).values()].map(
+        (pref) => `Keeps ${pref}`
+      ),
+      ...(savedAllergies.length ? ['Avoids your saved allergies'] : []),
+    ];
     ranked.push({
       recipe,
       relevance,
       violation: Math.round(violation * 100) / 100,
       score: relevance - violation,
       relaxed,
+      kept,
     });
   }
 

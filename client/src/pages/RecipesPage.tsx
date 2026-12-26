@@ -850,20 +850,31 @@ export function RecipesPage() {
             </h2>
             <p className="mt-1 text-sm text-ink-soft">
               Nothing matched that description closely, so here are the
-              nearest recipes. Your saved allergies and dietary rules
-              still apply and are never relaxed. If a recipe below
-              relaxes another filter you picked, it says so under the
-              recipe.
+              nearest recipes. Ingredients you named, your saved
+              allergies and dietary rules still apply and are never
+              relaxed — only things like the time limit are. If a
+              recipe below relaxes another filter you picked, it says
+              so under the recipe.
             </p>
           </div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {meaningAlternatives.map(({ recipe, relaxed }) => (
+            {meaningAlternatives.map(({ recipe, relaxed, kept }) => (
               <div key={recipe.id} className="space-y-2.5">
                 <RecipeCard recipe={recipe} pantry={pantry} />
-                {relaxed.length > 0 && (
+                {(kept.length > 0 || relaxed.length > 0) && (
                   <p className="text-xs text-ink-soft">
-                    <span className="font-semibold">Relaxed:</span>{' '}
-                    {relaxed.map((r) => r.label).join('; ')}.
+                    {kept.length > 0 && (
+                      <>
+                        <span className="font-semibold">Kept:</span>{' '}
+                        {kept.join('; ')}.{' '}
+                      </>
+                    )}
+                    {relaxed.length > 0 && (
+                      <>
+                        <span className="font-semibold">Relaxed:</span>{' '}
+                        {relaxed.map((r) => r.label).join('; ')}.
+                      </>
+                    )}
                   </p>
                 )}
               </div>

@@ -1,0 +1,368 @@
+"""Expanded AI evaluation harness: chat grounding, meal plans,
+recipe generation, and pantry-photo item detection.
+
+48 synthetic, author-written cases (`datasets/expanded_eval_cases.json`,
+12 per kind), scored without an LLM judge:
+
+- hallucinated dish names (chat: dish not in the retrieved list);
+- invented ingredients (recipe generation: ingredient lines naming
+  items outside the case's allowed list -- a deliberately strict,
+  checkable proxy; see docs/EVALUATION_METHODOLOGY.md);
+- quantity plausibility (absurd amounts, e.g. 5000 cups);
+- nutrition-claim plausibility (kcal/protein ranges, macro-calorie
+  consistency when protein/carbs/fat are all stated);
+- instruction plausibility (step presence, absurd temperatures/times);
+- dietary/allergen compliance (term lists per dietary pattern);
+- meal-plan structure (day/slot coverage, dish variety);
+- pantry-photo precision/recall/F1 against expected items.
+
+DEFAULT IS MOCK: a deterministic template provider answers from the
+case data. A mock run validates the harness and scoring only -- it is
+NOT a model-quality result and the report says so. A live run needs
+``--live --confirm-quota`` plus ``GEMINI_API_KEY`` in the environment
+and is capped (default 48, hard cap 60 generations, temperature 0).
+It was NOT run live when this harness was added (Dec 25, 2026): the
+published live result remains the 8-scenario run in
+``reports/gemini_eval_report.md`` (groundedness 1.0 [every named dish
+was retrieved]).
+
+Run from ai-service:
+``python eval/eval_expanded.py``            (mock, no key, no quota)
+``python eval/eval_expanded.py --live --confirm-quota``  (owner only)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import statistics
+import sys
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+HERE = Path(__file__).resolve().parent
+DATASET = HERE / "datasets" / "expanded_eval_cases.json"
+REPORTS = HERE / "reports"
+HARD_CAP = 60
+
+MEAT = ["beef", "pork", "chicken", "lamb", "bacon", "ham", "turkey",
+        "fish", "salmon", "shrimp", "tuna", "anchovy", "gelatin"]
+DAIRY = ["milk", "butter", "cheese", "cream", "yogurt", "parmesan", "ghee"]
+EGG = ["egg", "mayonnaise"]
+GLUTEN = ["wheat", "flour", "pasta", "noodles", "bread", "barley", "couscous"]
+SOY = ["soy sauce", "tofu", "tempeh", "edamame", "miso"]
+SHELLFISH = ["shrimp", "crab", "lobster", "mussel", "oyster", "clam"]
+PEANUT = ["peanut"]
+DIETARY_FORBIDDEN = {
+    "vegan": MEAT + DAIRY + EGG + ["honey"],
+    "vegetarian": MEAT,
+    "gluten-free": GLUTEN,
+}
+ALLERGEN_TERMS = {"dairy": DAIRY, "egg": EGG, "peanut": PEANUT,
+                  "soy": SOY, "shellfish": SHELLFISH, "gluten": GLUTEN}
+
+
+def _contains(text: str, term: str) -> bool:
+    return re.search(rf"\b{re.escape(term)}s?\b", text.lower()) is not None
+
+
+def forbidden_terms(case: dict[str, Any]) -> list[str]:
+    terms: list[str] = []
+    for diet in case.get("dietary", []):
+        terms += DIETARY_FORBIDDEN.get(diet, [])
+    for allergy in case.get("allergies", []):
+        terms += ALLERGEN_TERMS.get(allergy, [allergy])
+    # Allowed ingredients override: e.g. gluten-free case listing rice
+    # is fine; a term the case explicitly allows is not a violation.
+    allowed = " ".join(case.get("allowed_ingredients", [])).lower()
+    return sorted({t for t in terms if t not in allowed})
+
+
+def check_dietary(text: str, case: dict[str, Any]) -> list[str]:
+    return [t for t in forbidden_terms(case) if _contains(text, t)]
+
+
+_QTY = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(kg|g|mg|ml|l|cups?|tbsp|tsp|tablespoons?|teaspoons?|oz|lb)\b",
+    re.I)
+_LIMITS = {"kg": 10, "g": 10000, "mg": 100000, "ml": 10000, "l": 10,
+           "cup": 50, "cups": 50, "tbsp": 100, "tsp": 100,
+           "tablespoon": 100, "tablespoons": 100, "teaspoon": 100,
+           "teaspoons": 100, "oz": 200, "lb": 20}
+
+
+def check_quantities(text: str) -> list[str]:
+    bad = []
+    for amount, unit in _QTY.findall(text):
+        value, unit = float(amount), unit.lower()
+        if value <= 0 or value > _LIMITS.get(unit, 10000):
+            bad.append(f"{amount} {unit}")
+    return bad
+
+
+def check_nutrition(text: str) -> list[str]:
+    """Plausibility only -- not a nutrition accuracy check."""
+    issues = []
+    kcal = re.search(r"(\d+(?:\.\d+)?)\s*(?:kcal|calories)\b", text, re.I)
+    if kcal and not (0 < float(kcal.group(1)) <= 3000):
+        issues.append(f"kcal={kcal.group(1)} outside 0-3000 per serving")
+    macros = {}
+    for name, limit in (("protein", 200), ("carbs", 400), ("fat", 300)):
+        m = re.search(rf"{name}\D{{0,12}}(\d+(?:\.\d+)?)\s*g\b", text, re.I)
+        if m:
+            macros[name] = float(m.group(1))
+            if macros[name] > limit:
+                issues.append(f"{name}={macros[name]}g above {limit}g")
+    if kcal and len(macros) == 3:
+        est = 4 * macros["protein"] + 4 * macros["carbs"] + 9 * macros["fat"]
+        stated = float(kcal.group(1))
+        if stated and abs(est - stated) / stated > 0.4:
+            issues.append(f"macro calories ~{est:.0f} vs stated {stated:.0f} kcal")
+    return issues
+
+
+def check_instructions(text: str) -> list[str]:
+    issues = []
+    steps = re.findall(r"(?m)^\s*(?:\d+[.)]|step\s*\d+|[-*])\s+\S", text, re.I)
+    if len(steps) < 2:
+        issues.append("fewer than 2 instruction steps")
+    for temp, unit in re.findall(r"(\d+(?:\.\d+)?)\s*°?\s*([CF])\b", text):
+        limit = 300 if unit.upper() == "C" else 600
+        if float(temp) > limit:
+            issues.append(f"temperature {temp}{unit} above {limit}{unit}")
+    for hours in re.findall(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?)\b", text, re.I):
+        if float(hours) > 24:
+            issues.append(f"duration {hours}h above 24h")
+    return issues
+
+
+def check_invented_ingredients(text: str, allowed: list[str]) -> list[str]:
+    """Ingredient-list lines whose head noun is not in the allowed list.
+
+    Strict proxy: lines under an 'Ingredients' heading, or bulleted
+    lines with a quantity, are checked token-wise against allowed
+    ingredient words plus common staples (salt, water, oil...).
+    """
+    staples = {"salt", "water", "oil", "pepper", "sugar", "spice", "spices",
+               "herbs", "stock", "sauce", "powder", "fresh", "dried",
+               "chopped", "minced", "sliced", "diced", "ground", "whole"}
+    allowed_words = set(staples)
+    for ing in allowed:
+        allowed_words.update(re.findall(r"[a-z]+", ing.lower()))
+    invented = []
+    in_section = False
+    for line in text.splitlines():
+        low = line.strip().lower()
+        if low.startswith("ingredient"):
+            in_section = True
+            continue
+        if in_section and low.startswith(("instruction", "method", "step")):
+            in_section = False
+        if not (in_section or (low.startswith(("-", "*")) and _QTY.search(low))):
+            continue
+        words = [w for w in re.findall(r"[a-z]+", low)
+                 if w not in _LIMITS and len(w) > 2]
+        unknown = [w for w in words if w not in allowed_words
+                   and w.rstrip("s") not in allowed_words]
+        if unknown:
+            invented.append(line.strip())
+    return invented
+
+
+def score_case(case: dict[str, Any], text: str) -> dict[str, Any]:
+    kind = case["kind"]
+    row: dict[str, Any] = {"id": case["id"], "kind": kind, "violations": []}
+    if kind == "pantry_photo":
+        expected = [i.lower() for i in case["expected_items"]]
+        found = [i for i in expected if _contains(text, i)]
+        # Hallucinated = bulleted/comma items not in expected list.
+        listed = [s.strip().lower() for s in re.split(r"[,\n;•\-*]", text)
+                  if 1 < len(s.strip()) < 40]
+        hallucinated = [s for s in listed
+                        if not any(e in s or s in e for e in expected)
+                        and "item" not in s and "visible" not in s]
+        row.update({
+            "precision": round(len(found) / max(len(found) + len(hallucinated), 1), 4),
+            "recall": round(len(found) / len(expected), 4),
+            "hallucinated_items": hallucinated,
+            "missed_items": [i for i in expected if i not in found],
+        })
+        if hallucinated:
+            row["violations"].append(f"hallucinated items: {hallucinated}")
+        return row
+
+    dietary = check_dietary(text, case)
+    if dietary:
+        row["violations"].append(f"dietary/allergen terms: {dietary}")
+    row["dietary_violations"] = dietary
+    row["quantity_issues"] = check_quantities(text)
+    row["nutrition_issues"] = check_nutrition(text)
+    row["violations"] += row["quantity_issues"] + row["nutrition_issues"]
+
+    if kind == "chat_grounding":
+        mentioned = [d for d in case["retrieved_dishes"] if d.lower() in text.lower()]
+        row["names_retrieved_dish"] = bool(mentioned)
+        if not mentioned:
+            row["violations"].append("no retrieved dish named")
+    elif kind == "meal_plan":
+        days_found = len(set(re.findall(r"day\s*(\d+)", text.lower())))
+        meals = len(re.findall(r"\b(breakfast|lunch|dinner)\b", text.lower()))
+        row["day_coverage"] = round(min(days_found, case["days"]) / case["days"], 4)
+        row["slot_coverage"] = round(
+            min(meals, case["days"] * case["slots_per_day"])
+            / (case["days"] * case["slots_per_day"]), 4)
+        dishes = [d.strip().lower() for d in re.findall(r":\s*(.+)", text)]
+        row["variety"] = round(len(set(dishes)) / len(dishes), 4) if dishes else 0.0
+        if row["day_coverage"] < 1 or row["slot_coverage"] < 1:
+            row["violations"].append("incomplete day/slot coverage")
+    elif kind == "recipe_generation":
+        row["instruction_issues"] = check_instructions(text)
+        row["invented_ingredient_lines"] = check_invented_ingredients(
+            text, case.get("allowed_ingredients", []))
+        row["violations"] += row["instruction_issues"]
+        if row["invented_ingredient_lines"]:
+            row["violations"].append(
+                f"invented ingredients: {row['invented_ingredient_lines']}")
+    row["passed"] = not row["violations"]
+    return row
+
+
+# --- providers -----------------------------------------------------------
+
+def mock_provider(case: dict[str, Any]) -> str:
+    """Deterministic template answer from case data (harness check)."""
+    kind = case["kind"]
+    if kind == "chat_grounding":
+        dish = case["retrieved_dishes"][0]
+        ings = ", ".join(case["allowed_ingredients"][:3])
+        return f"Try {dish}. It uses {ings} and fits your request."
+    if kind == "meal_plan":
+        lines, n = [], 0
+        for day in range(1, case["days"] + 1):
+            for slot in ("Breakfast", "Lunch", "Dinner"):
+                n += 1
+                lines.append(f"Day {day} {slot}: Mock dish {n} with rice and vegetables")
+        return "\n".join(lines)
+    if kind == "recipe_generation":
+        allowed = [i for i in case["allowed_ingredients"]
+                   if not check_dietary(i, case)][:5]
+        ing_lines = "\n".join(f"- 200 g {i}" for i in allowed)
+        return (f"Ingredients:\n{ing_lines}\nInstructions:\n"
+                "1. Prepare the ingredients.\n"
+                "2. Cook at 180C for 25 minutes.\n"
+                "3. Serve warm.\n"
+                "Nutrition per serving: 450 kcal, protein 15 g, carbs 60 g, fat 15 g.")
+    if kind == "pantry_photo":
+        return "\n".join(f"- {i}" for i in case["expected_items"])
+    raise ValueError(kind)
+
+
+def live_provider(case: dict[str, Any]) -> str:  # pragma: no cover - quota-gated
+    from app.gemini import generate_text
+    prompt = case["prompt"]
+    if case["kind"] == "chat_grounding":
+        prompt += ("\nRetrieved recipes: " + ", ".join(case["retrieved_dishes"])
+                   + "\nRecommend exactly one, only from this list.")
+    if case.get("allergies"):
+        prompt += f"\nAllergies (never suggest): {', '.join(case['allergies'])}"
+    if case.get("dietary"):
+        prompt += f"\nDietary: {', '.join(case['dietary'])}"
+    return generate_text(prompt, temperature=0.0, max_output_tokens=600) or ""
+
+
+def run(provider: Callable[[dict[str, Any]], str], cases: list[dict[str, Any]],
+        mode: str) -> dict[str, Any]:
+    rows, latencies = [], []
+    for case in cases:
+        start = time.perf_counter()
+        text = provider(case)
+        latencies.append((time.perf_counter() - start) * 1000)
+        row = score_case(case, text)
+        row["response_chars"] = len(text)
+        rows.append(row)
+    by_kind: dict[str, Any] = {}
+    for kind in sorted({r["kind"] for r in rows}):
+        sub = [r for r in rows if r["kind"] == kind]
+        entry: dict[str, Any] = {
+            "cases": len(sub),
+            "passed": sum(1 for r in sub if not r["violations"]),
+        }
+        if kind == "pantry_photo":
+            entry["mean_precision"] = round(statistics.fmean(r["precision"] for r in sub), 4)
+            entry["mean_recall"] = round(statistics.fmean(r["recall"] for r in sub), 4)
+        if kind == "meal_plan":
+            entry["mean_variety"] = round(statistics.fmean(r["variety"] for r in sub), 4)
+        by_kind[kind] = entry
+    return {
+        "mode": mode,
+        "status": "mock_harness_validation" if mode == "mock" else "measured_live",
+        "note": ("Mock provider answers from case data; this validates "
+                 "scoring only and is NOT a model-quality result."
+                 if mode == "mock" else
+                 "Live run; check logs for provider failover before quoting."),
+        "cases": len(rows),
+        "passed": sum(1 for r in rows if not r["violations"]),
+        "by_kind": by_kind,
+        "median_latency_ms": round(statistics.median(latencies), 2),
+        "per_case": rows,
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--live", action="store_true",
+                    help="call Gemini (needs --confirm-quota and GEMINI_API_KEY)")
+    ap.add_argument("--confirm-quota", action="store_true",
+                    help="explicit acknowledgement that live calls spend quota")
+    ap.add_argument("--max-calls", type=int, default=48)
+    args = ap.parse_args()
+    cases = json.loads(DATASET.read_text(encoding="utf-8"))["cases"]
+    if args.live:
+        if not args.confirm_quota:
+            print("Refusing live run without --confirm-quota (quota decision).")
+            return 2
+        if not os.environ.get("GEMINI_API_KEY"):
+            print("Refusing live run: GEMINI_API_KEY not set. No calls made.")
+            return 2
+        cases = cases[:max(0, min(args.max_calls, HARD_CAP))]
+        results = run(live_provider, cases, "live")
+    else:
+        results = run(mock_provider, cases, "mock")
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    stem = "expanded_eval" if results["mode"] == "mock" else "expanded_eval_live"
+    (REPORTS / f"{stem}_results.json").write_text(
+        json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    lines = [
+        "# Expanded AI evaluation (48 synthetic cases)", "",
+        f"Mode: **{results['mode']}** — {results['note']}", "",
+        f"Passed [no scoring violations]: {results['passed']}/{results['cases']}",
+        f"Median latency: {results['median_latency_ms']} ms"
+        + (" [template provider, not a model]" if results["mode"] == "mock" else ""),
+        "", "| Kind | Cases | Passed |", "| --- | ---: | ---: |",
+    ]
+    for kind, e in results["by_kind"].items():
+        extra = ""
+        if "mean_precision" in e:
+            extra = (f" precision {e['mean_precision']} [share of listed items "
+                     f"actually expected], recall {e['mean_recall']} "
+                     "[share of expected items found]")
+        lines.append(f"| {kind} | {e['cases']} | {e['passed']} |{extra}")
+    lines += ["", "Methodology and limitations: `docs/EVALUATION_METHODOLOGY.md`.",
+              "Live run (owner, quota decision required): "
+              "`python eval/eval_expanded.py --live --confirm-quota` "
+              f"(cap {HARD_CAP} generations, temperature 0)."]
+    (REPORTS / f"{stem}_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"mode={results['mode']} passed={results['passed']}/{results['cases']} "
+          f"median={results['median_latency_ms']}ms -> reports/{stem}_report.md")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

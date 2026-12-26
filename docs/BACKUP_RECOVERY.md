@@ -56,3 +56,17 @@ weekly encrypted download itself runs outside the app.
   anything created after it is lost in a full-database loss.
 - Restore replaces data wholesale; there is no point-in-time or
   per-user restore in the app.
+
+## Automated validation (local, in-memory only)
+
+Restore behaviour is covered without touching a live database by
+`server/src/__tests__/restore.test.ts` and
+`server/src/__tests__/restoreRoundTrip.test.ts` (in-memory Mongo):
+export → restore round trip, tombstones preventing deleted
+accounts/recipes and old passwords from reviving, scheduled
+deletions held during restore, oversized/gzipped payload handling,
+and validation-before-write so a malformed backup writes nothing.
+Guest migration, offline queue recovery, and realtime invalidation
+have the equivalent matrix in `AUTH_SYNC.md`. Still manual/human:
+the staging restore drill above, a real second-device session, and
+real network loss mid-request.

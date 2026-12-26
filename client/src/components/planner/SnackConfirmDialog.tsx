@@ -29,7 +29,7 @@ export function SnackConfirmDialog({ title, onConfirm, onCancel }: SnackConfirmD
         className="w-full max-w-md rounded-lg bg-card border border-line p-5 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-base font-semibold text-ink">Snack warning</h3>
+        <h2 className="text-base font-semibold text-ink">Snack warning</h2>
         <p className="mt-2 text-sm text-ink-soft">
           <span className="font-medium text-ink">{title}</span> looks like a
           full meal. Add it as a snack anyway?

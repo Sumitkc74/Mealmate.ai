@@ -5,7 +5,9 @@
 import {
   findDietaryConflict,
   hardDietaryTerms,
+  hasRequiredIngredients,
   parseSearchIntent,
+  requiredIngredientGroups,
 } from '../utils/dietary';
 import {
   canonicalIngredientId,
@@ -87,18 +89,22 @@ describe('search-query dietary intent is a hard filter', () => {
     expect(parseSearchIntent('quick meatless dinner')).toEqual({
       dietaryPreferences: ['vegetarian'],
       maxTotalMinutes: 30,
+      requiredIngredients: [],
     });
     expect(parseSearchIntent('fast vegan gluten-free nut-free lunch')).toEqual({
       dietaryPreferences: ['vegan', 'gluten-free', 'nut-free'],
       maxTotalMinutes: 30,
+      requiredIngredients: [],
     });
     expect(parseSearchIntent('dairy-free dinner under 20 minutes')).toEqual({
       dietaryPreferences: ['dairy-free'],
       maxTotalMinutes: 20,
+      requiredIngredients: [],
     });
     expect(parseSearchIntent('non-vegetarian dinner')).toEqual({
       dietaryPreferences: [],
       maxTotalMinutes: null,
+      requiredIngredients: [],
     });
     expect(findDietaryConflict(['almond'], ['nut-free'])).not.toBeNull();
     expect(findDietaryConflict(['salmon'], ['meatless'])).not.toBeNull();
@@ -126,5 +132,65 @@ describe('search-query dietary intent is a hard filter', () => {
       dietaryPreferences: ['gluten-free'],
     });
     expect(ranked.map((r) => r.recipe.title)).toEqual(['Rice Noodles']);
+  });
+});
+
+
+describe('mandatory ingredients named in the search words', () => {
+  it('parses chicken as mandatory; negated foods are exclusions, not asks', () => {
+    expect(parseSearchIntent('Chicken dinner in under 20 minutes')).toEqual({
+      dietaryPreferences: [],
+      maxTotalMinutes: 20,
+      requiredIngredients: [['chicken']],
+    });
+    expect(requiredIngredientGroups('Vegan dinner without soy in under 5 minutes')).toEqual([]);
+    expect(requiredIngredientGroups('no mushroom or onion rice')).toEqual([]);
+    expect(requiredIngredientGroups('mushroom-free rice')).toEqual([]);
+    expect(requiredIngredientGroups('egg substitute recipes')).toEqual([]);
+    expect(requiredIngredientGroups('not too spicy chicken')).toEqual([['chicken']]);
+  });
+
+  it('any-of groups, generic expansion, aliases and phrases', () => {
+    expect(requiredIngredientGroups('egg or tuna sandwich')).toEqual([['egg', 'tuna']]);
+    expect(requiredIngredientGroups('fish dinner')[0]).toContain('salmon');
+    expect(requiredIngredientGroups('shrimp dinner')).toEqual([['shrimp', 'prawn']]);
+    // "coconut milk" must not also require dairy milk.
+    expect(requiredIngredientGroups('coconut milk curry')).toEqual([
+      ['coconut milk', 'coconut'],
+    ]);
+    // Starch/dish-form words stay semantic, not mandatory.
+    expect(requiredIngredientGroups('pastas')).toEqual([]);
+    // Garnish/seasoning and non-protein "with" asks are preferences,
+    // not hard filters; a protein after "with" stays mandatory.
+    expect(requiredIngredientGroups('healthy salmon dinner with lemon')).toEqual([['salmon']]);
+    expect(requiredIngredientGroups('quinoa salad with feta')).toEqual([['quinoa']]);
+    expect(requiredIngredientGroups('leafy green salad with chicken')).toEqual([['chicken']]);
+    expect(requiredIngredientGroups('shrimp garlic noodles')).toEqual([['shrimp', 'prawn']]);
+  });
+
+  it('matching is whole-word and stock/seasoning mentions do not count', () => {
+    const chicken = requiredIngredientGroups('chicken dinner');
+    expect(hasRequiredIngredients(['Greek Chicken Souvlaki', 'chicken breast'], chicken)).toBe(true);
+    expect(hasRequiredIngredients(['Lemon Garlic Salmon', 'salmon'], chicken)).toBe(false);
+    expect(hasRequiredIngredients(['Beef Tacos', 'ground beef'], chicken)).toBe(false);
+    // Mapo tofu seasoned with chicken stock is not a chicken dish.
+    expect(
+      hasRequiredIngredients(['Chinese Mapo Tofu', 'tofu', 'chicken or vegetable stock'], chicken)
+    ).toBe(false);
+    expect(
+      hasRequiredIngredients(['Eggplant Bake', 'eggplant'], requiredIngredientGroups('egg dish'))
+    ).toBe(false);
+    expect(
+      hasRequiredIngredients(
+        ['Prawn Curry', 'prawns'],
+        requiredIngredientGroups('shrimp dinner')
+      )
+    ).toBe(true);
+    expect(
+      hasRequiredIngredients(
+        ['Cheese Pasta', 'dairy-free cheese'],
+        requiredIngredientGroups('cheese dinner')
+      )
+    ).toBe(true);
   });
 });
