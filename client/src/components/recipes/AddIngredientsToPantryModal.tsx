@@ -155,7 +155,7 @@ export function AddIngredientsToPantryModal({
       aria-labelledby="add-to-pantry-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4"
     >
-      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-line bg-card p-6">
+      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-line bg-card p-5 sm:p-6">
         <div className="flex items-center justify-between border-b border-line pb-4">
           <div>
             <h2
@@ -246,7 +246,7 @@ export function AddIngredientsToPantryModal({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line pt-4">
           {addedCount !== null ? (
             <Button type="button" size="sm" onClick={onClose}>
               Done

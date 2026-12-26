@@ -9,7 +9,7 @@ export function NotFoundPage() {
   });
 
   return (
-    <div className="mx-auto max-w-lg py-16 px-4 text-center">
+    <div className="mx-auto max-w-lg py-12 px-2 text-center sm:py-16">
       <span className="inline-flex items-center rounded border border-line bg-canvas px-3 py-1 font-mono text-xs font-semibold text-terracotta">
         Page not found
       </span>
@@ -36,23 +36,23 @@ export function NotFoundPage() {
       </div>
 
       <div className="mt-10 border-t border-line pt-6">
-        <p className="text-xs uppercase tracking-wider text-ink-mute font-mono mb-3">
+        <p className="text-xs uppercase tracking-wider text-ink-mute font-mono mb-4">
           Popular pages
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-medium text-ink-soft">
-          <Link to="/planner" className="hover:text-terracotta underline">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs font-medium text-ink-soft">
+          <Link to="/planner" className="inline-flex min-h-[40px] items-center px-2 py-2 hover:text-terracotta underline">
             Weekly Planner
           </Link>
           <span className="text-line-strong">·</span>
-          <Link to="/pantry" className="hover:text-terracotta underline">
+          <Link to="/pantry" className="inline-flex min-h-[40px] items-center px-2 py-2 hover:text-terracotta underline">
             Pantry
           </Link>
           <span className="text-line-strong">·</span>
-          <Link to="/grocery" className="hover:text-terracotta underline">
+          <Link to="/grocery" className="inline-flex min-h-[40px] items-center px-2 py-2 hover:text-terracotta underline">
             Grocery Lists
           </Link>
           <span className="text-line-strong">·</span>
-          <Link to="/nutrition" className="hover:text-terracotta underline">
+          <Link to="/nutrition" className="inline-flex min-h-[40px] items-center px-2 py-2 hover:text-terracotta underline">
             Nutrition
           </Link>
         </div>

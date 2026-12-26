@@ -201,7 +201,7 @@ export function RecipeDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <Skeleton className="h-8 w-2/3" />
         <Skeleton className="h-[360px] w-full" />
         <Skeleton className="h-24 w-full" />
@@ -211,9 +211,9 @@ export function RecipeDetailPage() {
 
   if (isError || !recipe || !displayRecipe) {
     return (
-      <div className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+      <div className="rounded-md bg-red-50 px-4 py-4 text-sm text-red-700" role="alert">
         {extractErrorMessage(error, 'Recipe not found')}
-        <div className="mt-2">
+        <div className="mt-3">
           <Link to="/recipes" className="font-medium text-red-800 underline">
             ← Back to recipes
           </Link>
@@ -454,7 +454,7 @@ export function RecipeDetailPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() =>
@@ -489,9 +489,9 @@ export function RecipeDetailPage() {
         </Link>
       </div>
 
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
             <h1 className="font-serif text-3xl font-bold text-text">{recipe.title}</h1>
             <AiGeneratedBadge recipe={recipe} className="px-2.5 py-0.5 text-xs" />
             {isGuestRecipe && (
@@ -516,15 +516,15 @@ export function RecipeDetailPage() {
               </span>
             )}
           </div>
-          {recipe.description && <p className="mt-2 text-sm text-text-muted leading-relaxed">{recipe.description}</p>}
-          <p className="mt-2 text-xs text-text-muted print:hidden">
+          {recipe.description && <p className="mt-3 text-sm text-text-muted leading-relaxed">{recipe.description}</p>}
+          <p className="mt-2.5 text-xs text-text-muted print:hidden">
             Cooked this? Use “Mark as cooked” to save it to your history and
             remove the used ingredients from your pantry if they're there.
           </p>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-2.5 print:hidden">
           <AddToMealPlanButton recipe={recipe} />
           <FavoriteButton recipeId={recipe.id} recipeTitle={recipe.title} />
           <Button
@@ -565,7 +565,7 @@ export function RecipeDetailPage() {
           </Button>
 
           {canEditDirectly && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2.5">
               <Link to={`/recipes/${recipe.id}/edit`}>
                 <Button variant="secondary" size="sm">
                   Edit
@@ -676,25 +676,25 @@ export function RecipeDetailPage() {
           );
         })()}
 
-      <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-text-muted">
-        <span className="rounded border border-line bg-card px-2.5 py-1">Prep: {recipe.prepTime} min</span>
-        <span className="rounded border border-line bg-card px-2.5 py-1">Cook: {recipe.cookTime} min</span>
-        <span className="rounded border border-line bg-card px-2.5 py-1">Total: {total} min</span>
-        <span className="rounded border border-line bg-card px-2.5 py-1">{currentServings} servings</span>
-        <span className="rounded border border-line bg-card px-2.5 py-1 capitalize">Difficulty: {recipe.difficulty}</span>
+      <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono text-text-muted">
+        <span className="rounded border border-line bg-card px-3 py-1.5">Prep: {recipe.prepTime} min</span>
+        <span className="rounded border border-line bg-card px-3 py-1.5">Cook: {recipe.cookTime} min</span>
+        <span className="rounded border border-line bg-card px-3 py-1.5">Total: {total} min</span>
+        <span className="rounded border border-line bg-card px-3 py-1.5">{currentServings} servings</span>
+        <span className="rounded border border-line bg-card px-3 py-1.5 capitalize">Difficulty: {recipe.difficulty}</span>
         {recipe.cuisine && (
-          <span className="rounded border border-line bg-card px-2.5 py-1 capitalize">Cuisine: {recipe.cuisine}</span>
+          <span className="rounded border border-line bg-card px-3 py-1.5 capitalize">Cuisine: {recipe.cuisine}</span>
         )}
       </div>
 
       {tags.length > 0 && (
-        <div className="flex flex-wrap gap-2 print:hidden">
+        <div className="flex flex-wrap gap-2.5 print:hidden">
           {tags.map((t) => (
             <Link
               key={t}
               to={`/recipes?tag=${encodeURIComponent(t)}`}
               aria-label={`Search recipes tagged ${t}`}
-              className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 hover:bg-brand-100 hover:underline"
+              className="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-700 hover:bg-brand-100 hover:underline"
             >
               #{t}
             </Link>
@@ -722,8 +722,8 @@ export function RecipeDetailPage() {
 
       {/* Previous Cooking History & Notes */}
       {recipeCookingHistory.length > 0 && (
-        <section className="rounded-lg border border-line bg-card p-4 print:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section className="rounded-lg border border-line bg-card p-5 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-text">
                 You've cooked this {recipeCookingHistory.length} {recipeCookingHistory.length === 1 ? 'time' : 'times'}!
@@ -742,7 +742,7 @@ export function RecipeDetailPage() {
           </div>
 
           {recipeCookingHistory.some((h) => h.notes || h.rating) && (
-            <div className="mt-3 space-y-2 border-t border-line pt-2.5 text-xs">
+            <div className="mt-4 space-y-3 border-t border-line pt-3.5 text-xs">
               <h4 className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                 Your Chef Notes
               </h4>
@@ -753,7 +753,7 @@ export function RecipeDetailPage() {
                 .map((entry, idx) => (
                   <div
                     key={idx}
-                    className="flex flex-col gap-1 rounded bg-canvas p-2.5 border border-line"
+                    className="flex flex-col gap-1.5 rounded bg-canvas p-3.5 border border-line"
                   >
                     <div className="flex items-center justify-between">
                       {entry.rating ? (
@@ -781,8 +781,8 @@ export function RecipeDetailPage() {
 
       {/* Nutrition (per serving) — missing core fields are labelled
           incomplete, never silently dropped or shown as zero. */}
-      <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between">
+      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-gray-900">Nutrition (per serving)</h2>
           {recipe.nutrition && currentServings !== baseServings && (
             <span className="text-xs text-gray-500">
@@ -793,17 +793,17 @@ export function RecipeDetailPage() {
         {incompleteNutritionLabel(recipe.nutrition) && (
           <p
             role="status"
-            className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
           >
             {incompleteNutritionLabel(recipe.nutrition)}
           </p>
         )}
-        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           {CORE_NUTRITION_FIELDS.map((k) => {
             const v = recipe.nutrition?.[k];
             const unit = k === 'calories' ? 'kcal' : 'g';
             return (
-              <div key={k} className="rounded-md bg-gray-50 p-3">
+              <div key={k} className="rounded-md bg-gray-50 p-3.5">
                 <dt className="text-xs uppercase text-gray-500">{k}</dt>
                 <dd className="text-base font-semibold text-gray-900">
                   {typeof v === 'number' && Number.isFinite(v) ? (
@@ -830,7 +830,7 @@ export function RecipeDetailPage() {
               const v = recipe.nutrition![k]!;
               const unit = k === 'sodium' ? 'mg' : 'g';
               return (
-                <div key={k} className="rounded-md bg-gray-50 p-3">
+                <div key={k} className="rounded-md bg-gray-50 p-3.5">
                   <dt className="text-xs uppercase text-gray-500">{k}</dt>
                   <dd className="text-base font-semibold text-gray-900">
                     {v} {unit}
@@ -852,8 +852,8 @@ export function RecipeDetailPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[2fr,3fr] print:block">
         {/* Ingredients section with Dynamic Servings Stepper */}
-        <section className="rounded-lg border border-line bg-card p-6 print:mb-6 print:border-0 print:p-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+        <section className="rounded-lg border border-line bg-card p-5 print:mb-6 print:border-0 print:p-0 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
             <div>
               <h2 className="text-lg font-semibold text-text">Ingredients</h2>
               <p className="text-xs text-text-muted">
@@ -861,7 +861,7 @@ export function RecipeDetailPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 print:hidden">
+            <div className="flex flex-wrap items-center gap-2.5 print:hidden">
               <div
                 className="inline-flex items-center rounded border border-line bg-canvas p-0.5"
                 role="group"
@@ -889,7 +889,7 @@ export function RecipeDetailPage() {
             </div>
 
             {/* Servings Stepper Controls */}
-            <div className="flex items-center gap-2 print:hidden">
+            <div className="flex flex-wrap items-center gap-2.5 print:hidden">
               <div className="inline-flex items-center rounded border border-line bg-canvas p-0.5">
                 <button
                   type="button"
@@ -925,7 +925,7 @@ export function RecipeDetailPage() {
             </div>
           </div>
 
-          <div className="mt-2 flex justify-end print:hidden">
+          <div className="mt-3 flex justify-end print:hidden">
             <button
               type="button"
               onClick={() => handleSwapsClick('')}
@@ -935,16 +935,16 @@ export function RecipeDetailPage() {
             </button>
           </div>
 
-          <p className="mt-2 text-xs text-text-muted print:hidden">
+          <p className="mt-2.5 text-xs text-text-muted print:hidden">
             Check ingredients off as you get them ready.
           </p>
-          <ul className="mt-3 space-y-2 text-sm">
+          <ul className="mt-4 space-y-2.5 text-sm">
             {displayRecipe.ingredients.map((ing, i) => (
               <li
                 key={i}
-                className="flex items-center justify-between gap-2 border-b border-line py-1.5"
+                className="flex items-center justify-between gap-3 border-b border-line py-2.5"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <input
                     type="checkbox"
                     checked={checkedIngs.has(i)}
@@ -984,7 +984,7 @@ export function RecipeDetailPage() {
             ))}
           </ul>
 
-          <div className="mt-4 border-t border-line pt-3 print:hidden">
+          <div className="mt-5 border-t border-line pt-4 print:hidden">
             {!match ? (
               <p className="text-xs text-text-muted">
                 Add what you have on the{' '}
@@ -1056,8 +1056,8 @@ export function RecipeDetailPage() {
         </section>
 
         {/* Instructions with Smart Timers */}
-        <section className="rounded-lg border border-line bg-card p-6 print:border-0 print:p-0">
-          <div className="flex items-center justify-between border-b border-line pb-3">
+        <section className="rounded-lg border border-line bg-card p-5 print:border-0 print:p-0 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
             <h2 className="text-lg font-semibold text-text">Instructions</h2>
             <button
               type="button"
@@ -1068,7 +1068,7 @@ export function RecipeDetailPage() {
             </button>
           </div>
 
-          <ol className="mt-3 space-y-3.5 text-sm">
+          <ol className="mt-4 space-y-4 text-sm">
             {displayRecipe.instructions.map((step, i) => {
               const detectedTimers = extractInstructionTimers(step);
 
@@ -1077,10 +1077,10 @@ export function RecipeDetailPage() {
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
                     {i + 1}
                   </span>
-                  <div className="flex-1 space-y-1.5">
+                  <div className="flex-1 space-y-2">
                     <p className="leading-relaxed text-gray-700">{step}</p>
                     {detectedTimers.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-0.5 print:hidden">
+                      <div className="flex flex-wrap gap-2 pt-1.5 print:hidden">
                         {detectedTimers.map((timer, tIdx) => (
                           <button
                             key={tIdx}
@@ -1093,7 +1093,7 @@ export function RecipeDetailPage() {
                                 running: true,
                               })
                             }
-                            className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 border border-amber-200 hover:bg-amber-100 transition"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 border border-amber-200 hover:bg-amber-100 transition"
                           >
                             <span>⏱️</span>
                             <span>Start {timer.label} timer</span>
@@ -1110,9 +1110,9 @@ export function RecipeDetailPage() {
       </div>
 
 
-      <section className="rounded-lg border border-line bg-card p-6 print:border-0 print:p-0">
+      <section className="rounded-lg border border-line bg-card p-5 print:border-0 print:p-0 sm:p-6">
         <h2 className="text-lg font-semibold text-text">Your notes</h2>
-        <p className="mt-1 text-xs text-text-muted print:hidden">
+        <p className="mt-1.5 text-xs text-text-muted print:hidden">
           Saved in this browser only, just for this recipe.
         </p>
         <label className="sr-only" htmlFor="recipe-note">
@@ -1127,7 +1127,7 @@ export function RecipeDetailPage() {
           }}
           rows={3}
           placeholder="e.g. Less salt next time, kids loved it…"
-          className="mt-3 w-full rounded-xl border border-line-strong bg-card px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-ink-mute focus:border-brand-500 focus:ring-2 focus:ring-brand-200 sm:text-sm print:hidden"
+          className="mt-4 w-full rounded-xl border border-line-strong bg-card px-3.5 py-3 text-base text-ink outline-none transition placeholder:text-ink-mute focus:border-brand-500 focus:ring-2 focus:ring-brand-200 sm:text-sm print:hidden"
         />
         {recipeNote.trim() && (
           <p className="mt-2 hidden whitespace-pre-wrap text-sm text-text print:block">
@@ -1143,9 +1143,9 @@ export function RecipeDetailPage() {
           <SimilarRecipes slug={recipe.slug} currentRecipe={recipe} />
         </div>
       ) : (
-        <section className="rounded-lg border border-line bg-card p-6 print:hidden">
+        <section className="rounded-lg border border-line bg-card p-5 print:hidden sm:p-6">
           <h2 className="text-lg font-semibold text-text">Similar recipes</h2>
-          <p className="mt-1 text-sm text-text-muted">
+          <p className="mt-1.5 text-sm text-text-muted">
             AI suggestions need an account — sign in to see similar recipes.
           </p>
         </section>

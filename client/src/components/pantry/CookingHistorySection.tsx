@@ -13,9 +13,9 @@ export function CookingHistorySection({ history }: CookingHistorySectionProps) {
   return (
     <section
       aria-label="Cooking History"
-      className="rounded-lg border border-line bg-card p-6 transition-colors"
+      className="rounded-lg border border-line bg-card p-5 sm:p-6 transition-colors"
     >
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-4">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-4">
         <div>
           <h2 className="font-serif text-xl font-semibold text-text">Cooking History</h2>
           <p className="text-xs text-text-muted mt-0.5">
@@ -38,16 +38,16 @@ export function CookingHistorySection({ history }: CookingHistorySectionProps) {
               key={`${entry.recipeId}-${entry.cookedAt}-${idx}`}
               className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3"
             >
-              <div className="space-y-1.5 flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="space-y-2 flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <h3 className="font-medium text-text text-base">{entry.recipeTitle}</h3>
                   {entry.servingsCooked && (
-                    <span className="text-xs px-2 py-0.5 rounded bg-canvas border border-line text-text-muted">
+                    <span className="text-xs px-2.5 py-1 rounded bg-canvas border border-line text-text-muted">
                       {entry.servingsCooked} servings
                     </span>
                   )}
                   {entry.rating && entry.rating > 0 && (
-                    <span className="inline-flex items-center text-xs font-mono text-terracotta bg-canvas border border-line px-2 py-0.5 rounded">
+                    <span className="inline-flex items-center text-xs font-mono text-terracotta bg-canvas border border-line px-2.5 py-1 rounded">
                       Rating: {entry.rating}/5
                     </span>
                   )}
@@ -62,7 +62,7 @@ export function CookingHistorySection({ history }: CookingHistorySectionProps) {
                 </div>
 
                 {entry.notes && (
-                  <p className="text-sm text-text bg-canvas/60 border border-line rounded p-2.5 italic">
+                  <p className="text-sm text-text bg-canvas/60 border border-line rounded p-3.5 italic">
                     "{entry.notes}"
                   </p>
                 )}
@@ -71,7 +71,7 @@ export function CookingHistorySection({ history }: CookingHistorySectionProps) {
               <div className="sm:self-center shrink-0">
                 <Link
                   to={`/recipes/${entry.recipeId}`}
-                  className="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-line bg-card hover:bg-canvas text-text transition-colors"
+                  className="inline-flex items-center px-3.5 py-2 text-xs font-medium rounded border border-line bg-card hover:bg-canvas text-text transition-colors"
                 >
                   Cook Again
                 </Link>

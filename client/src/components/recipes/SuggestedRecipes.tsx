@@ -53,7 +53,7 @@ export function ScoreBadges({
 }) {
   if (relevance == null && availability == null) return null;
   return (
-    <span className="flex shrink-0 flex-col items-end gap-1">
+    <span className="flex shrink-0 flex-col items-end gap-1.5">
       {relevance != null && (
         <span
           className="rounded border border-line bg-canvas px-2 py-0.5 text-[11px] font-semibold text-text"
@@ -217,11 +217,11 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
   return (
     <section
       aria-label="Suggested for you"
-      className={`rounded-lg border border-line bg-card p-3 sm:p-4 ${className}`}
+      className={`rounded-lg border border-line bg-card p-4 sm:p-5 ${className}`}
     >
       {/* ─── Header & Strategy & View Toggle ─── */}
-      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-2">
-        <div className="flex items-center gap-2 flex-wrap">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <h2 className="text-lg font-serif font-bold text-text flex items-center gap-1.5">
             <span>Suggested for you</span>
           </h2>
@@ -248,7 +248,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
 
         {/* Action controls: Mode switcher and Strategy selector */}
         {!(pantryEmpty && isExisting) && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* Mode Switcher: Present in database vs AI generated */}
           <div className="inline-flex rounded border border-line bg-canvas p-0.5">
             <button
@@ -303,11 +303,11 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
 
       {/* ─── Empty pantry: no starter cards, just point at AI ideas ─── */}
       {isExisting && pantryEmpty && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <p className="text-sm text-text">
             Your pantry is empty. Would you like to see AI ideas?
           </p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Link
               to="/pantry"
               className="inline-flex min-h-[44px] items-center rounded bg-ink px-4 py-2 text-xs font-semibold text-canvas transition hover:bg-terracotta"
@@ -333,7 +333,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
 
       {/* ─── Mode 1: Present on Database (Pantry vs Recipe Ingredients Comparison) ─── */}
       {isExisting && !pantryEmpty && (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {isLoading && (
             <div aria-busy="true" className="flex min-h-[180px] items-center gap-2 p-6 text-sm text-brand-700">
               <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
@@ -348,14 +348,14 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                   ? 'Add ingredients to your pantry to get personalized recipe suggestions.'
                   : 'Suggestions are temporarily unavailable.'}
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
                 <Link
                   to="/pantry"
                   className="inline-flex min-h-[44px] items-center rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   Update pantry
                 </Link>
-                <div className="flex flex-wrap items-center gap-1 text-xs text-brand-700">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-brand-700">
                   <span className="text-ink-mute">Popular items:</span>
                   {quickInspiration.map((ing) => (
                     <Link
@@ -385,7 +385,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
           {/* Database Recipe Cards — compact: title, score, one meta line, one pantry line */}
           {allResults.length > 0 && (
             <div>
-              <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleResults.map((r) => {
                   const totalTime = (r.prepTime ?? 0) + (r.cookTime ?? 0);
                   const linkTarget = r._id ? `/recipes/${r._id}` : `/recipes?q=${encodeURIComponent(r.title)}`;
@@ -395,10 +395,10 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                   return (
                     <li
                       key={r.recipe_id}
-                      className="group relative rounded-xl border border-brand-200 bg-card p-3 shadow-xs transition hover:border-brand-400 hover:shadow-md"
+                      className="group relative rounded-xl border border-brand-200 bg-card p-4 shadow-xs transition hover:border-brand-400 hover:shadow-md"
                     >
                       <Link to={linkTarget} className="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card">
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start justify-between gap-3">
                           <h3 className="font-semibold text-sm text-ink transition-colors group-hover:text-brand-700">
                             {r.title}
                           </h3>
@@ -439,7 +439,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                 <button
                   type="button"
                   onClick={() => setShowAll((v) => !v)}
-                  className="mt-1 inline-flex min-h-[44px] items-center rounded text-xs font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  className="mt-2 inline-flex min-h-[44px] items-center rounded px-1 text-xs font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   {showAll ? 'Show fewer' : `Show all ${allResults.length} suggestions`}
                 </button>
@@ -448,9 +448,9 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
           )}
 
           {/* ─── Decision Block: slim row to the AI-generated option ─── */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3 py-2">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-canvas px-4 py-3">
             <p className="text-xs text-text-muted">Not finding what you want?</p>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleLookIntoAiIdeas}
@@ -472,8 +472,8 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
 
       {/* ─── Mode 2: AI Generated Option (Using Previously Implemented AI Recommendation) ─── */}
       {!isExisting && (
-        <div className="space-y-3 animate-fadeIn">
-          <div className="rounded-lg border border-line bg-card p-3 sm:p-4">
+        <div className="space-y-4 animate-fadeIn">
+          <div className="rounded-lg border border-line bg-card p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-semibold text-text">
@@ -501,18 +501,18 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             )}
 
             {!isLoading && data && data.results.length > 0 && (
-              <div className="mt-3 pt-3 border-t border-line">
+              <div className="mt-4 pt-4 border-t border-line">
                 <label className="text-xs font-semibold text-ink-soft block mb-2.5">
                   Ideas for you:
                 </label>
-                <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {visibleResults.map((r) => {
                     return (
                       <li
                         key={r.recipe_id}
-                        className="group relative rounded-xl border border-brand-100 bg-brand-50/30 p-3 shadow-xs transition hover:border-brand-400 hover:bg-card hover:shadow-md"
+                        className="group relative rounded-xl border border-brand-100 bg-brand-50/30 p-4 shadow-xs transition hover:border-brand-400 hover:bg-card hover:shadow-md"
                       >
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <h4 className="font-semibold text-sm text-text transition-colors group-hover:text-terracotta">
                               {r.title}
@@ -538,7 +538,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                               : 'Matched to your pantry and preferences.'}
                         </p>
 
-                        <div className="mt-2 flex justify-end border-t border-line pt-2">
+                        <div className="mt-3 flex justify-end border-t border-line pt-3">
                           <button
                             type="button"
                             onClick={() => handleOpenAiGenerator(r.title)}
@@ -555,7 +555,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
                   <button
                     type="button"
                     onClick={() => setShowAll((v) => !v)}
-                    className="mt-1 inline-flex min-h-[44px] items-center rounded text-xs font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    className="mt-2 inline-flex min-h-[44px] items-center rounded px-1 text-xs font-medium text-brand-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                   >
                     {showAll ? 'Show fewer' : `Show all ${allResults.length} suggestions`}
                   </button>
@@ -564,11 +564,11 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             )}
 
             {/* Quick Inspiration Chips */}
-            <div className="mt-4 pt-3 border-t border-line">
-              <label className="text-xs font-semibold text-text block mb-2">
+            <div className="mt-4 pt-4 border-t border-line">
+              <label className="text-xs font-semibold text-text block mb-2.5">
                 More dish ideas:
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2.5">
                 {aiDishSuggestions.map((dish) => (
                   <button
                     key={dish}
@@ -583,7 +583,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             </div>
 
             {/* Custom AI Prompt Form */}
-            <form onSubmit={handleFormGenerate} className="mt-4 pt-3 border-t border-line flex flex-col sm:flex-row gap-2">
+            <form onSubmit={handleFormGenerate} className="mt-4 pt-4 border-t border-line flex flex-col sm:flex-row gap-2.5">
               <input
           name="custom-craving"
                 type="text"

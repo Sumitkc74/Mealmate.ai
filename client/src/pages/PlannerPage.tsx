@@ -1137,7 +1137,7 @@ export function PlannerPage() {
         </header>
 
         {!isAuthed && (
-          <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
+          <div className="rounded-xl border border-line bg-card px-4 py-3.5 text-sm text-ink-soft">
             You&apos;re trying MealMate as a guest — plans you build here are
             saved in this browser only, and move to your account when you{' '}
             <Link to="/login" className="font-medium text-brand-700 hover:underline">
@@ -1201,7 +1201,7 @@ export function PlannerPage() {
         {aiPreview && (
           <section
             aria-label="Preview AI picks"
-            className="rounded-2xl border border-brand-300 bg-card p-4 shadow-soft"
+            className="rounded-2xl border border-brand-300 bg-card p-4 sm:p-5 shadow-soft"
           >
             <h2 className="text-base font-semibold text-ink">Check these picks first</h2>
             <p className="mt-1 text-sm text-ink-soft">
@@ -1215,14 +1215,14 @@ export function PlannerPage() {
                     {d.day}
                     {d.date ? ` · ${d.date}` : ''}
                   </h3>
-                  <ul className="mt-1.5 space-y-1.5">
+                  <ul className="mt-2 space-y-2.5">
                     {d.meals.map((m, mealIndex) => {
                       const key = `${dayIndex}:${mealIndex}`;
                       const excluded = aiPreview.excluded.has(key);
                       return (
                         <li
                           key={key}
-                          className={`flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm ${excluded ? 'opacity-50' : ''}`}
+                          className={`flex flex-wrap items-center gap-3 rounded-lg border border-line px-3.5 py-3 text-sm ${excluded ? 'opacity-50' : ''}`}
                         >
                           <span className="w-20 shrink-0 capitalize text-ink-mute">{m.slot}</span>
                           {m._id ? (
@@ -1239,7 +1239,7 @@ export function PlannerPage() {
                             type="button"
                             disabled={excluded || previewReplacing === key || previewApplying}
                             onClick={() => void replacePreviewMeal(dayIndex, mealIndex)}
-                            className="rounded border border-line bg-card px-2.5 py-1 text-xs font-semibold text-text hover:bg-canvas transition disabled:opacity-50"
+                            className="rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-text hover:bg-canvas transition disabled:opacity-50"
                           >
                             {previewReplacing === key ? 'Finding…' : 'Replace'}
                           </button>
@@ -1255,7 +1255,7 @@ export function PlannerPage() {
                                 return { ...prev, excluded: next };
                               })
                             }
-                            className="rounded border border-line bg-card px-2.5 py-1 text-xs font-semibold text-text hover:bg-canvas transition disabled:opacity-50"
+                            className="rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-text hover:bg-canvas transition disabled:opacity-50"
                           >
                             {excluded ? 'Keep' : 'Remove'}
                           </button>
@@ -1266,7 +1266,7 @@ export function PlannerPage() {
                 </div>
               ))}
             </div>
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <div className="mt-4 flex flex-wrap justify-end gap-3">
               <Button
                 variant="secondary"
                 size="sm"
@@ -1288,7 +1288,7 @@ export function PlannerPage() {
 
         <section
           aria-label="Week progress and actions"
-          className="rounded-2xl border border-line bg-card p-4 shadow-soft"
+          className="rounded-2xl border border-line bg-card p-4 sm:p-5 shadow-soft"
         >
           <div className="flex min-w-0 flex-col gap-4">
             <div className="w-full min-w-0">
@@ -1323,17 +1323,17 @@ export function PlannerPage() {
               <div
                 role="group"
                 aria-label="Fill with AI"
-                className="w-full min-w-0 flex-1 rounded-xl border border-line bg-canvas p-3"
+                className="w-full min-w-0 flex-1 rounded-xl border border-line bg-canvas p-4"
               >
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-mute">
+                <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-ink-mute">
                   Fill with AI
                 </p>
-                <p className="mb-2 text-xs text-ink-mute">
+                <p className="mb-3.5 text-xs leading-relaxed text-ink-mute">
                   {isAuthed
                     ? 'Pick up to 7 days. You will see the picks first and can change or remove any meal before adding them. Locked boxes stay as they are.'
                     : 'Pick up to 7 days after you sign in. You will see the picks first and can change or remove any meal before adding them.'}
                 </p>
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-3">
                   <DateRangePicker
                     start={aiStart}
                     end={aiEnd}
@@ -1357,7 +1357,7 @@ export function PlannerPage() {
                     id="planner-priority"
                     value={objective}
                     onChange={(e) => setObjective(e.target.value as PlannerObjective)}
-                    className="h-11 w-[132px] min-w-0 max-w-full rounded-full border border-line-strong bg-card px-3 text-base font-medium text-ink focus:border-brand-500 sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-200"
+                    className="h-11 min-w-[140px] flex-1 sm:flex-none sm:w-[132px] max-w-full rounded-full border border-line-strong bg-card px-3 text-base font-medium text-ink focus:border-brand-500 sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-200"
                     title={OBJECTIVES.find((o) => o.value === objective)?.hint}
                   >
                     {OBJECTIVES.map((o) => (
@@ -1367,7 +1367,7 @@ export function PlannerPage() {
                     ))}
                   </select>
                   <label
-                    className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3 text-sm font-medium text-ink transition hover:bg-canvas-soft"
+                    className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-full border border-line bg-card px-4 text-sm font-medium text-ink transition hover:bg-canvas-soft"
                     title="Off: no snacks are added. You can add snacks yourself any time."
                   >
                     <input
@@ -1380,7 +1380,7 @@ export function PlannerPage() {
                     Add snacks
                   </label>
                   <label
-                    className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3 text-sm font-medium text-ink transition hover:bg-canvas-soft"
+                    className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-full border border-line bg-card px-4 text-sm font-medium text-ink transition hover:bg-canvas-soft"
                     title="Off: no drinks are added. Drinks go in a breakfast, lunch or dinner box."
                   >
                     <input
@@ -1399,7 +1399,7 @@ export function PlannerPage() {
                       loading={genWeek.isPending || updatePlanDays.isPending}
                       disabled={createPlan.isPending}
                       title="Fill the chosen days using your pantry, preferences and allergies. Locked boxes stay as they are."
-                      className="max-w-full whitespace-nowrap"
+                      className="max-w-full flex-1 whitespace-nowrap sm:flex-none"
                     >
                       Generate plan
                     </Button>
@@ -1422,11 +1422,11 @@ export function PlannerPage() {
             height (list scrolls inside), so dragging to Sunday stays
             on screen. */}
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr),260px] lg:items-stretch">
-          <div className="min-w-0 rounded-2xl border border-line bg-card p-4 shadow-soft">
+          <div className="min-w-0 rounded-2xl border border-line bg-card p-4 sm:p-5 shadow-soft">
             {/* The week date sits on top of the calendar, next to the week
                 navigation — its heading lines up with the recipe library
                 heading in the drawer beside it. */}
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-mute">
                   7 days: {formatWeekRange(weekStart)}
@@ -1441,7 +1441,7 @@ export function PlannerPage() {
                   it adds missing meals on the same weekdays and leaves past
                   days alone.
                 </p>
-                <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+                <label className="mt-3 flex flex-wrap items-center gap-2.5 text-xs text-ink-soft">
                   Cooking for
                   <select
                     aria-label="Household size, default servings to cook"
@@ -1462,7 +1462,7 @@ export function PlannerPage() {
                   </span>
                 </label>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -1525,7 +1525,7 @@ export function PlannerPage() {
               </div>
             </div>
             {loadingPlans || loadingPlan ? (
-              <div className="grid grid-cols-[64px_repeat(4,minmax(0,1fr))] gap-1.5 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))]">
+              <div className="grid grid-cols-[64px_repeat(4,minmax(0,1fr))] gap-2.5 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))]">
                 {Array.from({ length: 5 * 8 }).map((_, i) => (
                   <Skeleton key={i} className="h-16 w-full" />
                 ))}
@@ -1539,7 +1539,7 @@ export function PlannerPage() {
                 <div
                   role="group"
                   aria-label="Choose a day"
-                  className="mb-3 flex gap-1.5 overflow-x-auto pb-1 sm:hidden"
+                  className="mb-4 flex gap-2 overflow-x-auto pb-2 sm:hidden"
                 >
                   {displayedDays.map(({ date, dateIso, day }) => (
                     <button
@@ -1547,7 +1547,7 @@ export function PlannerPage() {
                       type="button"
                       aria-pressed={dateIso === effectiveMobileDayIso}
                       onClick={() => setMobileDayIso(dateIso)}
-                      className={`min-h-[44px] shrink-0 rounded-full border px-3 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                      className={`min-h-[44px] shrink-0 rounded-full border px-4 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                         dateIso === effectiveMobileDayIso
                           ? 'border-ink bg-ink text-canvas'
                           : 'border-line bg-card text-ink-soft'
@@ -1562,7 +1562,7 @@ export function PlannerPage() {
                   ))}
                 </div>
                 <div className="overflow-x-auto sm:overflow-x-auto lg:overflow-visible">
-                    <div className="grid grid-cols-2 gap-2 sm:min-w-[640px] sm:grid-cols-[88px_repeat(4,minmax(120px,1fr))] lg:min-w-0 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))] lg:gap-1.5">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-2.5 sm:min-w-[640px] sm:grid-cols-[88px_repeat(4,minmax(120px,1fr))] lg:min-w-0 lg:grid-cols-[88px_repeat(4,minmax(0,1fr))] lg:gap-2">
                       <div className="hidden sm:block" />
                       {SLOTS.map((slot) => (
                         <div
@@ -1579,7 +1579,7 @@ export function PlannerPage() {
                         return (
                           <FragmentRow key={dateIso}>
                             <div
-                              className={`min-w-0 flex-col justify-center gap-1 max-sm:col-span-2 ${
+                              className={`min-w-0 flex-col justify-center gap-2 max-sm:col-span-2 ${
                                 dateIso === effectiveMobileDayIso
                                   ? 'flex'
                                   : 'hidden sm:flex'
@@ -1623,7 +1623,7 @@ export function PlannerPage() {
                               {dateIso >= todayIso &&
                                 SLOTS.some((slot) => slotItems(dayDoc?.[slot]).length > 0) && (
                                   <div
-                                    className="flex flex-wrap gap-0.5"
+                                    className="flex flex-wrap gap-2"
                                     role="group"
                                     aria-label={`Lock ${day} boxes for AI`}
                                   >
@@ -1641,7 +1641,7 @@ export function PlannerPage() {
                                           onClick={() =>
                                             setLockedSlots((prev) => toggleLock(prev, dateIso, slot))
                                           }
-                                          className={`rounded-full border px-1.5 py-0.5 text-[10px] font-medium uppercase transition ${
+                                          className={`rounded-full border px-2.5 py-1 text-[10px] font-medium uppercase transition ${
                                             locked
                                               ? 'border-ink bg-ink text-canvas'
                                               : 'border-line bg-card text-ink-mute hover:text-ink'
@@ -1690,7 +1690,7 @@ export function PlannerPage() {
             <div
               role="group"
               aria-label="Use this plan"
-              className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-2"
+              className="mt-5 flex min-w-0 flex-wrap items-center justify-between gap-3"
             >
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-ink-mute">
@@ -1701,7 +1701,7 @@ export function PlannerPage() {
                   The PDF lists the meals in those 7 days.
                 </p>
               </div>
-              <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+              <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
                 <Button
                   size="sm"
                   onClick={handleGenerateGrocery}
@@ -1774,7 +1774,7 @@ export function PlannerPage() {
               <p className="mt-2 text-sm text-ink-soft">
                 All meals in the 7 days shown will be removed. Past days stay.
               </p>
-              <div className="mt-4 flex justify-end gap-2">
+              <div className="mt-5 flex flex-wrap justify-end gap-3">
                 <Button variant="secondary" size="sm" onClick={() => setClearPrompt(false)}>
                   Cancel
                 </Button>
@@ -1803,7 +1803,7 @@ export function PlannerPage() {
                 You already have a template saved in this browser. Saving now
                 replaces it with these 7 days.
               </p>
-              <div className="mt-4 flex justify-end gap-2">
+              <div className="mt-5 flex flex-wrap justify-end gap-3">
                 <Button variant="secondary" size="sm" onClick={() => setTemplateSavePrompt(false)}>
                   Cancel
                 </Button>
@@ -1832,7 +1832,7 @@ export function PlannerPage() {
                 AI can replace meals in boxes it fills, or add only missing
                 meals. Locked boxes stay as they are either way.
               </p>
-              <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <div className="mt-4 flex flex-wrap justify-end gap-3">
                 <Button variant="secondary" size="sm" onClick={() => setAiExistingPrompt(false)}>
                   Cancel
                 </Button>

@@ -163,9 +163,9 @@ export function HomePage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 sm:space-y-8">
+    <div className="mx-auto max-w-5xl space-y-8 sm:space-y-10">
       <header className="pt-1 md:pt-4">
-        <div className={collage.length > 0 || collageLoading ? 'grid items-center gap-5 lg:grid-cols-2 lg:gap-8' : undefined}>
+        <div className={collage.length > 0 || collageLoading ? 'grid items-center gap-6 lg:grid-cols-2 lg:gap-8' : undefined}>
         <div>
         <p className="mm-eyebrow">Meal planning without the guesswork</p>
         <h1 className="mt-2 max-w-3xl font-serif text-4xl leading-tight tracking-tight text-ink md:text-5xl">
@@ -195,7 +195,7 @@ export function HomePage() {
             No account needed. Sign in only for AI and syncing.
           </p>
         )}
-        <WorkflowSteps className="mt-1" />
+        <WorkflowSteps className="mt-4" />
         </div>
 
         {collageLoading && collage.length === 0 && (
@@ -205,7 +205,7 @@ export function HomePage() {
           // collage, so nothing moves when it swaps in.
           <div
             aria-hidden="true"
-            className="grid aspect-[4/3] grid-cols-3 grid-rows-2 gap-2.5 sm:aspect-[16/10] sm:gap-3"
+            className="grid aspect-[4/3] grid-cols-3 grid-rows-2 gap-3 sm:aspect-[16/10]"
           >
             <div className="col-span-2 row-span-2 animate-pulse rounded-2xl border border-line bg-card" />
             <div className="animate-pulse rounded-2xl border border-line bg-card" />
@@ -215,7 +215,7 @@ export function HomePage() {
         {collage.length > 0 && (
           <div
             aria-label="Recipes from the MealMate library"
-            className="grid aspect-[4/3] grid-cols-3 grid-rows-2 gap-2.5 sm:aspect-[16/10] sm:gap-3"
+            className="grid aspect-[4/3] grid-cols-3 grid-rows-2 gap-3 sm:aspect-[16/10]"
           >
             {collage.map((recipe, i) => {
               // One featured photo beside two stacked ones: the hero
@@ -259,7 +259,7 @@ export function HomePage() {
 
       <section
         aria-label="Interactive pantry matching demo"
-        className="rounded-2xl border border-line bg-card p-4 shadow-soft sm:p-6"
+        className="rounded-2xl border border-line bg-card p-5 shadow-soft sm:p-6"
       >
         <div className="flex flex-col gap-2 border-b border-line pb-4 md:flex-row md:items-end md:justify-between">
           <div>
@@ -279,7 +279,7 @@ export function HomePage() {
           <p className="mb-2 text-sm font-medium text-ink-soft">
             What&apos;s in your kitchen?
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {AVAILABLE_STAPLES.map((staple) => {
               const active = selectedIngredients.includes(staple);
               return (
@@ -301,7 +301,7 @@ export function HomePage() {
           </div>
         </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
           {DEMO_RECIPES.map((recipe) => {
             const matches = recipe.required.filter((i) =>
               selectedIngredients.includes(i)
@@ -315,7 +315,7 @@ export function HomePage() {
             return (
               <article
                 key={recipe.id}
-                className="flex flex-col justify-between rounded-xl border border-line bg-canvas p-4"
+                className="flex flex-col justify-between rounded-xl border border-line bg-canvas p-5"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -334,7 +334,7 @@ export function HomePage() {
                   </div>
                   <p className="mt-1 text-xs text-ink-mute">{recipe.prepTime}</p>
 
-                  <div className="mt-3 space-y-1.5 text-sm">
+                  <div className="mt-3 space-y-2 text-sm">
                     <p>
                       <span className="text-ink-mute">You have: </span>
                       <span className="font-medium text-ink">
@@ -402,7 +402,7 @@ export function HomePage() {
                   Exactly these {handoffAdditions.length} ingredient
                   {handoffAdditions.length === 1 ? '' : 's'} will be added:
                 </p>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">
+                <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-ink">
                   {handoffAdditions.map((name) => (
                     <li key={name}>{name}</li>
                   ))}
@@ -419,7 +419,7 @@ export function HomePage() {
                 {handoffAlreadyThere.join(', ')}
               </p>
             )}
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-3">
               <button
                 type="button"
                 disabled={updateProfile.isPending}
@@ -442,7 +442,7 @@ export function HomePage() {
         )}
       </section>
 
-      <section aria-labelledby="ai-features-heading" className="border-t border-line pt-6">
+      <section aria-labelledby="ai-features-heading" className="border-t border-line pt-7 sm:pt-8">
         <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
           With AI
         </span>
@@ -452,7 +452,7 @@ export function HomePage() {
         <p className="mt-1 max-w-2xl text-sm text-ink-soft">
           These three need a free account.
         </p>
-        <div className="mt-5 grid gap-3 md:grid-cols-3">
+        <div className="mt-5 grid gap-4 md:grid-cols-3">
           <Link to="/planner" className="rounded-2xl border border-line bg-card p-5 transition-colors hover:bg-canvas-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
             <p className="text-sm font-semibold text-brand-700">AI week planner</p>
             <h3 className="mt-2 font-serif text-lg font-semibold text-ink">Fill my week for me</h3>
@@ -477,11 +477,11 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="border-t border-line pt-6">
+      <section className="border-t border-line pt-7 sm:pt-8">
         <SuggestedRecipes />
       </section>
 
-      <section className="border-t border-line pt-6">
+      <section className="border-t border-line pt-7 sm:pt-8">
         <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
           Why it helps
         </span>
@@ -489,7 +489,7 @@ export function HomePage() {
           Less deciding. Less waste. A shorter shopping list.
         </h2>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
+        <div className="mt-6 grid gap-4 sm:gap-5 md:grid-cols-3">
           <div className="rounded-2xl border border-line bg-card p-5">
             <p className="text-sm font-semibold text-brand-700">1. Use what you have</p>
             <h3 className="mt-2 font-serif text-lg font-semibold text-ink">

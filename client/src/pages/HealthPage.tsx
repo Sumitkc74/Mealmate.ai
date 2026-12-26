@@ -131,7 +131,7 @@ function CheckCard({
           {label}
         </span>
       </div>
-      <p className="mt-2 text-sm leading-relaxed text-ink-soft">{detail}</p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">{detail}</p>
     </div>
   );
 }
@@ -198,7 +198,7 @@ export function HealthPage() {
         : { label: 'Checking…', detail: 'Asking MealMate how it is doing.' };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-7 sm:space-y-8">
       <header className="border-b border-line pb-5">
         <p className="mm-eyebrow">Service status</p>
         <h1 className="mt-2 font-serif text-3xl font-semibold text-ink">
@@ -219,7 +219,7 @@ export function HealthPage() {
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
           {overall.detail}
         </p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button
             type="button"
             variant="secondary"
@@ -241,7 +241,7 @@ export function HealthPage() {
         </div>
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <CheckCard
           title="Recipes, pantry and lists"
           detail="The main service and its data. If this is not responding, recipes, your pantry, planner and grocery lists may not load."
@@ -296,11 +296,11 @@ export function HealthPage() {
           </p>
 
           {state.health.incidents && state.health.incidents.length > 0 ? (
-            <ul className="mt-4 space-y-2">
+            <ul className="mt-4 space-y-3">
               {[...state.health.incidents].reverse().map((incident) => (
                 <li
                   key={incident.startedAt}
-                  className="rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink-soft"
+                  className="rounded-xl border border-line bg-canvas px-4 py-3 text-sm text-ink-soft"
                 >
                   <span className="font-semibold text-ink">
                     {incident.worstStatus === 'down'
@@ -323,7 +323,7 @@ export function HealthPage() {
           )}
 
           {state.health.history && state.health.history.length > 0 && (
-            <ul className="mt-4 space-y-1 text-xs text-ink-mute">
+            <ul className="mt-4 space-y-2.5 text-xs text-ink-mute">
               {[...state.health.history].slice(-10).reverse().map((entry) => (
                 <li key={entry.at} className="flex flex-wrap gap-x-2">
                   <span>{formatWhen(entry.at)}</span>

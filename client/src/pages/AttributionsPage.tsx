@@ -51,12 +51,12 @@ export function AttributionsPage() {
       <section className="space-y-4">
         <h2 className="font-serif text-2xl font-semibold text-ink">Typography &amp; UI Assets</h2>
         <div className="grid md:grid-cols-2 gap-4 text-xs text-ink-soft">
-          <div className="border border-line rounded-xl p-4 bg-card space-y-1">
+          <div className="border border-line rounded-xl p-5 bg-card space-y-1.5">
             <h3 className="font-semibold text-ink text-sm">Newsreader</h3>
             <p className="text-ink-mute">Editorial Serif Typeface by Production Type</p>
             <p className="text-[11px]">Licensed under the <a href="https://scripts.sil.org/OFL" target="_blank" rel="noreferrer" className="text-brand-700 underline font-medium">SIL Open Font License, Version 1.1</a>.</p>
           </div>
-          <div className="border border-line rounded-xl p-4 bg-card space-y-1">
+          <div className="border border-line rounded-xl p-5 bg-card space-y-1.5">
             <h3 className="font-semibold text-ink text-sm">Inter</h3>
             <p className="text-ink-mute">Interface Sans-Serif Font Family by Rasmus Andersson</p>
             <p className="text-[11px]">Licensed under the <a href="https://scripts.sil.org/OFL" target="_blank" rel="noreferrer" className="text-brand-700 underline font-medium">SIL Open Font License, Version 1.1</a>.</p>
@@ -98,12 +98,12 @@ export function AttributionsPage() {
       </section>
 
       {/* Recipe Imagery */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="font-serif text-2xl font-semibold text-ink">Recipe Imagery</h2>
         <p className="text-sm text-ink-soft leading-relaxed">
           Recipe photos come from three sources, and each photo carries its attribution where it is shown:
         </p>
-        <ul className="list-disc pl-5 space-y-1.5 text-sm text-ink-soft">
+        <ul className="list-disc pl-5 space-y-2.5 text-sm text-ink-soft">
           <li>
             <strong>Wikimedia Commons</strong> — real dish photographs. Each file has its own
             creator and licence (for example CC BY, CC BY-SA, CC0, or public domain); the
@@ -125,7 +125,7 @@ export function AttributionsPage() {
       </section>
 
       {/* Third-party services (not open source) */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="font-serif text-2xl font-semibold text-ink">Third-Party Services</h2>
         <p className="text-sm text-ink-soft leading-relaxed">
           These are hosted services MealMate relies on, not open-source packages: MongoDB Atlas (database), Vercel (web hosting), Render (API and AI-service hosting), Google Gemini API (AI features, free tier), and Resend (account emails). Their terms govern their use.
@@ -133,7 +133,7 @@ export function AttributionsPage() {
       </section>
 
       {/* License texts */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="font-serif text-2xl font-semibold text-ink">Full License Texts</h2>
         <p className="text-sm text-ink-soft leading-relaxed">
           The MIT, BSD 3-Clause, and Apache 2.0 licences above are reproduced in full at their canonical sources:{' '}
@@ -145,7 +145,7 @@ export function AttributionsPage() {
       </section>
 
       {/* Dataset & Culinary Knowledge Notice */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="font-serif text-2xl font-semibold text-ink">Culinary Datasets &amp; Recipe Knowledge</h2>
         <p className="text-sm text-ink-soft leading-relaxed">
           The seed recipe collection, ingredient graph linkages, and sustainability carbon coefficients are composed of public domain factual culinary data, USDA FoodData Central open nutritional metrics, and educational knowledge graphs created for the CS628 research prototype. Bare ingredient lists and mechanical cooking instructions are utilized in harmony with US and international copyright guidelines.

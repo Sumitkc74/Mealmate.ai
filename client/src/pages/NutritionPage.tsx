@@ -236,7 +236,7 @@ export function NutritionPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold text-ink">Nutrition</h1>
           <p className="mt-1 text-sm text-ink-soft">{rangeDescription}</p>
@@ -249,7 +249,7 @@ export function NutritionPage() {
       <div
         role="group"
         aria-label="Nutrition date range"
-        className="flex flex-wrap gap-2"
+        className="flex flex-wrap gap-2.5"
       >
         {NUTRITION_RANGES.map((r) => {
           const selected = r.value === rangeKind;
@@ -287,7 +287,7 @@ export function NutritionPage() {
       )}
 
       {!isAuthed && (
-        <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
+        <div className="rounded-xl border border-line bg-card px-4 py-3.5 text-sm text-ink-soft">
           Guest view — totals use the nutrition saved on your recipes.
         </div>
       )}
@@ -307,7 +307,7 @@ export function NutritionPage() {
         />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <SummaryCard label="Calories / planned day" value={nutrition.average.calories} unit="kcal" />
             <SummaryCard label="Protein / planned day" value={nutrition.average.protein} unit="g" />
             <SummaryCard label="Carbs / planned day" value={nutrition.average.carbs} unit="g" />
@@ -322,7 +322,7 @@ export function NutritionPage() {
           {nutrition.mealsMissingNutrition > 0 && (
             <div
               role="alert"
-              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-sm text-amber-900"
             >
               <p>
                 <span className="font-semibold">Totals are incomplete:</span>{' '}
@@ -330,7 +330,7 @@ export function NutritionPage() {
                 planned meals are missing nutrition, so the totals and
                 averages above may be lower than the real amounts. Missing:
               </p>
-              <ul className="mt-2 list-disc space-y-1 pl-5">
+              <ul className="mt-2.5 list-disc space-y-2 pl-5">
                 {nutrition.missingMeals.map((m, i) => (
                   <li key={`${m.title}-${m.dayName}-${m.slot}-${i}`}>
                     {m.title} ({m.dayName} {m.slot}) — missing{' '}
@@ -377,21 +377,21 @@ export function NutritionPage() {
 
           <section className="rounded-2xl border border-line bg-card p-5 shadow-soft">
             <h2 className="font-serif text-lg font-semibold text-ink">Daily breakdown</h2>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-sm">
+            <div className="mt-4 overflow-x-auto pb-1">
+              <table className="w-full min-w-[520px] text-sm">
                 <thead>
                   <tr className="text-left text-xs uppercase text-ink-mute">
-                    <th className="py-2 font-semibold">Day</th>
-                    <th className="py-2 font-semibold">Calories (kcal)</th>
-                    <th className="py-2 font-semibold">Protein (g)</th>
-                    <th className="py-2 font-semibold">Carbs (g)</th>
-                    <th className="py-2 font-semibold">Fat (g)</th>
+                    <th className="py-3 pr-3 font-semibold">Day</th>
+                    <th className="py-3 pr-3 font-semibold">Calories (kcal)</th>
+                    <th className="py-3 pr-3 font-semibold">Protein (g)</th>
+                    <th className="py-3 pr-3 font-semibold">Carbs (g)</th>
+                    <th className="py-3 pr-3 font-semibold">Fat (g)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rangeDays.map((d) => (
                     <tr key={d.iso} className="border-t border-line">
-                      <td className="py-2 font-medium text-ink">
+                      <td className="py-3 pr-3 font-medium text-ink">
                         {d.dayName}{' '}
                         <span className="text-ink-mute">
                           {d.date.toLocaleDateString(undefined, {
@@ -409,15 +409,15 @@ export function NutritionPage() {
                         )}
                       </td>
                       {d.mealsPlanned === 0 ? (
-                        <td colSpan={4} className="py-2 text-ink-mute">
+                        <td colSpan={4} className="py-3 pr-3 text-ink-mute">
                           Not planned
                         </td>
                       ) : (
                         <>
-                          <td className="py-2 text-ink-soft">{Math.round(d.nutrition.calories)} kcal</td>
-                          <td className="py-2 text-ink-soft">{Math.round(d.nutrition.protein)} g</td>
-                          <td className="py-2 text-ink-soft">{Math.round(d.nutrition.carbs)} g</td>
-                          <td className="py-2 text-ink-soft">{Math.round(d.nutrition.fat)} g</td>
+                          <td className="py-3 pr-3 text-ink-soft">{Math.round(d.nutrition.calories)} kcal</td>
+                          <td className="py-3 pr-3 text-ink-soft">{Math.round(d.nutrition.protein)} g</td>
+                          <td className="py-3 pr-3 text-ink-soft">{Math.round(d.nutrition.carbs)} g</td>
+                          <td className="py-3 pr-3 text-ink-soft">{Math.round(d.nutrition.fat)} g</td>
                         </>
                       )}
                     </tr>
@@ -463,7 +463,7 @@ export function NutritionPage() {
                 so these totals may be lower than the real amounts.
               </p>
             )}
-            <ul className="mt-3 space-y-1 text-sm text-ink-soft">
+            <ul className="mt-3.5 space-y-2 text-sm text-ink-soft">
               {cooked.entries.map((e, i) => (
                 <li key={`${e.recipeId}-${e.cookedAt}-${i}`}>
                   {e.recipeTitle} — {e.cookedAt.slice(0, 10)}

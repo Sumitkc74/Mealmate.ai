@@ -41,8 +41,8 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-md">
-      <div className="rounded-2xl border border-line bg-card p-8 shadow-soft">
+    <div className="mx-auto mt-6 w-full max-w-md sm:mt-10">
+      <div className="rounded-2xl border border-line bg-card p-6 shadow-soft sm:p-8">
         <p className="mm-eyebrow">Reset your password</p>
         <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink">
           Forgot your <span className="italic text-brand-700">password?</span>
@@ -57,7 +57,7 @@ export function ForgotPasswordPage() {
             Check your inbox (and spam folder) — the link works for 1 hour.
           </Alert>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4" noValidate>
+          <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-5" noValidate>
             <Input
               type="email"
               name="email"
@@ -87,7 +87,7 @@ export function ForgotPasswordPage() {
             Back to sign in
           </Link>
         </p>
-        <p className="mt-2 text-center text-sm text-ink-soft">
+        <p className="mt-3 text-center text-sm text-ink-soft">
           Lost access to your email too? Contact{' '}
           <a
             href="mailto:mealmate.ai1@gmail.com"

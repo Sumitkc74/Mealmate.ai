@@ -43,7 +43,7 @@ export function AllergiesSection({
     <section aria-label="Allergies" className="mm-card p-5 sm:p-6 flex flex-col justify-between">
       <div>
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line pb-3">
+        <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
           <div>
             <h2 className="text-lg font-serif font-semibold text-text">
               Allergies &amp; Intolerances
@@ -53,7 +53,7 @@ export function AllergiesSection({
             </p>
           </div>
           <span
-            className="rounded border border-line bg-canvas px-2.5 py-0.5 text-xs font-mono text-text-muted"
+            className="shrink-0 rounded border border-line bg-canvas px-3 py-1 text-xs font-mono text-text-muted"
           >
             {allergies.length} {allergies.length === 1 ? 'allergy saved' : 'allergies saved'}
           </span>
@@ -61,11 +61,11 @@ export function AllergiesSection({
 
         {/* Minimalist Allergen Toggle Pills Cloud */}
         <div className="mt-4">
-          <span className="text-[11px] font-mono text-text-muted uppercase tracking-wider block mb-2.5">
+          <span className="text-[11px] font-mono text-text-muted uppercase tracking-wider block mb-3">
             Tap to add or remove:
           </span>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {ALLERGEN_PRESETS.map((preset) => {
               const isSelected =
                 normalizedAllergies.includes(preset.id) ||
@@ -78,7 +78,7 @@ export function AllergiesSection({
                   aria-pressed={isSelected}
                   disabled={isUpdating}
                   onClick={() => onToggle(preset.id)}
-                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs transition border ${
+                  className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs transition border ${
                     isSelected
                       ? 'bg-canvas border-terracotta text-terracotta font-medium'
                       : 'bg-card text-text-muted border-line hover:border-text-muted hover:text-text'
@@ -94,7 +94,7 @@ export function AllergiesSection({
             {customActive.map((custom) => (
               <span
                 key={custom}
-                className="inline-flex items-center gap-1.5 rounded bg-canvas border border-terracotta text-terracotta px-2.5 py-1 text-xs font-medium"
+                className="inline-flex items-center gap-1.5 rounded bg-canvas border border-terracotta text-terracotta px-3 py-1.5 text-xs font-medium"
               >
                 <span className="capitalize">{custom}</span>
                 <button
@@ -114,7 +114,7 @@ export function AllergiesSection({
       {/* Inline Custom Input — full-width and the same slight rounding
           as the option chips above, so the whole placeholder (examples
           included) stays visible instead of clipping. */}
-      <form onSubmit={handleCustomSubmit} className="mt-5 pt-3 border-t border-line flex gap-2">
+      <form onSubmit={handleCustomSubmit} className="mt-5 pt-4 border-t border-line flex gap-3">
         <div className="min-w-0 flex-1">
           <Input
             aria-label="Custom food allergy"
@@ -127,7 +127,7 @@ export function AllergiesSection({
         <Button
           type="submit"
           loading={isUpdating}
-          className="h-11 px-3 text-xs shrink-0 bg-ink hover:bg-terracotta text-canvas"
+          className="h-11 px-4 text-xs shrink-0 bg-ink hover:bg-terracotta text-canvas"
         >
           + Add Allergy
         </Button>

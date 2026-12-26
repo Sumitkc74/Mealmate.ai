@@ -270,7 +270,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
     >
       <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-lg bg-card border border-line shadow-lg overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
           <div>
             <h2 id="add-recipe-modal-title" className="text-xl font-bold text-ink">
               {step === 'verify' ? 'Check your recipe' : 'Add a New Recipe'}
@@ -297,7 +297,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 sm:p-6">
           {error && (
             <div className="rounded border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 animate-fadeIn flex items-center justify-between">
               <span>{error}</span>
@@ -326,7 +326,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
 
                 {/* AI Input Form */}
                 <div className="mt-4 space-y-3">
-                  <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2.5">
                     <input
           name="ai-recipe-prompt"
                       type="text"
@@ -356,7 +356,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                     <p className="text-[11px] font-medium uppercase tracking-wider text-ink-soft">
                       Dish ideas:
                     </p>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-2">
                       {INSPIRATION_CHIPS.map((chip) => (
                         <button
                           key={chip}
@@ -365,7 +365,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                             setPrompt(chip);
                             void handleGenerate(chip);
                           }}
-                          className="rounded border border-line bg-card px-2.5 py-1 text-xs text-ink hover:border-brand-400 hover:text-brand-700 transition"
+                          className="rounded border border-line bg-card px-3 py-1.5 text-xs text-ink hover:border-brand-400 hover:text-brand-700 transition"
                         >
                           {chip}
                         </button>
@@ -401,7 +401,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
               </div>
 
               {/* 2. Other Options: Manual Form & Import */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
                 <button
                   type="button"
                   onClick={handleStartManual}
@@ -549,7 +549,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
               </div>
 
               {/* Ingredients Verification */}
-              <div className="space-y-2 rounded-xl border border-gray-200 bg-gray-50/50 p-4">
+              <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50/50 p-4">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700">
                     Ingredients ({draft.ingredients.length})
@@ -568,9 +568,9 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   </button>
                 </div>
 
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1.5">
                   {draft.ingredients.map((ing, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
+                    <div key={idx} className="flex flex-wrap items-center gap-2.5">
                       <input
           name="ingredient-quantity"
                         type="text"
@@ -585,7 +585,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                             ),
                           });
                         }}
-                        className="h-11 w-20 rounded-md border border-gray-300 px-3 text-base sm:text-sm text-gray-900 shadow-xs"
+                        className="h-11 w-16 shrink-0 rounded-md sm:w-20 border border-gray-300 px-3 text-base sm:text-sm text-gray-900 shadow-xs"
                       />
                       <input
           name="ingredient-unit"
@@ -601,7 +601,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                             ),
                           });
                         }}
-                        className="h-11 w-28 rounded-md border border-gray-300 px-3 text-base sm:text-sm text-gray-900 shadow-xs"
+                        className="h-11 w-24 shrink-0 rounded-md sm:w-28 border border-gray-300 px-3 text-base sm:text-sm text-gray-900 shadow-xs"
                       />
                       <input
           name="ingredient-name"
@@ -617,7 +617,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                             ),
                           });
                         }}
-                        className="h-11 min-w-0 flex-1 rounded-md border border-gray-300 px-3 text-base sm:text-sm text-gray-900 shadow-xs"
+                        className="h-11 min-w-[140px] flex-1 rounded-md border border-gray-300 px-3 text-base sm:text-sm text-gray-900 shadow-xs"
                       />
                       <button
                         type="button"
@@ -636,7 +636,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
               </div>
 
               {/* Instructions Verification */}
-              <div className="space-y-2 rounded-xl border border-gray-200 bg-gray-50/50 p-4">
+              <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50/50 p-4">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700">
                     Cooking steps ({draft.instructions.length})
@@ -655,9 +655,9 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                   </button>
                 </div>
 
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1.5">
                   {draft.instructions.map((stepText, idx) => (
-                    <div key={idx} className="flex items-start gap-2">
+                    <div key={idx} className="flex items-start gap-2.5">
                       <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[10px] font-bold text-brand-800 mt-1">
                         {idx + 1}
                       </span>
@@ -695,7 +695,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
                 <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
                   Nutrition Estimates (per serving)
                 </p>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div>
                     <span className="text-[10px] text-gray-500 block">Calories (kcal)</span>
                     <input
@@ -747,7 +747,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
         </div>
 
         {/* Modal Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-6 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-5 py-4 sm:px-6">
           {step === 'verify' ? (
             <>
               <button
@@ -757,7 +757,7 @@ export function AddRecipeModal({ open, onClose, onOpenImport, initialPrompt = ''
               >
                 Try another idea
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <Button
                   type="button"
                   variant="secondary"

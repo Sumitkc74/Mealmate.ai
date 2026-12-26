@@ -165,7 +165,7 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
       )}
       {available === false && message && (
         <div className="mt-3 space-y-3">
-          <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900 ring-1 ring-amber-200">
+          <p className="rounded-md bg-amber-50 p-3.5 text-xs text-amber-900 ring-1 ring-amber-200">
             {message} — You can add items manually below.
           </p>
           <ManualEntryFallback existing={existing} onAdd={onAdd} />
@@ -175,11 +175,11 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
       {preview.length > 0 && (
         <div className="mt-4">
           <h3 className="text-sm font-medium text-gray-900">Items found</h3>
-          <ul className="mt-2 flex flex-wrap gap-2">
+          <ul className="mt-3 flex flex-wrap gap-2.5">
             {preview.map((item, idx) => (
               <li
                 key={`${item.ingredient}-${idx}`}
-                className="rounded-full bg-white px-3 py-1 text-xs text-gray-800 ring-1 ring-emerald-200"
+                className="rounded-full bg-white px-3.5 py-1.5 text-xs text-gray-800 ring-1 ring-emerald-200"
               >
                 {item.ingredient}
                 {item.quantity ? ` · ${item.quantity}${item.unit ? ' ' + item.unit : ''}` : ''}
@@ -250,7 +250,7 @@ function ManualEntryFallback({
   }
 
   return (
-    <div className="rounded-md border border-line bg-canvas-soft p-3">
+    <div className="rounded-md border border-line bg-canvas-soft p-4">
       <p className="text-xs font-medium text-ink mb-2">Add items manually</p>
       <p className="text-[11px] text-ink-soft mb-2">
         One item per line: <span className="font-mono">eggs, 6</span> or <span className="font-mono">chicken breast, 200 g</span>

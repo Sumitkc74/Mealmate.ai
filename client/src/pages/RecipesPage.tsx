@@ -401,7 +401,7 @@ export function RecipesPage() {
   const currentPage = clientFiltered ? safePage : page;
   const pagination =
     data && totalPages > 1 ? (
-      <div className="flex items-center justify-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2.5">
         <Button
           variant="secondary"
           size="sm"
@@ -441,7 +441,7 @@ export function RecipesPage() {
             · Open one to cook it, or add it from the planner.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             type="button"
             variant="secondary"
@@ -464,10 +464,10 @@ export function RecipesPage() {
 
       <section
         aria-label="Search and filter recipes"
-        className="rounded-2xl border border-line bg-card p-4 shadow-soft"
+        className="rounded-2xl border border-line bg-card p-4 shadow-soft sm:p-5"
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="w-full flex-1 sm:w-auto">
             <Input
               label="Search"
               placeholder={searchByMeaning ? 'Spicy noodle soup, light summer salad…' : 'Pasta, chicken, vegan…'}
@@ -476,6 +476,7 @@ export function RecipesPage() {
               aria-label="Search recipes"
             />
           </div>
+          <div className="flex flex-wrap items-center gap-2.5 sm:contents">
           <Button
             type="button"
             variant={searchByMeaning ? 'primary' : 'secondary'}
@@ -552,6 +553,7 @@ export function RecipesPage() {
               Clear
             </Button>
           )}
+          </div>
         </div>
         {searchByMeaning && (
           <p className="mt-3 text-xs text-ink-mute">
@@ -584,7 +586,7 @@ export function RecipesPage() {
         )}
 
         {showFilters && (
-          <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <Input
                 label="Cuisine"
@@ -613,7 +615,7 @@ export function RecipesPage() {
                 ))}
               </datalist>
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label
                 className="text-sm font-medium text-ink-soft"
                 htmlFor="difficulty-select"
@@ -634,7 +636,7 @@ export function RecipesPage() {
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label
                 className="text-sm font-medium text-ink-soft"
                 htmlFor="sort-select"
@@ -654,7 +656,7 @@ export function RecipesPage() {
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label
                 className="text-sm font-medium text-ink-soft"
                 htmlFor="cooking-time-select"
@@ -675,7 +677,7 @@ export function RecipesPage() {
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label
                 className="text-sm font-medium text-ink-soft"
                 htmlFor="meal-type-select"
@@ -696,7 +698,7 @@ export function RecipesPage() {
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label
                 className="text-sm font-medium text-ink-soft"
                 htmlFor="dietary-select"
@@ -730,13 +732,13 @@ export function RecipesPage() {
 
       {visibleGuestRecipes.length > 0 && (
         <section aria-label="Your recipes saved in this browser">
-          <div className="mb-2 flex items-baseline justify-between gap-2">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
             <h2 className="text-lg font-semibold text-ink">Saved in this browser</h2>
             <span className="text-xs text-ink-mute">
               Only you can see these — sign in to move them to your account.
             </span>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {visibleGuestRecipes.map((recipe) => (
               <RecipeCard key={recipe.id} recipe={recipe} pantry={pantry} />
             ))}
@@ -751,13 +753,13 @@ export function RecipesPage() {
       )}
 
       {isLoading ? (
-        <div aria-busy="true" className="space-y-3">
+        <div aria-busy="true" className="space-y-4">
           {meaningActive && (
             <p role="status" className="text-sm text-ink-soft">
               Searching for “{search.trim()}”…
             </p>
           )}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <RecipeCardSkeleton key={i} />
           ))}
@@ -770,7 +772,7 @@ export function RecipesPage() {
           {pagination}
           <div
             className={cn(
-              'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 transition-opacity',
+              'grid gap-5 sm:grid-cols-2 lg:grid-cols-3 transition-opacity',
               isFetching && 'opacity-70'
             )}
           >
@@ -809,7 +811,7 @@ export function RecipesPage() {
           }
           action={
             meaningEmpty ? (
-              <div className="flex flex-wrap justify-center gap-2">
+              <div className="flex flex-wrap justify-center gap-2.5">
                 <Button
                   variant="secondary"
                   onClick={() => setSearchByMeaning(false)}
@@ -850,9 +852,9 @@ export function RecipesPage() {
               recipe.
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {meaningAlternatives.map(({ recipe, relaxed }) => (
-              <div key={recipe.id} className="space-y-1.5">
+              <div key={recipe.id} className="space-y-2.5">
                 <RecipeCard recipe={recipe} pantry={pantry} />
                 {relaxed.length > 0 && (
                   <p className="text-xs text-ink-soft">

@@ -89,14 +89,14 @@ export function DateRangePicker({ start, end, onChange }: Props) {
         <div
           role="dialog"
           aria-label="Pick start and end dates"
-          className="absolute left-0 z-30 mt-2 w-[300px] rounded-2xl border border-line bg-card p-3 shadow-soft"
+          className="absolute left-0 z-30 mt-2.5 w-[min(300px,calc(100vw-3rem))] rounded-2xl border border-line bg-card p-4 shadow-soft"
         >
-          <p className="mb-2 text-xs text-ink-mute">
+          <p className="mb-3 text-xs text-ink-mute">
             {pickingEnd
               ? 'Now pick the end date, up to 7 days.'
               : 'Pick the start date.'}
           </p>
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between gap-3">
             <button
               type="button"
               aria-label="Previous month"
@@ -122,12 +122,12 @@ export function DateRangePicker({ start, end, onChange }: Props) {
               →
             </button>
           </div>
-          <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] font-semibold uppercase text-ink-mute">
+          <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold uppercase text-ink-mute">
             {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => (
               <span key={d} className="py-1">{d}</span>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-y-0.5">
+          <div className="grid grid-cols-7 gap-1.5">
             {cells.map((iso, i) =>
               iso === null ? (
                 <span key={`x-${i}`} />

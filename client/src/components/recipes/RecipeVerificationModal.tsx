@@ -33,7 +33,7 @@ export function RecipeVerificationModal({
       aria-labelledby="verification-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/50"
     >
-      <div className="relative w-full max-w-lg rounded-lg bg-card p-6 border border-line max-h-[90vh] overflow-y-auto">
+      <div className="relative w-full max-w-lg rounded-lg bg-card p-5 border sm:p-6 border-line max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line pb-4">
           <div>
@@ -103,11 +103,11 @@ export function RecipeVerificationModal({
 
               {/* Detected Allergens */}
               {verification.detected_allergens && verification.detected_allergens.length > 0 && (
-                <div className="rounded border border-line p-3 bg-canvas">
+                <div className="rounded border border-line p-4 bg-canvas">
                   <h4 className="text-xs font-mono uppercase tracking-wider text-text-muted mb-2">
                     Allergens found
                   </h4>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {verification.detected_allergens.map((allergen) => (
                       <span
                         key={allergen}
@@ -122,15 +122,15 @@ export function RecipeVerificationModal({
 
               {/* Issues List */}
               {verification.issues && verification.issues.length > 0 && (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <h4 className="text-xs font-mono uppercase tracking-wider text-text-muted">
                     Things to check ({verification.issues.length})
                   </h4>
-                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1.5">
                     {verification.issues.map((issue, idx) => (
                       <div
                         key={idx}
-                        className="rounded p-2.5 text-xs border border-line bg-canvas flex items-start gap-2"
+                        className="rounded p-3.5 text-xs border border-line bg-canvas flex items-start gap-2.5"
                       >
                         <span className="font-mono text-[10px] uppercase shrink-0 mt-0.5 px-1 py-0.5 rounded border border-line bg-card text-text-muted">
                           {issue.category}
@@ -144,7 +144,7 @@ export function RecipeVerificationModal({
 
               {/* Suggestions */}
               {verification.suggestions && verification.suggestions.length > 0 && (
-                <div className="rounded border border-line p-3 bg-canvas">
+                <div className="rounded border border-line p-4 bg-canvas">
                   <h4 className="text-xs font-mono uppercase tracking-wider text-text-muted mb-1.5">
                     Suggestions
                   </h4>
@@ -158,7 +158,7 @@ export function RecipeVerificationModal({
 
               {/* Publish-anyway tag notice */}
               {isReview && (
-                <div className="rounded border border-line p-3 bg-canvas">
+                <div className="rounded border border-line p-4 bg-canvas">
                   <p className="text-xs text-text-muted leading-relaxed">
                     Publishing anyway will add a{' '}
                     <span className="font-mono font-semibold text-text">needs-review</span>{' '}

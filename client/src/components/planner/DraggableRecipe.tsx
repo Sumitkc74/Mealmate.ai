@@ -25,7 +25,7 @@ export function DraggableRecipe({ recipe, onView }: DraggableRecipeProps) {
     <div
       ref={ref}
       className={cn(
-        'cursor-grab rounded-md border border-gray-200 bg-white p-2 text-sm shadow-sm transition',
+        'cursor-grab rounded-md border border-gray-200 bg-white p-3 text-sm shadow-sm transition',
         'hover:border-brand-300 hover:shadow active:cursor-grabbing',
         isDragging && 'opacity-40'
       )}

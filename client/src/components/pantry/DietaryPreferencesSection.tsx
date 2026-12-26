@@ -43,7 +43,7 @@ export function DietaryPreferencesSection({
     <section aria-label="Dietary preferences" className="mm-card p-5 sm:p-6 flex flex-col justify-between">
       <div>
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line pb-3">
+        <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
           <div>
             <h2 className="text-lg font-serif font-semibold text-text">
               Dietary preferences
@@ -52,18 +52,18 @@ export function DietaryPreferencesSection({
               Vegan, vegetarian, pescatarian, gluten-free and dairy-free are always followed. Other preferences just help MealMate rank suggestions for you.
             </p>
           </div>
-          <span className="rounded border border-line bg-canvas px-2.5 py-0.5 text-xs font-mono text-text-muted">
+          <span className="shrink-0 rounded border border-line bg-canvas px-3 py-1 text-xs font-mono text-text-muted">
             {preferences.length} active
           </span>
         </div>
 
         {/* Minimalist Toggle Pills Cloud */}
         <div className="mt-4">
-          <span className="text-[11px] font-mono text-text-muted uppercase tracking-wider block mb-2.5">
+          <span className="text-[11px] font-mono text-text-muted uppercase tracking-wider block mb-3">
             Tap to add or remove:
           </span>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {DIET_PRESETS.map((preset) => {
               const isSelected =
                 normalizedPrefs.includes(preset.id) ||
@@ -76,7 +76,7 @@ export function DietaryPreferencesSection({
                   aria-pressed={isSelected}
                   disabled={isUpdating}
                   onClick={() => onToggle(preset.id)}
-                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs transition border ${
+                  className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs transition border ${
                     isSelected
                       ? 'bg-ink text-canvas border-ink font-medium'
                       : 'bg-card text-text-muted border-line hover:border-text-muted hover:text-text'
@@ -92,7 +92,7 @@ export function DietaryPreferencesSection({
             {customActive.map((custom) => (
               <span
                 key={custom}
-                className="inline-flex items-center gap-1.5 rounded bg-canvas border border-line text-text px-2.5 py-1 text-xs font-medium"
+                className="inline-flex items-center gap-1.5 rounded bg-canvas border border-line text-text px-3 py-1.5 text-xs font-medium"
               >
                 <span className="capitalize">{custom}</span>
                 <button
@@ -112,7 +112,7 @@ export function DietaryPreferencesSection({
       {/* Inline Custom Input — full-width and the same slight rounding
           as the option chips above, so the whole placeholder (examples
           included) stays visible instead of clipping. */}
-      <form onSubmit={handleCustomSubmit} className="mt-5 pt-3 border-t border-line flex gap-2">
+      <form onSubmit={handleCustomSubmit} className="mt-5 pt-4 border-t border-line flex gap-3">
         <div className="min-w-0 flex-1">
           <Input
             aria-label="Custom dietary preference"
@@ -122,7 +122,7 @@ export function DietaryPreferencesSection({
             className="w-full rounded bg-card"
           />
         </div>
-        <Button type="submit" loading={isUpdating} className="h-11 px-3 text-xs shrink-0 bg-ink hover:bg-terracotta text-canvas">
+        <Button type="submit" loading={isUpdating} className="h-11 px-4 text-xs shrink-0 bg-ink hover:bg-terracotta text-canvas">
           + Add
         </Button>
       </form>

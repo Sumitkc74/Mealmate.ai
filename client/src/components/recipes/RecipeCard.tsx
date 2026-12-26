@@ -102,8 +102,8 @@ export function RecipeCard({ recipe, className, priority, pantry }: RecipeCardPr
         <AiGeneratedBadge recipe={recipe} className="absolute left-2.5 top-2.5" />
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-1 flex-col gap-2.5 p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
           <h3 className="line-clamp-2 font-serif text-base font-semibold text-text group-hover:text-terracotta transition-colors">
             {recipe.title}
           </h3>
@@ -118,7 +118,7 @@ export function RecipeCard({ recipe, className, priority, pantry }: RecipeCardPr
         </div>
 
         {recipeLifecycleNotice(recipe) && (
-          <p className="rounded border border-line bg-canvas px-2 py-1 text-xs text-text">
+          <p className="rounded border border-line bg-canvas px-2.5 py-1.5 text-xs text-text">
             {recipeLifecycleNotice(recipe)}
           </p>
         )}
@@ -126,7 +126,7 @@ export function RecipeCard({ recipe, className, priority, pantry }: RecipeCardPr
           <p className="line-clamp-2 text-xs text-text-muted leading-relaxed">{recipe.description}</p>
         )}
 
-        <div className="mt-auto flex items-center gap-2 pt-2 text-xs font-mono text-text-muted">
+        <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-2.5 text-xs font-mono text-text-muted">
           <span>{total} min</span>
           <span>·</span>
           <span>{recipe.servings} servings</span>
@@ -163,11 +163,11 @@ export function RecipeCard({ recipe, className, priority, pantry }: RecipeCardPr
         )}
 
         {tags.length > 0 && (
-          <div className="flex flex-wrap gap-1 pt-1">
+          <div className="flex flex-wrap gap-2 pt-1.5">
             {tags.slice(0, 3).map((t) => (
               <span
                 key={t}
-                className="rounded border border-line bg-canvas px-1.5 py-0.5 text-[10px] font-mono text-text-muted"
+                className="rounded border border-line bg-canvas px-2 py-1 text-[10px] font-mono text-text-muted"
               >
                 {t}
               </span>
@@ -180,12 +180,12 @@ export function RecipeCard({ recipe, className, priority, pantry }: RecipeCardPr
             const attribution = getImageAttribution(recipe.imageUrl, recipe.imageSource, recipe.imageCredit);
             if (!attribution) return null;
             return (
-              <p className="pt-1 text-[10px] text-text-muted">{attribution.label}</p>
+              <p className="pt-1.5 text-[10px] text-text-muted">{attribution.label}</p>
             );
           })()}
         </div>
       </Link>
-      <div className="pt-2">
+      <div className="pt-3">
         <AddToMealPlanButton recipe={recipe} variant="secondary" size="sm" className="w-full" />
       </div>
     </div>
@@ -410,7 +410,7 @@ function AddToMealPlanDialog({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-lg bg-card border border-line p-5 shadow-lg"
+        className="w-full max-w-md rounded-lg bg-card border border-line p-5 shadow-lg sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="font-serif text-lg font-semibold text-ink">
@@ -421,7 +421,7 @@ function AddToMealPlanDialog({
             <p className="mt-2 text-sm text-ink-soft" role="status">
               {added}
             </p>
-            <div className="mt-4 flex justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-2.5">
               <Button variant="secondary" size="sm" onClick={onClose}>
                 Done
               </Button>
@@ -449,8 +449,8 @@ function AddToMealPlanDialog({
               Pick a day and meal for {recipe.title}. It goes into that box
               in your planner.
             </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
                 <label
                   className="text-sm font-medium text-ink-soft"
                   htmlFor="add-to-plan-day"
@@ -470,7 +470,7 @@ function AddToMealPlanDialog({
                   ))}
                 </select>
               </div>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <label
                   className="text-sm font-medium text-ink-soft"
                   htmlFor="add-to-plan-meal"
@@ -496,7 +496,7 @@ function AddToMealPlanDialog({
                 {error}
               </p>
             )}
-            <div className="mt-4 flex justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-2.5">
               <Button variant="secondary" size="sm" onClick={onClose}>
                 Cancel
               </Button>

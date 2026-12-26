@@ -272,7 +272,7 @@ export function AiAssistant() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'Close cooking assistant' : isAuthed ? 'Assistant — open cooking assistant' : 'AI demo — open cooking assistant'}
-        className="fixed bottom-24 right-4 z-40 flex h-12 md:bottom-6 md:right-6 px-4 items-center justify-center gap-1.5 rounded-full bg-brand-600 text-sm font-semibold text-white border border-brand-700 shadow-sm hover:bg-brand-700 transition"
+        className="fixed bottom-[5.25rem] right-3 z-40 flex h-11 px-3.5 md:h-12 md:bottom-6 md:right-6 md:px-4 items-center justify-center gap-1.5 rounded-full bg-brand-600 text-sm font-semibold text-white border border-brand-700 shadow-sm hover:bg-brand-700 transition"
       >
         <span aria-hidden>{open ? 'Close' : isAuthed ? 'Assistant' : 'AI demo'}</span>
       </button>
@@ -285,7 +285,7 @@ export function AiAssistant() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ duration: 0.18 }}
-            className="fixed bottom-40 right-4 z-40 flex w-[min(92vw,380px)] md:bottom-20 md:right-6 flex-col overflow-hidden rounded-lg border border-line bg-card shadow-lg"
+            className="fixed bottom-[8.5rem] right-3 z-40 flex w-[min(92vw,380px)] md:bottom-20 md:right-6 flex-col overflow-hidden rounded-lg border border-line bg-card shadow-lg"
             role="dialog"
             aria-label="Cooking assistant"
           >
@@ -312,7 +312,7 @@ export function AiAssistant() {
                 </button>
               </div>
               {/* Tab switcher */}
-              <div className="mt-2 flex gap-1 rounded bg-canvas-soft border border-line p-1">
+              <div className="mt-3 flex gap-2 rounded bg-canvas-soft border border-line p-1.5">
                 <button
                   type="button"
                   onClick={() => setTab('assistant')}
@@ -364,7 +364,7 @@ export function AiAssistant() {
               <>
                 <div
                   ref={scrollRef}
-                  className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col gap-2 overflow-y-auto bg-gray-50 p-3"
+                  className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col gap-2 overflow-y-auto bg-gray-50 p-4"
                 >
                   {turns.length === 0 && (
                     <div className="rounded-md bg-white p-3 text-sm text-gray-600 shadow-sm space-y-2">
@@ -460,7 +460,7 @@ export function AiAssistant() {
                     e.preventDefault();
                     send(draft);
                   }}
-                  className="flex items-center gap-2 border-t border-gray-100 bg-white p-2"
+                  className="flex items-center gap-2 border-t border-gray-100 bg-white p-3"
                 >
                   <input
           name="assistant-message"
@@ -490,13 +490,13 @@ export function AiAssistant() {
                 {/* Recipe Q&A tab */}
                 <div
                   ref={scrollRef}
-                  className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col gap-3 overflow-y-auto bg-gray-50 p-3"
+                  className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col gap-3 overflow-y-auto bg-gray-50 p-4"
                 >
                   {qaHistory.length === 0 && (
                     <div className="rounded-md bg-white p-3 text-sm text-gray-600 shadow-sm">
                       <p className="font-medium text-gray-800 mb-1">Recipe Q&A</p>
                       <p>Ask anything about recipes - ingredients, substitutes, cooking methods. Answers use general cooking knowledge, not only your saved recipes.</p>
-                      <div className="mt-2 flex flex-wrap gap-1">
+                      <div className="mt-2 flex flex-wrap gap-2">
                         {[
                           'What can I substitute for eggs?',
                           'Which recipes use coconut milk?',
@@ -528,7 +528,7 @@ export function AiAssistant() {
                             <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 mb-1">
                               Related recipes
                             </p>
-                            <div className="flex flex-wrap gap-1">
+                            <div className="flex flex-wrap gap-2">
                               {item.recipes.slice(0, 3).map((r: QaRecipeRef, j: number) => (
                                 <span
                                   key={j}
@@ -556,7 +556,7 @@ export function AiAssistant() {
                 )}
                 <form
                   onSubmit={(e) => { e.preventDefault(); sendQA(qaQuestion); }}
-                  className="flex items-center gap-2 border-t border-gray-100 bg-white p-2"
+                  className="flex items-center gap-2 border-t border-gray-100 bg-white p-3"
                 >
                   <input
           name="assistant-question"
@@ -580,13 +580,13 @@ export function AiAssistant() {
             ) : (
               <>
                 {/* Knowledge Graph Substitutes tab */}
-                <div className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col gap-2 overflow-y-auto bg-gray-50 p-3">
+                <div className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col gap-2 overflow-y-auto bg-gray-50 p-4">
                   <div className="rounded-md bg-white p-3 text-sm text-gray-600 shadow-sm">
                     <p className="font-medium text-gray-800 mb-1">Ingredient swaps</p>
                     <p className="text-xs text-gray-500 mb-2">
                       Find substitutes and how much to use instead.
                     </p>
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-2">
                       {['Buttermilk', 'Egg', 'Butter', 'Heavy Cream', 'Soy Sauce', 'All-Purpose Flour'].map((item) => (
                         <button
                           key={item}
@@ -646,7 +646,7 @@ export function AiAssistant() {
                     e.preventDefault();
                     searchSubstitutes(subQuery);
                   }}
-                  className="flex items-center gap-2 border-t border-gray-100 bg-white p-2"
+                  className="flex items-center gap-2 border-t border-gray-100 bg-white p-3"
                 >
                   <input
           name="substitute-query"
@@ -761,7 +761,7 @@ function GuestAiDemo() {
   }
 
   return (
-    <div className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col gap-3 overflow-y-auto bg-gray-50 p-3">
+    <div className="flex max-h-[55vh] min-h-[260px] flex-1 flex-col gap-3 overflow-y-auto bg-gray-50 p-4">
       <div className="rounded-md bg-white p-3 text-sm text-gray-600 shadow-sm">
         <p className="font-medium text-gray-800 mb-1">Try a demo question</p>
         <p className="text-xs text-gray-500">
@@ -771,7 +771,7 @@ function GuestAiDemo() {
           AI model. {usage.remaining} of {usage.limit} demo answers
           left today.
         </p>
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="mt-2 flex flex-wrap gap-2">
           {GUEST_AI_DEMO_PROMPTS.map((prompt) => (
             <button
               key={prompt.id}

@@ -30,7 +30,7 @@ export function AppLayout() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 focus:outline-none sm:px-6 sm:py-8 md:pb-10"
+        className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-32 focus:outline-none sm:px-6 sm:py-8 sm:pb-28 md:pb-10"
       >
         <ScheduledDeletionBanner />
         <UserNotices />
@@ -43,7 +43,7 @@ export function AppLayout() {
             that footer jump was the pages' CLS. */}
         <div
           key={location.pathname}
-          className="mm-page-enter min-h-[calc(100dvh-12.5625rem)] sm:min-h-[calc(100dvh-13.0625rem)] md:min-h-[calc(100dvh-8.5625rem)]"
+          className="mm-page-enter min-h-[calc(100dvh-13.5625rem)] sm:min-h-[calc(100dvh-13.0625rem)] md:min-h-[calc(100dvh-8.5625rem)]"
         >
             {/* Inner boundary: a lazy route chunk loading must not
                 unmount the navbar/footer shell (the root boundary in
@@ -55,36 +55,36 @@ export function AppLayout() {
         </div>
       </main>
 
-      <footer style={{ marginBottom: 'var(--cookie-banner-height, 0px)' }} className="border-t border-line bg-canvas-soft px-4 pb-28 pt-8 text-center space-y-4 sm:px-6 md:pb-8">
-        <div className="mx-auto max-w-4xl flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-ink-soft">
-          <Link to="/about" className="hover:text-ink hover:underline">
+      <footer style={{ marginBottom: 'var(--cookie-banner-height, 0px)' }} className="border-t border-line bg-canvas-soft px-4 pb-32 pt-10 text-center space-y-5 sm:px-6 sm:pb-28 md:pb-10">
+        <div className="mx-auto max-w-4xl flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-ink-soft">
+          <Link to="/about" className="inline-flex min-h-[44px] items-center px-2 py-2 hover:text-ink hover:underline">
             About
           </Link>
           <span className="text-line-strong">·</span>
-          <Link to="/status" className="hover:text-ink hover:underline">
+          <Link to="/status" className="inline-flex min-h-[44px] items-center px-2 py-2 hover:text-ink hover:underline">
             Service status
           </Link>
           <span className="text-line-strong">·</span>
-          <Link to="/privacy" className="hover:text-ink hover:underline">
+          <Link to="/privacy" className="inline-flex min-h-[44px] items-center px-2 py-2 hover:text-ink hover:underline">
             Privacy Policy
           </Link>
           <span className="text-line-strong">·</span>
-          <Link to="/terms" className="hover:text-ink hover:underline">
+          <Link to="/terms" className="inline-flex min-h-[44px] items-center px-2 py-2 hover:text-ink hover:underline">
             Terms of Service
           </Link>
           <span className="text-line-strong">·</span>
-          <Link to="/attributions" className="hover:text-ink hover:underline">
+          <Link to="/attributions" className="inline-flex min-h-[44px] items-center px-2 py-2 hover:text-ink hover:underline">
             Licenses &amp; Attribution
           </Link>
           <span className="text-line-strong">·</span>
-          <Link to="/privacy/manage" className="hover:text-ink hover:underline">
+          <Link to="/privacy/manage" className="inline-flex min-h-[44px] items-center px-2 py-2 hover:text-ink hover:underline">
             Manage Personal Data
           </Link>
           <span className="text-line-strong">·</span>
           <button
             type="button"
             onClick={openCookiePreferencesModal}
-            className="hover:text-ink hover:underline text-xs"
+            className="inline-flex min-h-[44px] items-center px-2 py-2 hover:text-ink hover:underline text-xs"
           >
             Cookie Preferences
           </button>
@@ -92,7 +92,7 @@ export function AppLayout() {
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event(TOUR_REPLAY_EVENT))}
-            className="hover:text-ink hover:underline text-xs"
+            className="inline-flex min-h-[44px] items-center px-2 py-2 hover:text-ink hover:underline text-xs"
           >
             How it works
           </button>
@@ -101,7 +101,7 @@ export function AppLayout() {
         <div className="mx-auto max-w-2xl text-xs text-ink-soft flex flex-wrap items-center justify-center gap-3">
           <span>
             Contact:{' '}
-            <a href="mailto:mealmate.ai1@gmail.com" className="text-terracotta hover:underline">
+            <a href="mailto:mealmate.ai1@gmail.com" className="inline-flex min-h-[44px] items-center px-2 py-2 text-terracotta hover:underline">
               mealmate.ai1@gmail.com
             </a>
           </span>

@@ -95,7 +95,7 @@ export function GroceryPage() {
           </p>
         </div>
         {data && data.length > 1 && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <label
               htmlFor="grocery-list-sort"
               className="text-xs font-semibold uppercase tracking-wider text-ink-mute"
@@ -119,7 +119,7 @@ export function GroceryPage() {
       </header>
 
       {!isAuthed && (
-        <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
+        <div className="rounded-xl border border-line bg-card px-4 py-3.5 text-sm text-ink-soft">
           You&apos;re trying MealMate as a guest — lists you generate here are
           saved in this browser only, and move to your account when you{' '}
           <Link to="/login" className="font-medium text-brand-700 hover:underline">
@@ -145,7 +145,7 @@ export function GroceryPage() {
       )}
 
       {isLoading ? (
-        <div className="grid min-h-[320px] gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid min-h-[320px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 4 }).map((_, i) => (
             // h-40 matches a real list card's height, so cards do
             // not jump when the lists land.
@@ -176,7 +176,7 @@ export function GroceryPage() {
           }
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {sortedLists.map((list) => {
             const total = list.items.length;
             // Left-to-buy excludes In pantry lines.
@@ -191,7 +191,7 @@ export function GroceryPage() {
                 to={`/grocery/${list.id}`}
                 className="rounded-2xl border border-line bg-card p-5 shadow-soft transition hover:border-brand-300 hover:bg-canvas"
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xs uppercase tracking-wide text-ink-mute">
                       {list.createdAt
@@ -206,7 +206,7 @@ export function GroceryPage() {
                       {total} item{total === 1 ? '' : 's'}
                     </h2>
                   </div>
-                  <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">
+                  <span className="shrink-0 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800">
                     {pct}%
                   </span>
                 </div>
@@ -216,7 +216,7 @@ export function GroceryPage() {
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm">
                   <span className="text-ink-soft">
                     {leftToBuy === 0
                       ? 'All purchased'
@@ -226,7 +226,7 @@ export function GroceryPage() {
                     {leftToBuy === 0 ? 'Review list' : 'Continue shopping'} →
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-ink-mute">
+                <p className="mt-2 text-xs text-ink-mute">
                   {done} of {buyable.length} purchased
                 </p>
               </Link>

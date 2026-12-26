@@ -173,7 +173,7 @@ export function CookedDeductModal({
       aria-labelledby="cooked-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/50"
     >
-      <div className="relative w-full max-w-lg rounded-lg bg-card p-6 border border-line max-h-[90vh] overflow-y-auto">
+      <div className="relative w-full max-w-lg rounded-lg bg-card p-5 border sm:p-6 border-line max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line pb-4">
           <div>
@@ -334,7 +334,7 @@ export function CookedDeductModal({
         </div>
 
         {/* Footer */}
-        <div className="border-t border-line pt-4 flex items-center justify-end gap-2">
+        <div className="border-t border-line pt-4 flex flex-wrap items-center justify-end gap-2.5">
           <Button type="button" variant="secondary" size="sm" onClick={onClose}>
             Cancel
           </Button>

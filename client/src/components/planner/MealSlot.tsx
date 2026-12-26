@@ -84,7 +84,7 @@ export function MealSlot({
       data-testid={`slot-${day}-${slot}`}
       aria-label={`${day} ${slotLabel[slot]}`}
       className={cn(
-        'flex min-h-[72px] min-w-0 flex-col rounded-xl border p-1.5 text-xs transition sm:p-2 lg:min-h-[64px] lg:p-1.5',
+        'flex min-h-[72px] min-w-0 flex-col rounded-xl border p-3 text-xs transition sm:p-2.5 lg:min-h-[64px] lg:p-2',
         filled
           ? 'border-brand-200 bg-brand-50/60'
           : 'border-dashed border-line-strong bg-canvas',
@@ -95,11 +95,11 @@ export function MealSlot({
     >
       {/* Meal label inside the box on phones only: the mobile daily
           view has no column headers. Wider screens use the header. */}
-      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-mute sm:hidden">
+      <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-mute sm:hidden">
         {slotLabel[slot]}
       </p>
       {filled && (
-        <div className="mb-1 flex items-center justify-end text-[10px] font-semibold text-ink-mute">
+        <div className="mb-2 flex items-center justify-end text-[10px] font-semibold text-ink-mute">
           <span className="shrink-0">
             {items.length}/{MAX_ITEMS_PER_SLOT}
           </span>
@@ -107,7 +107,7 @@ export function MealSlot({
       )}
 
       {filled && (
-        <ul className="flex min-w-0 flex-col gap-0.5">
+        <ul className="flex min-w-0 flex-col gap-2.5">
           {items.map((item) => {
             const id = slotItemId(item);
             const recipe = typeof item === 'string' ? null : item;
@@ -124,8 +124,8 @@ export function MealSlot({
                   ? recipe.servings
                   : null;
             return (
-              <li key={id ?? title} className="flex min-w-0 flex-col gap-0.5">
-                <div className="flex min-w-0 items-start gap-0.5">
+              <li key={id ?? title} className="flex min-w-0 flex-col gap-2">
+                <div className="flex min-w-0 items-start gap-2">
                 {recipe && id ? (
                   <Link
                     draggable={false}
@@ -158,7 +158,7 @@ export function MealSlot({
                 </div>
                 {id && servingsToCook !== null && (
                   <div
-                    className="flex flex-wrap items-center gap-1 text-[10px] text-ink-soft"
+                    className="flex flex-wrap items-center gap-2 text-[10px] text-ink-soft"
                     role="group"
                     aria-label={`Servings to cook for ${title} on ${day}`}
                   >
@@ -212,7 +212,7 @@ export function MealSlot({
         title={full ? `This box is full. You can add up to ${MAX_ITEMS_PER_SLOT} recipes.` : undefined}
         className={cn(
           'flex items-center justify-center rounded-lg font-medium text-ink-mute transition hover:bg-card hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed',
-          filled ? 'mt-0.5 min-h-[28px] lg:min-h-[24px]' : 'min-h-[44px] flex-1 lg:min-h-[36px]'
+          filled ? 'mt-2 min-h-[36px] lg:min-h-[28px]' : 'min-h-[44px] flex-1 lg:min-h-[36px]'
         )}
       >
         + Add

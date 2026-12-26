@@ -134,7 +134,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
     >
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-lg bg-card border border-line shadow-lg overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
           <div>
             <h2 id="import-modal-title" className="text-xl font-bold text-ink">
               Import Recipes from CSV or Excel
@@ -154,7 +154,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 sm:p-6">
           {/* Templates Help Banner */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-canvas-soft p-4 text-xs text-ink">
             <div>
@@ -163,7 +163,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
                 Download a ready-made template. It has columns for the title, ingredients, steps, image link (required — replace the example links), optional photo credit, prep time, and nutrition.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={downloadSampleCsvTemplate}
@@ -270,7 +270,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
           {parseResult && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 bg-canvas-soft p-3.5 rounded border border-line">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <span className="font-semibold text-sm text-ink">
                     File: {file?.name}
                   </span>
@@ -323,7 +323,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
                     }`}
                   >
                     <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2.5">
                         <span className="text-ink-soft font-mono text-[11px]">#{r.rowNumber}</span>
                         <span className="font-semibold text-ink text-sm">{r.rawTitle}</span>
                         {r.recipe?.cuisine && (
@@ -387,7 +387,7 @@ export function RecipeImportModal({ open, onClose, onSuccess }: Props) {
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between border-t border-line bg-canvas px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas px-5 py-4 sm:px-6">
           <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
           </Button>

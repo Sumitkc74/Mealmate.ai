@@ -88,9 +88,9 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto mt-8 w-full max-w-lg">
-      <div className="rounded-2xl border border-line bg-card p-8 shadow-soft">
-        <div className="flex items-center justify-between">
+    <div className="mx-auto mt-6 w-full max-w-lg sm:mt-8">
+      <div className="rounded-2xl border border-line bg-card p-6 shadow-soft sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <p className="mm-eyebrow">Create your account</p>
           <span className="text-[11px] font-medium text-ink-mute bg-canvas-soft px-2.5 py-0.5 rounded-full border border-line">
             Ages 13+ · 16+ in EEA
@@ -103,7 +103,7 @@ export function RegisterPage() {
           Plan meals, track your pantry, and let the assistant plan your week.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4" noValidate>
+        <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-5" noValidate>
           <Input
             name="name"
             label="Full name"
@@ -139,7 +139,7 @@ export function RegisterPage() {
           />
 
           {/* ──────── Consents & Legal Agreements ──────── */}
-          <div className="mt-2 space-y-3 rounded-xl border border-line bg-canvas-soft/60 p-4 text-xs text-ink-soft">
+          <div className="mt-2 space-y-4 rounded-xl border border-line bg-canvas-soft/60 p-4 sm:p-5 text-xs text-ink-soft">
             <div className="space-y-1">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
@@ -200,13 +200,13 @@ export function RegisterPage() {
               <button
                 type="button"
                 onClick={() => setShowExplanation(!showExplanation)}
-                className="text-[11px] text-brand-700 hover:text-brand-800 underline font-medium"
+                className="inline-flex min-h-[36px] items-center py-1 text-[11px] text-brand-700 hover:text-brand-800 underline font-medium"
               >
                 {showExplanation ? '▼ Hide data collection explanation' : '▶ Why we collect this data & how we protect it'}
               </button>
 
               {showExplanation && (
-                <div className="mt-2 rounded-lg border border-line bg-card p-3 space-y-1 text-[11px] text-ink-mute leading-relaxed animate-in fade-in duration-200">
+                <div className="mt-2 rounded-lg border border-line bg-card p-4 space-y-2 text-[11px] text-ink-mute leading-relaxed animate-in fade-in duration-200">
                   <p><strong className="text-ink">Purpose:</strong> Your food allergies and dietary habits are stored exclusively to exclude allergens and tailor macro estimates.</p>
                   <p><strong className="text-ink">No Sale of Data:</strong> We never sell personal or dietary information to data brokers or advertisers.</p>
                   <p><strong className="text-ink">Full Control:</strong> You can export your data in JSON or delete your entire account with one click anytime in your privacy portal.</p>

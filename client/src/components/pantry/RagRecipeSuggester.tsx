@@ -143,12 +143,12 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
           onChange={(e) => setFilterQuery(e.target.value)}
         />
         {filterQuery && (
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-4 space-y-3">
             {filteredRecipes.slice(0, 8).map((r) => (
               <li key={r.id}>
                 <Link
                   to={`/recipes/${r.id}`}
-                  className="flex items-center justify-between rounded border border-line bg-canvas-soft px-3 py-2 text-sm hover:border-brand-400 transition"
+                  className="flex items-center justify-between rounded border border-line bg-canvas-soft px-4 py-3 text-sm hover:border-brand-400 transition"
                 >
                   <span className="font-medium text-ink">{r.title}</span>
                   {r.cuisine && (
@@ -187,17 +187,17 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
 
       {/* Pantry summary chips */}
       {hasPantry && (
-        <div className="mt-3 flex flex-wrap gap-1">
+        <div className="mt-4 flex flex-wrap gap-2">
           {pantry.slice(0, 6).map((p) => (
             <span
               key={p.ingredient}
-              className="rounded bg-canvas-soft border border-line px-2 py-0.5 text-xs text-ink capitalize"
+              className="rounded bg-canvas-soft border border-line px-2.5 py-1 text-xs text-ink capitalize"
             >
               {p.ingredient}
             </span>
           ))}
           {pantry.length > 6 && (
-            <span className="rounded bg-canvas-soft border border-line px-2 py-0.5 text-xs text-ink-soft">
+            <span className="rounded bg-canvas-soft border border-line px-2.5 py-1 text-xs text-ink-soft">
               +{pantry.length - 6} more
             </span>
           )}
@@ -205,7 +205,7 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
       )}
 
       {/* Action row */}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button
           onClick={handleSuggest}
           loading={loading}
@@ -272,7 +272,7 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
                     <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
                       Top matches ({result.recipes.length})
                     </p>
-                    <ul className="mt-2 space-y-2">
+                    <ul className="mt-3 space-y-3">
                       {result.recipes.map((recipe, i) => {
                         const linkTarget =
                           recipe.id && recipe.id.length === 24
@@ -315,7 +315,7 @@ export function RagRecipeSuggester({ pantry, dietaryPreferences, allergies }: Pr
 
                 {/* No results state */}
                 {!result.success && (
-                  <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+                  <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
                     {result.suggestion}
                   </p>
                 )}

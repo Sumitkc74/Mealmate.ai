@@ -40,7 +40,7 @@ export function AllergyConfirmDialog({ conflict, onConfirm, onCancel }: AllergyC
           which conflicts with your saved{' '}
           <span className="font-medium text-ink">{conflict.allergy}</span> allergy. Add it anyway?
         </p>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-5 flex flex-wrap justify-end gap-3">
           <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancel
           </Button>

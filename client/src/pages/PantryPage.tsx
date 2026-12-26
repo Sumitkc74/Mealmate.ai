@@ -249,7 +249,7 @@ export function PantryPage() {
             Add what you already have. MealMate uses it to suggest recipes and mark those items as “In pantry” on your grocery list.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           {savedFlash && (
             <span className="inline-flex min-h-[40px] items-center rounded-full border border-line bg-card px-3 text-xs font-medium text-ink-soft">
               {isAuthed ? 'Saved to profile' : 'Saved in this browser'}
@@ -265,7 +265,7 @@ export function PantryPage() {
       </header>
 
       {!isAuthed && (
-        <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
+        <div className="rounded-xl border border-line bg-card px-4 py-3.5 text-sm text-ink-soft">
           You&apos;re trying MealMate as a guest — items you add here are saved
           in this browser only, and move to your account when you{' '}
           <Link to="/login" className="font-medium text-brand-700 hover:underline">
@@ -330,7 +330,7 @@ export function PantryPage() {
 
         {isAuthed ? (
           <>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2">
               <SmartPantryPaste
                 existing={pantry}
                 onAdd={async (next) => {
@@ -353,7 +353,7 @@ export function PantryPage() {
             />
           </>
         ) : (
-          <div className="rounded-xl border border-line bg-card px-4 py-3 text-sm text-ink-soft">
+          <div className="rounded-xl border border-line bg-card px-4 py-3.5 text-sm text-ink-soft">
             Adding items from a list or photo needs an account, and so do AI recipe suggestions —{' '}
             <Link to="/login" className="font-medium text-brand-700 hover:underline">
               sign in

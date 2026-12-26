@@ -34,7 +34,7 @@ export function SnackConfirmDialog({ title, onConfirm, onCancel }: SnackConfirmD
           <span className="font-medium text-ink">{title}</span> looks like a
           full meal. Add it as a snack anyway?
         </p>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-5 flex flex-wrap justify-end gap-3">
           <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancel
           </Button>

@@ -44,7 +44,7 @@ export function RecipeDetailModal({ recipe, onClose }: RecipeDetailModalProps) {
           <button
             onClick={onClose}
             aria-label="Close recipe details"
-            className="shrink-0 rounded p-1 text-xs font-semibold text-ink-soft hover:bg-canvas-soft hover:text-ink"
+            className="shrink-0 rounded px-2.5 py-1.5 text-xs font-semibold text-ink-soft hover:bg-canvas-soft hover:text-ink"
           >
             Close
           </button>
@@ -76,7 +76,7 @@ export function RecipeDetailModal({ recipe, onClose }: RecipeDetailModalProps) {
 
         <h4 className="mt-4 text-sm font-semibold text-ink">Ingredients</h4>
         {recipe.ingredients.length > 0 ? (
-          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-ink-soft">
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-soft">
             {recipe.ingredients.map((ing, i) => (
               <li key={`${ing.name}-${i}`}>
                 {[ing.quantity, ing.unit, ing.name].filter(Boolean).join(' ')}
@@ -90,7 +90,7 @@ export function RecipeDetailModal({ recipe, onClose }: RecipeDetailModalProps) {
 
         <h4 className="mt-4 text-sm font-semibold text-ink">Steps</h4>
         {recipe.instructions.length > 0 ? (
-          <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-ink-soft">
+          <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-ink-soft">
             {recipe.instructions.map((step, i) => (
               <li key={i}>{step}</li>
             ))}

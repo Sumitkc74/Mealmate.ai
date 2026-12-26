@@ -520,13 +520,13 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
 
   if (guestEditBlocked) {
     return (
-      <div className="space-y-3 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+      <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
         <h1 className="text-2xl font-bold text-gray-900">Sign in to suggest an edit</h1>
         <p className="text-sm text-gray-600">
           The admin reviews suggested edits. Guests can add and edit
           their own recipes in this browser.
         </p>
-        <Link to="/login" className="inline-block rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+        <Link to="/login" className="inline-block rounded-md bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">
           Sign in
         </Link>
       </div>
@@ -640,7 +640,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       )}
 
       {!isEdit && isAuthed && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-line bg-card p-4 text-sm text-ink shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border border-line bg-card p-4 text-sm text-ink shadow-xs sm:p-5">
           <div className="flex items-center gap-3">
             <div>
               <p className="font-semibold text-ink">Have multiple recipes to add?</p>
@@ -661,7 +661,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
         </div>
       )}
 
-      <section className="grid gap-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm sm:grid-cols-2">
+      <section className="grid gap-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:grid-cols-2 sm:p-6">
         <Input
           label="Title"
           name="title"
@@ -677,7 +677,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
           placeholder="italian, asian, mexican…"
         />
         <div className="sm:col-span-2">
-          <label htmlFor="description" className="mb-1 block text-sm font-medium text-gray-700">Description</label>
+          <label htmlFor="description" className="mb-2 block text-sm font-medium text-gray-700">Description</label>
           <textarea
             id="description"
             rows={3}
@@ -693,7 +693,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
           onChange={(e) => update_('tags', e.target.value)}
           placeholder="vegetarian, quick, gluten-free"
         />
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <label htmlFor="difficulty" className="text-sm font-medium text-gray-700">Difficulty</label>
           <select
             id="difficulty"
@@ -776,22 +776,24 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
         )}
       </section>
 
-      <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="mb-3 flex items-center justify-between">
+      <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-gray-900">Ingredients</h2>
           <Button type="button" variant="secondary" size="sm" onClick={addIngredient}>
             + Add
           </Button>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-3">
           {form.ingredients.map((ing, idx) => (
-            <div key={idx} className="grid grid-cols-[1fr,90px,90px,auto] gap-2">
+            <div key={idx} className="grid grid-cols-[1fr,1fr,auto] gap-2.5 sm:grid-cols-[1fr,90px,90px,auto]">
+              <div className="col-span-3 min-w-0 sm:col-span-1">
               <Input
                 aria-label={`Ingredient ${idx + 1} name`}
                 placeholder="e.g. chicken"
                 value={ing.name}
                 onChange={(e) => setIngredient(idx, { name: e.target.value })}
               />
+              </div>
               <Input
                 aria-label={`Ingredient ${idx + 1} quantity`}
                 placeholder="qty"
@@ -820,16 +822,16 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
         </div>
       </section>
 
-      <section className="rounded-lg border border-line bg-card p-6">
-        <div className="mb-3 flex items-center justify-between">
+      <section className="rounded-lg border border-line bg-card p-5 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-ink">Instructions</h2>
           <Button type="button" variant="secondary" size="sm" onClick={addInstruction}>
             + Add step
           </Button>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-3">
           {form.instructions.map((step, idx) => (
-            <div key={idx} className="flex gap-2">
+            <div key={idx} className="flex gap-2.5">
               <span className="mt-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
                 {idx + 1}
               </span>
@@ -870,8 +872,8 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
         </div>
       </section>
 
-      <section className="grid gap-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm sm:grid-cols-4">
-        <div className="flex flex-wrap items-center justify-between sm:col-span-4 gap-2">
+      <section className="grid gap-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:grid-cols-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between sm:col-span-4 gap-3">
           <h2 className="text-lg font-semibold text-gray-900">
             Nutrition <span className="text-sm font-normal text-gray-500">(per serving, optional)</span>
           </h2>
@@ -921,12 +923,12 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
       </section>
 
       {error && (
-        <div role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-3">
         <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400">
           <ShieldCheckIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <span>
@@ -938,7 +940,7 @@ export function RecipeFormPage({ mode }: RecipeFormPageProps) {
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Link to={isEdit && id ? `/recipes/${id}` : '/recipes'}>
             <Button type="button" variant="secondary">
               Cancel

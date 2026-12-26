@@ -155,19 +155,19 @@ function DiagramBox({
 }) {
   return (
     <div
-      className={`rounded-xl border p-4 ${
+      className={`rounded-xl border p-5 ${
         accent ? 'border-brand-300 bg-canvas-soft' : 'border-line bg-card'
       }`}
     >
       <h3 className="text-sm font-semibold text-ink">{title}</h3>
-      <p className="mt-1 text-xs leading-relaxed text-ink-soft">{line}</p>
+      <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{line}</p>
     </div>
   );
 }
 
 function DiagramArrow({ label }: { label: string }) {
   return (
-    <div aria-hidden="true" className="flex flex-col items-center py-1">
+    <div aria-hidden="true" className="flex flex-col items-center py-2">
       <span className="text-[11px] font-medium text-brand-700">{label}</span>
       <svg
         viewBox="0 0 12 20"
@@ -215,11 +215,11 @@ export function AboutPage() {
           take a while while the server wakes up; after that it responds
           normally.
         </p>
-        <ol className="space-y-3">
+        <ol className="space-y-4">
           {demoSteps.map((step, index) => (
             <li
               key={step.title}
-              className="border border-line rounded-xl p-4 bg-card space-y-1"
+              className="border border-line rounded-xl p-5 bg-card space-y-1.5"
             >
               <h3 className="font-semibold text-ink text-sm">
                 {index + 1}. {step.title}
@@ -227,7 +227,7 @@ export function AboutPage() {
               <p className="text-xs text-ink-soft leading-relaxed">{step.line}</p>
               <Link
                 to={step.to}
-                className="inline-block text-xs text-brand-700 underline font-medium"
+                className="inline-flex min-h-[36px] items-center py-1 text-xs text-brand-700 underline font-medium"
               >
                 {step.linkLabel}
               </Link>
@@ -248,7 +248,7 @@ export function AboutPage() {
         </p>
         <figure
           aria-label="Architecture diagram: your browser talks to the MealMate API server, which reads and writes the MongoDB Atlas database and calls the AI service; outside services provide email, recipe photos, and the Gemini model."
-          className="rounded-2xl border border-line bg-canvas p-4 sm:p-5"
+          className="rounded-2xl border border-line bg-canvas p-5 sm:p-6"
         >
           <div className="mx-auto max-w-xl">
             <DiagramBox
@@ -263,7 +263,7 @@ export function AboutPage() {
               line="Express and TypeScript. Checks sign-in, validates requests, and pushes live updates to your other tabs and devices."
             />
           </div>
-          <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <div className="mt-5 grid gap-5 md:grid-cols-3">
             <DiagramBox
               title="Database (MongoDB Atlas)"
               line="Accounts, recipes, pantry items, meal plans, and grocery lists."
@@ -277,7 +277,7 @@ export function AboutPage() {
               line="Resend sends account email, Wikimedia Commons provides recipe photos, and Google Gemini powers the AI features."
             />
           </div>
-          <figcaption className="mt-4 text-center text-xs text-ink-mute">
+          <figcaption className="mt-5 text-center text-xs text-ink-mute">
             The website itself is hosted on Vercel. The browser never talks
             to the database or the AI service directly — everything goes
             through the API server.
@@ -289,7 +289,7 @@ export function AboutPage() {
         <h2 className="font-serif text-2xl font-semibold text-ink">Tools and technologies</h2>
         <div className="grid md:grid-cols-2 gap-4">
           {stack.map((item) => (
-            <div key={item.title} className="border border-line rounded-xl p-4 bg-card space-y-1">
+            <div key={item.title} className="border border-line rounded-xl p-5 bg-card space-y-1.5">
               <h3 className="font-semibold text-ink text-sm">{item.title}</h3>
               <p className="text-xs text-ink-soft leading-relaxed">{item.line}</p>
             </div>
@@ -310,7 +310,7 @@ export function AboutPage() {
         </h2>
         <div className="space-y-4">
           {decisions.map((item) => (
-            <div key={item.title} className="border border-line rounded-xl p-4 bg-card space-y-1">
+            <div key={item.title} className="border border-line rounded-xl p-5 bg-card space-y-1.5">
               <h3 className="font-semibold text-ink text-sm">{item.title}</h3>
               <p className="text-xs text-ink-soft leading-relaxed">{item.line}</p>
             </div>
@@ -334,7 +334,7 @@ export function AboutPage() {
           {measured.map((item) => (
             <div
               key={item.title}
-              className="border border-line rounded-xl p-4 bg-card space-y-1"
+              className="border border-line rounded-xl p-5 bg-card space-y-1.5"
             >
               <h3 className="font-semibold text-ink text-sm">{item.title}</h3>
               <p className="text-xs text-ink-soft leading-relaxed">{item.line}</p>
@@ -391,7 +391,7 @@ export function AboutPage() {
           Performance and reliability
         </h2>
         <div className="space-y-4">
-          <div className="border border-line rounded-xl p-4 bg-card space-y-1">
+          <div className="border border-line rounded-xl p-5 bg-card space-y-1.5">
             <h3 className="font-semibold text-ink text-sm">
               The core app keeps working when AI does not
             </h3>
@@ -406,7 +406,7 @@ export function AboutPage() {
               degraded-but-working state.
             </p>
           </div>
-          <div className="border border-line rounded-xl p-4 bg-card space-y-1">
+          <div className="border border-line rounded-xl p-5 bg-card space-y-1.5">
             <h3 className="font-semibold text-ink text-sm">
               Fast where it is measured, honest where it is not
             </h3>
@@ -420,7 +420,7 @@ export function AboutPage() {
               offline caching.
             </p>
           </div>
-          <div className="border border-line rounded-xl p-4 bg-card space-y-1">
+          <div className="border border-line rounded-xl p-5 bg-card space-y-1.5">
             <h3 className="font-semibold text-ink text-sm">
               Checked on every change
             </h3>
@@ -468,7 +468,7 @@ export function AboutPage() {
           {team.map((member) => (
             <div
               key={member.name}
-              className="border border-line rounded-xl p-4 bg-card space-y-1"
+              className="border border-line rounded-xl p-5 bg-card space-y-1.5"
             >
               <h3 className="font-semibold text-ink text-sm">{member.name}</h3>
               <p className="text-xs text-ink-soft leading-relaxed">
@@ -489,7 +489,7 @@ export function AboutPage() {
           {sharedAreas.map((item) => (
             <div
               key={item.title}
-              className="border border-line rounded-xl p-4 bg-card space-y-1"
+              className="border border-line rounded-xl p-5 bg-card space-y-1.5"
             >
               <h4 className="font-semibold text-ink text-sm">{item.title}</h4>
               <p className="text-xs text-ink-soft leading-relaxed">{item.line}</p>

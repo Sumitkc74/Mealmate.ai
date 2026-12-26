@@ -340,7 +340,7 @@ export function Navbar() {
               <div className="border-b border-line pb-2 text-xs text-ink-mute">
                 Signed in as <span className="font-medium text-ink">{user?.name ?? user?.email}</span>
               </div>
-              <ul className="flex flex-col gap-1">
+              <ul className="flex flex-col gap-2">
                 {links.map((l) => (
                   <li key={l.to}>
                     <NavLink
@@ -365,7 +365,7 @@ export function Navbar() {
                   <p className="px-3.5 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-mute">
                     Admin
                   </p>
-                  <ul className="flex flex-col gap-1">
+                  <ul className="flex flex-col gap-2">
                     {adminLinks.map((l) => (
                       <li key={l.to}>
                         <NavLink
@@ -399,7 +399,7 @@ export function Navbar() {
             </div>
           ) : (
             <div className="flex flex-col gap-2 pt-1">
-              <ul className="flex flex-col gap-1">
+              <ul className="flex flex-col gap-2">
                 {links.map((l) => (
                   <li key={l.to}>
                     <NavLink

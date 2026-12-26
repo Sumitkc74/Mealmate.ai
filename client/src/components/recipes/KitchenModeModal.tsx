@@ -233,7 +233,7 @@ export function KitchenModeModal({ isOpen, onClose, recipe }: KitchenModeModalPr
       className="fixed inset-0 z-50 flex flex-col bg-gray-950 text-white animate-fadeIn"
     >
       {/* Top Header */}
-      <header className="flex flex-wrap items-center justify-between border-b border-gray-800 bg-gray-900 px-6 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 bg-gray-900 px-5 py-4 sm:px-6">
         <div className="flex items-center gap-3">
           <div>
             <h2 className="text-lg font-bold text-white leading-tight">{recipe.title}</h2>
@@ -324,7 +324,7 @@ export function KitchenModeModal({ isOpen, onClose, recipe }: KitchenModeModalPr
       </div>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col justify-center items-center px-6 sm:px-12 py-8 max-w-5xl mx-auto w-full text-center">
+      <main className="flex-1 flex flex-col justify-center items-center px-5 sm:px-12 py-8 max-w-5xl mx-auto w-full text-center">
         {/* Step Badge */}
         <div className="mb-4 inline-flex items-center gap-2 rounded bg-gray-900 border border-gray-800 px-3 py-1 text-xs font-mono font-semibold text-gray-300">
           <span>STEP {currentStep + 1} OF {totalSteps}</span>
@@ -358,9 +358,9 @@ export function KitchenModeModal({ isOpen, onClose, recipe }: KitchenModeModalPr
             <h4 className="text-xs font-mono uppercase tracking-wider text-gray-400 mb-3">
               Recipe Ingredients
             </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-sm">
               {recipe.ingredients.map((ing, i) => (
-                <div key={i} className="flex items-center gap-1.5 bg-gray-800/80 rounded p-2 border border-gray-700/60">
+                <div key={i} className="flex items-center gap-2 bg-gray-800/80 rounded p-2.5 border border-gray-700/60">
                   <span className="text-gray-400 font-mono">•</span>
                   <span className="font-medium text-gray-200">{ing.name}</span>
                   {ing.quantity && (
@@ -376,7 +376,7 @@ export function KitchenModeModal({ isOpen, onClose, recipe }: KitchenModeModalPr
       )}
 
       {/* Bottom Sticky Action Bar */}
-      <footer className="border-t border-gray-800 bg-gray-900 px-6 py-4">
+      <footer className="border-t border-gray-800 bg-gray-900 px-5 py-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4 max-w-5xl mx-auto w-full">
           <button
             type="button"

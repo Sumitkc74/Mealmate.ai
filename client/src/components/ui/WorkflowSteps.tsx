@@ -47,7 +47,7 @@ interface WorkflowStepsProps {
 export function WorkflowSteps({ current, className }: WorkflowStepsProps) {
   return (
     <nav aria-label="MealMate workflow" className={className}>
-      <ol className="grid grid-cols-4 gap-1.5 sm:gap-2">
+      <ol className="grid grid-cols-4 gap-2 sm:gap-3">
         {STEPS.map((step, index) => {
           const isCurrent = step.id === current;
           return (

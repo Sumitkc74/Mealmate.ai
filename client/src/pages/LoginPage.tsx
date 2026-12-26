@@ -71,8 +71,8 @@ export function LoginPage() {
   }
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-md">
-      <div className="rounded-2xl border border-line bg-card p-8 shadow-soft">
+    <div className="mx-auto mt-6 w-full max-w-md sm:mt-10">
+      <div className="rounded-2xl border border-line bg-card p-6 shadow-soft sm:p-8">
         <p className="mm-eyebrow">Welcome back</p>
         <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink">
           Sign in to <span className="italic text-brand-700">MealMate</span>
@@ -87,7 +87,7 @@ export function LoginPage() {
           </Alert>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4" noValidate>
+        <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-5" noValidate>
           <Input
             type="email"
             name="email"
@@ -111,7 +111,7 @@ export function LoginPage() {
           />
 
           <div className="flex justify-end">
-            <Link to="/forgot-password" className="text-sm font-medium text-brand-700 hover:underline">
+            <Link to="/forgot-password" className="inline-flex min-h-[40px] items-center px-1 py-1 text-sm font-medium text-brand-700 hover:underline">
               Forgot password?
             </Link>
           </div>

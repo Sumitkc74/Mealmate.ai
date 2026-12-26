@@ -293,9 +293,9 @@ export function PantryInventorySection({
   return (
     <section aria-label="In your pantry" className="mm-card p-5 sm:p-6">
       {/* ─── Header: Clean & Typographic ─── */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-xl font-serif font-semibold text-text">In your pantry</h2>
             <span className="rounded border border-line bg-canvas px-2.5 py-0.5 text-xs font-mono text-text-muted">
               {stats.total} {stats.total === 1 ? 'item' : 'items'}
@@ -322,11 +322,11 @@ export function PantryInventorySection({
 
         {/* View mode toggle & clear all */}
         <div className="flex items-center gap-2 self-start sm:self-center">
-          <div className="inline-flex rounded bg-canvas p-0.5 border border-line" role="group" aria-label="View mode">
+          <div className="inline-flex gap-2 rounded bg-canvas p-1.5 border border-line" role="group" aria-label="View mode">
             <button
               type="button"
               onClick={() => setViewMode('grouped')}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+              className={`rounded px-3 py-1.5 text-xs font-medium transition ${
                 viewMode === 'grouped' ? 'bg-card text-text font-semibold' : 'text-text-muted hover:text-text'
               }`}
             >
@@ -335,7 +335,7 @@ export function PantryInventorySection({
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+              className={`rounded px-3 py-1.5 text-xs font-medium transition ${
                 viewMode === 'list' ? 'bg-card text-text font-semibold' : 'text-text-muted hover:text-text'
               }`}
             >
@@ -346,7 +346,7 @@ export function PantryInventorySection({
           {items.length > 0 && onClearAll && (
             <div>
               {confirmClear ? (
-                <div className="flex items-center gap-1 bg-canvas px-2 py-0.5 rounded border border-line text-xs">
+                <div className="flex items-center gap-2 bg-canvas px-2.5 py-1 rounded border border-line text-xs">
                   <span className="text-[11px] text-terracotta">Clear all?</span>
                   <button
                     type="button"
@@ -382,7 +382,7 @@ export function PantryInventorySection({
 
       {/* ─── Expiring Items Alert Banner ─── */}
       {stats.expiring > 0 && (
-        <div className="mt-3.5 rounded border border-line bg-canvas p-3 text-xs text-text flex flex-wrap items-center justify-between gap-2.5">
+        <div className="mt-4 rounded border border-line bg-canvas p-4 text-xs text-text flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <div>
               <span className="font-semibold text-text">
@@ -397,7 +397,7 @@ export function PantryInventorySection({
           <button
             type="button"
             onClick={() => setShowOnlyExpiring(!showOnlyExpiring)}
-            className="rounded border border-line bg-card hover:bg-canvas px-2.5 py-1 text-[11px] font-mono font-medium text-text transition-colors"
+            className="rounded border border-line bg-card hover:bg-canvas px-3 py-1.5 text-[11px] font-mono font-medium text-text transition-colors"
           >
             {showOnlyExpiring ? 'Show All Items' : 'Show expiring items'}
           </button>
@@ -406,13 +406,13 @@ export function PantryInventorySection({
 
       {/* ─── Duplicate rows (from imports/edits) ─── */}
       {duplicateGroups.length > 0 && (
-        <div className="mt-3.5 rounded border border-line bg-canvas p-3 text-xs text-text">
+        <div className="mt-4 rounded border border-line bg-canvas p-4 text-xs text-text">
           <p className="font-semibold">
             {duplicateGroups.length}{' '}
             {duplicateGroups.length === 1 ? 'ingredient appears' : 'ingredients appear'}{' '}
             more than once:
           </p>
-          <ul className="mt-1 space-y-0.5 text-text-muted">
+          <ul className="mt-2 space-y-1.5 text-text-muted">
             {duplicateGroups.map((g) => (
               <li key={g.ingredient}>
                 <span className="capitalize text-text">{g.ingredient}</span> ×{g.items.length}
@@ -430,7 +430,7 @@ export function PantryInventorySection({
               type="button"
               disabled={mergeBusy || isUpdating}
               onClick={() => void handleMergeDuplicates()}
-              className="mt-2 rounded border border-line bg-card hover:bg-canvas px-2.5 py-1 text-[11px] font-mono font-medium text-text transition-colors disabled:opacity-60"
+              className="mt-2 rounded border border-line bg-card hover:bg-canvas px-3 py-1.5 text-[11px] font-mono font-medium text-text transition-colors disabled:opacity-60"
             >
               Merge duplicates into one row each
             </button>
@@ -464,7 +464,7 @@ export function PantryInventorySection({
         </div>
 
         {/* Category Filter Chips */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex flex-wrap items-center gap-2">
           {PANTRY_CATEGORIES.map((cat) => {
             const count =
               cat.id === 'all'
@@ -481,7 +481,7 @@ export function PantryInventorySection({
                   setSelectedCategory(cat.id);
                   setShowOnlyExpiring(false);
                 }}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1 text-xs transition border ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded px-3 py-1.5 text-xs transition border ${
                   isSelected
                     ? 'bg-ink text-canvas border-ink font-medium'
                     : 'bg-canvas text-text-muted hover:text-text border-line'
@@ -498,8 +498,8 @@ export function PantryInventorySection({
       </div>
 
       {/* ─── Add Input with Quick Shelf-Life Presets ─── */}
-      <div className="mt-4 rounded border border-line bg-canvas p-3.5">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="mt-4 rounded border border-line bg-canvas p-4">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Input
             aria-label="Ingredient name"
             list="pantry-ingredient-suggestions"
@@ -579,7 +579,7 @@ export function PantryInventorySection({
         )}
 
         {/* Shelf-Life Presets */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs border-t border-line/50 pt-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs border-t border-line/50 pt-3">
           <span className="text-ink-mute text-[11px] font-medium mr-1">Shelf-life preset:</span>
           {SHELF_LIFE_PRESETS.map((preset) => {
             const isSelected = effectiveShelfLifeDays === preset.days;
@@ -588,7 +588,7 @@ export function PantryInventorySection({
                 key={preset.days}
                 type="button"
                 onClick={() => setSelectedPresetDays(preset.days)}
-                className={`rounded-md px-2 py-0.5 text-[11px] transition border ${
+                className={`rounded-md px-2.5 py-1 text-[11px] transition border ${
                   isSelected
                     ? 'bg-brand-700 text-white border-brand-700 font-semibold shadow-2xs'
                     : 'bg-card text-ink-soft border-line hover:border-brand-300'
@@ -604,7 +604,7 @@ export function PantryInventorySection({
         </div>
 
         {/* Quick staple shortcuts */}
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
           <span className="text-ink-mute text-[11px] font-medium mr-1">Quick add staples:</span>
           {COMMON_STAPLES.map((s) => {
             const hasIt = items.some((it) => it.ingredient.toLowerCase() === s.ingredient.toLowerCase());
@@ -614,7 +614,7 @@ export function PantryInventorySection({
                 key={s.ingredient}
                 type="button"
                 onClick={() => handleAddStaple(s)}
-                className="inline-flex items-center gap-0.5 rounded-full bg-card px-2 py-0.5 text-[11px] text-ink-soft border border-line hover:border-brand-300 hover:text-brand-800 transition"
+                className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] text-ink-soft border border-line hover:border-brand-300 hover:text-brand-800 transition"
               >
                 <span>+</span>
                 <span className="capitalize">{s.ingredient}</span>
@@ -636,7 +636,7 @@ export function PantryInventorySection({
           {bulkOpen ? 'Hide add-many' : 'Add many at once'}
         </button>
         {bulkOpen && (
-          <div className="mt-2 rounded border border-line bg-canvas p-3.5">
+          <div className="mt-3 rounded border border-line bg-canvas p-4">
             <p className="text-xs text-text-muted">
               Paste one item per line, like “2 kg rice” or “eggs x12”. Check the preview, then add them all.
             </p>
@@ -650,9 +650,9 @@ export function PantryInventorySection({
             />
             {bulkText.trim() && (
               bulkItems.length > 0 ? (
-                <ul aria-label="Bulk add preview" className="mt-2 flex flex-wrap gap-1.5">
+                <ul aria-label="Bulk add preview" className="mt-3 flex flex-wrap gap-2">
                   {bulkItems.map((item, i) => (
-                    <li key={`${item.ingredient}-${i}`} className="rounded-full border border-line bg-card px-2.5 py-1 text-[11px] text-ink">
+                    <li key={`${item.ingredient}-${i}`} className="rounded-full border border-line bg-card px-3 py-1.5 text-[11px] text-ink">
                       <span className="capitalize">{item.ingredient}</span>
                       {item.quantity && (
                         <span className="text-ink-mute"> · {item.quantity}{item.unit ? ` ${item.unit}` : ''}</span>
@@ -691,14 +691,14 @@ export function PantryInventorySection({
 
       {/* ─── Recipes using expiring ingredients ─── */}
       {expiringRecipes.length > 0 && (
-        <section aria-labelledby="use-it-up-heading" className="mt-5 rounded border border-line bg-canvas p-3.5">
+        <section aria-labelledby="use-it-up-heading" className="mt-5 rounded border border-line bg-canvas p-4">
           <h3 id="use-it-up-heading" className="font-serif text-sm font-semibold text-text">
             Use it up before it expires
           </h3>
           <p className="mt-0.5 text-xs text-text-muted">
             These recipes use ingredients that expire within a week.
           </p>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {expiringRecipes.map(({ recipe, uses }) => {
               const img = recipe.imageUrl
                 ? (wikimediaThumbUrl(recipe.imageUrl, 250) ?? resolveImageUrl(recipe.imageUrl))
@@ -707,7 +707,7 @@ export function PantryInventorySection({
                 <li key={recipe.id}>
                   <Link
                     to={`/recipes/${recipe.id}`}
-                    className="flex items-center gap-3 rounded border border-line bg-card p-2.5 transition hover:border-brand-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    className="flex items-center gap-3 rounded border border-line bg-card p-4 transition hover:border-brand-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                   >
                     {img && (
                       <img src={img} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded object-cover" />
@@ -731,12 +731,12 @@ export function PantryInventorySection({
         <form
           onSubmit={saveEdit}
           aria-label={`Edit ${items[editingIndex]?.ingredient ?? 'pantry item'}`}
-          className="mt-4 rounded border border-line bg-canvas p-3.5"
+          className="mt-4 rounded border border-line bg-canvas p-4"
         >
           <h3 className="font-serif text-sm font-semibold text-text">
             Edit item
           </h3>
-          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <Input
               aria-label="Edit ingredient name"
               placeholder="Ingredient name"
@@ -773,7 +773,7 @@ export function PantryInventorySection({
               <option value="frozen">Frozen</option>
               <option value="other">Other</option>
             </select>
-            <label className="flex items-center gap-1.5 text-xs text-text-muted">
+            <label className="flex items-center gap-2 text-xs text-text-muted">
               Expires
               <input
                 type="date"
@@ -839,10 +839,10 @@ export function PantryInventorySection({
           /* ─── Clean Modern Chips Grouped by Category ─── */
           <div className="space-y-4">
             {Object.entries(groupedItems).map(([catKey, { meta, list }]) => (
-              <div key={catKey} className="rounded border border-line bg-card p-3.5">
+              <div key={catKey} className="rounded border border-line bg-card p-4">
                 {/* Category Header */}
-                <div className="mb-2.5 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
                     <h3 className="font-serif text-xs font-semibold text-text uppercase tracking-wider">
                       {meta.label}
                     </h3>
@@ -853,14 +853,14 @@ export function PantryInventorySection({
                 </div>
 
                 {/* Interactive Chips Container */}
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2.5">
                   {list.map(({ item, originalIndex }) => {
                     const freshness = expiryStatus(item.expiresAt);
 
                     return (
                       <span
                         key={`${item.ingredient}-${originalIndex}`}
-                        className={`group inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition border ${
+                        className={`group inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs transition border ${
                           freshness.status === 'expired'
                             ? 'bg-red-50/90 text-red-900 border-red-200 shadow-2xs'
                             : freshness.status === 'expiring'
@@ -928,15 +928,15 @@ export function PantryInventorySection({
           </div>
         ) : (
           /* ─── Sleek Minimalist Table List ─── */
-          <div className="overflow-hidden rounded border border-line bg-card">
+          <div className="overflow-x-auto rounded border border-line bg-card">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-line bg-canvas/60 text-[11px] font-mono text-text-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-2">Ingredient</th>
-                  <th scope="col" className="px-3 py-2">Category</th>
-                  <th scope="col" className="px-3 py-2">Quantity</th>
-                  <th scope="col" className="px-3 py-2">Freshness Status</th>
-                  <th scope="col" className="px-3 py-2 text-right">Action</th>
+                  <th scope="col" className="px-4 py-3">Ingredient</th>
+                  <th scope="col" className="px-4 py-3">Category</th>
+                  <th scope="col" className="px-4 py-3">Quantity</th>
+                  <th scope="col" className="px-4 py-3">Freshness Status</th>
+                  <th scope="col" className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/40">
@@ -955,16 +955,16 @@ export function PantryInventorySection({
                             : 'hover:bg-canvas/30 transition'
                       }
                     >
-                      <td className="px-4 py-2 font-medium text-text capitalize">
+                      <td className="px-4 py-3 font-medium text-text capitalize">
                         {item.ingredient}
                       </td>
-                      <td className="px-3 py-2 text-text-muted">
+                      <td className="px-4 py-3 text-text-muted">
                         <span className="capitalize">{meta.label}</span>
                       </td>
-                      <td className="px-3 py-2 text-text-muted font-mono">
+                      <td className="px-4 py-3 text-text-muted font-mono">
                         {item.quantity ? `${item.quantity} ${item.unit || ''}` : '-'}
                       </td>
-                      <td className="px-3 py-2 font-mono">
+                      <td className="px-4 py-3 font-mono">
                         {freshness.status === 'expired' ? (
                           <span className="rounded bg-canvas border border-terracotta px-1.5 py-0.5 text-[10px] text-terracotta">
                             Expired
@@ -977,13 +977,13 @@ export function PantryInventorySection({
                           <span className="text-text-muted text-[11px]">Fresh</span>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-4 py-3 text-right">
                         {onUpdate && (
                           <button
                             type="button"
                             onClick={() => startEdit(originalIndex)}
                             aria-label={`Edit ${item.ingredient}`}
-                            className="text-text-muted hover:text-terracotta px-2 py-0.5 text-xs rounded hover:bg-canvas underline"
+                            className="text-text-muted hover:text-terracotta px-2.5 py-1 text-xs rounded hover:bg-canvas underline"
                           >
                             Edit
                           </button>
@@ -992,7 +992,7 @@ export function PantryInventorySection({
                           type="button"
                           onClick={() => onRemove(originalIndex)}
                           aria-label={`Remove ${item.ingredient}`}
-                          className="text-text-muted hover:text-terracotta px-2 py-0.5 font-mono text-xs rounded hover:bg-canvas"
+                          className="text-text-muted hover:text-terracotta px-2.5 py-1 font-mono text-xs rounded hover:bg-canvas"
                         >
                           Remove
                         </button>

@@ -84,12 +84,12 @@ export function SmartPantryPaste({ existing, onAdd }: Props) {
         onChange={(e) => setText(e.target.value)}
       />
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button onClick={handleParse} loading={parse.isPending} disabled={!text.trim()}>
           Read list with AI
         </Button>
         {strategy && (
-          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-brand-700 ring-1 ring-brand-200">
+          <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-brand-700 ring-1 ring-brand-200">
             {strategy === 'llm' ? 'Read with AI' : 'Read without AI'}
           </span>
         )}
@@ -112,14 +112,14 @@ export function SmartPantryPaste({ existing, onAdd }: Props) {
             <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
               Preview ({preview.length})
             </p>
-            <ul className="mt-2 flex flex-wrap gap-2">
+            <ul className="mt-3 flex flex-wrap gap-2.5">
               {preview.map((p, i) => (
                 <motion.li
                   key={`${p.ingredient}-${i}`}
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: i * 0.03 }}
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-sm shadow-sm ring-1 ring-brand-100"
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-sm shadow-sm ring-1 ring-brand-100"
                 >
                   <span className="font-medium capitalize">{p.ingredient}</span>
                   {(p.quantity || p.unit) && (
@@ -131,7 +131,7 @@ export function SmartPantryPaste({ existing, onAdd }: Props) {
                 </motion.li>
               ))}
             </ul>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-3">
               <Button onClick={handleAdd} loading={adding}>
                 Add {preview.length} item{preview.length === 1 ? '' : 's'}
               </Button>

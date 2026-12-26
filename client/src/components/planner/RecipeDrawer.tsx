@@ -59,7 +59,7 @@ export function RecipeDrawer() {
         />
       </div>
 
-      <div className="mt-2 flex flex-nowrap gap-1" role="group" aria-label="Filter recipes by type">
+      <div className="mt-3 flex flex-nowrap gap-2" role="group" aria-label="Filter recipes by type">
         {(
           [
             ['all', 'All'],
@@ -75,8 +75,8 @@ export function RecipeDrawer() {
             onClick={() => setKind(value)}
             className={
               kind === value
-                ? 'min-h-[32px] flex-1 rounded-full bg-ink px-1 text-xs font-medium text-canvas'
-                : 'min-h-[32px] flex-1 rounded-full border border-line bg-card px-1 text-xs font-medium text-ink-soft hover:text-ink'
+                ? 'min-h-[36px] flex-1 rounded-full bg-ink px-2 text-xs font-medium text-canvas'
+                : 'min-h-[36px] flex-1 rounded-full border border-line bg-card px-2 text-xs font-medium text-ink-soft hover:text-ink'
             }
           >
             {label}
@@ -86,12 +86,12 @@ export function RecipeDrawer() {
 
       <div
         data-testid="recipe-library-list"
-        className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1"
+        className="mt-3.5 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1.5"
       >
         {isLoading ? (
           Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)
         ) : !hasAny ? (
-          <p className="rounded-xl bg-canvas p-3 text-center text-xs text-ink-soft">
+          <p className="rounded-xl bg-canvas p-4 text-center text-xs text-ink-soft">
             No recipes match your search.
           </p>
         ) : (

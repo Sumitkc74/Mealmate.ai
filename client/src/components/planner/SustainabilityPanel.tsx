@@ -97,7 +97,7 @@ export function SustainabilityPanel({
 
   return (
     <section className="min-w-0 rounded-lg border border-line bg-card p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="text-lg font-serif font-semibold text-text">
           Sustainability
         </h2>
@@ -154,7 +154,7 @@ export function SustainabilityPanel({
             <button
               type="button"
               onClick={onRetry}
-              className="mt-2 rounded border border-line bg-card px-3 py-1.5 text-xs font-semibold text-text hover:bg-canvas transition"
+              className="mt-3 rounded border border-line bg-card px-3.5 py-2 text-xs font-semibold text-text hover:bg-canvas transition"
             >
               Try again
             </button>
@@ -162,7 +162,7 @@ export function SustainabilityPanel({
         </div>
       ) : (
         <>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
             <Metric
               label="CO₂ climate impact"
               value={`${summary.co2_kg.toFixed(1)} kg`}
@@ -173,7 +173,7 @@ export function SustainabilityPanel({
               value={formatSustainabilityCost(summary.cost_usd, currency)}
               subtitle="for the meals shown"
             />
-            <div className={`min-w-0 rounded-lg p-3 ring-1 ${ecoColor(summary.eco_score)}`}>
+            <div className={`min-w-0 rounded-lg p-4 ring-1 ${ecoColor(summary.eco_score)}`}>
               <p className="text-xs uppercase tracking-wide">Eco score</p>
               <p className="mt-1 whitespace-nowrap text-2xl font-semibold">
                 {(summary.eco_score * 100).toFixed(0)}%
@@ -266,7 +266,7 @@ export function SustainabilityPanel({
               <h3 className="text-sm font-medium text-text">Daily breakdown</h3>
               <ul className="mt-2 divide-y divide-line text-sm">
                 {days.map((d) => (
-                  <li key={d.day} className="flex items-center justify-between py-1.5">
+                  <li key={d.day} className="flex items-center justify-between gap-3 py-2.5">
                     <span className="capitalize text-text">{d.day}</span>
                     <span className="text-xs font-mono text-text-muted">
                       {d.co2_kg.toFixed(1)} kg CO₂ ·{' '}
@@ -288,7 +288,7 @@ export function SustainabilityPanel({
               (saved in this browser only)
             </span>
           </h3>
-          <ul className="mt-2 space-y-1.5 text-sm">
+          <ul className="mt-3 space-y-2.5 text-sm">
             {shownHistory.map((s) => (
               <li key={s.week} className="flex items-center gap-3">
                 <span className="w-28 shrink-0 text-text">
@@ -332,7 +332,7 @@ function Metric({
   subtitle?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-lg bg-gray-50 p-3 ring-1 ring-gray-200">
+    <div className="min-w-0 rounded-lg bg-gray-50 p-4 ring-1 ring-gray-200">
       <p className="text-xs uppercase tracking-wide text-gray-500">{label}</p>
       <p className="mt-1 whitespace-nowrap text-2xl font-semibold text-gray-900">{value}</p>
       {subtitle && <p className="text-xs text-gray-500">{subtitle}</p>}

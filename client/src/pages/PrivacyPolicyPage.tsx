@@ -28,11 +28,11 @@ export function PrivacyPolicyPage() {
       </header>
 
       {/* Quick Summary Highlights */}
-      <section className="rounded-lg border border-line bg-card p-6 space-y-3">
+      <section className="rounded-lg border border-line bg-card p-5 space-y-3 sm:p-6">
         <h2 className="font-serif text-lg font-semibold text-ink">
           Privacy Highlights at a Glance
         </h2>
-        <ul className="grid gap-2 text-xs md:text-sm text-ink-soft">
+        <ul className="grid gap-3 text-xs md:text-sm text-ink-soft">
           <li className="flex items-start gap-2">
             <span><strong>No Sale of Data:</strong> We never sell, rent, or trade your personal or health data to advertisers or third-party data brokers.</span>
           </li>
@@ -49,19 +49,19 @@ export function PrivacyPolicyPage() {
       </section>
 
       {/* Table of Contents */}
-      <nav aria-label="Privacy Policy Sections" className="border border-line rounded-xl p-4 bg-card text-xs md:text-sm">
+      <nav aria-label="Privacy Policy Sections" className="border border-line rounded-xl p-5 bg-card text-xs md:text-sm">
         <h3 className="font-semibold text-ink mb-2">Sections</h3>
-        <ol className="grid md:grid-cols-2 gap-1.5 list-decimal pl-5 text-brand-700">
-          <li><a href="#controller" className="inline-flex min-h-[32px] items-center hover:underline">Data Controller &amp; Contact Information</a></li>
-          <li><a href="#data-collected" className="inline-flex min-h-[32px] items-center hover:underline">What Personal Data We Collect</a></li>
-          <li><a href="#lawful-bases" className="inline-flex min-h-[32px] items-center hover:underline">Lawful Bases for Processing (GDPR Art. 6 &amp; 9)</a></li>
-          <li><a href="#purposes" className="inline-flex min-h-[32px] items-center hover:underline">Why We Collect Data &amp; Purpose Limitation</a></li>
-          <li><a href="#subprocessors" className="inline-flex min-h-[32px] items-center hover:underline">Third-Party Service Providers &amp; AI Sub-Processors</a></li>
-          <li><a href="#retention" className="inline-flex min-h-[32px] items-center hover:underline">Data Retention &amp; Automated Deletion</a></li>
-          <li><a href="#rights" className="inline-flex min-h-[32px] items-center hover:underline">Your Statutory Privacy Rights (GDPR &amp; CCPA)</a></li>
-          <li><a href="#children" className="inline-flex min-h-[32px] items-center hover:underline">Children's Privacy (COPPA &amp; Age Restriction)</a></li>
-          <li><a href="#cookies" className="inline-flex min-h-[32px] items-center hover:underline">Cookies &amp; Local Storage Technology</a></li>
-          <li><a href="#security" className="inline-flex min-h-[32px] items-center hover:underline">Security Measures &amp; International Transfers</a></li>
+        <ol className="grid md:grid-cols-2 gap-x-4 gap-y-2.5 list-decimal pl-5 text-brand-700">
+          <li><a href="#controller" className="inline-flex min-h-[40px] items-center py-1 hover:underline">Data Controller &amp; Contact Information</a></li>
+          <li><a href="#data-collected" className="inline-flex min-h-[40px] items-center py-1 hover:underline">What Personal Data We Collect</a></li>
+          <li><a href="#lawful-bases" className="inline-flex min-h-[40px] items-center py-1 hover:underline">Lawful Bases for Processing (GDPR Art. 6 &amp; 9)</a></li>
+          <li><a href="#purposes" className="inline-flex min-h-[40px] items-center py-1 hover:underline">Why We Collect Data &amp; Purpose Limitation</a></li>
+          <li><a href="#subprocessors" className="inline-flex min-h-[40px] items-center py-1 hover:underline">Third-Party Service Providers &amp; AI Sub-Processors</a></li>
+          <li><a href="#retention" className="inline-flex min-h-[40px] items-center py-1 hover:underline">Data Retention &amp; Automated Deletion</a></li>
+          <li><a href="#rights" className="inline-flex min-h-[40px] items-center py-1 hover:underline">Your Statutory Privacy Rights (GDPR &amp; CCPA)</a></li>
+          <li><a href="#children" className="inline-flex min-h-[40px] items-center py-1 hover:underline">Children's Privacy (COPPA &amp; Age Restriction)</a></li>
+          <li><a href="#cookies" className="inline-flex min-h-[40px] items-center py-1 hover:underline">Cookies &amp; Local Storage Technology</a></li>
+          <li><a href="#security" className="inline-flex min-h-[40px] items-center py-1 hover:underline">Security Measures &amp; International Transfers</a></li>
         </ol>
       </nav>
 
@@ -71,7 +71,7 @@ export function PrivacyPolicyPage() {
         <p className="text-sm text-ink-soft leading-relaxed">
           The data controller responsible for your personal information is MealMate (operated for the CS628 research project team at City University of Seattle). For any privacy-related inquiries or rights fulfillment, please contact us at:
         </p>
-        <div className="rounded-xl border border-line bg-card p-4 text-xs font-mono text-ink space-y-1">
+        <div className="rounded-xl border border-line bg-card p-5 text-xs font-mono text-ink space-y-1.5">
           <div className="font-semibold font-sans">MealMate Privacy Contact</div>
           <div>
             Email:{' '}
@@ -90,23 +90,23 @@ export function PrivacyPolicyPage() {
           We only collect data that is strictly necessary to provide personalized culinary planning:
         </p>
         <div className="space-y-3 text-sm text-ink-soft">
-          <div className="rounded-xl border border-line p-4 bg-card">
+          <div className="rounded-xl border border-line p-5 bg-card">
             <h3 className="font-semibold text-ink">A. Account &amp; Authentication Identifiers</h3>
             <p className="text-xs mt-1">Full name, email address, cryptographically salted and hashed passwords (via bcrypt), and timestamped consent records.</p>
           </div>
-          <div className="rounded-xl border border-line p-4 bg-card">
+          <div className="rounded-xl border border-line p-5 bg-card">
             <h3 className="font-semibold text-ink">B. Special Category / Sensitive Personal Information (Diet &amp; Allergies)</h3>
             <p className="text-xs mt-1">
               Food allergies (e.g., peanuts, shellfish, gluten, dairy), dietary restrictions (e.g., vegan, halal, kosher, low-sodium), and personal health preferences. Under GDPR Article 9 and CCPA § 1798.140, this constitutes sensitive health/dietary data.
             </p>
           </div>
-          <div className="rounded-xl border border-line p-4 bg-card">
+          <div className="rounded-xl border border-line p-5 bg-card">
             <h3 className="font-semibold text-ink">C. Culinary &amp; Household Data</h3>
             <p className="text-xs mt-1">
               Pantry ingredient lists, grocery lists, scheduled weekly meal plans, user-authored recipes, and temporary fridge photos submitted for vision-based ingredient extraction.
             </p>
           </div>
-          <div className="rounded-xl border border-line p-4 bg-card">
+          <div className="rounded-xl border border-line p-5 bg-card">
             <h3 className="font-semibold text-ink">D. Telemetry &amp; Device Information</h3>
             <p className="text-xs mt-1">
               Browser type, IP address (processed strictly for DDoS protection and tiered rate-limiting), and anonymized request response metrics.
@@ -121,7 +121,7 @@ export function PrivacyPolicyPage() {
         <p className="text-sm text-ink-soft leading-relaxed">
           In compliance with EU Regulation 2016/679 (GDPR), we process your data under the following legal frameworks:
         </p>
-        <ul className="list-disc pl-5 space-y-1.5 text-sm text-ink-soft">
+        <ul className="list-disc pl-5 space-y-2.5 text-sm text-ink-soft">
           <li><strong>Contractual Necessity (GDPR Art. 6(1)(b)):</strong> To manage your account, save your recipes, and generate weekly meal schedules.</li>
           <li><strong>Explicit Consent (GDPR Art. 9(2)(a)):</strong> We process your sensitive food allergies and dietary medical needs <em className="font-semibold">only</em> after you give affirmative, unambiguous consent during registration or profile setup.</li>
           <li><strong>Legitimate Interests (GDPR Art. 6(1)(f)):</strong> To secure our web application against brute-force attacks, debug system faults, and prevent abusive bot automation.</li>
@@ -176,7 +176,7 @@ export function PrivacyPolicyPage() {
         <p className="text-sm text-ink-soft leading-relaxed">
           Your data is processed by the following third-party providers. MealMate is a student research project and has no signed Data Processing Agreements (DPAs) or standard contractual clauses with them:
         </p>
-        <ul className="list-disc pl-5 space-y-1 text-sm text-ink-soft">
+        <ul className="list-disc pl-5 space-y-2 text-sm text-ink-soft">
           <li><strong>Database Storage:</strong> MongoDB Atlas (AES-256 encrypted at rest, TLS 1.3 in transit).</li>
           <li><strong>Generative AI &amp; Vision:</strong> Google Gemini API, free tier. Prompts containing dietary contexts and fridge photos are sent to Google for inference. On the free tier, Google may sample prompts to improve its models; MealMate does not use a paid or enterprise tier that promises prompts are not used for training.</li>
           <li><strong>Hosting:</strong> Vercel (web frontend) and Render (API and AI services).</li>
@@ -190,7 +190,7 @@ export function PrivacyPolicyPage() {
         <p className="text-sm text-ink-soft leading-relaxed">
           We retain your personal data only as long as your account remains active. When you delete your account via the <Link to="/privacy/manage" className="text-brand-700 underline font-medium">Privacy Management Dashboard</Link>, the deletion is scheduled — not immediate. Your account is permanently deleted after a grace period (30 days by default; the exact date is shown when you delete it). You can recover your account any time before then by signing in and choosing Recover my account — signing in alone does not cancel the deletion. If you have lost access to your registered email as well and cannot sign in, email <code className="text-xs bg-canvas-soft px-1.5 py-0.5 rounded">mealmate.ai1@gmail.com</code> and the admin will delete the account for you. The admin will first verify that the account is yours before acting. Because this deletion is carried out by the admin, it takes effect immediately — it does not go through the 30-day grace period, and it cannot be recovered afterward. Once the grace period ends, our backend automatically executes a cascade deletion:
         </p>
-        <ul className="list-disc pl-5 space-y-1 text-xs text-ink-soft">
+        <ul className="list-disc pl-5 space-y-2 text-xs text-ink-soft">
           <li>Your user account record and authentication credentials are permanently deleted.</li>
           <li>All saved weekly meal plans and scheduled meals are destroyed.</li>
           <li>All grocery lists and ingredient histories are purged.</li>
@@ -205,20 +205,20 @@ export function PrivacyPolicyPage() {
         <p className="text-sm text-ink-soft leading-relaxed">
           Regardless of your geographical location, MealMate grants you universal privacy rights:
         </p>
-        <div className="grid md:grid-cols-2 gap-3 text-xs text-ink-soft">
-          <div className="border border-line rounded-xl p-3 bg-card">
+        <div className="grid md:grid-cols-2 gap-4 text-xs text-ink-soft">
+          <div className="border border-line rounded-xl p-4 bg-card">
             <h3 className="font-semibold text-ink">Right to Access &amp; Portability</h3>
             <p className="mt-1">Download your full data archive (profile, plans, lists, recipes) in machine-readable JSON format at any time.</p>
           </div>
-          <div className="border border-line rounded-xl p-3 bg-card">
+          <div className="border border-line rounded-xl p-4 bg-card">
             <h3 className="font-semibold text-ink">Right to Erasure (Be Forgotten)</h3>
             <p className="mt-1">Delete your account from the Privacy page — the deletion takes effect after a grace period, and you can recover your account any time before then by signing in and choosing Recover my account — signing in alone does not cancel the deletion.</p>
           </div>
-          <div className="border border-line rounded-xl p-3 bg-card">
+          <div className="border border-line rounded-xl p-4 bg-card">
             <h3 className="font-semibold text-ink">Right to Rectification</h3>
             <p className="mt-1">Update incorrect allergies, dietary preferences, or account details directly in your profile settings.</p>
           </div>
-          <div className="border border-line rounded-xl p-3 bg-card">
+          <div className="border border-line rounded-xl p-4 bg-card">
             <h3 className="font-semibold text-ink">Right to Withdraw Consent</h3>
             <p className="mt-1">Revoke processing permissions for health/dietary data or marketing communications whenever you choose.</p>
           </div>
@@ -242,7 +242,7 @@ export function PrivacyPolicyPage() {
         <p className="text-sm text-ink-soft leading-relaxed">
           MealMate uses HTML5 browser Local Storage rather than intrusive third-party cross-site advertising cookies:
         </p>
-        <ul className="list-disc pl-5 space-y-1 text-xs text-ink-soft">
+        <ul className="list-disc pl-5 space-y-2 text-xs text-ink-soft">
           <li><strong>Strictly Necessary Storage:</strong> Secure JWT authentication token (`mealmate_token`) and user session state (`auth-storage`). Essential for logging you in and routing protected requests.</li>
           <li><strong>Consent State:</strong> Stores your cookie and storage preferences (`mealmate_cookie_consent`).</li>
           <li><strong>Performance Telemetry:</strong> Anonymized response benchmarks to measure microservice latency.</li>

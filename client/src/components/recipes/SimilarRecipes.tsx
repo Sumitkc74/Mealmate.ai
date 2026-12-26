@@ -91,13 +91,13 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
   if (aiUnavailable) {
     if (fallbackRecipes.length === 0) return null;
     return (
-      <section className="rounded-lg border border-line bg-card p-6">
+      <section className="rounded-lg border border-line bg-card p-5 sm:p-6">
         <h2 className="text-lg font-semibold text-ink">You might also like</h2>
         <p className="mt-1 text-xs text-ink-soft">
           Similar recipes from your saved recipes.
         </p>
         <motion.ul
-          className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
           variants={container}
           initial="hidden"
           animate="show"
@@ -105,7 +105,7 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
           {fallbackRecipes.map((r) => (
             <motion.li key={r.id} variants={item}>
               <Link to={`/recipes/${r.id}`} className="block h-full">
-                <div className="h-full rounded border border-line bg-canvas-soft p-3 transition hover:border-brand-500">
+                <div className="h-full rounded border border-line bg-canvas-soft p-4 transition hover:border-brand-500">
                   <h3 className="text-sm font-medium text-ink">{r.title}</h3>
                   {r.cuisine && (
                     <p className="mt-1 text-xs capitalize text-ink-soft">{r.cuisine}</p>
@@ -127,12 +127,12 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
   // --- AI path ---
   if (isLoading) {
     return (
-      <section aria-busy="true" className="rounded-lg border border-line bg-card p-6">
+      <section aria-busy="true" className="rounded-lg border border-line bg-card p-5 sm:p-6">
         <h2 className="text-lg font-semibold text-ink">You might also like</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
+        <div className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="rounded border border-line bg-canvas-soft p-3">
-              <div className="flex items-start justify-between gap-2">
+            <div key={i} className="rounded border border-line bg-canvas-soft p-4">
+              <div className="flex items-start justify-between gap-3">
                 <Skeleton className="h-4 w-2/3" />
                 <Skeleton className="h-5 w-10 shrink-0" />
               </div>
@@ -150,13 +150,13 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
   }
 
   return (
-    <section className="rounded-lg border border-line bg-card p-6">
+    <section className="rounded-lg border border-line bg-card p-5 sm:p-6">
       <h2 className="text-lg font-semibold text-ink">You might also like</h2>
       <p className="mt-1 text-xs text-ink-soft">
         Recipes similar to this one.
       </p>
       <motion.ul
-        className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        className="mt-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
         variants={container}
         initial="hidden"
         animate="show"
@@ -164,8 +164,8 @@ export function SimilarRecipes({ slug, currentRecipe }: Props) {
         {data.results.map((r) => {
           const href = r._id ? `/recipes/${r._id}` : undefined;
           const inner = (
-            <div className="h-full rounded border border-line bg-canvas-soft p-3 transition hover:border-brand-500">
-              <div className="flex items-start justify-between gap-2">
+            <div className="h-full rounded border border-line bg-canvas-soft p-4 transition hover:border-brand-500">
+              <div className="flex items-start justify-between gap-3">
                 <h3 className="text-sm font-medium text-ink">{r.title}</h3>
                 <span
                   className="rounded bg-card border border-line px-2 py-0.5 text-[11px] font-medium text-brand-700"

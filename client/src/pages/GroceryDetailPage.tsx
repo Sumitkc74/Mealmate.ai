@@ -178,7 +178,7 @@ function GroceryItemRow({
   return (
     <li
       key={item._id}
-      className="flex items-start justify-between gap-3 border-b border-line px-4 py-2.5 last:border-b-0 hover:bg-canvas transition-colors"
+      className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 last:border-b-0 hover:bg-canvas transition-colors"
     >
       <label className="flex flex-1 items-start gap-3 cursor-pointer">
         <input
@@ -188,8 +188,8 @@ function GroceryItemRow({
           onChange={() => onToggle(item)}
           className="mt-1 h-4 w-4 rounded border-line-strong accent-brand-600 cursor-pointer"
         />
-        <span className="flex flex-1 flex-col gap-1">
-          <span className="flex items-center gap-2 flex-wrap">
+        <span className="flex flex-1 flex-col gap-2">
+          <span className="flex items-center gap-x-2.5 gap-y-2 flex-wrap">
             <span
               className={cn(
                 'capitalize font-medium transition',
@@ -199,27 +199,27 @@ function GroceryItemRow({
               {groceryDisplayName(item, duplicateNames ?? new Set())}
             </span>
             {item.inPantry && (
-              <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+              <span className="inline-flex items-center rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
                 In pantry
               </span>
             )}
             {!item.inPantry && item.pantryStatus === 'insufficient' && (
-              <span className="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+              <span className="inline-flex items-center rounded-md bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
                 Pantry: not enough
               </span>
             )}
             {!item.inPantry && item.pantryStatus === 'expired' && (
-              <span className="inline-flex items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">
+              <span className="inline-flex items-center rounded-md bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700">
                 Pantry: expired
               </span>
             )}
             {(item.portions ?? 1) > 1 && (
-              <span className="inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">
+              <span className="inline-flex items-center rounded-md bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700">
                 ×{item.portions} portions
               </span>
             )}
             {showCategoryBadge && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-canvas-soft px-2 py-0.5 text-[11px] font-medium text-ink-soft">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-canvas-soft px-2.5 py-1 text-[11px] font-medium text-ink-soft">
                 <span aria-hidden>{meta.icon}</span>
                 <span>{meta.label}</span>
               </span>
@@ -227,7 +227,7 @@ function GroceryItemRow({
           </span>
           {pantryLabel && <span className="text-xs text-ink-soft">{pantryLabel}</span>}
           {item.sources && item.sources.length > 0 && (
-            <span className="flex flex-wrap items-center gap-1.5">
+            <span className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] uppercase tracking-wide text-ink-mute">
                 for
               </span>
@@ -239,7 +239,7 @@ function GroceryItemRow({
                       ? String(Math.round(s.quantity * 10) / 10)
                       : null;
                 const chipClasses = cn(
-                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition',
+                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition',
                   item.checked
                     ? 'bg-canvas-soft text-ink-mute'
                     : 'bg-brand-50 text-brand-700 hover:bg-brand-100'
@@ -274,12 +274,12 @@ function GroceryItemRow({
           )}
         </span>
       </label>
-      <span className="flex shrink-0 flex-col items-end gap-1.5 pt-0.5">
+      <span className="flex shrink-0 flex-col items-end gap-2.5 pt-0.5">
         <span className="text-sm font-medium text-ink-soft">
           {groceryAmountLabel(item, portionView)}
         </span>
         {onPriceChange && (
-          <span className="flex items-center gap-1 text-sm text-ink-soft">
+          <span className="flex items-center gap-2 text-sm text-ink-soft">
             {/* The field always shows the amount in the currency it
                 was entered in (new prices use the display currency),
                 so switching currency never relabels it. */}
@@ -906,7 +906,7 @@ export function GroceryDetailPage() {
         </Link>
       </div>
 
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold text-ink">Grocery list</h1>
           <p className="mt-1 text-sm text-ink-soft">
@@ -919,7 +919,7 @@ export function GroceryDetailPage() {
             Quantities cover the servings you plan to cook.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           {done > 0 && (
             <Button
               size="sm"
@@ -965,7 +965,7 @@ export function GroceryDetailPage() {
         </div>
       )}
       {transferMsg && (
-        <div className="flex items-center justify-between rounded border border-line bg-canvas p-4 text-sm text-text animate-fadeIn">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-canvas p-4 text-sm text-text animate-fadeIn">
           <div className="flex items-center gap-2">
             <span>{transferMsg}</span>
           </div>
@@ -981,9 +981,9 @@ export function GroceryDetailPage() {
 
       <section
         aria-label="Grocery list controls"
-        className="rounded-2xl border border-line bg-card p-4 shadow-soft"
+        className="rounded-2xl border border-line bg-card p-4 sm:p-5 shadow-soft"
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3.5 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative flex-1">
             <input
           name="grocery-search"
@@ -1015,15 +1015,15 @@ export function GroceryDetailPage() {
             />
             Hide checked
           </label>
-          <div className="flex overflow-hidden rounded-full border border-line-strong" role="group" aria-label="Grocery view">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Grocery view">
             <button
               type="button"
               aria-pressed={!stillToBuyOnly}
               onClick={() => setStillToBuyOnly(false)}
               className={
                 !stillToBuyOnly
-                  ? 'min-h-[44px] bg-brand-600 px-3 text-sm font-semibold text-white'
-                  : 'min-h-[44px] bg-card px-3 text-sm font-medium text-ink hover:bg-canvas-soft'
+                  ? 'min-h-[44px] rounded-full border border-brand-600 bg-brand-600 px-4 text-sm font-semibold text-white'
+                  : 'min-h-[44px] rounded-full border border-line-strong bg-card px-4 text-sm font-medium text-ink hover:bg-canvas-soft'
               }
             >
               All items
@@ -1034,8 +1034,8 @@ export function GroceryDetailPage() {
               onClick={() => setStillToBuyOnly(true)}
               className={
                 stillToBuyOnly
-                  ? 'min-h-[44px] bg-brand-600 px-3 text-sm font-semibold text-white'
-                  : 'min-h-[44px] bg-card px-3 text-sm font-medium text-ink hover:bg-canvas-soft'
+                  ? 'min-h-[44px] rounded-full border border-brand-600 bg-brand-600 px-4 text-sm font-semibold text-white'
+                  : 'min-h-[44px] rounded-full border border-line-strong bg-card px-4 text-sm font-medium text-ink hover:bg-canvas-soft'
               }
             >
               Still to buy
@@ -1065,8 +1065,8 @@ export function GroceryDetailPage() {
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-line pt-3">
-          <div className="flex items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line pt-4">
+          <div className="flex flex-wrap items-center gap-2.5">
             <label
               htmlFor="grocery-sort"
               className="text-xs font-semibold uppercase tracking-wider text-ink-mute"
@@ -1095,7 +1095,7 @@ export function GroceryDetailPage() {
               <option value="default">Original order</option>
             </select>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <label
               htmlFor="grocery-group"
               className="text-xs font-semibold uppercase tracking-wider text-ink-mute"
@@ -1123,19 +1123,19 @@ export function GroceryDetailPage() {
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
           <span className="text-xs font-semibold uppercase tracking-wider text-ink-mute">
             Quantities
           </span>
-          <div className="flex overflow-hidden rounded-full border border-line-strong" role="group" aria-label="Quantity view">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Quantity view">
             <button
               type="button"
               aria-pressed={portionView === 'total'}
               onClick={() => setPortionView('total')}
               className={
                 portionView === 'total'
-                  ? 'min-h-[44px] bg-brand-600 px-3 text-sm font-semibold text-white'
-                  : 'min-h-[44px] bg-card px-3 text-sm font-medium text-ink hover:bg-canvas-soft'
+                  ? 'min-h-[44px] rounded-full border border-brand-600 bg-brand-600 px-4 text-sm font-semibold text-white'
+                  : 'min-h-[44px] rounded-full border border-line-strong bg-card px-4 text-sm font-medium text-ink hover:bg-canvas-soft'
               }
             >
               Total (all portions)
@@ -1146,8 +1146,8 @@ export function GroceryDetailPage() {
               onClick={() => setPortionView('one')}
               className={
                 portionView === 'one'
-                  ? 'min-h-[44px] bg-brand-600 px-3 text-sm font-semibold text-white'
-                  : 'min-h-[44px] bg-card px-3 text-sm font-medium text-ink hover:bg-canvas-soft'
+                  ? 'min-h-[44px] rounded-full border border-brand-600 bg-brand-600 px-4 text-sm font-semibold text-white'
+                  : 'min-h-[44px] rounded-full border border-line-strong bg-card px-4 text-sm font-medium text-ink hover:bg-canvas-soft'
               }
             >
               1 portion
@@ -1155,8 +1155,8 @@ export function GroceryDetailPage() {
           </div>
         </div>
 
-        <div className="mt-3 border-t border-line pt-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-4 border-t border-line pt-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-ink-mute">
               Prices
             </span>
@@ -1166,7 +1166,7 @@ export function GroceryDetailPage() {
             <span className="text-sm text-ink-soft">
               ({priceTotals.pricedCount} of {total} priced)
             </span>
-            <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+            <label className="flex items-center gap-2 text-xs text-ink-soft">
               Currency
               <select
                 aria-label="Currency for entered prices"
@@ -1210,11 +1210,11 @@ export function GroceryDetailPage() {
                   : 'Online reference prices are loaded, but none of the items on this list match them yet. You can still enter your own prices.'}
               </p>
               {priceSuggestions.length > 0 && (
-                <ul className="mt-1.5 space-y-1">
+                <ul className="mt-2.5 space-y-2.5">
                   {priceSuggestions.map(({ item, reference, estimatedLinePrice }) => (
                     <li
                       key={item._id}
-                      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-soft"
                     >
                       <span className="capitalize text-ink">{item.ingredient}</span>
                       <span>
@@ -1236,7 +1236,7 @@ export function GroceryDetailPage() {
                                 priceCurrency
                               )
                             }
-                            className="rounded-full border border-line bg-card px-2.5 py-1 text-xs font-semibold text-ink hover:bg-canvas transition"
+                            className="rounded-full border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-canvas transition"
                           >
                             Use this price
                           </button>
@@ -1266,11 +1266,11 @@ export function GroceryDetailPage() {
             </p>
           )}
           {priceTotals.pricedCount > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mt-3 flex flex-wrap gap-2">
               {CATEGORY_ORDER.filter((c) => priceTotals.byCategory.has(c)).map((c) => (
                 <span
                   key={c}
-                  className="inline-flex items-center rounded-md bg-canvas-soft px-2 py-0.5 text-[11px] font-medium text-ink-soft"
+                  className="inline-flex items-center rounded-md bg-canvas-soft px-2.5 py-1 text-[11px] font-medium text-ink-soft"
                 >
                   {CATEGORY_LABELS[c].label}:{' '}
                   {formatGroceryPriceIn(priceTotals.byCategory.get(c)?.subtotal ?? 0, priceCurrency)}
@@ -1280,7 +1280,7 @@ export function GroceryDetailPage() {
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
           <input
           name="add-item-name"
             type="text"
@@ -1359,14 +1359,14 @@ export function GroceryDetailPage() {
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="mt-3 inline-block rounded-md bg-canvas-soft px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-canvas-soft"
+              className="mt-4 inline-block rounded-md bg-canvas-soft px-3.5 py-2 text-xs font-semibold text-ink-soft hover:bg-canvas-soft"
             >
               Clear search
             </button>
           )}
         </div>
       ) : groupMode === 'category' ? (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {grouped.map(({ category, items }) => {
             if (items.length === 0) return null;
             const meta = CATEGORY_LABELS[category];
@@ -1377,7 +1377,7 @@ export function GroceryDetailPage() {
                 key={category}
                 className="overflow-hidden rounded-xl border border-line bg-card shadow-soft"
               >
-                <header className="flex items-center justify-between border-b border-line bg-canvas-soft px-4 py-2.5">
+                <header className="flex items-center justify-between gap-3 border-b border-line bg-canvas-soft px-4 py-3.5">
                   <h2 className="text-sm font-semibold text-ink-soft">
                     <span aria-hidden className="mr-1.5">
                       {meta.icon}
@@ -1410,7 +1410,7 @@ export function GroceryDetailPage() {
           })}
         </div>
       ) : groupMode === 'recipe' ? (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {groupedByRecipe.map(({ title, items }) => {
             if (items.length === 0) return null;
             const groupChecked = items.filter((i) => i.checked).length;
@@ -1419,7 +1419,7 @@ export function GroceryDetailPage() {
                 key={title}
                 className="overflow-hidden rounded-xl border border-line bg-card shadow-soft"
               >
-                <header className="flex items-center justify-between border-b border-line bg-canvas-soft px-4 py-2.5">
+                <header className="flex items-center justify-between gap-3 border-b border-line bg-canvas-soft px-4 py-3.5">
                   <h2 className="text-sm font-semibold text-ink-soft">{title}</h2>
                   <span className="text-xs font-medium text-ink-mute">
                     {groupChecked}/{items.length}
@@ -1446,7 +1446,7 @@ export function GroceryDetailPage() {
         </div>
       ) : (
         <section className="overflow-hidden rounded-xl border border-line bg-card shadow-soft">
-          <header className="flex items-center justify-between border-b border-line bg-canvas-soft px-4 py-2.5">
+          <header className="flex items-center justify-between gap-3 border-b border-line bg-canvas-soft px-4 py-3.5">
             <h2 className="text-sm font-semibold text-ink-soft">
               All Items ({flatSortedItems.length})
             </h2>
@@ -1494,7 +1494,7 @@ export function GroceryDetailPage() {
               {duplicateMatches.map((item) => (
                 <div
                   key={item._id}
-                  className="rounded-xl border border-line p-3"
+                  className="rounded-xl border border-line p-4"
                 >
                   <p className="text-sm font-medium capitalize text-ink">
                     {groceryDisplayName(item, duplicateNames)}
@@ -1504,7 +1504,7 @@ export function GroceryDetailPage() {
                     {(item.portions ?? 1) === 1 ? '' : 's'}
                     {groceryAmountLabel(item) ? ` · ${groceryAmountLabel(item)}` : ''}
                   </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-3 flex flex-wrap gap-3">
                     <Button
                       type="button"
                       size="sm"
@@ -1516,7 +1516,7 @@ export function GroceryDetailPage() {
                 </div>
               ))}
             </div>
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-3">
               {addQty.trim() && Number.isFinite(Number(addQty)) && Number(addQty) > 0 && (
                 <Button
                   type="button"
