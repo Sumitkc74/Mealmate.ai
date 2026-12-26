@@ -7,6 +7,7 @@ import {
   withinMaxTotalMinutes,
 } from '@/lib/dietary';
 import {
+  MEAL_TYPES,
   matchesDietary,
   matchesMealType,
   recipeTotalMinutes,
@@ -24,13 +25,30 @@ import {
  * is a preference: a recipe that misses one can still be offered, but
  * it is ranked lower and the miss is returned in `relaxed` so the UI
  * can say in plain English exactly what was relaxed for that recipe.
- * Nothing is silently dropped.
+ *
+ * Screening (never offered at all): a recipe with no search-word or
+ * synonym match in its title, tags, cuisine or ingredients (a
+ * description-only mention is not enough), a recipe containing an
+ * ingredient the search words excluded ("no mushroom", "without
+ * peanut", "mushroom-free"), and a recipe explicitly tagged as a
+ * different meal type than the one selected or named in the search
+ * ("breakfast pancakes" must not offer a dinner-tagged pancake; an
+ * untagged recipe is only a labelled preference miss).
+ *
+ * Ranking is by degree of violation, not just count: each relaxed
+ * preference costs its base penalty times how badly it is missed
+ * (180 minutes against a 30-minute cap costs far more than 35
+ * minutes; missing most pantry ingredients costs more than missing
+ * one; hard against an easy pick costs more than medium). The total
+ * is returned as `violation` and each miss carries its `degree`.
  */
 
 export interface RelaxedConstraint {
   key: string;
-  /** Plain-English label, e.g. "May take longer than 30 minutes in total". */
+  /** Plain-English label, e.g. "Takes about 60 minutes in total (over your 30-minute limit)". */
   label: string;
+  /** How badly this preference is missed: 1 = just missed, more = worse. */
+  degree: number;
 }
 
 export interface RankedAlternative {
@@ -39,6 +57,8 @@ export interface RankedAlternative {
   score: number;
   /** Weighted match against the search words alone. */
   relevance: number;
+  /** Total degree-weighted cost of every relaxed preference (0 = none). */
+  violation: number;
   /** Preferences this recipe does not meet; empty when it meets them all. */
   relaxed: RelaxedConstraint[];
 }
@@ -60,6 +80,8 @@ export interface AlternativeOptions {
   cookableOnly?: boolean;
   /** True when every ingredient is in the pantry (page supplies this). */
   isCookable?: (recipe: Recipe) => boolean;
+  /** Fraction (0–1) of ingredients missing/partial in the pantry. */
+  pantryMissingFraction?: (recipe: Recipe) => number | null;
   limit?: number;
 }
 
@@ -121,8 +143,11 @@ function fieldHas(fieldTokens: string[], term: string): boolean {
   return false;
 }
 
-function relevanceFor(recipe: Recipe, words: string[]): number {
-  if (!words.length) return 0;
+function relevanceFor(
+  recipe: Recipe,
+  words: string[]
+): { score: number; strongMatch: boolean } {
+  if (!words.length) return { score: 0, strongMatch: true };
   const fields: Array<{ tokens: string[]; weight: number }> = [
     { tokens: tokens(recipe.title), weight: 10 },
     { tokens: tokens((recipe.tags ?? []).join(' ')), weight: 6 },
@@ -134,14 +159,23 @@ function relevanceFor(recipe: Recipe, words: string[]): number {
     { tokens: tokens(recipe.description ?? ''), weight: 2 },
   ];
   let score = 0;
+  // A match in title/tags/cuisine/ingredients is a real connection to
+  // the search; a description-only mention ("serve with rice" on a
+  // stew) is not, and must not put an unrelated recipe in the list.
+  let strongMatch = false;
+  const strongFields = fields.slice(0, 4);
   for (const word of words) {
     for (const field of fields) {
       if (fieldHas(field.tokens, word)) score += field.weight;
     }
+    if (strongFields.some((f) => fieldHas(f.tokens, word))) strongMatch = true;
     // Synonyms count for less than the word the user actually typed.
     for (const synonym of SYNONYMS[word] ?? []) {
       for (const field of fields) {
         if (fieldHas(field.tokens, synonym)) score += field.weight / 2;
+      }
+      if (strongFields.some((f) => fieldHas(f.tokens, synonym))) {
+        strongMatch = true;
       }
     }
   }
@@ -154,16 +188,74 @@ function relevanceFor(recipe: Recipe, words: string[]): number {
       score += 8;
     }
   }
-  return score;
+  return { score, strongMatch };
+}
+
+/**
+ * Ingredients the search words explicitly excluded: "no mushroom",
+ * "without peanuts", "avoid cilantro", "mushroom-free soup". These
+ * are screened out, and the excluded word must not count as relevance
+ * (previously "no mushroom rice" boosted mushroom recipes).
+ */
+const NEGATORS = new Set([
+  'no', 'not', 'without', 'avoid', 'omit', 'skip', 'exclude', 'excluding',
+]);
+
+function negatedTerms(query: string): string[] {
+  const raw = tokens(query);
+  const excluded = new Set<string>();
+  for (let i = 0; i < raw.length; i += 1) {
+    const word = raw[i]!;
+    // "mushroom-free" / "mushroom free": the word before "free".
+    if (word === 'free' && i > 0 && !STOPWORDS.has(raw[i - 1]!)) {
+      excluded.add(raw[i - 1]!);
+    }
+    if (!NEGATORS.has(word)) continue;
+    // Collect the content words that follow ("no mushroom or onion"),
+    // stopping at the first ordinary stopword that is not a joiner.
+    for (let j = i + 1; j < Math.min(raw.length, i + 5); j += 1) {
+      const next = raw[j]!;
+      if (next === 'or' || next === 'and') continue;
+      if (STOPWORDS.has(next) || /^\d+$/.test(next)) break;
+      excluded.add(next);
+    }
+  }
+  return [...excluded];
+}
+
+/** Meal type named in the search words, if any ("breakfast pancakes"). */
+function mealTypeInQuery(query: string): string | null {
+  const words = new Set(tokens(query));
+  for (const meal of MEAL_TYPES) {
+    if (meal.tags.some((t) => words.has(stem(t)))) return meal.value;
+  }
+  return null;
+}
+
+/** True when the recipe is explicitly tagged as some other meal type. */
+function taggedAsOtherMealType(recipe: Recipe, mealType: string): boolean {
+  if (matchesMealType(recipe, mealType)) return false;
+  const tags = new Set((recipe.tags ?? []).map((t) => t.trim().toLowerCase()));
+  return MEAL_TYPES.some(
+    (meal) => meal.value !== mealType && meal.tags.some((t) => tags.has(t))
+  );
 }
 
 interface SoftConstraint {
   key: string;
-  label: string;
-  /** Ranking cost of relaxing it; bigger = kept longer. */
+  label: string | ((recipe: Recipe) => string);
+  /** Base ranking cost of relaxing it; bigger = kept longer. */
   penalty: number;
-  meets: (recipe: Recipe) => boolean;
+  /**
+   * Degree of violation: 0 when met, 1 when just missed, more the
+   * worse the miss (time overage ratio, pantry-missing fraction,
+   * difficulty distance). Cost charged is penalty × degree.
+   */
+  violation: (recipe: Recipe) => number;
 }
+
+const binary = (meets: (recipe: Recipe) => boolean) => (recipe: Recipe) =>
+  meets(recipe) ? 0 : 1;
 
 export function rankRecipeAlternatives(
   recipes: Recipe[],
@@ -190,7 +282,7 @@ export function rankRecipeAlternatives(
       key: 'favorites',
       label: 'Not in your favorites',
       penalty: 3,
-      meets: (r) => ids.has(r.id),
+      violation: binary((r) => ids.has(r.id)),
     });
   }
   if (options.tag) {
@@ -199,23 +291,45 @@ export function rankRecipeAlternatives(
       key: 'tag',
       label: `Not tagged “${options.tag}”`,
       penalty: 6,
-      meets: (r) => (r.tags ?? []).some((t) => t.trim().toLowerCase() === tag),
+      violation: binary((r) => (r.tags ?? []).some((t) => t.trim().toLowerCase() === tag)),
     });
   }
   if (options.difficulty) {
+    const levels = ['easy', 'medium', 'hard'];
+    const wanted = levels.indexOf(options.difficulty.toLowerCase());
     soft.push({
       key: 'difficulty',
-      label: `Not ${options.difficulty} difficulty`,
+      label: (r) =>
+        r.difficulty
+          ? `${r.difficulty[0]!.toUpperCase()}${r.difficulty.slice(1)} difficulty, not ${options.difficulty}`
+          : `Not ${options.difficulty} difficulty`,
       penalty: 6,
-      meets: (r) => r.difficulty === options.difficulty,
+      // Degree = distance on the easy–medium–hard scale, so hard
+      // against an easy pick misses twice as badly as medium does.
+      violation: (r) => {
+        const actual = levels.indexOf((r.difficulty ?? '').toLowerCase());
+        if (wanted < 0 || actual < 0) return r.difficulty === options.difficulty ? 0 : 1;
+        return Math.abs(actual - wanted);
+      },
     });
   }
   if (options.cookableOnly) {
     soft.push({
       key: 'cookable',
-      label: 'You may not have every ingredient in your pantry',
+      label: (r) => {
+        const missing = options.pantryMissingFraction?.(r);
+        return missing != null && missing > 0
+          ? `You may be missing about ${Math.round(missing * 100)}% of the ingredients in your pantry`
+          : 'You may not have every ingredient in your pantry';
+      },
       penalty: 9,
-      meets: (r) => Boolean(options.isCookable?.(r)),
+      // Degree grows with the share missing: one missing ingredient
+      // is a small miss, most of the recipe missing is a big one.
+      violation: (r) => {
+        if (options.isCookable?.(r)) return 0;
+        const missing = options.pantryMissingFraction?.(r);
+        return missing == null ? 1 : 0.5 + Math.min(1, Math.max(0, missing)) * 1.5;
+      },
     });
   }
   if (options.cuisine) {
@@ -224,15 +338,19 @@ export function rankRecipeAlternatives(
       key: 'cuisine',
       label: `Not ${options.cuisine} cuisine`,
       penalty: 12,
-      meets: (r) => (r.cuisine ?? '').trim().toLowerCase() === cuisine,
+      violation: binary((r) => (r.cuisine ?? '').trim().toLowerCase() === cuisine),
     });
   }
-  if (options.mealType) {
+  // Meal type selected in the filters or named in the search words.
+  // Explicitly other-meal-tagged recipes are screened out below; an
+  // untagged recipe is a labelled preference miss here.
+  const wantedMealType = options.mealType || mealTypeInQuery(options.query);
+  if (wantedMealType) {
     soft.push({
       key: 'meal-type',
-      label: `Not tagged as ${options.mealType}`,
+      label: `Not tagged as ${wantedMealType}`,
       penalty: 15,
-      meets: (r) => matchesMealType(r, options.mealType ?? ''),
+      violation: binary((r) => matchesMealType(r, wantedMealType)),
     });
   }
   if (selectedDiet === 'saved') {
@@ -244,7 +362,7 @@ export function rankRecipeAlternatives(
         key: `diet-${pref}`,
         label: `Not marked ${pref}`,
         penalty: 18,
-        meets: (r) => matchesDietary(r, pref),
+        violation: binary((r) => matchesDietary(r, pref)),
       });
     }
   } else if (selectedDiet && !selectedIsHard) {
@@ -252,16 +370,24 @@ export function rankRecipeAlternatives(
       key: 'diet',
       label: `Not marked ${selectedDiet}`,
       penalty: 18,
-      meets: (r) => matchesDietary(r, selectedDiet),
+      violation: binary((r) => matchesDietary(r, selectedDiet)),
     });
   }
   if (options.maxPrepMinutes != null) {
     const cap = options.maxPrepMinutes;
     soft.push({
       key: 'max-prep-time',
-      label: `Prep may take longer than ${cap} minutes`,
+      label: (r) =>
+        (r.prepTime ?? 0) > cap
+          ? `Prep takes about ${r.prepTime} minutes (over your ${cap}-minute limit)`
+          : `Prep may take longer than ${cap} minutes`,
       penalty: 21,
-      meets: (r) => (r.prepTime ?? 0) > 0 && (r.prepTime ?? 0) <= cap,
+      // Degree = how far over the cap, as a ratio (unknown prep = 1).
+      violation: (r) => {
+        const prep = r.prepTime ?? 0;
+        if (prep > 0 && prep <= cap) return 0;
+        return prep > cap && cap > 0 ? prep / cap : 1;
+      },
     });
   }
   // The stricter of the filter cap and the time named in the search
@@ -273,13 +399,26 @@ export function rankRecipeAlternatives(
     const cap = Math.min(...totalCaps);
     soft.push({
       key: 'max-total-time',
-      label: `May take longer than ${cap} minutes in total`,
+      label: (r) => {
+        const total = recipeTotalMinutes(r);
+        return total > cap
+          ? `Takes about ${total} minutes in total (over your ${cap}-minute limit)`
+          : `May take longer than ${cap} minutes in total`;
+      },
       penalty: 24,
-      meets: (r) => withinMaxTotalMinutes(r, cap),
+      // Degree = how far over the cap, as a ratio: 35 minutes against
+      // a 30 cap is a near miss, 180 minutes is six times over.
+      // Unknown time (no minutes, no quick tag) counts as 1.
+      violation: (r) => {
+        if (withinMaxTotalMinutes(r, cap)) return 0;
+        const total = recipeTotalMinutes(r);
+        return total > cap && cap > 0 ? total / cap : 1;
+      },
     });
   }
 
-  const words = queryTokens(options.query);
+  const excluded = negatedTerms(options.query);
+  const words = queryTokens(options.query).filter((w) => !excluded.includes(w));
   const seen = new Set<string>();
   const ranked: RankedAlternative[] = [];
   for (const recipe of recipes) {
@@ -289,22 +428,51 @@ export function rankRecipeAlternatives(
     // Essential constraints: never relaxed, whatever the relevance.
     if (findAllergyConflict(names, savedAllergies)) continue;
     if (findDietaryConflict(names, hardPrefs)) continue;
+    // Ingredients the search words excluded are never offered back.
+    const nameTokens = tokens(names.join(' '));
+    const tagTokens = tokens((recipe.tags ?? []).join(' '));
+    if (
+      excluded.some((term) => fieldHas(nameTokens, term) || fieldHas(tagTokens, term))
+    ) {
+      continue;
+    }
+    // A recipe tagged as a different meal type is unrelated to the
+    // meal asked for, however relevant its ingredients are.
+    if (wantedMealType && taggedAsOtherMealType(recipe, wantedMealType)) continue;
+
+    const { score: relevance, strongMatch } = relevanceFor(recipe, words);
+    // No real connection to the search words: not an alternative.
+    if (words.length > 0 && !strongMatch) continue;
 
     const relaxed: RelaxedConstraint[] = [];
-    let penalty = 0;
+    let violation = 0;
     for (const constraint of soft) {
-      if (!constraint.meets(recipe)) {
-        relaxed.push({ key: constraint.key, label: constraint.label });
-        penalty += constraint.penalty;
+      const degree = constraint.violation(recipe);
+      if (degree > 0) {
+        relaxed.push({
+          key: constraint.key,
+          label:
+            typeof constraint.label === 'function'
+              ? constraint.label(recipe)
+              : constraint.label,
+          degree: Math.round(degree * 100) / 100,
+        });
+        violation += constraint.penalty * degree;
       }
     }
-    const relevance = relevanceFor(recipe, words);
-    ranked.push({ recipe, relevance, score: relevance - penalty, relaxed });
+    ranked.push({
+      recipe,
+      relevance,
+      violation: Math.round(violation * 100) / 100,
+      score: relevance - violation,
+      relaxed,
+    });
   }
 
   ranked.sort(
     (a, b) =>
       b.score - a.score ||
+      a.violation - b.violation ||
       a.relaxed.length - b.relaxed.length ||
       b.relevance - a.relevance ||
       (recipeTotalMinutes(a.recipe) || Number.MAX_SAFE_INTEGER) -

@@ -29,6 +29,8 @@ import {
 import { purgeQueuedGroceryPatches } from '@/lib/offlineSync';
 import { useGroceryRealtime } from '@/hooks/useGroceryRealtime';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import { useExchangeRates } from '@/hooks/useExchangeRates';
+import type { ExchangeRates } from '@/lib/exchangeRates';
 import type { GroceryCategory, GroceryItem } from '@/types';
 import { cn } from '@/lib/cn';
 import {
@@ -156,6 +158,7 @@ interface GroceryItemRowProps {
   price?: GroceryPriceEntry;
   /** Currency new prices are entered in (the display currency). */
   priceCurrency?: GroceryPriceCurrency;
+  exchangeRates?: ExchangeRates;
   onPriceChange?: (
     item: GroceryItem,
     price: number | null,
@@ -171,6 +174,7 @@ function GroceryItemRow({
   portionView = 'total',
   price,
   priceCurrency = 'USD',
+  exchangeRates,
   onPriceChange,
 }: GroceryItemRowProps) {
   const meta = CATEGORY_LABELS[item.category] ?? { label: item.category, icon: '' };
@@ -319,7 +323,7 @@ function GroceryItemRow({
           <span className="text-xs text-ink-mute">
             ≈{' '}
             {formatGroceryPriceIn(
-              convertGroceryPrice(price.amount, price.currency, priceCurrency),
+              convertGroceryPrice(price.amount, price.currency, priceCurrency, exchangeRates),
               priceCurrency
             )}
           </span>
@@ -443,9 +447,10 @@ export function GroceryDetailPage() {
     [authPantry, guestPantry, isAuthed, list?.items]
   );
 
+  const exchangeRates = useExchangeRates();
   const priceTotals = useMemo(
-    () => groceryPriceTotals(assessedItems, prices, priceCurrency),
-    [assessedItems, prices, priceCurrency]
+    () => groceryPriceTotals(assessedItems, prices, priceCurrency, exchangeRates),
+    [assessedItems, prices, priceCurrency, exchangeRates]
   );
   // Rate + source + effective date for every non-USD currency in
   // play (display currency and entered-price currencies), so a
@@ -454,9 +459,10 @@ export function GroceryDetailPage() {
     () =>
       groceryRateNotes(
         priceCurrency,
-        Object.values(prices).map((entry) => entry.currency)
+        Object.values(prices).map((entry) => entry.currency),
+        exchangeRates
       ),
-    [priceCurrency, prices]
+    [priceCurrency, prices, exchangeRates]
   );
 
   // Online regional reference prices for the chosen currency (USD:
@@ -1401,6 +1407,7 @@ export function GroceryDetailPage() {
                       portionView={portionView}
                       price={prices[item._id]}
                       priceCurrency={priceCurrency}
+                      exchangeRates={exchangeRates}
                       onPriceChange={handlePriceChange}
                     />
                   ))}
@@ -1436,6 +1443,7 @@ export function GroceryDetailPage() {
                       portionView={portionView}
                       price={prices[item._id]}
                       priceCurrency={priceCurrency}
+                      exchangeRates={exchangeRates}
                       onPriceChange={handlePriceChange}
                     />
                   ))}
@@ -1465,6 +1473,7 @@ export function GroceryDetailPage() {
                 portionView={portionView}
                 price={prices[item._id]}
                 priceCurrency={priceCurrency}
+                exchangeRates={exchangeRates}
                 onPriceChange={handlePriceChange}
               />
             ))}

@@ -115,7 +115,38 @@ Shakshuka, Tabbouleh ~ Lebanese Tabbouleh); reports in
 ## Gemini-generated response evaluation
 
 `eval/eval_gemini.py`: 8 fixed scenarios, hard cap 12 generations,
-groundedness/allergen/latency scoring without an LLM judge. Dec 24, 2026:
-**blocked, not run** — no `GEMINI_API_KEY` in the environment (existence
-checked only), 0 calls made, no metrics claimed; see
-`reports/gemini_eval_report.md`. Run it where the key is configured.
+groundedness/allergen/latency scoring without an LLM judge. Measured
+Dec 24, 2026 by the project owner locally (key in local `.env`, not
+committed; model `gemini-3.5-flash-lite`, 8 calls at temperature 0):
+**mean groundedness 1.0** (every corpus dish named was one retrieval
+supplied), 0 hallucinated dish names, a retrieved dish named in 8/8
+scenarios, 0 unsafe (allergen) recommendations, median latency
+1810.2 ms. See `reports/gemini_eval_report.md` and
+`reports/gemini_eval_results.json` (summary only; per-scenario rows
+were not retained). Limits: 8 fixed scenarios is a regression signal,
+not a quality claim, and invented ingredients/quantities in prose are
+not measured. An earlier run with `GEMINI_MODEL=gemini-1.5-flash`
+failed all 8 calls (404 model not found) and is not a result.
+
+## Complete live library (Dec 25, 2026)
+
+`eval/eval_live_library.py` snapshots the complete live library from the
+public API (`GET /api/recipes?limit=100` — limit=200 is rejected, max
+100; paged until the API total is collected) into
+`datasets/corpus_live99.json` (99 recipes, 56 cuisines on Dec 25, 2026)
+and derives every case programmatically (`datasets/live99_cases.json`):
+cuisine/tag search (74 cases), ingredient-token search (40), half-
+ingredient pantry recommend (one per recipe, 99), same-cuisine+shared-tag
+similar (54), plus allergen/dietary safety counts. No human labels are
+claimed; the rules and limits are printed in
+`reports/live99_eval_report.md`. Dec 25, 2026 run: metadata search P@5
+[share of top-5 labeled relevant] 0.60 (ceiling 0.6649), hit@5 [a
+relevant result in the top 5] 0.9865; ingredient search P@5 0.98,
+hit@5 1.0; pantry recommend hit@5 1.0, MRR [mean reciprocal rank of the
+first relevant result] 0.9798; similar hit@5 0.7407. Allergen violations
+0/304; dietary-tag violations 2/20 (missing vegan tags on dal-bhat and
+gundruk, not animal ingredients). The keyword baseline beats semantic
+search on metadata queries (0.6216 vs 0.60 P@5) — expected, those words
+are indexed verbatim. Re-run with `--fetch` to refresh the snapshot;
+without it, the committed snapshot is used. This adds full-library
+coverage; the hand-labeled harness above remains the relevance signal.

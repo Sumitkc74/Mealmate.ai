@@ -49,9 +49,10 @@ const decisions = [
 
 // Measured Dec 24, 2026 by ai-service/eval/run_ai_eval.py over the
 // labeled dataset (50 search / 30 recommend / 30 similar cases,
-// 64-recipe corpus) and ai-service/eval/eval_rag.py (8 scenarios, no
+// 64-recipe corpus), ai-service/eval/eval_rag.py (8 scenarios, no
 // LLM key configured, so the local fallback suggestion text was
-// measured — not Gemini). Update these only from a real run.
+// measured) and ai-service/eval/eval_gemini.py (8 scenarios measured
+// with Gemini by the project owner locally). Update only from a real run.
 const measured = [
   {
     title: 'Search by meaning (50 descriptions)',
@@ -64,6 +65,10 @@ const measured = [
   {
     title: 'Human rating check (233 results, 1 rater)',
     line: 'Agreement 0.82 (human judgment matched the expected labels on 191 of 233 results), Cohen kappa 0.64 (agreement well above chance; 1 would be perfect), human precision@5 0.48 (about 48% of shown results judged relevant). Single rater, the project author, so this is a sanity check, not independent validation.',
+  },
+  {
+    title: 'Gemini answers (8 scenarios)',
+    line: 'Groundedness 1.0 (every dish Gemini named was one retrieval had supplied), 0 hallucinated dish names, a retrieved dish named in 8 of 8 scenarios, and 0 unsafe allergen recommendations. Measured Dec 24, 2026 with 8 capped calls; a small regression check, not a quality guarantee.',
   },
   {
     title: 'Similar recipes (30 seeds)',
@@ -366,9 +371,14 @@ export function AboutPage() {
           a retrieved recipe every time with 0 hallucinated dish names
           (dishes named that retrieval never supplied). That run had no
           AI model key configured, so it measured the local fallback
-          suggestion text, not Gemini: it does not prove the model never
-          invents a dish, ingredient, or nutrition claim, and those prose
-          claims are not measured yet.
+          suggestion text. Gemini itself was measured separately the
+          same day in 8 fixed scenarios (8 capped calls, temperature 0):
+          groundedness 1.0 (every dish named was one retrieval had
+          supplied), 0 hallucinated dish names, a retrieved dish named
+          in all 8 scenarios, and 0 unsafe allergen recommendations.
+          Eight scenarios do not prove the model never invents a dish,
+          ingredient, or nutrition claim, and invented ingredients or
+          quantities in prose are not measured yet.
         </p>
         <p className="text-sm text-ink-soft leading-relaxed">
           Limits, plainly: the test collection is small (64 recipes) and
@@ -377,9 +387,10 @@ export function AboutPage() {
           involved. Treat these as a regression check (a way to spot if a
           change makes things worse), not as live user results. The
           labeled test also covers only search, recommendations, and
-          similar recipes: the Gemini cooking assistant, AI week fill,
+          similar recipes: the Gemini cooking assistant has only the
+          small 8-scenario groundedness check above, and AI week fill,
           recipe checks, and pantry photo scanning are tested for
-          behaviour and failure handling, but they have no comparable
+          behaviour and failure handling but have no comparable
           quality score, and their answers can be wrong. Sustainability
           figures are rough published-average estimates, and nutrition
           values are estimates, not medical advice.
@@ -439,13 +450,13 @@ export function AboutPage() {
               . Test coverage measured on Dec 23, 2026: the website
               (client, excluding test files) was 83.31% lines, 83.31%
               statements, 75.53% functions, and 80.45% branches; the
-              server, re-measured in full on Dec 25, 2026 (795 tests
-              passed), was 84.25% lines, 81.24% statements, 85.20%
-              functions, and 68.24% branches (about 68 of every 100
+              server, re-measured in full on Dec 25, 2026 (835 tests
+              passed), was 84.53% lines, 81.53% statements, 84.96%
+              functions, and 68.51% branches (about 69 of every 100
               decision paths were taken); the AI service, also
-              re-measured in full on Dec 25, 2026 (425 tests passed),
-              was 80.40% statements (about 80 of every 100 statements
-              were run by tests) and 66.03% branches (about 66 of
+              re-measured in full on Dec 25, 2026 (449 tests passed),
+              was 81.11% statements (about 81 of every 100 statements
+              were run by tests) and 68.09% branches (about 68 of
               every 100 decision paths were taken). Reproduce it with{' '}
               <code>cd client &amp;&amp; npm run test:coverage -- --minWorkers=1 --maxWorkers=1</code>,{' '}
               <code>cd server &amp;&amp; npm run test:coverage -- --runInBand</code>, and{' '}

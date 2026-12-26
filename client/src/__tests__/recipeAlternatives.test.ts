@@ -79,7 +79,7 @@ describe('rankRecipeAlternatives', () => {
     expect(ranked).toHaveLength(1);
     expect(ranked[0]!.relaxed.map((r) => r.label)).toEqual([
       'Not Italian cuisine',
-      'May take longer than 30 minutes in total',
+      'Takes about 60 minutes in total (over your 30-minute limit)',
     ]);
   });
 
@@ -146,5 +146,127 @@ describe('rankRecipeAlternatives', () => {
     });
     expect(ranked).toHaveLength(6);
     expect(new Set(ranked.map((r) => r.recipe.id)).size).toBe(6);
+  });
+});
+
+describe('rankRecipeAlternatives screening and degree ranking', () => {
+  it('screens out recipes with no real connection to the search words', () => {
+    const ranked = rankRecipeAlternatives(
+      [
+        recipe('risotto', {
+          title: 'Mushroom Risotto',
+          ingredients: [{ name: 'mushroom' }, { name: 'rice' }],
+        }),
+        // No mushroom/rice anywhere: unrelated, however the old list
+        // would have padded the alternatives with it.
+        recipe('stew', { title: 'Beef Stew', ingredients: [{ name: 'beef' }] }),
+        // Description-only mention is not a connection.
+        recipe('described', {
+          title: 'Garden Salad',
+          description: 'Serve with mushroom rice on the side.',
+          ingredients: [{ name: 'lettuce' }],
+        }),
+      ],
+      { query: 'creamy mushroom rice' }
+    );
+    expect(ranked.map((r) => r.recipe.id)).toEqual(['risotto']);
+  });
+
+  it('never offers an ingredient the search words excluded', () => {
+    const recipes = [
+      recipe('mushroom', {
+        title: 'Mushroom Rice',
+        ingredients: [{ name: 'mushroom' }, { name: 'rice' }],
+      }),
+      recipe('plain', { title: 'Herb Rice', ingredients: [{ name: 'rice' }, { name: 'parsley' }] }),
+    ];
+    for (const query of ['rice no mushroom', 'rice without mushroom', 'mushroom-free rice']) {
+      const ranked = rankRecipeAlternatives(recipes, { query });
+      expect(ranked.map((r) => r.recipe.id)).toEqual(['plain']);
+    }
+  });
+
+  it('screens explicitly other-meal-tagged recipes, keeps untagged as a labelled miss', () => {
+    const recipes = [
+      recipe('breakfast', { title: 'Rice Pancakes', tags: ['breakfast'], ingredients: [{ name: 'rice' }] }),
+      recipe('dinner', { title: 'Rice Pancakes', tags: ['dinner'], ingredients: [{ name: 'rice' }] }),
+      recipe('untagged', { title: 'Rice Pancakes', tags: [], ingredients: [{ name: 'rice' }] }),
+    ];
+    // Selected filter and meal named in the search words both screen.
+    for (const options of [
+      { query: 'rice pancakes', mealType: 'breakfast' },
+      { query: 'breakfast rice pancakes' },
+    ]) {
+      const ranked = rankRecipeAlternatives(recipes, options);
+      expect(ranked.map((r) => r.recipe.id)).toEqual(['breakfast', 'untagged']);
+      expect(ranked[1]!.relaxed.map((r) => r.key)).toContain('meal-type');
+    }
+  });
+
+  it('ranks by degree of time violation, not just over/under', () => {
+    const ranked = rankRecipeAlternatives(
+      [
+        recipe('way-over', {
+          title: 'Mushroom Rice', prepTime: 30, cookTime: 150,
+          ingredients: [{ name: 'mushroom' }, { name: 'rice' }],
+        }),
+        recipe('just-over', {
+          title: 'Mushroom Rice', prepTime: 10, cookTime: 25,
+          ingredients: [{ name: 'mushroom' }, { name: 'rice' }],
+        }),
+        recipe('within', {
+          title: 'Mushroom Rice', prepTime: 10, cookTime: 15,
+          ingredients: [{ name: 'mushroom' }, { name: 'rice' }],
+        }),
+      ],
+      { query: 'mushroom rice', maxTotalMinutes: 30 }
+    );
+    expect(ranked.map((r) => r.recipe.id)).toEqual(['within', 'just-over', 'way-over']);
+    expect(ranked[0]!.violation).toBe(0);
+    expect(ranked[1]!.relaxed[0]!.degree).toBeCloseTo(35 / 30, 2);
+    expect(ranked[2]!.relaxed[0]!.degree).toBe(6);
+    expect(ranked[2]!.violation).toBeGreaterThan(ranked[1]!.violation);
+    expect(ranked[2]!.relaxed[0]!.label).toContain('180 minutes');
+  });
+
+  it('a large violation outweighs higher relevance; a near miss does not', () => {
+    const ranked = rankRecipeAlternatives(
+      [
+        recipe('relevant-but-slow', {
+          title: 'Mushroom Rice Bowl', prepTime: 60, cookTime: 120,
+          ingredients: [{ name: 'mushroom' }, { name: 'rice' }],
+        }),
+        recipe('plain-but-quick', {
+          title: 'Weeknight Bowl', prepTime: 5, cookTime: 10,
+          ingredients: [{ name: 'rice' }],
+        }),
+      ],
+      { query: 'mushroom rice bowl', maxTotalMinutes: 30 }
+    );
+    expect(ranked[0]!.recipe.id).toBe('plain-but-quick');
+  });
+
+  it('degrees difficulty distance and pantry-missing share', () => {
+    const recipes = [
+      recipe('hard', { title: 'Rice Bowl', difficulty: 'hard', ingredients: [{ name: 'rice' }] }),
+      recipe('medium', { title: 'Rice Bowl', difficulty: 'medium', ingredients: [{ name: 'rice' }] }),
+    ];
+    const byDifficulty = rankRecipeAlternatives(recipes, {
+      query: 'rice bowl', difficulty: 'easy',
+    });
+    expect(byDifficulty.map((r) => r.recipe.id)).toEqual(['medium', 'hard']);
+    expect(byDifficulty[0]!.relaxed[0]!.degree).toBe(1);
+    expect(byDifficulty[1]!.relaxed[0]!.degree).toBe(2);
+
+    const missing = new Map([['hard', 0.9], ['medium', 0.1]]);
+    const byPantry = rankRecipeAlternatives(recipes, {
+      query: 'rice bowl',
+      cookableOnly: true,
+      isCookable: () => false,
+      pantryMissingFraction: (r) => missing.get(r.id) ?? null,
+    });
+    expect(byPantry.map((r) => r.recipe.id)).toEqual(['medium', 'hard']);
+    expect(byPantry[1]!.violation).toBeGreaterThan(byPantry[0]!.violation);
+    expect(byPantry[1]!.relaxed[0]!.label).toContain('90%');
   });
 });

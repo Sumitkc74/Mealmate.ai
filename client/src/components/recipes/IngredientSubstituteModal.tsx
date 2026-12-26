@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
-import { isSubstitutionSafe } from '@/lib/substitutions';
+import {
+  isSubstitutionSafe,
+  substitutionAllergenWarnings,
+} from '@/lib/substitutions';
 
 interface SubstitutionItem {
   target: string;
@@ -36,6 +39,10 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
   const userAllergies = useAuthStore((s) => s.user?.allergies);
   const guestDietary = useGuestStore((s) => s.dietaryPreferences);
   const userDietary = useAuthStore((s) => s.user?.dietaryPreferences);
+  const savedAllergies = useMemo(
+    () => (isAuthed ? (userAllergies ?? []) : guestAllergies),
+    [guestAllergies, isAuthed, userAllergies]
+  );
 
   const fetchSubstitutes = useCallback(async (ingredientName: string) => {
     const clean = ingredientName.trim();
@@ -63,7 +70,6 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
       // dietary rules; check again here (substitute, context and any
       // instruction in the notes), so a conflicting swap is never
       // shown whatever the service returned.
-      const savedAllergies = isAuthed ? (userAllergies ?? []) : guestAllergies;
       const savedDietary = isAuthed ? (userDietary ?? []) : guestDietary;
       setSubstitutions(
         (res.data.substitutions || []).filter((sub) =>
@@ -87,7 +93,7 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
     } finally {
       setLoading(false);
     }
-  }, [guestAllergies, guestDietary, isAuthed, userAllergies, userDietary]);
+  }, [guestAllergies, guestDietary, isAuthed, savedAllergies, userDietary]);
 
   useEffect(() => {
     if (isOpen && initialIngredient) {
@@ -172,6 +178,15 @@ export function IngredientSubstituteModal({ isOpen, onClose, initialIngredient =
                 </span>
               </div>
               <p className="mt-1 text-xs text-ink-soft leading-relaxed">{sub.notes}</p>
+              {substitutionAllergenWarnings(sub, savedAllergies).map((warning) => (
+                <p
+                  key={warning.allergen}
+                  role="alert"
+                  className="mt-2 rounded bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs font-medium text-amber-800"
+                >
+                  {warning.message}
+                </p>
+              ))}
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <span className="rounded bg-card border border-line px-2 py-0.5 text-[11px] font-medium text-ink capitalize">
                   {sub.context}

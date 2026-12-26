@@ -1,5 +1,10 @@
 import type { GroceryCategory, GroceryItem } from '@/types';
-import { currencyInfo, staticRateNote } from '@/lib/sustainability';
+import {
+  convertWithRates,
+  exchangeRateNote,
+  staticExchangeRates,
+  type ExchangeRates,
+} from '@/lib/exchangeRates';
 
 /**
  * Manual per-item grocery prices, kept only in this browser
@@ -7,9 +12,11 @@ import { currencyInfo, staticRateNote } from '@/lib/sustainability';
  * user expects to pay for that whole line, not a per-unit price.
  *
  * Every price keeps the currency it was entered in. Switching the
- * display currency converts totals at the same static approximate
- * rates as the sustainability panel (1 USD ≈ 133 NPR ≈ 0.92 EUR,
- * not a live rate) — it never just relabels an amount, so Rs 500
+ * display currency converts totals at live Frankfurter reference
+ * rates when they load (labelled with source and rate date), falling
+ * back to the built-in static approximate rates (1 USD ≈ 133 NPR
+ * ≈ 0.92 EUR, labelled not live) — it never just relabels an
+ * amount, so Rs 500
  * entered as rupees can never silently become $500.
  */
 export type GroceryPriceCurrency = 'USD' | 'NPR' | 'EUR';
@@ -116,11 +123,10 @@ export function parseGroceryPrice(raw: string): number | null | undefined {
 export function convertGroceryPrice(
   amount: number,
   from: GroceryPriceCurrency,
-  to: GroceryPriceCurrency
+  to: GroceryPriceCurrency,
+  rates: ExchangeRates = staticExchangeRates()
 ): number {
-  if (from === to) return amount;
-  const inUsd = amount / currencyInfo(from).rateFromUsd;
-  return inUsd * currencyInfo(to).rateFromUsd;
+  return convertWithRates(amount, from, to, rates);
 }
 
 export interface GroceryPriceTotals {
@@ -143,7 +149,8 @@ export interface GroceryPriceTotals {
 export function groceryPriceTotals(
   items: readonly GroceryItem[],
   prices: GroceryPricesInput,
-  displayCurrency: GroceryPriceCurrency = 'USD'
+  displayCurrency: GroceryPriceCurrency = 'USD',
+  rates: ExchangeRates = staticExchangeRates()
 ): GroceryPriceTotals {
   let total = 0;
   let pricedCount = 0;
@@ -153,7 +160,7 @@ export function groceryPriceTotals(
     const entry = sanitizeEntry(prices[item._id], displayCurrency);
     if (!entry) continue;
     if (entry.currency !== displayCurrency) converted = true;
-    const value = convertGroceryPrice(entry.amount, entry.currency, displayCurrency);
+    const value = convertGroceryPrice(entry.amount, entry.currency, displayCurrency, rates);
     total += value;
     pricedCount += 1;
     const bucket = byCategory.get(item.category) ?? { subtotal: 0, pricedCount: 0 };
@@ -228,7 +235,8 @@ export function groceryPriceSymbol(code: GroceryPriceCurrency): string {
  */
 export function groceryRateNotes(
   displayCurrency: GroceryPriceCurrency,
-  enteredCurrencies: Iterable<GroceryPriceCurrency>
+  enteredCurrencies: Iterable<GroceryPriceCurrency>,
+  rates: ExchangeRates | null = null
 ): string[] {
   const codes = new Set<GroceryPriceCurrency>([
     displayCurrency,
@@ -236,7 +244,7 @@ export function groceryRateNotes(
   ]);
   return [...codes]
     .filter((code) => code !== 'USD')
-    .map((code) => staticRateNote(code, { includeRegionalNote: false }));
+    .map((code) => exchangeRateNote(code, rates, { includeRegionalNote: false }));
 }
 
 export function formatGroceryPriceIn(

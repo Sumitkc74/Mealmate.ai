@@ -1,5 +1,99 @@
 # MealMate end-to-end latency measurements
 
+## Cold start captured (2026-12-25, first touch 18:29 PST)
+
+Services had been idle since ~18:11 PST (Render free tier sleeps after
+~15 min idle), and nothing touched the site before this run. Same method
+as below: guest requests via
+`https://mealmate-ai.sumitkc74.com.np/api/...`, fresh connection per
+sample, `curl` `time_total` [DNS + TLS + server time + full body
+download], ~1 s between warm repeats. Health was timed first, then
+search, so the health request itself began waking the server (and its
+AI probe may have begun waking the AI service) before the first search.
+
+| Step | Result |
+| --- | --- |
+| First `GET /api/health` (18:29:02 PST) | **14.85 s** [cold wake], HTTP 200, `status:"degraded"`, mongo `ok`, ai `unreachable`, `aiModel:"unknown"`, 395 B; time to first byte 14.81 s, so nearly all of it was waiting, not download |
+| First `POST /api/ai/recipes/search` ("spicy noodle soup", top_k=10, immediately after) | **31.18 s**, HTTP 200 but `mode:"keyword-fallback"` [meaning search unavailable; keyword matches returned instead], 10 items, 23.6 KB |
+| Warm health repeats (5) | median 0.51 s [typical], mean 0.99 s [average, pulled up by one 2.60 s sample], range 0.45–2.60 s; all still `degraded` / ai `unreachable` |
+| Next search ("vegan curry") | **34.11 s**, again `keyword-fallback` |
+| Following 7 searches | all `keyword-fallback`, median 0.98 s [typical], mean 1.03 s, range 0.64–1.48 s |
+| Follow-up health (~18:31 PST, ~2 min after first touch) | 0.59 s, `status:"ok"`, ai `ok` (`aiModel` still `"unknown"`) |
+| First `mode:"meaning"` search (same "spicy noodle soup" query) | **14.31 s** [first true semantic search, including its warm-up], 10 items |
+| Health immediately after that search | 0.49 s but `degraded` / ai `unreachable` again [one flap] |
+| Next 4 meaning searches | median 0.89 s [typical], mean 1.26 s, range 0.59–2.67 s; interleaved health checks all `ok` at 0.37–0.56 s |
+
+Raw totals (s), in order: health 14.847; search 31.180 (fallback);
+health 0.510, 0.462, 0.936, 2.602, 0.446; search 34.107, 1.480, 0.881,
+0.644, 0.833, 1.230, 0.978, 1.187 (all fallback); health 0.595 (ok);
+search 14.312 (meaning); health 0.488 (degraded); search 2.674, 1.070,
+0.592, 0.712 (meaning), with health 0.557, 0.535, 0.547, 0.367 (ok)
+interleaved. Every response was HTTP 200; searches returned 9–10 items.
+
+Reading: this is a genuine cold start, unlike the runs below — the first
+health body carried a probe history of exactly 1 sample starting at
+that moment, i.e. the server had just woken. The server woke in ~15 s,
+but the AI service took about two minutes from first touch to answer a
+health probe, and the first two searches each waited ~31–34 s before
+falling back to keyword results. That wait is consistent with the 30 s
+AI-client timeout in the local code (`server/src/services/aiClient.ts`;
+semantic search sets no shorter timeout), after which the route returns
+keyword matches — consistent, not proven for the deployed build. The
+fast fallback searches in between presumably failed fast rather than
+timing out; the cause was not observed directly. Once meaning search
+answered, its first call still took 14.31 s (the same first-search
+warm-up pattern as the runs below), then settled under ~1 s typical.
+Net visitor experience after ~18 min idle: health/page API usable in
+~15 s, keyword search results after ~31 s on the first attempt, true
+meaning search only after ~2.5 min and a 14 s first call. A real
+visitor's page load wakes both services earlier than this API-only
+sequence, so their first search would overlap part of that wake-up.
+
+## Re-measurement (2026-12-25, ~17:09 PST)
+
+Same method and site as below (guest requests, fresh connection per
+sample, ~1 s apart, `curl` `time_total` [DNS + TLS + server time + full
+body download]), plus the full recipe library endpoint. Search queries:
+the seven from the post-fix run plus "nepali dinner", "creamy pasta" and
+"grilled fish", each twice (20 samples).
+
+| Endpoint | Samples | Median [typical] | Mean [average, pulled up by slow samples] | Min | Max |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `GET /api/health` | 10 | 1.00 s | 1.02 s | 0.67 s | 1.28 s |
+| `GET /api/recipes?limit=100` (all 99 recipes, 229 KB) | 6 | 1.32 s | 1.25 s | 0.90 s | 1.50 s |
+| `POST /api/ai/recipes/search` (top_k=10) | 20 | 1.20 s | 1.94 s | 0.66 s | 10.70 s |
+| Search, excluding the first sample | 19 | 1.20 s | 1.48 s | 0.66 s | 3.10 s |
+
+Every response was HTTP 200; every search answered `mode:"meaning"`
+(the AI service, not the keyword fallback), 6–27 KB for 3–10 results
+("quick meatless dinner" returned 3). Warm search median is a little
+slower than the Dec 24 post-fix run (1.20 s vs 0.93 s) and health a
+little slower too (1.00 s vs 0.56 s) — single-vantage-point free-tier
+numbers, so read that as "same ballpark, noisy", not a proven
+regression. The health body is now ~17.7 KB because it carries the
+recent-probe history for the status page.
+
+Raw search totals (s): 10.70, 2.97, 2.31, 1.27, 3.10, 1.39, 1.20, 1.02,
+1.18, 1.28, 1.20, 2.86, 1.95, 1.18, 0.87, 1.01, 0.79, 1.08, 0.78, 0.66.
+Raw health totals (s): 1.00, 1.10, 1.16, 1.22, 0.78, 0.96, 1.28, 0.99,
+0.67, 1.00. Raw recipes totals (s): 1.27, 1.36, 0.90, 1.48, 0.96, 1.50.
+
+Cold start: still not captured, honestly. The first request of the
+session (the recipe-library fetch, minutes earlier) took 1.16 s and the
+first health sample 1.00 s with the AI service reporting `ok`, so both
+services were already awake. The first *search* again took ~10.7 s
+while health was already fast — the same first-search warm-up pattern
+as Dec 24 (12.15 s then), consistent with an index build/warm-up inside
+the AI service on first search after a restart or idle period; that
+cause is inferred from the pattern, not proven. Capturing a true cold
+start still needs the first request after a long idle period, before
+anything else touches the site.
+
+One unrelated observation from the health body: it reported
+`status:"ok"` with `aiModel:"unknown"`. The local code now reports
+`degraded` when model availability is unknown, so the deployed build
+predates that change; nothing here measures when it will deploy.
+
 ## Post-fix measurement (2026-12-24, ~23:55 PST)
 
 Re-measured after the re-fit fix below was deployed, same method and

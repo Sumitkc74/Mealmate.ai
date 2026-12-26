@@ -1,0 +1,6372 @@
+{
+ "corpus_recipes": 99,
+ "cuisines": 56,
+ "recipes_labeled_relevant_somewhere": 99,
+ "index_fit_ms": 440.9,
+ "case_counts": {
+  "search_metadata": 74,
+  "search_ingredient": 40,
+  "recommend_pantry": 99,
+  "similar": 54
+ },
+ "tasks": {
+  "search_metadata": {
+   "status": "measured",
+   "cases": 74,
+   "top_k": 10,
+   "precision_at_5": 0.6,
+   "precision_at_10": 0.4014,
+   "recall_at_10": 0.9592,
+   "mrr": 0.9459,
+   "hit_at_5": 0.9865,
+   "median_latency_ms": 6.564,
+   "p95_latency_ms": 135.704,
+   "per_case": [
+    {
+     "id": "meta-cuisine-american",
+     "expected_recipe_ids": [
+      "blueberry-oat-pancakes-mxlduiox",
+      "chocolate-avocado-mousse-mxldumkk",
+      "lemon-garlic-salmon"
+     ],
+     "returned_recipe_ids": [
+      "blueberry-oat-pancakes-mxlduiox",
+      "chocolate-avocado-mousse-mxldumkk",
+      "lemon-garlic-salmon"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-cuisine-greek",
+     "expected_recipe_ids": [
+      "greek-chicken-souvlaki-mxldttye",
+      "greek-gigantes-plaki-my288ldc",
+      "greek-spanakopita-my0yejzz"
+     ],
+     "returned_recipe_ids": [
+      "greek-chicken-souvlaki-mxldttye",
+      "greek-gigantes-plaki-my288ldc",
+      "greek-spanakopita-my0yejzz",
+      "iranian-ash-reshteh-my2asjxh"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-cuisine-indian",
+     "expected_recipe_ids": [
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3",
+      "mango-lassi-mxldt681",
+      "masala-dosa-mxldt5ya",
+      "palak-paneer-mxldt5zo",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "palak-paneer-mxldt5zo",
+      "mango-lassi-mxldt681",
+      "masala-dosa-mxldt5ya",
+      "indian-chana-masala-my272vz3",
+      "vegetable-biryani-mxldt62a",
+      "chicken-tikka-masala"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.6,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-cuisine-italian",
+     "expected_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "italian-eggplant-parmigiana-my272w2l",
+      "margherita-pizza"
+     ],
+     "returned_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "italian-eggplant-parmigiana-my272w2l",
+      "margherita-pizza"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-cuisine-japanese",
+     "expected_recipe_ids": [
+      "japanese-okonomiyaki-my0xv2ha",
+      "japanese-vegetable-tempura-my2875io",
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "returned_recipe_ids": [
+      "japanese-okonomiyaki-my0xv2ha",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "japanese-vegetable-tempura-my2875io"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-cuisine-nepali",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "nepali-aloo-tama-my28gl5i",
+      "nepali-chicken-momos-my0xtv3z",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "chicken-choila-mxldt5m3",
+      "yomari-mxldt5x6",
+      "gundruk-mwsouyxs",
+      "momo-mwsouy8v",
+      "dal-bhat-mwsourja",
+      "chicken-sekuwa-mxldt5vh",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "thukpa-mwsouz9r"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.8333,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-cuisine-spanish",
+     "expected_recipe_ids": [
+      "spanish-paella-valenciana-my0to4s4",
+      "spanish-potato-omelette-mxldud1l",
+      "spanish-tortilla-espa-ola-my272w5d"
+     ],
+     "returned_recipe_ids": [
+      "spanish-potato-omelette-mxldud1l",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-cuisine-thai",
+     "expected_recipe_ids": [
+      "shrimp-pad-thai-mxldtwxh",
+      "thai-mango-sticky-rice-my0yekdo",
+      "thai-vegetarian-pad-thai-my287xbk"
+     ],
+     "returned_recipe_ids": [
+      "shrimp-pad-thai-mxldtwxh",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "thai-mango-sticky-rice-my0yekdo"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-baked",
+     "expected_recipe_ids": [
+      "argentine-beef-empanadas-my0ym1qh",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "german-k-sesp-tzle-my28jzyq",
+      "greek-gigantes-plaki-my288ldc",
+      "greek-spanakopita-my0yejzz",
+      "italian-eggplant-parmigiana-my272w2l",
+      "portuguese-pastel-de-nata-my0yw0ik",
+      "south-african-bobotie-my0xtuvq",
+      "turkish-imam-bayildi-my0to4q6"
+     ],
+     "returned_recipe_ids": [
+      "south-african-chakalaka-my272wax",
+      "south-african-bobotie-my0xtuvq",
+      "german-k-sesp-tzle-my28jzyq",
+      "italian-eggplant-parmigiana-my272w2l",
+      "portuguese-pastel-de-nata-my0yw0ik",
+      "greek-spanakopita-my0yejzz",
+      "greek-gigantes-plaki-my288ldc",
+      "turkish-imam-bayildi-my0to4q6",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "argentine-beef-empanadas-my0ym1qh"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.9,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-beef",
+     "expected_recipe_ids": [
+      "argentine-beef-empanadas-my0ym1qh",
+      "cuban-ropa-vieja-my0yekj9",
+      "hungarian-beef-goulash-my0xv2p8",
+      "indonesian-beef-rendang-my0xv2b9",
+      "peruvian-lomo-saltado-my0to4hc",
+      "south-african-bobotie-my0xtuvq",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "returned_recipe_ids": [
+      "uzbek-beef-plov-my0xtv1j",
+      "hungarian-beef-goulash-my0xv2p8",
+      "argentine-beef-empanadas-my0ym1qh",
+      "beef-bibimbap-mxldu9cc",
+      "beef-tacos",
+      "cuban-ropa-vieja-my0yekj9",
+      "indonesian-beef-rendang-my0xv2b9",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "peruvian-lomo-saltado-my0to4hc"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.7,
+     "recall_at_10": 0.875,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-braised",
+     "expected_recipe_ids": [
+      "cuban-ropa-vieja-my0yekj9",
+      "filipino-adobo-my0to4m5",
+      "senegalese-chicken-yassa-my0xtusp"
+     ],
+     "returned_recipe_ids": [
+      "cuban-ropa-vieja-my0yekj9",
+      "senegalese-chicken-yassa-my0xtusp",
+      "filipino-adobo-my0to4m5",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "peruvian-lomo-saltado-my0to4hc"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-breakfast",
+     "expected_recipe_ids": [
+      "blueberry-oat-pancakes-mxlduiox",
+      "colombian-cheese-arepas-my0yuesh",
+      "egyptian-ful-medames-my28b1cl",
+      "israeli-shakshuka-my27zcdl",
+      "masala-dosa-mxldt5ya",
+      "shakshuka-mxldtqya",
+      "spanish-potato-omelette-mxldud1l",
+      "sri-lankan-egg-hoppers-my0xtv48"
+     ],
+     "returned_recipe_ids": [
+      "spanish-potato-omelette-mxldud1l",
+      "masala-dosa-mxldt5ya",
+      "shakshuka-mxldtqya",
+      "blueberry-oat-pancakes-mxlduiox",
+      "israeli-shakshuka-my27zcdl",
+      "colombian-cheese-arepas-my0yuesh",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "egyptian-ful-medames-my28b1cl",
+      "spanish-tortilla-espa-ola-my272w5d"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.8,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-chicken",
+     "expected_recipe_ids": [
+      "filipino-adobo-my0to4m5",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "nepali-chicken-momos-my0xtv3z",
+      "senegalese-chicken-yassa-my0xtusp",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "returned_recipe_ids": [
+      "senegalese-chicken-yassa-my0xtusp",
+      "greek-chicken-souvlaki-mxldttye",
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "nepali-chicken-momos-my0xtv3z",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "chicken-tikka-masala",
+      "thukpa-mwsouz9r"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.5,
+     "recall_at_10": 0.7143,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-comfort-food",
+     "expected_recipe_ids": [
+      "egyptian-koshari-my0xtupx",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "german-k-sesp-tzle-my28jzyq",
+      "iranian-ash-reshteh-my2asjxh",
+      "irish-colcannon-my28orvt",
+      "italian-eggplant-parmigiana-my272w2l",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "russian-potato-vareniki-my28417i",
+      "south-african-bobotie-my0xtuvq",
+      "swedish-meatballs-with-lingonberry-my0yeju5"
+     ],
+     "returned_recipe_ids": [
+      "german-k-sesp-tzle-my28jzyq",
+      "irish-colcannon-my28orvt",
+      "russian-potato-vareniki-my28417i",
+      "iranian-ash-reshteh-my2asjxh",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "italian-eggplant-parmigiana-my272w2l",
+      "south-african-bobotie-my0xtuvq",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "egyptian-koshari-my0xtupx"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-curry",
+     "expected_recipe_ids": [
+      "cambodian-fish-amok-my0xv28j",
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3",
+      "indonesian-beef-rendang-my0xv2b9",
+      "nepali-aloo-tama-my28gl5i",
+      "nepali-egg-curry-mxldt65i",
+      "palak-paneer-mxldt5zo"
+     ],
+     "returned_recipe_ids": [
+      "nepali-egg-curry-mxldt65i",
+      "masala-dosa-mxldt5ya",
+      "malaysian-curry-laksa-my0xv2bx",
+      "south-african-chakalaka-my272wax",
+      "south-african-bobotie-my0xtuvq",
+      "trinidadian-doubles-my2ahq1e",
+      "palak-paneer-mxldt5zo",
+      "nigerian-jollof-rice-my0to4sm",
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.4,
+     "recall_at_10": 0.5714,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-dessert",
+     "expected_recipe_ids": [
+      "chocolate-avocado-mousse-mxldumkk",
+      "mango-lassi-mxldt681",
+      "portuguese-pastel-de-nata-my0yw0ik",
+      "thai-mango-sticky-rice-my0yekdo",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "yomari-mxldt5x6",
+      "mango-lassi-mxldt681",
+      "chocolate-avocado-mousse-mxldumkk",
+      "thai-mango-sticky-rice-my0yekdo",
+      "portuguese-pastel-de-nata-my0yw0ik"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-dumplings",
+     "expected_recipe_ids": [
+      "nepali-chicken-momos-my0xtv3z",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "russian-potato-vareniki-my28417i"
+     ],
+     "returned_recipe_ids": [
+      "momo-mwsouy8v",
+      "russian-potato-vareniki-my28417i",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "nepali-chicken-momos-my0xtv3z",
+      "yomari-mxldt5x6"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-grilled",
+     "expected_recipe_ids": [
+      "chicken-sekuwa-mxldt5vh",
+      "greek-chicken-souvlaki-mxldttye",
+      "jamaican-jerk-chicken-my0zdjzb"
+     ],
+     "returned_recipe_ids": [
+      "greek-chicken-souvlaki-mxldttye",
+      "chicken-sekuwa-mxldt5vh",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "chicken-choila-mxldt5m3",
+      "chicken-tikka-masala"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-healthy",
+     "expected_recipe_ids": [
+      "beef-tacos",
+      "chicken-tikka-masala",
+      "lemon-garlic-salmon"
+     ],
+     "returned_recipe_ids": [
+      "lemon-garlic-salmon",
+      "chicken-tikka-masala",
+      "beef-tacos",
+      "chinese-mapo-tofu-my0xv2gw",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "burmese-tea-leaf-salad-my0xv269",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "indonesian-gado-gado-my28f2gq",
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-high-protein",
+     "expected_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "beef-tacos",
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "chicken-tikka-masala",
+      "creamy-tuscan-white-beans-mxldufwl",
+      "greek-chicken-souvlaki-mxldttye",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "lemon-garlic-salmon",
+      "nepali-egg-curry-mxldt65i",
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "returned_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "nepali-egg-curry-mxldt65i",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "lemon-garlic-salmon",
+      "greek-chicken-souvlaki-mxldttye",
+      "beef-tacos",
+      "beef-bibimbap-mxldu9cc",
+      "chicken-tikka-masala"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.9091,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-indian",
+     "expected_recipe_ids": [
+      "chicken-tikka-masala",
+      "mango-lassi-mxldt681",
+      "masala-dosa-mxldt5ya",
+      "palak-paneer-mxldt5zo",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "palak-paneer-mxldt5zo",
+      "mango-lassi-mxldt681",
+      "masala-dosa-mxldt5ya",
+      "indian-chana-masala-my272vz3",
+      "vegetable-biryani-mxldt62a",
+      "chicken-tikka-masala"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-nepali",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "chicken-choila-mxldt5m3",
+      "yomari-mxldt5x6",
+      "gundruk-mwsouyxs",
+      "momo-mwsouy8v",
+      "dal-bhat-mwsourja",
+      "chicken-sekuwa-mxldt5vh",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "thukpa-mwsouz9r"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-noodles",
+     "expected_recipe_ids": [
+      "korean-japchae-my0xv2kc",
+      "malaysian-curry-laksa-my0xv2bx",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "thukpa-mwsouz9r"
+     ],
+     "returned_recipe_ids": [
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "thukpa-mwsouz9r",
+      "shrimp-pad-thai-mxldtwxh",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "malaysian-curry-laksa-my0xv2bx",
+      "iranian-ash-reshteh-my2asjxh",
+      "korean-japchae-my0xv2kc",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-one-pot",
+     "expected_recipe_ids": [
+      "brazilian-feijoada-my0to4pe",
+      "cuban-ropa-vieja-my0yekj9",
+      "filipino-adobo-my0to4m5",
+      "finnish-salmon-soup-my0yejx2",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "hungarian-beef-goulash-my0xv2p8",
+      "lebanese-mujadara-my0xtuyj",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "nigerian-jollof-rice-my0to4sm",
+      "senegalese-chicken-yassa-my0xtusp",
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "returned_recipe_ids": [
+      "uzbek-beef-plov-my0xtv1j",
+      "senegalese-chicken-yassa-my0xtusp",
+      "filipino-adobo-my0to4m5",
+      "hungarian-beef-goulash-my0xv2p8",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "cuban-ropa-vieja-my0yekj9",
+      "finnish-salmon-soup-my0yejx2",
+      "nigerian-jollof-rice-my0to4sm",
+      "brazilian-feijoada-my0to4pe",
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.9091,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-rice",
+     "expected_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "nigerian-jollof-rice-my0to4sm",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "spanish-paella-valenciana-my0to4s4",
+      "uzbek-beef-plov-my0xtv1j",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "nigerian-jollof-rice-my0to4sm",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "jamaican-rice-and-peas-my286m9s",
+      "sel-roti-mwsouyks",
+      "thai-mango-sticky-rice-my0yekdo",
+      "dal-bhat-mwsourja",
+      "beef-bibimbap-mxldu9cc",
+      "uzbek-beef-plov-my0xtv1j",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.5,
+     "recall_at_10": 0.8333,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-salad",
+     "expected_recipe_ids": [
+      "burmese-tea-leaf-salad-my0xv269",
+      "indonesian-gado-gado-my28f2gq",
+      "lebanese-tabbouleh-my2aizwx"
+     ],
+     "returned_recipe_ids": [
+      "burmese-tea-leaf-salad-my0xv269",
+      "lebanese-tabbouleh-my2aizwx",
+      "indonesian-gado-gado-my28f2gq",
+      "filipino-laing-my28fhoe"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-seafood",
+     "expected_recipe_ids": [
+      "lemon-garlic-salmon",
+      "malaysian-curry-laksa-my0xv2bx",
+      "shrimp-pad-thai-mxldtwxh"
+     ],
+     "returned_recipe_ids": [
+      "lemon-garlic-salmon",
+      "shrimp-pad-thai-mxldtwxh",
+      "malaysian-curry-laksa-my0xv2bx",
+      "thai-vegetarian-pad-thai-my287xbk"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-side",
+     "expected_recipe_ids": [
+      "irish-colcannon-my28orvt",
+      "jamaican-rice-and-peas-my286m9s",
+      "kenyan-sukuma-wiki-with-ugali-my28hfxd",
+      "lebanese-tabbouleh-my2aizwx",
+      "south-african-chakalaka-my272wax"
+     ],
+     "returned_recipe_ids": [],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "meta-tag-snack",
+     "expected_recipe_ids": [
+      "argentine-beef-empanadas-my0ym1qh",
+      "burmese-tea-leaf-salad-my0xv269",
+      "colombian-cheese-arepas-my0yuesh",
+      "egyptian-ful-medames-my28b1cl",
+      "greek-spanakopita-my0yejzz",
+      "japanese-okonomiyaki-my0xv2ha",
+      "japanese-vegetable-tempura-my2875io",
+      "lebanese-tabbouleh-my2aizwx",
+      "levantine-falafel-with-pita-my272w7w",
+      "mexican-horchata-my0ywlji",
+      "nepali-chicken-momos-my0xtv3z",
+      "nigerian-akara-my272w87",
+      "peruvian-papa-a-la-huanca-na-my2aekfn",
+      "portuguese-pastel-de-nata-my0yw0ik",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "thai-mango-sticky-rice-my0yekdo",
+      "trinidadian-doubles-my2ahq1e"
+     ],
+     "returned_recipe_ids": [
+      "egyptian-ful-medames-my28b1cl",
+      "mexican-horchata-my0ywlji",
+      "levantine-falafel-with-pita-my272w7w",
+      "nigerian-akara-my272w87",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "colombian-cheese-arepas-my0yuesh",
+      "argentine-beef-empanadas-my0ym1qh",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "thai-mango-sticky-rice-my0yekdo",
+      "portuguese-pastel-de-nata-my0yw0ik"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.5556,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-soup",
+     "expected_recipe_ids": [
+      "finnish-salmon-soup-my0yejx2",
+      "hungarian-beef-goulash-my0xv2p8",
+      "iranian-ash-reshteh-my2asjxh",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "malaysian-curry-laksa-my0xv2bx",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "thukpa-mwsouz9r",
+      "ukrainian-vegetarian-borscht-my283as1"
+     ],
+     "returned_recipe_ids": [
+      "finnish-salmon-soup-my0yejx2",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "thukpa-mwsouz9r",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "malaysian-curry-laksa-my0xv2bx",
+      "hungarian-beef-goulash-my0xv2p8",
+      "iranian-ash-reshteh-my2asjxh"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.9,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-spicy",
+     "expected_recipe_ids": [
+      "bhutanese-ema-datshi-my2aiext",
+      "chicken-choila-mxldt5m3",
+      "chinese-mapo-tofu-my0xv2gw",
+      "ethiopian-shiro-wat-my0to3rm",
+      "filipino-laing-my28fhoe",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "malaysian-curry-laksa-my0xv2bx",
+      "nigerian-jollof-rice-my0to4sm",
+      "south-african-chakalaka-my272wax"
+     ],
+     "returned_recipe_ids": [
+      "south-african-chakalaka-my272wax",
+      "trinidadian-doubles-my2ahq1e",
+      "yomari-mxldt5x6",
+      "nigerian-jollof-rice-my0to4sm",
+      "malaysian-curry-laksa-my0xv2bx",
+      "ethiopian-shiro-wat-my0to3rm",
+      "filipino-laing-my28fhoe",
+      "chicken-choila-mxldt5m3",
+      "bhutanese-ema-datshi-my2aiext",
+      "nepali-egg-curry-mxldt65i"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.7,
+     "recall_at_10": 0.7778,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-steamed",
+     "expected_recipe_ids": [
+      "cambodian-fish-amok-my0xv28j",
+      "momo-mwsouy8v",
+      "nepali-chicken-momos-my0xtv3z",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "yomari-mxldt5x6",
+      "momo-mwsouy8v",
+      "nepali-chicken-momos-my0xtv3z",
+      "cambodian-fish-amok-my0xv28j"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.4,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-stew",
+     "expected_recipe_ids": [
+      "brazilian-feijoada-my0to4pe",
+      "chilean-porotos-granados-my2ah4se",
+      "ethiopian-shiro-wat-my0to3rm",
+      "french-ratatouille-my272w2b",
+      "georgian-lobio-my282dmx",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "ghanaian-red-red-my272wan",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "returned_recipe_ids": [
+      "ghanaian-groundnut-stew-my0xtut2",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "ghanaian-red-red-my272wan",
+      "brazilian-feijoada-my0to4pe",
+      "ethiopian-shiro-wat-my0to3rm",
+      "chilean-porotos-granados-my2ah4se",
+      "french-ratatouille-my272w2b",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "georgian-lobio-my282dmx"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-stir-fry",
+     "expected_recipe_ids": [
+      "chinese-mapo-tofu-my0xv2gw",
+      "korean-japchae-my0xv2kc",
+      "peruvian-lomo-saltado-my0to4hc",
+      "thai-vegetarian-pad-thai-my287xbk"
+     ],
+     "returned_recipe_ids": [
+      "vegetable-stir-fry-mwsk7xfs",
+      "peruvian-lomo-saltado-my0to4hc",
+      "korean-japchae-my0xv2kc",
+      "chinese-mapo-tofu-my0xv2gw",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "shrimp-pad-thai-mxldtwxh"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.4,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-tag-street-food",
+     "expected_recipe_ids": [
+      "argentine-beef-empanadas-my0ym1qh",
+      "egyptian-koshari-my0xtupx",
+      "japanese-okonomiyaki-my0xv2ha",
+      "levantine-falafel-with-pita-my272w7w",
+      "nigerian-akara-my272w87",
+      "trinidadian-doubles-my2ahq1e"
+     ],
+     "returned_recipe_ids": [
+      "trinidadian-doubles-my2ahq1e",
+      "nigerian-akara-my272w87",
+      "levantine-falafel-with-pita-my272w7w",
+      "japanese-okonomiyaki-my0xv2ha",
+      "argentine-beef-empanadas-my0ym1qh",
+      "egyptian-koshari-my0xtupx"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.6,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-egyptian-vegan",
+     "expected_recipe_ids": [
+      "egyptian-ful-medames-my28b1cl",
+      "egyptian-koshari-my0xtupx"
+     ],
+     "returned_recipe_ids": [
+      "egyptian-ful-medames-my28b1cl",
+      "egyptian-koshari-my0xtupx",
+      "lebanese-mujadara-my0xtuyj",
+      "indian-chana-masala-my272vz3",
+      "levantine-falafel-with-pita-my272w7w",
+      "jamaican-rice-and-peas-my286m9s",
+      "vegetable-stir-fry-mwsk7xfs",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "lebanese-tabbouleh-my2aizwx"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-filipino-dinner",
+     "expected_recipe_ids": [
+      "filipino-adobo-my0to4m5",
+      "filipino-laing-my28fhoe"
+     ],
+     "returned_recipe_ids": [
+      "filipino-laing-my28fhoe",
+      "filipino-adobo-my0to4m5",
+      "brazilian-feijoada-my0to4pe",
+      "indonesian-gado-gado-my28f2gq",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "bhutanese-ema-datshi-my2aiext",
+      "cuban-ropa-vieja-my0yekj9",
+      "israeli-shakshuka-my27zcdl",
+      "chicken-tikka-masala",
+      "senegalese-chicken-yassa-my0xtusp"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-ghanaian-dinner",
+     "expected_recipe_ids": [
+      "ghanaian-groundnut-stew-my0xtut2",
+      "ghanaian-red-red-my272wan"
+     ],
+     "returned_recipe_ids": [
+      "ghanaian-red-red-my272wan",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "senegalese-chicken-yassa-my0xtusp",
+      "nepali-aloo-tama-my28gl5i",
+      "brazilian-feijoada-my0to4pe",
+      "italian-eggplant-parmigiana-my272w2l",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "chilean-porotos-granados-my2ah4se",
+      "moroccan-chickpea-tagine-mxldu6e8"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-ghanaian-stew",
+     "expected_recipe_ids": [
+      "ghanaian-groundnut-stew-my0xtut2",
+      "ghanaian-red-red-my272wan"
+     ],
+     "returned_recipe_ids": [
+      "ghanaian-groundnut-stew-my0xtut2",
+      "ghanaian-red-red-my272wan",
+      "brazilian-feijoada-my0to4pe",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "chilean-porotos-granados-my2ah4se",
+      "ethiopian-shiro-wat-my0to3rm",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "georgian-lobio-my282dmx"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-greek-baked",
+     "expected_recipe_ids": [
+      "greek-gigantes-plaki-my288ldc",
+      "greek-spanakopita-my0yejzz"
+     ],
+     "returned_recipe_ids": [
+      "greek-chicken-souvlaki-mxldttye",
+      "greek-gigantes-plaki-my288ldc",
+      "greek-spanakopita-my0yejzz",
+      "iranian-ash-reshteh-my2asjxh",
+      "italian-eggplant-parmigiana-my272w2l",
+      "german-k-sesp-tzle-my28jzyq",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "portuguese-pastel-de-nata-my0yw0ik",
+      "turkish-imam-bayildi-my0to4q6",
+      "south-african-bobotie-my0xtuvq"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-greek-dinner",
+     "expected_recipe_ids": [
+      "greek-chicken-souvlaki-mxldttye",
+      "greek-gigantes-plaki-my288ldc"
+     ],
+     "returned_recipe_ids": [
+      "greek-chicken-souvlaki-mxldttye",
+      "greek-gigantes-plaki-my288ldc",
+      "greek-spanakopita-my0yejzz",
+      "iranian-ash-reshteh-my2asjxh",
+      "chicken-sekuwa-mxldt5vh",
+      "italian-eggplant-parmigiana-my272w2l",
+      "chicken-tikka-masala",
+      "nigerian-jollof-rice-my0to4sm",
+      "cuban-ropa-vieja-my0yekj9",
+      "indonesian-gado-gado-my28f2gq"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-indian-curry",
+     "expected_recipe_ids": [
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3",
+      "palak-paneer-mxldt5zo"
+     ],
+     "returned_recipe_ids": [
+      "masala-dosa-mxldt5ya",
+      "palak-paneer-mxldt5zo",
+      "indian-chana-masala-my272vz3",
+      "chicken-tikka-masala",
+      "mango-lassi-mxldt681",
+      "vegetable-biryani-mxldt62a",
+      "nepali-egg-curry-mxldt65i",
+      "malaysian-curry-laksa-my0xv2bx",
+      "south-african-chakalaka-my272wax",
+      "south-african-bobotie-my0xtuvq"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-indian-dinner",
+     "expected_recipe_ids": [
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3",
+      "palak-paneer-mxldt5zo",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "palak-paneer-mxldt5zo",
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3",
+      "mango-lassi-mxldt681",
+      "vegetable-biryani-mxldt62a",
+      "masala-dosa-mxldt5ya",
+      "nepali-egg-curry-mxldt65i"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.4,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-indian-indian",
+     "expected_recipe_ids": [
+      "chicken-tikka-masala",
+      "mango-lassi-mxldt681",
+      "masala-dosa-mxldt5ya",
+      "palak-paneer-mxldt5zo",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "palak-paneer-mxldt5zo",
+      "mango-lassi-mxldt681",
+      "masala-dosa-mxldt5ya",
+      "indian-chana-masala-my272vz3",
+      "vegetable-biryani-mxldt62a",
+      "chicken-tikka-masala"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-indian-vegan",
+     "expected_recipe_ids": [
+      "indian-chana-masala-my272vz3",
+      "masala-dosa-mxldt5ya",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "vegetable-biryani-mxldt62a",
+      "indian-chana-masala-my272vz3",
+      "masala-dosa-mxldt5ya",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "moroccan-chickpea-tagine-mxldu6e8"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-indian-vegetarian",
+     "expected_recipe_ids": [
+      "mango-lassi-mxldt681",
+      "palak-paneer-mxldt5zo"
+     ],
+     "returned_recipe_ids": [
+      "palak-paneer-mxldt5zo",
+      "mango-lassi-mxldt681",
+      "masala-dosa-mxldt5ya",
+      "indian-chana-masala-my272vz3",
+      "vegetable-biryani-mxldt62a",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "greek-spanakopita-my0yejzz",
+      "russian-potato-vareniki-my28417i"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-indonesian-dinner",
+     "expected_recipe_ids": [
+      "indonesian-beef-rendang-my0xv2b9",
+      "indonesian-gado-gado-my28f2gq"
+     ],
+     "returned_recipe_ids": [
+      "indonesian-gado-gado-my28f2gq",
+      "indonesian-beef-rendang-my0xv2b9",
+      "cambodian-fish-amok-my0xv28j",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "filipino-laing-my28fhoe",
+      "vegetable-biryani-mxldt62a",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "greek-gigantes-plaki-my288ldc",
+      "nepali-aloo-tama-my28gl5i",
+      "singapore-hainanese-chicken-rice-my0xv2eg"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-iranian-dinner",
+     "expected_recipe_ids": [
+      "iranian-ash-reshteh-my2asjxh",
+      "iranian-ghormeh-sabzi-my0xtv16"
+     ],
+     "returned_recipe_ids": [
+      "iranian-ash-reshteh-my2asjxh",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "brazilian-feijoada-my0to4pe",
+      "german-k-sesp-tzle-my28jzyq",
+      "georgian-lobio-my282dmx",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "chicken-tikka-masala",
+      "levantine-falafel-with-pita-my272w7w",
+      "jamaican-rice-and-peas-my286m9s"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-italian-dinner",
+     "expected_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "italian-eggplant-parmigiana-my272w2l",
+      "margherita-pizza"
+     ],
+     "returned_recipe_ids": [
+      "margherita-pizza",
+      "creamy-tuscan-white-beans-mxldufwl",
+      "italian-eggplant-parmigiana-my272w2l",
+      "shakshuka-mxldtqya"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-italian-italian",
+     "expected_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "margherita-pizza"
+     ],
+     "returned_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "italian-eggplant-parmigiana-my272w2l",
+      "margherita-pizza"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-italian-vegetarian",
+     "expected_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "italian-eggplant-parmigiana-my272w2l",
+      "margherita-pizza"
+     ],
+     "returned_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "italian-eggplant-parmigiana-my272w2l",
+      "margherita-pizza",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "spanish-potato-omelette-mxldud1l",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "shakshuka-mxldtqya",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "irish-colcannon-my28orvt",
+      "bhutanese-ema-datshi-my2aiext"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-jamaican-dinner",
+     "expected_recipe_ids": [
+      "jamaican-jerk-chicken-my0zdjzb",
+      "jamaican-rice-and-peas-my286m9s"
+     ],
+     "returned_recipe_ids": [
+      "jamaican-rice-and-peas-my286m9s",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "nigerian-jollof-rice-my0to4sm",
+      "senegalese-chicken-yassa-my0xtusp",
+      "ghanaian-red-red-my272wan",
+      "georgian-lobio-my282dmx",
+      "french-ratatouille-my272w2b"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-japanese-dinner",
+     "expected_recipe_ids": [
+      "japanese-okonomiyaki-my0xv2ha",
+      "japanese-vegetable-tempura-my2875io",
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "returned_recipe_ids": [
+      "japanese-okonomiyaki-my0xv2ha",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "japanese-vegetable-tempura-my2875io",
+      "indonesian-gado-gado-my28f2gq"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-japanese-snack",
+     "expected_recipe_ids": [
+      "japanese-okonomiyaki-my0xv2ha",
+      "japanese-vegetable-tempura-my2875io"
+     ],
+     "returned_recipe_ids": [
+      "japanese-okonomiyaki-my0xv2ha",
+      "japanese-vegetable-tempura-my2875io",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "mexican-horchata-my0ywlji",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "levantine-falafel-with-pita-my272w7w",
+      "argentine-beef-empanadas-my0ym1qh",
+      "egyptian-ful-medames-my28b1cl",
+      "thai-mango-sticky-rice-my0yekdo",
+      "nigerian-akara-my272w87"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-japanese-vegan",
+     "expected_recipe_ids": [
+      "japanese-vegetable-tempura-my2875io",
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "returned_recipe_ids": [
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "japanese-vegetable-tempura-my2875io",
+      "ethiopian-shiro-wat-my0to3rm",
+      "mexican-horchata-my0ywlji",
+      "georgian-lobio-my282dmx",
+      "moroccan-chickpea-tagine-mxldu6e8"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-korean-dinner",
+     "expected_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "korean-japchae-my0xv2kc"
+     ],
+     "returned_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "korean-japchae-my0xv2kc",
+      "peruvian-lomo-saltado-my0to4hc",
+      "uzbek-beef-plov-my0xtv1j",
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-lebanese-vegan",
+     "expected_recipe_ids": [
+      "lebanese-mujadara-my0xtuyj",
+      "lebanese-tabbouleh-my2aizwx"
+     ],
+     "returned_recipe_ids": [
+      "lebanese-tabbouleh-my2aizwx",
+      "lebanese-mujadara-my0xtuyj",
+      "turkish-imam-bayildi-my0to4q6",
+      "egyptian-koshari-my0xtupx",
+      "mexican-horchata-my0ywlji",
+      "egyptian-ful-medames-my28b1cl",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "vegetable-stir-fry-mwsk7xfs",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "nepali-aloo-tama-my28gl5i"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-moroccan-dinner",
+     "expected_recipe_ids": [
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "returned_recipe_ids": [
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "french-ratatouille-my272w2b"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-moroccan-stew",
+     "expected_recipe_ids": [
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "returned_recipe_ids": [
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "ghanaian-red-red-my272wan",
+      "ethiopian-shiro-wat-my0to3rm",
+      "french-ratatouille-my272w2b",
+      "brazilian-feijoada-my0to4pe",
+      "chilean-porotos-granados-my2ah4se",
+      "georgian-lobio-my282dmx",
+      "iranian-ghormeh-sabzi-my0xtv16"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-moroccan-vegan",
+     "expected_recipe_ids": [
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "returned_recipe_ids": [
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "vegetable-biryani-mxldt62a",
+      "lebanese-mujadara-my0xtuyj",
+      "french-ratatouille-my272w2b"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-nepali-curry",
+     "expected_recipe_ids": [
+      "nepali-aloo-tama-my28gl5i",
+      "nepali-egg-curry-mxldt65i"
+     ],
+     "returned_recipe_ids": [
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "nepali-aloo-tama-my28gl5i",
+      "chicken-choila-mxldt5m3",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "yomari-mxldt5x6",
+      "gundruk-mwsouyxs",
+      "momo-mwsouy8v",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-nepali-dinner",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "nepali-aloo-tama-my28gl5i",
+      "nepali-egg-curry-mxldt65i"
+     ],
+     "returned_recipe_ids": [
+      "nepali-egg-curry-mxldt65i",
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "sel-roti-mwsouyks",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "gundruk-mwsouyxs",
+      "yomari-mxldt5x6",
+      "nepali-aloo-tama-my28gl5i",
+      "momo-mwsouy8v",
+      "dal-bhat-mwsourja"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.4,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-nepali-high-protein",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "nepali-egg-curry-mxldt65i"
+     ],
+     "returned_recipe_ids": [
+      "nepali-egg-curry-mxldt65i",
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "greek-chicken-souvlaki-mxldttye",
+      "lemon-garlic-salmon",
+      "beef-tacos",
+      "sel-roti-mwsouyks",
+      "beef-bibimbap-mxldu9cc"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.4,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-nepali-nepali",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "chicken-choila-mxldt5m3",
+      "yomari-mxldt5x6",
+      "gundruk-mwsouyxs",
+      "momo-mwsouy8v",
+      "dal-bhat-mwsourja",
+      "chicken-sekuwa-mxldt5vh",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "thukpa-mwsouz9r"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-nepali-soup",
+     "expected_recipe_ids": [
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "thukpa-mwsouz9r"
+     ],
+     "returned_recipe_ids": [
+      "thukpa-mwsouz9r",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "nepali-egg-curry-mxldt65i",
+      "chicken-choila-mxldt5m3",
+      "sel-roti-mwsouyks",
+      "yomari-mxldt5x6",
+      "gundruk-mwsouyxs",
+      "momo-mwsouy8v",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "chicken-sekuwa-mxldt5vh"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-nepali-steamed",
+     "expected_recipe_ids": [
+      "momo-mwsouy8v",
+      "nepali-chicken-momos-my0xtv3z",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "yomari-mxldt5x6",
+      "momo-mwsouy8v",
+      "nepali-egg-curry-mxldt65i",
+      "nepali-chicken-momos-my0xtv3z",
+      "sel-roti-mwsouyks",
+      "chicken-choila-mxldt5m3",
+      "gundruk-mwsouyxs",
+      "dal-bhat-mwsourja",
+      "thukpa-mwsouz9r",
+      "chicken-sekuwa-mxldt5vh"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-nepali-vegan",
+     "expected_recipe_ids": [
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "nepali-aloo-tama-my28gl5i"
+     ],
+     "returned_recipe_ids": [
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "nepali-aloo-tama-my28gl5i",
+      "gundruk-mwsouyxs",
+      "dal-bhat-mwsourja",
+      "vegetable-stir-fry-mwsk7xfs",
+      "indian-chana-masala-my272vz3",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "levantine-falafel-with-pita-my272w7w",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-nepali-vegetarian",
+     "expected_recipe_ids": [
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "dal-bhat-mwsourja",
+      "yomari-mxldt5x6",
+      "gundruk-mwsouyxs",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "nepali-aloo-tama-my28gl5i",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "spanish-potato-omelette-mxldud1l"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-nigerian-gluten-free",
+     "expected_recipe_ids": [
+      "nigerian-akara-my272w87",
+      "nigerian-jollof-rice-my0to4sm"
+     ],
+     "returned_recipe_ids": [
+      "nigerian-akara-my272w87",
+      "nigerian-jollof-rice-my0to4sm",
+      "south-african-chakalaka-my272wax",
+      "ghanaian-red-red-my272wan",
+      "ethiopian-shiro-wat-my0to3rm",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "jamaican-rice-and-peas-my286m9s",
+      "nepali-aloo-tama-my28gl5i",
+      "colombian-cheese-arepas-my0yuesh",
+      "french-ratatouille-my272w2b"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-peruvian-dinner",
+     "expected_recipe_ids": [
+      "peruvian-lomo-saltado-my0to4hc",
+      "peruvian-papa-a-la-huanca-na-my2aekfn"
+     ],
+     "returned_recipe_ids": [
+      "peruvian-papa-a-la-huanca-na-my2aekfn",
+      "peruvian-lomo-saltado-my0to4hc",
+      "georgian-lobio-my282dmx",
+      "filipino-adobo-my0to4m5",
+      "korean-japchae-my0xv2kc",
+      "senegalese-chicken-yassa-my0xtusp",
+      "egyptian-koshari-my0xtupx",
+      "bhutanese-ema-datshi-my2aiext"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-spanish-dinner",
+     "expected_recipe_ids": [
+      "spanish-paella-valenciana-my0to4s4",
+      "spanish-tortilla-espa-ola-my272w5d"
+     ],
+     "returned_recipe_ids": [
+      "spanish-potato-omelette-mxldud1l",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "spanish-paella-valenciana-my0to4s4",
+      "nepali-egg-curry-mxldt65i",
+      "portuguese-caldo-verde-vegetarian-my285e0r"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-spanish-gluten-free",
+     "expected_recipe_ids": [
+      "spanish-paella-valenciana-my0to4s4",
+      "spanish-tortilla-espa-ola-my272w5d"
+     ],
+     "returned_recipe_ids": [
+      "spanish-tortilla-espa-ola-my272w5d",
+      "spanish-potato-omelette-mxldud1l",
+      "spanish-paella-valenciana-my0to4s4",
+      "south-african-chakalaka-my272wax",
+      "colombian-cheese-arepas-my0yuesh",
+      "irish-colcannon-my28orvt",
+      "nepali-aloo-tama-my28gl5i",
+      "lemon-garlic-salmon",
+      "georgian-lobio-my282dmx",
+      "mexican-horchata-my0ywlji"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-spanish-vegetarian",
+     "expected_recipe_ids": [
+      "spanish-potato-omelette-mxldud1l",
+      "spanish-tortilla-espa-ola-my272w5d"
+     ],
+     "returned_recipe_ids": [
+      "spanish-potato-omelette-mxldud1l",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "russian-potato-vareniki-my28417i",
+      "yomari-mxldt5x6",
+      "gundruk-mwsouyxs",
+      "greek-spanakopita-my0yejzz",
+      "irish-colcannon-my28orvt"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "meta-thai-dinner",
+     "expected_recipe_ids": [
+      "shrimp-pad-thai-mxldtwxh",
+      "thai-vegetarian-pad-thai-my287xbk"
+     ],
+     "returned_recipe_ids": [
+      "shrimp-pad-thai-mxldtwxh",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "thai-mango-sticky-rice-my0yekdo"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    }
+   ],
+   "precision_at_5_ceiling": 0.6649,
+   "keyword_baseline": {
+    "precision_at_5": 0.6216,
+    "hit_at_5": 1.0
+   }
+  },
+  "search_ingredient": {
+   "status": "measured",
+   "cases": 40,
+   "top_k": 10,
+   "precision_at_5": 0.98,
+   "precision_at_10": 0.7425,
+   "recall_at_10": 0.9704,
+   "mrr": 0.9875,
+   "hit_at_5": 1.0,
+   "median_latency_ms": 5.979,
+   "p95_latency_ms": 7.2,
+   "per_case": [
+    {
+     "id": "ing-beef",
+     "expected_recipe_ids": [
+      "argentine-beef-empanadas-my0ym1qh",
+      "beef-bibimbap-mxldu9cc",
+      "beef-tacos",
+      "cuban-ropa-vieja-my0yekj9",
+      "hungarian-beef-goulash-my0xv2p8",
+      "indonesian-beef-rendang-my0xv2b9",
+      "korean-japchae-my0xv2kc",
+      "peruvian-lomo-saltado-my0to4hc",
+      "south-african-bobotie-my0xtuvq",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "returned_recipe_ids": [
+      "uzbek-beef-plov-my0xtv1j",
+      "hungarian-beef-goulash-my0xv2p8",
+      "argentine-beef-empanadas-my0ym1qh",
+      "beef-bibimbap-mxldu9cc",
+      "beef-tacos",
+      "cuban-ropa-vieja-my0yekj9",
+      "indonesian-beef-rendang-my0xv2b9",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "peruvian-lomo-saltado-my0to4hc"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.8333,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-brown",
+     "expected_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "cambodian-fish-amok-my0xv28j",
+      "egyptian-koshari-my0xtupx",
+      "filipino-adobo-my0to4m5",
+      "indonesian-beef-rendang-my0xv2b9",
+      "indonesian-gado-gado-my28f2gq",
+      "iranian-ash-reshteh-my2asjxh",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "lebanese-mujadara-my0xtuyj",
+      "shrimp-pad-thai-mxldtwxh",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "thai-vegetarian-pad-thai-my287xbk"
+     ],
+     "returned_recipe_ids": [
+      "shrimp-pad-thai-mxldtwxh",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "beef-bibimbap-mxldu9cc",
+      "egyptian-koshari-my0xtupx",
+      "indonesian-gado-gado-my28f2gq",
+      "filipino-adobo-my0to4m5",
+      "indonesian-beef-rendang-my0xv2b9",
+      "lebanese-mujadara-my0xtuyj",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "cambodian-fish-amok-my0xv28j"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.8333,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-coriander",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "egyptian-koshari-my0xtupx",
+      "georgian-lobio-my282dmx",
+      "indian-chana-masala-my272vz3",
+      "indonesian-beef-rendang-my0xv2b9",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "levantine-falafel-with-pita-my272w7w",
+      "nepali-aloo-tama-my28gl5i",
+      "nepali-chicken-momos-my0xtv3z",
+      "nepali-egg-curry-mxldt65i",
+      "palak-paneer-mxldt5zo"
+     ],
+     "returned_recipe_ids": [
+      "nepali-egg-curry-mxldt65i",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "indian-chana-masala-my272vz3",
+      "chicken-choila-mxldt5m3",
+      "palak-paneer-mxldt5zo",
+      "chicken-sekuwa-mxldt5vh",
+      "nepali-aloo-tama-my28gl5i",
+      "nepali-chicken-momos-my0xtv3z",
+      "georgian-lobio-my282dmx",
+      "levantine-falafel-with-pita-my272w7w"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.8333,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-lime",
+     "expected_recipe_ids": [
+      "beef-tacos",
+      "burmese-tea-leaf-salad-my0xv269",
+      "cambodian-fish-amok-my0xv28j",
+      "indonesian-beef-rendang-my0xv2b9",
+      "indonesian-gado-gado-my28f2gq",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "malaysian-curry-laksa-my0xv2bx",
+      "shrimp-pad-thai-mxldtwxh",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+     ],
+     "returned_recipe_ids": [
+      "shrimp-pad-thai-mxldtwxh",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "beef-tacos",
+      "indonesian-gado-gado-my28f2gq",
+      "cambodian-fish-amok-my0xv28j",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "indonesian-beef-rendang-my0xv2b9",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.8333,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-rinsed",
+     "expected_recipe_ids": [
+      "burmese-tea-leaf-salad-my0xv269",
+      "chinese-mapo-tofu-my0xv2gw",
+      "egyptian-koshari-my0xtupx",
+      "indian-chana-masala-my272vz3",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "jamaican-rice-and-peas-my286m9s",
+      "lebanese-mujadara-my0xtuyj",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "nepali-aloo-tama-my28gl5i",
+      "nigerian-jollof-rice-my0to4sm",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "returned_recipe_ids": [
+      "egyptian-koshari-my0xtupx",
+      "lebanese-mujadara-my0xtuyj",
+      "uzbek-beef-plov-my0xtv1j",
+      "jamaican-rice-and-peas-my286m9s",
+      "indian-chana-masala-my272vz3",
+      "nigerian-jollof-rice-my0to4sm",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "nepali-aloo-tama-my28gl5i",
+      "chinese-mapo-tofu-my0xv2gw"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.8333,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-smoked",
+     "expected_recipe_ids": [
+      "argentine-beef-empanadas-my0ym1qh",
+      "brazilian-feijoada-my0to4pe",
+      "chilean-porotos-granados-my2ah4se",
+      "cuban-ropa-vieja-my0yekj9",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "ghanaian-red-red-my272wan",
+      "israeli-shakshuka-my27zcdl",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "nigerian-akara-my272w87",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "spanish-paella-valenciana-my0to4s4",
+      "spanish-tortilla-espa-ola-my272w5d"
+     ],
+     "returned_recipe_ids": [
+      "spanish-tortilla-espa-ola-my272w5d",
+      "chilean-porotos-granados-my2ah4se",
+      "ghanaian-red-red-my272wan",
+      "israeli-shakshuka-my27zcdl",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "argentine-beef-empanadas-my0ym1qh",
+      "nigerian-akara-my272w87",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "spanish-paella-valenciana-my0to4s4",
+      "cuban-ropa-vieja-my0yekj9"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.8333,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-carrots",
+     "expected_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "finnish-salmon-soup-my0yejx2",
+      "greek-gigantes-plaki-my288ldc",
+      "hungarian-beef-goulash-my0xv2p8",
+      "korean-japchae-my0xv2kc",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "south-african-chakalaka-my272wax",
+      "thukpa-mwsouz9r",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "uzbek-beef-plov-my0xtv1j",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "thukpa-mwsouz9r",
+      "hungarian-beef-goulash-my0xv2p8",
+      "vegetable-biryani-mxldt62a",
+      "beef-bibimbap-mxldu9cc",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "south-african-chakalaka-my272wax",
+      "korean-japchae-my0xv2kc",
+      "finnish-salmon-soup-my0yejx2",
+      "uzbek-beef-plov-my0xtv1j",
+      "greek-gigantes-plaki-my288ldc"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.9091,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-drained",
+     "expected_recipe_ids": [
+      "egyptian-ful-medames-my28b1cl",
+      "egyptian-koshari-my0xtupx",
+      "indian-chana-masala-my272vz3",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "jamaican-rice-and-peas-my286m9s",
+      "levantine-falafel-with-pita-my272w7w",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "trinidadian-doubles-my2ahq1e",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "returned_recipe_ids": [
+      "egyptian-koshari-my0xtupx",
+      "uzbek-beef-plov-my0xtv1j",
+      "trinidadian-doubles-my2ahq1e",
+      "egyptian-ful-medames-my28b1cl",
+      "indian-chana-masala-my272vz3",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "levantine-falafel-with-pita-my272w7w",
+      "jamaican-rice-and-peas-my286m9s",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 0.9091,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-sesame",
+     "expected_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "burmese-tea-leaf-salad-my0xv269",
+      "korean-japchae-my0xv2kc",
+      "momo-mwsouy8v",
+      "nepali-chicken-momos-my0xtv3z",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "thai-mango-sticky-rice-my0yekdo",
+      "vegetable-stir-fry-mwsk7xfs",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "momo-mwsouy8v",
+      "yomari-mxldt5x6",
+      "vegetable-stir-fry-mwsk7xfs",
+      "korean-japchae-my0xv2kc",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "thai-mango-sticky-rice-my0yekdo",
+      "nepali-chicken-momos-my0xtv3z",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "burmese-tea-leaf-salad-my0xv269"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 1.0,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-chickpeas",
+     "expected_recipe_ids": [
+      "burmese-tea-leaf-salad-my0xv269",
+      "egyptian-koshari-my0xtupx",
+      "indian-chana-masala-my272vz3",
+      "iranian-ash-reshteh-my2asjxh",
+      "levantine-falafel-with-pita-my272w7w",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "trinidadian-doubles-my2ahq1e",
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "returned_recipe_ids": [
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "ethiopian-shiro-wat-my0to3rm",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "trinidadian-doubles-my2ahq1e",
+      "indian-chana-masala-my272vz3",
+      "egyptian-koshari-my0xtupx",
+      "uzbek-beef-plov-my0xtv1j",
+      "burmese-tea-leaf-salad-my0xv269",
+      "iranian-ash-reshteh-my2asjxh",
+      "levantine-falafel-with-pita-my272w7w"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.9,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-mustard",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "masala-dosa-mxldt5ya",
+      "nepali-aloo-tama-my28gl5i",
+      "nepali-egg-curry-mxldt65i",
+      "senegalese-chicken-yassa-my0xtusp"
+     ],
+     "returned_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "gundruk-mwsouyxs",
+      "nepali-egg-curry-mxldt65i",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "masala-dosa-mxldt5ya",
+      "nepali-aloo-tama-my28gl5i",
+      "senegalese-chicken-yassa-my0xtusp"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.9,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-cheese",
+     "expected_recipe_ids": [
+      "bhutanese-ema-datshi-my2aiext",
+      "colombian-cheese-arepas-my0yuesh",
+      "creamy-tuscan-white-beans-mxldufwl",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "greek-spanakopita-my0yejzz",
+      "margherita-pizza",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "shakshuka-mxldtqya"
+     ],
+     "returned_recipe_ids": [
+      "georgian-cheese-khachapuri-my0to4ui",
+      "colombian-cheese-arepas-my0yuesh",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "shakshuka-mxldtqya",
+      "bhutanese-ema-datshi-my2aiext",
+      "creamy-tuscan-white-beans-mxldufwl",
+      "margherita-pizza",
+      "greek-spanakopita-my0yejzz",
+      "russian-potato-vareniki-my28417i"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.8,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-chilies",
+     "expected_recipe_ids": [
+      "bhutanese-ema-datshi-my2aiext",
+      "burmese-tea-leaf-salad-my0xv269",
+      "chicken-choila-mxldt5m3",
+      "filipino-laing-my28fhoe",
+      "indonesian-beef-rendang-my0xv2b9",
+      "nepali-aloo-tama-my28gl5i",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "taiwanese-beef-noodle-soup-my0xv2mo"
+     ],
+     "returned_recipe_ids": [
+      "filipino-laing-my28fhoe",
+      "bhutanese-ema-datshi-my2aiext",
+      "chicken-choila-mxldt5m3",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "nepali-aloo-tama-my28gl5i",
+      "indonesian-beef-rendang-my0xv2b9",
+      "burmese-tea-leaf-salad-my0xv269",
+      "taiwanese-beef-noodle-soup-my0xv2mo"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.8,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-cinnamon",
+     "expected_recipe_ids": [
+      "blueberry-oat-pancakes-mxlduiox",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "lebanese-mujadara-my0xtuyj",
+      "mexican-horchata-my0ywlji",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "portuguese-pastel-de-nata-my0yw0ik",
+      "taiwanese-beef-noodle-soup-my0xv2mo"
+     ],
+     "returned_recipe_ids": [
+      "mexican-horchata-my0ywlji",
+      "portuguese-pastel-de-nata-my0yw0ik",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "blueberry-oat-pancakes-mxlduiox",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "lebanese-mujadara-my0xtuyj",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "taiwanese-beef-noodle-soup-my0xv2mo"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.8,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-grain",
+     "expected_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "egyptian-koshari-my0xtupx",
+      "jamaican-rice-and-peas-my286m9s",
+      "lebanese-mujadara-my0xtuyj",
+      "mexican-horchata-my0ywlji",
+      "nigerian-jollof-rice-my0to4sm",
+      "spanish-paella-valenciana-my0to4s4",
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "returned_recipe_ids": [
+      "lebanese-mujadara-my0xtuyj",
+      "mexican-horchata-my0ywlji",
+      "egyptian-koshari-my0xtupx",
+      "jamaican-rice-and-peas-my286m9s",
+      "uzbek-beef-plov-my0xtv1j",
+      "beef-bibimbap-mxldu9cc",
+      "nigerian-jollof-rice-my0to4sm",
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.8,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-noodles",
+     "expected_recipe_ids": [
+      "iranian-ash-reshteh-my2asjxh",
+      "korean-japchae-my0xv2kc",
+      "malaysian-curry-laksa-my0xv2bx",
+      "shrimp-pad-thai-mxldtwxh",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "thukpa-mwsouz9r",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+     ],
+     "returned_recipe_ids": [
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "thukpa-mwsouz9r",
+      "shrimp-pad-thai-mxldtwxh",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "malaysian-curry-laksa-my0xv2bx",
+      "iranian-ash-reshteh-my2asjxh",
+      "korean-japchae-my0xv2kc",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.8,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-shredded",
+     "expected_recipe_ids": [
+      "burmese-tea-leaf-salad-my0xv269",
+      "indonesian-gado-gado-my28f2gq",
+      "irish-colcannon-my28orvt",
+      "japanese-okonomiyaki-my0xv2ha",
+      "kenyan-sukuma-wiki-with-ugali-my28hfxd",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "south-african-chakalaka-my272wax",
+      "ukrainian-vegetarian-borscht-my283as1"
+     ],
+     "returned_recipe_ids": [
+      "irish-colcannon-my28orvt",
+      "kenyan-sukuma-wiki-with-ugali-my28hfxd",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "south-african-chakalaka-my272wax",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "indonesian-gado-gado-my28f2gq",
+      "japanese-okonomiyaki-my0xv2ha",
+      "burmese-tea-leaf-salad-my0xv269"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.8,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-spinach",
+     "expected_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "cambodian-fish-amok-my0xv28j",
+      "creamy-tuscan-white-beans-mxldufwl",
+      "dal-bhat-mwsourja",
+      "greek-spanakopita-my0yejzz",
+      "iranian-ash-reshteh-my2asjxh",
+      "korean-japchae-my0xv2kc",
+      "palak-paneer-mxldt5zo"
+     ],
+     "returned_recipe_ids": [
+      "palak-paneer-mxldt5zo",
+      "dal-bhat-mwsourja",
+      "beef-bibimbap-mxldu9cc",
+      "creamy-tuscan-white-beans-mxldufwl",
+      "iranian-ash-reshteh-my2asjxh",
+      "korean-japchae-my0xv2kc",
+      "greek-spanakopita-my0yejzz",
+      "cambodian-fish-amok-my0xv28j"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.8,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-tomato",
+     "expected_recipe_ids": [
+      "beef-tacos",
+      "ethiopian-shiro-wat-my0to3rm",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "greek-gigantes-plaki-my288ldc",
+      "gundruk-mwsouyxs",
+      "nigerian-jollof-rice-my0to4sm",
+      "south-african-chakalaka-my272wax",
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "returned_recipe_ids": [
+      "gundruk-mwsouyxs",
+      "ethiopian-shiro-wat-my0to3rm",
+      "greek-gigantes-plaki-my288ldc",
+      "south-african-chakalaka-my272wax",
+      "beef-tacos",
+      "nigerian-jollof-rice-my0to4sm",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.8,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-bean",
+     "expected_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "chinese-mapo-tofu-my0xv2gw",
+      "indonesian-gado-gado-my28f2gq",
+      "malaysian-curry-laksa-my0xv2bx",
+      "shrimp-pad-thai-mxldtwxh",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "thai-vegetarian-pad-thai-my287xbk"
+     ],
+     "returned_recipe_ids": [
+      "thai-vegetarian-pad-thai-my287xbk",
+      "shrimp-pad-thai-mxldtwxh",
+      "beef-bibimbap-mxldu9cc",
+      "malaysian-curry-laksa-my0xv2bx",
+      "indonesian-gado-gado-my28f2gq",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "chinese-mapo-tofu-my0xv2gw",
+      "kwati-mixed-bean-soup-mxldt5ru"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.7,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-bread",
+     "expected_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "finnish-salmon-soup-my0yejx2",
+      "greek-chicken-souvlaki-mxldttye",
+      "israeli-shakshuka-my27zcdl",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "shakshuka-mxldtqya",
+      "south-african-bobotie-my0xtuvq"
+     ],
+     "returned_recipe_ids": [
+      "shakshuka-mxldtqya",
+      "israeli-shakshuka-my27zcdl",
+      "creamy-tuscan-white-beans-mxldufwl",
+      "sel-roti-mwsouyks",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "greek-chicken-souvlaki-mxldttye",
+      "finnish-salmon-soup-my0yejx2",
+      "south-african-bobotie-my0xtuvq",
+      "georgian-cheese-khachapuri-my0to4ui"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.7,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-cabbage",
+     "expected_recipe_ids": [
+      "burmese-tea-leaf-salad-my0xv269",
+      "indonesian-gado-gado-my28f2gq",
+      "irish-colcannon-my28orvt",
+      "japanese-okonomiyaki-my0xv2ha",
+      "south-african-chakalaka-my272wax",
+      "thukpa-mwsouz9r",
+      "ukrainian-vegetarian-borscht-my283as1"
+     ],
+     "returned_recipe_ids": [
+      "south-african-chakalaka-my272wax",
+      "irish-colcannon-my28orvt",
+      "thukpa-mwsouz9r",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "japanese-okonomiyaki-my0xv2ha",
+      "burmese-tea-leaf-salad-my0xv269",
+      "indonesian-gado-gado-my28f2gq"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.7,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-cream",
+     "expected_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "finnish-salmon-soup-my0yejx2",
+      "palak-paneer-mxldt5zo",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "russian-potato-vareniki-my28417i",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "ukrainian-vegetarian-borscht-my283as1"
+     ],
+     "returned_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "russian-potato-vareniki-my28417i",
+      "palak-paneer-mxldt5zo",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "finnish-salmon-soup-my0yejx2",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "colombian-cheese-arepas-my0yuesh",
+      "bhutanese-ema-datshi-my2aiext"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.7,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-halved",
+     "expected_recipe_ids": [
+      "malaysian-curry-laksa-my0xv2bx",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "peruvian-papa-a-la-huanca-na-my2aekfn",
+      "senegalese-chicken-yassa-my0xtusp",
+      "spanish-paella-valenciana-my0to4s4",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+     ],
+     "returned_recipe_ids": [
+      "peruvian-papa-a-la-huanca-na-my2aekfn",
+      "spanish-paella-valenciana-my0to4s4",
+      "malaysian-curry-laksa-my0xv2bx",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr",
+      "senegalese-chicken-yassa-my0xtusp",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "taiwanese-beef-noodle-soup-my0xv2mo"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.7,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-masala",
+     "expected_recipe_ids": [
+      "chicken-sekuwa-mxldt5vh",
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "nepali-egg-curry-mxldt65i",
+      "palak-paneer-mxldt5zo",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "palak-paneer-mxldt5zo",
+      "nepali-egg-curry-mxldt65i",
+      "indian-chana-masala-my272vz3",
+      "chicken-tikka-masala",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "vegetable-biryani-mxldt62a",
+      "chicken-sekuwa-mxldt5vh",
+      "masala-dosa-mxldt5ya",
+      "chicken-choila-mxldt5m3"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.7,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-sweet",
+     "expected_recipe_ids": [
+      "ghanaian-groundnut-stew-my0xtut2",
+      "hungarian-beef-goulash-my0xv2p8",
+      "japanese-vegetable-tempura-my2875io",
+      "korean-japchae-my0xv2kc",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "returned_recipe_ids": [
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "sel-roti-mwsouyks",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "korean-japchae-my0xv2kc",
+      "japanese-vegetable-tempura-my2875io",
+      "hungarian-beef-goulash-my0xv2p8",
+      "spanish-paella-valenciana-my0to4s4",
+      "yomari-mxldt5x6",
+      "mango-lassi-mxldt681"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.7,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-cucumber",
+     "expected_recipe_ids": [
+      "greek-chicken-souvlaki-mxldttye",
+      "lebanese-mujadara-my0xtuyj",
+      "levantine-falafel-with-pita-my272w7w",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "trinidadian-doubles-my2ahq1e",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+     ],
+     "returned_recipe_ids": [
+      "trinidadian-doubles-my2ahq1e",
+      "greek-chicken-souvlaki-mxldttye",
+      "levantine-falafel-with-pita-my272w7w",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr",
+      "lebanese-mujadara-my0xtuyj",
+      "egyptian-koshari-my0xtupx"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.6,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-curry",
+     "expected_recipe_ids": [
+      "malaysian-curry-laksa-my0xv2bx",
+      "masala-dosa-mxldt5ya",
+      "nigerian-jollof-rice-my0to4sm",
+      "south-african-bobotie-my0xtuvq",
+      "south-african-chakalaka-my272wax",
+      "trinidadian-doubles-my2ahq1e"
+     ],
+     "returned_recipe_ids": [
+      "nepali-egg-curry-mxldt65i",
+      "masala-dosa-mxldt5ya",
+      "malaysian-curry-laksa-my0xv2bx",
+      "south-african-chakalaka-my272wax",
+      "south-african-bobotie-my0xtuvq",
+      "trinidadian-doubles-my2ahq1e",
+      "palak-paneer-mxldt5zo",
+      "nigerian-jollof-rice-my0to4sm",
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.6,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-garam",
+     "expected_recipe_ids": [
+      "chicken-sekuwa-mxldt5vh",
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "nepali-egg-curry-mxldt65i",
+      "palak-paneer-mxldt5zo"
+     ],
+     "returned_recipe_ids": [
+      "palak-paneer-mxldt5zo",
+      "nepali-egg-curry-mxldt65i",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "chicken-sekuwa-mxldt5vh",
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3",
+      "chicken-choila-mxldt5m3"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.6,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-long",
+     "expected_recipe_ids": [
+      "egyptian-koshari-my0xtupx",
+      "jamaican-rice-and-peas-my286m9s",
+      "lebanese-mujadara-my0xtuyj",
+      "mexican-horchata-my0ywlji",
+      "nigerian-jollof-rice-my0to4sm",
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "returned_recipe_ids": [
+      "mexican-horchata-my0ywlji",
+      "jamaican-rice-and-peas-my286m9s",
+      "lebanese-mujadara-my0xtuyj",
+      "egyptian-koshari-my0xtupx",
+      "uzbek-beef-plov-my0xtv1j",
+      "nigerian-jollof-rice-my0to4sm"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.6,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-pork",
+     "expected_recipe_ids": [
+      "brazilian-feijoada-my0to4pe",
+      "chinese-mapo-tofu-my0xv2gw",
+      "filipino-adobo-my0to4m5",
+      "japanese-okonomiyaki-my0xv2ha",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+     ],
+     "returned_recipe_ids": [
+      "filipino-adobo-my0to4m5",
+      "brazilian-feijoada-my0to4pe",
+      "japanese-okonomiyaki-my0xv2ha",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "chinese-mapo-tofu-my0xv2gw",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.6,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-thighs",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "filipino-adobo-my0to4m5",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "senegalese-chicken-yassa-my0xtusp",
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "returned_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "senegalese-chicken-yassa-my0xtusp",
+      "filipino-adobo-my0to4m5",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "spanish-paella-valenciana-my0to4s4",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "nepali-egg-curry-mxldt65i"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.6,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-bone",
+     "expected_recipe_ids": [
+      "filipino-adobo-my0to4m5",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "senegalese-chicken-yassa-my0xtusp",
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "returned_recipe_ids": [
+      "senegalese-chicken-yassa-my0xtusp",
+      "filipino-adobo-my0to4m5",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-bonnet",
+     "expected_recipe_ids": [
+      "ghanaian-red-red-my272wan",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "jamaican-rice-and-peas-my286m9s",
+      "nigerian-jollof-rice-my0to4sm",
+      "senegalese-chicken-yassa-my0xtusp"
+     ],
+     "returned_recipe_ids": [
+      "jamaican-rice-and-peas-my286m9s",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "senegalese-chicken-yassa-my0xtusp",
+      "nigerian-jollof-rice-my0to4sm",
+      "ghanaian-red-red-my272wan"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-cubed",
+     "expected_recipe_ids": [
+      "chilean-porotos-granados-my2ah4se",
+      "indonesian-gado-gado-my28f2gq",
+      "nepali-aloo-tama-my28gl5i",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "thai-vegetarian-pad-thai-my287xbk"
+     ],
+     "returned_recipe_ids": [
+      "indonesian-gado-gado-my28f2gq",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "chilean-porotos-granados-my2ah4se",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "nepali-aloo-tama-my28gl5i",
+      "russian-potato-vareniki-my28417i"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-feta",
+     "expected_recipe_ids": [
+      "bhutanese-ema-datshi-my2aiext",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "greek-spanakopita-my0yejzz",
+      "peruvian-papa-a-la-huanca-na-my2aekfn",
+      "shakshuka-mxldtqya"
+     ],
+     "returned_recipe_ids": [
+      "georgian-cheese-khachapuri-my0to4ui",
+      "bhutanese-ema-datshi-my2aiext",
+      "greek-spanakopita-my0yejzz",
+      "shakshuka-mxldtqya",
+      "peruvian-papa-a-la-huanca-na-my2aekfn"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-kidney",
+     "expected_recipe_ids": [
+      "georgian-lobio-my282dmx",
+      "iranian-ash-reshteh-my2asjxh",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "jamaican-rice-and-peas-my286m9s",
+      "ukrainian-vegetarian-borscht-my283as1"
+     ],
+     "returned_recipe_ids": [
+      "iranian-ash-reshteh-my2asjxh",
+      "jamaican-rice-and-peas-my286m9s",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "georgian-lobio-my282dmx",
+      "iranian-ghormeh-sabzi-my0xtv16"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-melted",
+     "expected_recipe_ids": [
+      "argentine-beef-empanadas-my0ym1qh",
+      "blueberry-oat-pancakes-mxlduiox",
+      "colombian-cheese-arepas-my0yuesh",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "greek-spanakopita-my0yejzz"
+     ],
+     "returned_recipe_ids": [
+      "colombian-cheese-arepas-my0yuesh",
+      "blueberry-oat-pancakes-mxlduiox",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "greek-spanakopita-my0yejzz",
+      "argentine-beef-empanadas-my0ym1qh"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-mozzarella",
+     "expected_recipe_ids": [
+      "bhutanese-ema-datshi-my2aiext",
+      "colombian-cheese-arepas-my0yuesh",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "italian-eggplant-parmigiana-my272w2l",
+      "margherita-pizza"
+     ],
+     "returned_recipe_ids": [
+      "colombian-cheese-arepas-my0yuesh",
+      "italian-eggplant-parmigiana-my272w2l",
+      "margherita-pizza",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "bhutanese-ema-datshi-my2aiext"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "ing-oregano",
+     "expected_recipe_ids": [
+      "beef-tacos",
+      "cuban-ropa-vieja-my0yekj9",
+      "greek-chicken-souvlaki-mxldttye",
+      "greek-gigantes-plaki-my288ldc",
+      "italian-eggplant-parmigiana-my272w2l"
+     ],
+     "returned_recipe_ids": [
+      "italian-eggplant-parmigiana-my272w2l",
+      "beef-tacos",
+      "greek-chicken-souvlaki-mxldttye",
+      "greek-gigantes-plaki-my288ldc",
+      "cuban-ropa-vieja-my0yekj9"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.5,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    }
+   ],
+   "precision_at_5_ceiling": 1.0,
+   "keyword_baseline": {
+    "precision_at_5": 0.925,
+    "hit_at_5": 1.0
+   }
+  },
+  "recommend_pantry": {
+   "status": "measured",
+   "cases": 99,
+   "top_k": 10,
+   "precision_at_5": 0.2,
+   "precision_at_10": 0.1,
+   "recall_at_10": 1.0,
+   "mrr": 0.9798,
+   "hit_at_5": 1.0,
+   "median_latency_ms": 149.794,
+   "p95_latency_ms": 208.751,
+   "per_case": [
+    {
+     "id": "pantry-iranian-ash-reshteh-my2asjxh",
+     "expected_recipe_ids": [
+      "iranian-ash-reshteh-my2asjxh"
+     ],
+     "returned_recipe_ids": [
+      "iranian-ash-reshteh-my2asjxh",
+      "levantine-falafel-with-pita-my272w7w",
+      "georgian-lobio-my282dmx",
+      "egyptian-koshari-my0xtupx",
+      "nepali-aloo-tama-my28gl5i",
+      "greek-gigantes-plaki-my288ldc",
+      "lebanese-mujadara-my0xtuyj",
+      "german-k-sesp-tzle-my28jzyq",
+      "indian-chana-masala-my272vz3",
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-lebanese-tabbouleh-my2aizwx",
+     "expected_recipe_ids": [
+      "lebanese-tabbouleh-my2aizwx"
+     ],
+     "returned_recipe_ids": [
+      "lebanese-tabbouleh-my2aizwx",
+      "turkish-imam-bayildi-my0to4q6",
+      "egyptian-ful-medames-my28b1cl",
+      "lebanese-mujadara-my0xtuyj",
+      "greek-spanakopita-my0yejzz",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "irish-colcannon-my28orvt",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "french-ratatouille-my272w2b",
+      "spanish-potato-omelette-mxldud1l"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-bhutanese-ema-datshi-my2aiext",
+     "expected_recipe_ids": [
+      "bhutanese-ema-datshi-my2aiext"
+     ],
+     "returned_recipe_ids": [
+      "bhutanese-ema-datshi-my2aiext",
+      "filipino-laing-my28fhoe",
+      "indonesian-beef-rendang-my0xv2b9",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "peruvian-lomo-saltado-my0to4hc",
+      "nepali-aloo-tama-my28gl5i",
+      "greek-spanakopita-my0yejzz",
+      "cuban-ropa-vieja-my0yekj9",
+      "italian-eggplant-parmigiana-my272w2l",
+      "ghanaian-groundnut-stew-my0xtut2"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-trinidadian-doubles-my2ahq1e",
+     "expected_recipe_ids": [
+      "trinidadian-doubles-my2ahq1e"
+     ],
+     "returned_recipe_ids": [
+      "trinidadian-doubles-my2ahq1e",
+      "levantine-falafel-with-pita-my272w7w",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "indian-chana-masala-my272vz3",
+      "nepali-chicken-momos-my0xtv3z",
+      "egyptian-koshari-my0xtupx",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "uzbek-beef-plov-my0xtv1j",
+      "russian-potato-vareniki-my28417i"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-chilean-porotos-granados-my2ah4se",
+     "expected_recipe_ids": [
+      "chilean-porotos-granados-my2ah4se"
+     ],
+     "returned_recipe_ids": [
+      "chilean-porotos-granados-my2ah4se",
+      "italian-eggplant-parmigiana-my272w2l",
+      "french-ratatouille-my272w2b",
+      "peruvian-lomo-saltado-my0to4hc",
+      "margherita-pizza",
+      "georgian-lobio-my282dmx",
+      "israeli-shakshuka-my27zcdl",
+      "beef-tacos",
+      "spanish-paella-valenciana-my0to4s4",
+      "brazilian-feijoada-my0to4pe"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-peruvian-papa-a-la-huanca-na-my2aekfn",
+     "expected_recipe_ids": [
+      "peruvian-papa-a-la-huanca-na-my2aekfn"
+     ],
+     "returned_recipe_ids": [
+      "peruvian-papa-a-la-huanca-na-my2aekfn",
+      "argentine-beef-empanadas-my0ym1qh",
+      "russian-potato-vareniki-my28417i",
+      "spanish-potato-omelette-mxldud1l",
+      "senegalese-chicken-yassa-my0xtusp",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "irish-colcannon-my28orvt",
+      "filipino-laing-my28fhoe",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "portuguese-caldo-verde-vegetarian-my285e0r"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-irish-colcannon-my28orvt",
+     "expected_recipe_ids": [
+      "irish-colcannon-my28orvt"
+     ],
+     "returned_recipe_ids": [
+      "irish-colcannon-my28orvt",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "russian-potato-vareniki-my28417i",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "spanish-potato-omelette-mxldud1l",
+      "german-k-sesp-tzle-my28jzyq",
+      "jamaican-rice-and-peas-my286m9s",
+      "lebanese-tabbouleh-my2aizwx",
+      "jamaican-jerk-chicken-my0zdjzb"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-german-k-sesp-tzle-my28jzyq",
+     "expected_recipe_ids": [
+      "german-k-sesp-tzle-my28jzyq"
+     ],
+     "returned_recipe_ids": [
+      "german-k-sesp-tzle-my28jzyq",
+      "russian-potato-vareniki-my28417i",
+      "momo-mwsouy8v",
+      "turkish-imam-bayildi-my0to4q6",
+      "uzbek-beef-plov-my0xtv1j",
+      "lebanese-mujadara-my0xtuyj",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "senegalese-chicken-yassa-my0xtusp",
+      "filipino-laing-my28fhoe",
+      "polish-potato-and-cheese-pierogi-my0to4sd"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-kenyan-sukuma-wiki-with-ugali-my28hfxd",
+     "expected_recipe_ids": [
+      "kenyan-sukuma-wiki-with-ugali-my28hfxd"
+     ],
+     "returned_recipe_ids": [
+      "kenyan-sukuma-wiki-with-ugali-my28hfxd",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "irish-colcannon-my28orvt",
+      "bhutanese-ema-datshi-my2aiext",
+      "south-african-chakalaka-my272wax",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "indian-chana-masala-my272vz3",
+      "japanese-okonomiyaki-my0xv2ha",
+      "burmese-tea-leaf-salad-my0xv269",
+      "ghanaian-groundnut-stew-my0xtut2"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-nepali-aloo-tama-my28gl5i",
+     "expected_recipe_ids": [
+      "nepali-aloo-tama-my28gl5i"
+     ],
+     "returned_recipe_ids": [
+      "nepali-aloo-tama-my28gl5i",
+      "ghanaian-red-red-my272wan",
+      "nigerian-akara-my272w87",
+      "georgian-lobio-my282dmx",
+      "levantine-falafel-with-pita-my272w7w",
+      "indian-chana-masala-my272vz3",
+      "nepali-chicken-momos-my0xtv3z",
+      "israeli-shakshuka-my27zcdl",
+      "iranian-ash-reshteh-my2asjxh",
+      "peruvian-lomo-saltado-my0to4hc"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-filipino-laing-my28fhoe",
+     "expected_recipe_ids": [
+      "filipino-laing-my28fhoe"
+     ],
+     "returned_recipe_ids": [
+      "filipino-laing-my28fhoe",
+      "israeli-shakshuka-my27zcdl",
+      "bhutanese-ema-datshi-my2aiext",
+      "indonesian-gado-gado-my28f2gq",
+      "south-african-chakalaka-my272wax",
+      "french-ratatouille-my272w2b",
+      "brazilian-feijoada-my0to4pe",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "kenyan-sukuma-wiki-with-ugali-my28hfxd",
+      "ukrainian-vegetarian-borscht-my283as1"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-indonesian-gado-gado-my28f2gq",
+     "expected_recipe_ids": [
+      "indonesian-gado-gado-my28f2gq"
+     ],
+     "returned_recipe_ids": [
+      "indonesian-gado-gado-my28f2gq",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "south-african-chakalaka-my272wax",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "shrimp-pad-thai-mxldtwxh",
+      "burmese-tea-leaf-salad-my0xv269",
+      "ukrainian-vegetarian-borscht-my283as1"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-egyptian-ful-medames-my28b1cl",
+     "expected_recipe_ids": [
+      "egyptian-ful-medames-my28b1cl"
+     ],
+     "returned_recipe_ids": [
+      "egyptian-ful-medames-my28b1cl",
+      "levantine-falafel-with-pita-my272w7w",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "shakshuka-mxldtqya",
+      "indian-chana-masala-my272vz3",
+      "greek-chicken-souvlaki-mxldttye",
+      "nepali-chicken-momos-my0xtv3z",
+      "israeli-shakshuka-my27zcdl",
+      "creamy-tuscan-white-beans-mxldufwl",
+      "greek-spanakopita-my0yejzz"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-greek-gigantes-plaki-my288ldc",
+     "expected_recipe_ids": [
+      "greek-gigantes-plaki-my288ldc"
+     ],
+     "returned_recipe_ids": [
+      "greek-gigantes-plaki-my288ldc",
+      "italian-eggplant-parmigiana-my272w2l",
+      "georgian-lobio-my282dmx",
+      "brazilian-feijoada-my0to4pe",
+      "nepali-aloo-tama-my28gl5i",
+      "iranian-ash-reshteh-my2asjxh",
+      "greek-chicken-souvlaki-mxldttye",
+      "beef-tacos",
+      "turkish-imam-bayildi-my0to4q6",
+      "ghanaian-red-red-my272wan"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-thai-vegetarian-pad-thai-my287xbk",
+     "expected_recipe_ids": [
+      "thai-vegetarian-pad-thai-my287xbk"
+     ],
+     "returned_recipe_ids": [
+      "thai-vegetarian-pad-thai-my287xbk",
+      "shrimp-pad-thai-mxldtwxh",
+      "indonesian-gado-gado-my28f2gq",
+      "shakshuka-mxldtqya",
+      "filipino-adobo-my0to4m5",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "beef-bibimbap-mxldu9cc",
+      "thukpa-mwsouz9r",
+      "burmese-tea-leaf-salad-my0xv269",
+      "israeli-shakshuka-my27zcdl"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-japanese-vegetable-tempura-my2875io",
+     "expected_recipe_ids": [
+      "japanese-vegetable-tempura-my2875io"
+     ],
+     "returned_recipe_ids": [
+      "japanese-vegetable-tempura-my2875io",
+      "italian-eggplant-parmigiana-my272w2l",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "vegetable-biryani-mxldt62a",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "korean-japchae-my0xv2kc",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "nigerian-akara-my272w87",
+      "levantine-falafel-with-pita-my272w7w",
+      "indonesian-gado-gado-my28f2gq"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-jamaican-rice-and-peas-my286m9s",
+     "expected_recipe_ids": [
+      "jamaican-rice-and-peas-my286m9s"
+     ],
+     "returned_recipe_ids": [
+      "jamaican-rice-and-peas-my286m9s",
+      "lebanese-mujadara-my0xtuyj",
+      "egyptian-koshari-my0xtupx",
+      "uzbek-beef-plov-my0xtv1j",
+      "nigerian-jollof-rice-my0to4sm",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "mexican-horchata-my0ywlji",
+      "lebanese-tabbouleh-my2aizwx",
+      "iranian-ghormeh-sabzi-my0xtv16"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-portuguese-caldo-verde-vegetarian-my285e0r",
+     "expected_recipe_ids": [
+      "portuguese-caldo-verde-vegetarian-my285e0r"
+     ],
+     "returned_recipe_ids": [
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "israeli-shakshuka-my27zcdl",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "shakshuka-mxldtqya",
+      "creamy-tuscan-white-beans-mxldufwl",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "chilean-porotos-granados-my2ah4se",
+      "russian-potato-vareniki-my28417i",
+      "brazilian-feijoada-my0to4pe",
+      "polish-potato-and-cheese-pierogi-my0to4sd"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-russian-potato-vareniki-my28417i",
+     "expected_recipe_ids": [
+      "russian-potato-vareniki-my28417i"
+     ],
+     "returned_recipe_ids": [
+      "russian-potato-vareniki-my28417i",
+      "greek-spanakopita-my0yejzz",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "nepali-chicken-momos-my0xtv3z",
+      "german-k-sesp-tzle-my28jzyq",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "indian-chana-masala-my272vz3",
+      "finnish-salmon-soup-my0yejx2",
+      "spanish-tortilla-espa-ola-my272w5d"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-ukrainian-vegetarian-borscht-my283as1",
+     "expected_recipe_ids": [
+      "ukrainian-vegetarian-borscht-my283as1"
+     ],
+     "returned_recipe_ids": [
+      "ukrainian-vegetarian-borscht-my283as1",
+      "russian-potato-vareniki-my28417i",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "indian-chana-masala-my272vz3",
+      "south-african-chakalaka-my272wax",
+      "finnish-salmon-soup-my0yejx2",
+      "greek-gigantes-plaki-my288ldc",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "kenyan-sukuma-wiki-with-ugali-my28hfxd",
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-georgian-lobio-my282dmx",
+     "expected_recipe_ids": [
+      "georgian-lobio-my282dmx"
+     ],
+     "returned_recipe_ids": [
+      "georgian-lobio-my282dmx",
+      "iranian-ash-reshteh-my2asjxh",
+      "nepali-aloo-tama-my28gl5i",
+      "greek-gigantes-plaki-my288ldc",
+      "levantine-falafel-with-pita-my272w7w",
+      "thukpa-mwsouz9r",
+      "indian-chana-masala-my272vz3",
+      "brazilian-feijoada-my0to4pe",
+      "nepali-chicken-momos-my0xtv3z",
+      "jamaican-rice-and-peas-my286m9s"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-israeli-shakshuka-my27zcdl",
+     "expected_recipe_ids": [
+      "israeli-shakshuka-my27zcdl"
+     ],
+     "returned_recipe_ids": [
+      "israeli-shakshuka-my27zcdl",
+      "shakshuka-mxldtqya",
+      "french-ratatouille-my272w2b",
+      "korean-japchae-my0xv2kc",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "argentine-beef-empanadas-my0ym1qh",
+      "egyptian-ful-medames-my28b1cl",
+      "spanish-potato-omelette-mxldud1l",
+      "peruvian-lomo-saltado-my0to4hc",
+      "cuban-ropa-vieja-my0yekj9"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-south-african-chakalaka-my272wax",
+     "expected_recipe_ids": [
+      "south-african-chakalaka-my272wax"
+     ],
+     "returned_recipe_ids": [
+      "south-african-chakalaka-my272wax",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "greek-gigantes-plaki-my288ldc",
+      "trinidadian-doubles-my2ahq1e",
+      "nigerian-jollof-rice-my0to4sm",
+      "ethiopian-shiro-wat-my0to3rm",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "ghanaian-red-red-my272wan",
+      "indian-chana-masala-my272vz3",
+      "south-african-bobotie-my0xtuvq"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-ghanaian-red-red-my272wan",
+     "expected_recipe_ids": [
+      "ghanaian-red-red-my272wan"
+     ],
+     "returned_recipe_ids": [
+      "ghanaian-red-red-my272wan",
+      "nepali-aloo-tama-my28gl5i",
+      "nigerian-akara-my272w87",
+      "israeli-shakshuka-my27zcdl",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "greek-gigantes-plaki-my288ldc",
+      "shakshuka-mxldtqya",
+      "chilean-porotos-granados-my2ah4se",
+      "cuban-ropa-vieja-my0yekj9",
+      "georgian-lobio-my282dmx"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-nigerian-akara-my272w87",
+     "expected_recipe_ids": [
+      "nigerian-akara-my272w87"
+     ],
+     "returned_recipe_ids": [
+      "nigerian-akara-my272w87",
+      "ghanaian-red-red-my272wan",
+      "nepali-aloo-tama-my28gl5i",
+      "levantine-falafel-with-pita-my272w7w",
+      "argentine-beef-empanadas-my0ym1qh",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "israeli-shakshuka-my27zcdl",
+      "chilean-porotos-granados-my2ah4se",
+      "japanese-vegetable-tempura-my2875io",
+      "colombian-cheese-arepas-my0yuesh"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-levantine-falafel-with-pita-my272w7w",
+     "expected_recipe_ids": [
+      "levantine-falafel-with-pita-my272w7w"
+     ],
+     "returned_recipe_ids": [
+      "levantine-falafel-with-pita-my272w7w",
+      "egyptian-ful-medames-my28b1cl",
+      "iranian-ash-reshteh-my2asjxh",
+      "nepali-chicken-momos-my0xtv3z",
+      "indian-chana-masala-my272vz3",
+      "trinidadian-doubles-my2ahq1e",
+      "nepali-aloo-tama-my28gl5i",
+      "greek-gigantes-plaki-my288ldc",
+      "georgian-lobio-my282dmx",
+      "lebanese-mujadara-my0xtuyj"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-spanish-tortilla-espa-ola-my272w5d",
+     "expected_recipe_ids": [
+      "spanish-tortilla-espa-ola-my272w5d"
+     ],
+     "returned_recipe_ids": [
+      "spanish-tortilla-espa-ola-my272w5d",
+      "turkish-imam-bayildi-my0to4q6",
+      "lebanese-mujadara-my0xtuyj",
+      "spanish-potato-omelette-mxldud1l",
+      "greek-spanakopita-my0yejzz",
+      "irish-colcannon-my28orvt",
+      "russian-potato-vareniki-my28417i",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "greek-gigantes-plaki-my288ldc",
+      "egyptian-ful-medames-my28b1cl"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-italian-eggplant-parmigiana-my272w2l",
+     "expected_recipe_ids": [
+      "italian-eggplant-parmigiana-my272w2l"
+     ],
+     "returned_recipe_ids": [
+      "italian-eggplant-parmigiana-my272w2l",
+      "french-ratatouille-my272w2b",
+      "margherita-pizza",
+      "chilean-porotos-granados-my2ah4se",
+      "turkish-imam-bayildi-my0to4q6",
+      "bhutanese-ema-datshi-my2aiext",
+      "greek-gigantes-plaki-my288ldc",
+      "filipino-laing-my28fhoe",
+      "israeli-shakshuka-my27zcdl",
+      "japanese-vegetable-tempura-my2875io"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-french-ratatouille-my272w2b",
+     "expected_recipe_ids": [
+      "french-ratatouille-my272w2b"
+     ],
+     "returned_recipe_ids": [
+      "french-ratatouille-my272w2b",
+      "israeli-shakshuka-my27zcdl",
+      "nigerian-jollof-rice-my0to4sm",
+      "italian-eggplant-parmigiana-my272w2l",
+      "cuban-ropa-vieja-my0yekj9",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "greek-gigantes-plaki-my288ldc",
+      "shakshuka-mxldtqya",
+      "turkish-imam-bayildi-my0to4q6",
+      "hungarian-beef-goulash-my0xv2p8"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-indian-chana-masala-my272vz3",
+     "expected_recipe_ids": [
+      "indian-chana-masala-my272vz3"
+     ],
+     "returned_recipe_ids": [
+      "indian-chana-masala-my272vz3",
+      "egyptian-koshari-my0xtupx",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "chicken-sekuwa-mxldt5vh",
+      "nepali-egg-curry-mxldt65i",
+      "palak-paneer-mxldt5zo",
+      "nepali-chicken-momos-my0xtv3z",
+      "levantine-falafel-with-pita-my272w7w"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-jamaican-jerk-chicken-my0zdjzb",
+     "expected_recipe_ids": [
+      "jamaican-jerk-chicken-my0zdjzb"
+     ],
+     "returned_recipe_ids": [
+      "jamaican-jerk-chicken-my0zdjzb",
+      "senegalese-chicken-yassa-my0xtusp",
+      "filipino-adobo-my0to4m5",
+      "jamaican-rice-and-peas-my286m9s",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "shrimp-pad-thai-mxldtwxh",
+      "french-ratatouille-my272w2b",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "indonesian-beef-rendang-my0xv2b9"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-mexican-horchata-my0ywlji",
+     "expected_recipe_ids": [
+      "mexican-horchata-my0ywlji"
+     ],
+     "returned_recipe_ids": [
+      "mexican-horchata-my0ywlji",
+      "lebanese-mujadara-my0xtuyj",
+      "egyptian-koshari-my0xtupx",
+      "jamaican-rice-and-peas-my286m9s",
+      "portuguese-pastel-de-nata-my0yw0ik",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "uzbek-beef-plov-my0xtv1j",
+      "nigerian-jollof-rice-my0to4sm",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "senegalese-chicken-yassa-my0xtusp"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-portuguese-pastel-de-nata-my0yw0ik",
+     "expected_recipe_ids": [
+      "portuguese-pastel-de-nata-my0yw0ik"
+     ],
+     "returned_recipe_ids": [
+      "portuguese-pastel-de-nata-my0yw0ik",
+      "mexican-horchata-my0ywlji",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "blueberry-oat-pancakes-mxlduiox",
+      "momo-mwsouy8v",
+      "russian-potato-vareniki-my28417i",
+      "argentine-beef-empanadas-my0ym1qh",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "lebanese-mujadara-my0xtuyj",
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-colombian-cheese-arepas-my0yuesh",
+     "expected_recipe_ids": [
+      "colombian-cheese-arepas-my0yuesh"
+     ],
+     "returned_recipe_ids": [
+      "colombian-cheese-arepas-my0yuesh",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "bhutanese-ema-datshi-my2aiext",
+      "margherita-pizza",
+      "german-k-sesp-tzle-my28jzyq",
+      "italian-eggplant-parmigiana-my272w2l",
+      "russian-potato-vareniki-my28417i",
+      "creamy-tuscan-white-beans-mxldufwl",
+      "cambodian-fish-amok-my0xv28j",
+      "polish-potato-and-cheese-pierogi-my0to4sd"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-argentine-beef-empanadas-my0ym1qh",
+     "expected_recipe_ids": [
+      "argentine-beef-empanadas-my0ym1qh"
+     ],
+     "returned_recipe_ids": [
+      "argentine-beef-empanadas-my0ym1qh",
+      "nepali-chicken-momos-my0xtv3z",
+      "russian-potato-vareniki-my28417i",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "peruvian-papa-a-la-huanca-na-my2aekfn",
+      "cuban-ropa-vieja-my0yekj9",
+      "turkish-imam-bayildi-my0to4q6",
+      "trinidadian-doubles-my2ahq1e",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "hungarian-beef-goulash-my0xv2p8"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-cuban-ropa-vieja-my0yekj9",
+     "expected_recipe_ids": [
+      "cuban-ropa-vieja-my0yekj9"
+     ],
+     "returned_recipe_ids": [
+      "cuban-ropa-vieja-my0yekj9",
+      "israeli-shakshuka-my27zcdl",
+      "south-african-chakalaka-my272wax",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "french-ratatouille-my272w2b",
+      "nigerian-jollof-rice-my0to4sm",
+      "senegalese-chicken-yassa-my0xtusp",
+      "argentine-beef-empanadas-my0ym1qh",
+      "hungarian-beef-goulash-my0xv2p8",
+      "filipino-laing-my28fhoe"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-thai-mango-sticky-rice-my0yekdo",
+     "expected_recipe_ids": [
+      "thai-mango-sticky-rice-my0yekdo"
+     ],
+     "returned_recipe_ids": [
+      "thai-mango-sticky-rice-my0yekdo",
+      "brazilian-feijoada-my0to4pe",
+      "yomari-mxldt5x6",
+      "ghanaian-red-red-my272wan",
+      "greek-gigantes-plaki-my288ldc",
+      "momo-mwsouy8v",
+      "korean-japchae-my0xv2kc",
+      "georgian-lobio-my282dmx",
+      "beef-bibimbap-mxldu9cc",
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-greek-spanakopita-my0yejzz",
+     "expected_recipe_ids": [
+      "greek-spanakopita-my0yejzz"
+     ],
+     "returned_recipe_ids": [
+      "greek-spanakopita-my0yejzz",
+      "russian-potato-vareniki-my28417i",
+      "egyptian-ful-medames-my28b1cl",
+      "nepali-chicken-momos-my0xtv3z",
+      "indian-chana-masala-my272vz3",
+      "lebanese-tabbouleh-my2aizwx",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "finnish-salmon-soup-my0yejx2",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "iranian-ghormeh-sabzi-my0xtv16"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-finnish-salmon-soup-my0yejx2",
+     "expected_recipe_ids": [
+      "finnish-salmon-soup-my0yejx2"
+     ],
+     "returned_recipe_ids": [
+      "finnish-salmon-soup-my0yejx2",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "hungarian-beef-goulash-my0xv2p8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "brazilian-feijoada-my0to4pe",
+      "south-african-bobotie-my0xtuvq",
+      "russian-potato-vareniki-my28417i",
+      "israeli-shakshuka-my27zcdl",
+      "cambodian-fish-amok-my0xv28j",
+      "portuguese-caldo-verde-vegetarian-my285e0r"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-swedish-meatballs-with-lingonberry-my0yeju5",
+     "expected_recipe_ids": [
+      "swedish-meatballs-with-lingonberry-my0yeju5"
+     ],
+     "returned_recipe_ids": [
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "south-african-bobotie-my0xtuvq",
+      "russian-potato-vareniki-my28417i",
+      "finnish-salmon-soup-my0yejx2",
+      "argentine-beef-empanadas-my0ym1qh",
+      "jamaican-rice-and-peas-my286m9s",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "indian-chana-masala-my272vz3",
+      "nepali-chicken-momos-my0xtv3z"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-hungarian-beef-goulash-my0xv2p8",
+     "expected_recipe_ids": [
+      "hungarian-beef-goulash-my0xv2p8"
+     ],
+     "returned_recipe_ids": [
+      "hungarian-beef-goulash-my0xv2p8",
+      "uzbek-beef-plov-my0xtv1j",
+      "korean-japchae-my0xv2kc",
+      "argentine-beef-empanadas-my0ym1qh",
+      "turkish-imam-bayildi-my0to4q6",
+      "finnish-salmon-soup-my0yejx2",
+      "indonesian-beef-rendang-my0xv2b9",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "israeli-shakshuka-my27zcdl",
+      "french-ratatouille-my272w2b"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-taiwanese-beef-noodle-soup-my0xv2mo",
+     "expected_recipe_ids": [
+      "taiwanese-beef-noodle-soup-my0xv2mo"
+     ],
+     "returned_recipe_ids": [
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "chinese-mapo-tofu-my0xv2gw",
+      "indonesian-beef-rendang-my0xv2b9",
+      "filipino-laing-my28fhoe",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "thukpa-mwsouz9r",
+      "nepali-aloo-tama-my28gl5i",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "uzbek-beef-plov-my0xtv1j",
+      "cuban-ropa-vieja-my0yekj9"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-korean-japchae-my0xv2kc",
+     "expected_recipe_ids": [
+      "korean-japchae-my0xv2kc"
+     ],
+     "returned_recipe_ids": [
+      "korean-japchae-my0xv2kc",
+      "israeli-shakshuka-my27zcdl",
+      "french-ratatouille-my272w2b",
+      "beef-bibimbap-mxldu9cc",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "japanese-vegetable-tempura-my2875io",
+      "hungarian-beef-goulash-my0xv2p8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "shakshuka-mxldtqya"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-japanese-okonomiyaki-my0xv2ha",
+     "expected_recipe_ids": [
+      "japanese-okonomiyaki-my0xv2ha"
+     ],
+     "returned_recipe_ids": [
+      "japanese-okonomiyaki-my0xv2ha",
+      "german-k-sesp-tzle-my28jzyq",
+      "japanese-vegetable-tempura-my2875io",
+      "greek-spanakopita-my0yejzz",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "argentine-beef-empanadas-my0ym1qh",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "momo-mwsouy8v",
+      "cuban-ropa-vieja-my0yekj9",
+      "nepali-chicken-momos-my0xtv3z"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-chinese-mapo-tofu-my0xv2gw",
+     "expected_recipe_ids": [
+      "chinese-mapo-tofu-my0xv2gw"
+     ],
+     "returned_recipe_ids": [
+      "chinese-mapo-tofu-my0xv2gw",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "korean-japchae-my0xv2kc",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "filipino-adobo-my0to4m5",
+      "vegetable-stir-fry-mwsk7xfs",
+      "indonesian-gado-gado-my28f2gq",
+      "malaysian-curry-laksa-my0xv2bx",
+      "peruvian-lomo-saltado-my0to4hc"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-singapore-hainanese-chicken-rice-my0xv2eg",
+     "expected_recipe_ids": [
+      "singapore-hainanese-chicken-rice-my0xv2eg"
+     ],
+     "returned_recipe_ids": [
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "korean-japchae-my0xv2kc",
+      "chinese-mapo-tofu-my0xv2gw",
+      "nepali-chicken-momos-my0xtv3z",
+      "trinidadian-doubles-my2ahq1e",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "indian-chana-masala-my272vz3",
+      "filipino-laing-my28fhoe",
+      "senegalese-chicken-yassa-my0xtusp",
+      "vegetable-stir-fry-mwsk7xfs"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-malaysian-curry-laksa-my0xv2bx",
+     "expected_recipe_ids": [
+      "malaysian-curry-laksa-my0xv2bx"
+     ],
+     "returned_recipe_ids": [
+      "malaysian-curry-laksa-my0xv2bx",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "shrimp-pad-thai-mxldtwxh",
+      "indonesian-gado-gado-my28f2gq",
+      "cambodian-fish-amok-my0xv28j",
+      "senegalese-chicken-yassa-my0xtusp",
+      "chinese-mapo-tofu-my0xv2gw",
+      "beef-bibimbap-mxldu9cc",
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-indonesian-beef-rendang-my0xv2b9",
+     "expected_recipe_ids": [
+      "indonesian-beef-rendang-my0xv2b9"
+     ],
+     "returned_recipe_ids": [
+      "indonesian-beef-rendang-my0xv2b9",
+      "cambodian-fish-amok-my0xv28j",
+      "uzbek-beef-plov-my0xtv1j",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "hungarian-beef-goulash-my0xv2p8",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "nepali-chicken-momos-my0xtv3z",
+      "indian-chana-masala-my272vz3",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "south-african-bobotie-my0xtuvq"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-cambodian-fish-amok-my0xv28j",
+     "expected_recipe_ids": [
+      "cambodian-fish-amok-my0xv28j"
+     ],
+     "returned_recipe_ids": [
+      "cambodian-fish-amok-my0xv28j",
+      "indonesian-beef-rendang-my0xv2b9",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "senegalese-chicken-yassa-my0xtusp",
+      "finnish-salmon-soup-my0yejx2",
+      "malaysian-curry-laksa-my0xv2bx",
+      "shrimp-pad-thai-mxldtwxh",
+      "filipino-adobo-my0to4m5",
+      "brazilian-feijoada-my0to4pe"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-burmese-tea-leaf-salad-my0xv269",
+     "expected_recipe_ids": [
+      "burmese-tea-leaf-salad-my0xv269"
+     ],
+     "returned_recipe_ids": [
+      "burmese-tea-leaf-salad-my0xv269",
+      "turkish-imam-bayildi-my0to4q6",
+      "lebanese-mujadara-my0xtuyj",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "egyptian-koshari-my0xtupx",
+      "chinese-mapo-tofu-my0xv2gw",
+      "gundruk-mwsouyxs",
+      "indonesian-gado-gado-my28f2gq",
+      "lebanese-tabbouleh-my2aizwx",
+      "nepali-aloo-tama-my28gl5i"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-sri-lankan-egg-hoppers-my0xtv48",
+     "expected_recipe_ids": [
+      "sri-lankan-egg-hoppers-my0xtv48"
+     ],
+     "returned_recipe_ids": [
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "yomari-mxldt5x6",
+      "sel-roti-mwsouyks",
+      "trinidadian-doubles-my2ahq1e",
+      "russian-potato-vareniki-my28417i",
+      "nepali-chicken-momos-my0xtv3z",
+      "colombian-cheese-arepas-my0yuesh",
+      "shrimp-pad-thai-mxldtwxh",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "kenyan-sukuma-wiki-with-ugali-my28hfxd"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-nepali-chicken-momos-my0xtv3z",
+     "expected_recipe_ids": [
+      "nepali-chicken-momos-my0xtv3z"
+     ],
+     "returned_recipe_ids": [
+      "nepali-chicken-momos-my0xtv3z",
+      "indian-chana-masala-my272vz3",
+      "levantine-falafel-with-pita-my272w7w",
+      "nepali-aloo-tama-my28gl5i",
+      "senegalese-chicken-yassa-my0xtusp",
+      "georgian-lobio-my282dmx",
+      "momo-mwsouy8v",
+      "chicken-choila-mxldt5m3",
+      "egyptian-ful-medames-my28b1cl",
+      "ghanaian-groundnut-stew-my0xtut2"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-uzbek-beef-plov-my0xtv1j",
+     "expected_recipe_ids": [
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "returned_recipe_ids": [
+      "uzbek-beef-plov-my0xtv1j",
+      "hungarian-beef-goulash-my0xv2p8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "korean-japchae-my0xv2kc",
+      "finnish-salmon-soup-my0yejx2",
+      "indonesian-beef-rendang-my0xv2b9",
+      "peruvian-lomo-saltado-my0to4hc",
+      "brazilian-feijoada-my0to4pe",
+      "yomari-mxldt5x6",
+      "egyptian-koshari-my0xtupx"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-iranian-ghormeh-sabzi-my0xtv16",
+     "expected_recipe_ids": [
+      "iranian-ghormeh-sabzi-my0xtv16"
+     ],
+     "returned_recipe_ids": [
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "brazilian-feijoada-my0to4pe",
+      "indian-chana-masala-my272vz3",
+      "lebanese-tabbouleh-my2aizwx",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "nepali-aloo-tama-my28gl5i",
+      "hungarian-beef-goulash-my0xv2p8",
+      "uzbek-beef-plov-my0xtv1j",
+      "russian-potato-vareniki-my28417i",
+      "iranian-ash-reshteh-my2asjxh"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-lebanese-mujadara-my0xtuyj",
+     "expected_recipe_ids": [
+      "lebanese-mujadara-my0xtuyj"
+     ],
+     "returned_recipe_ids": [
+      "lebanese-mujadara-my0xtuyj",
+      "egyptian-koshari-my0xtupx",
+      "turkish-imam-bayildi-my0to4q6",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "senegalese-chicken-yassa-my0xtusp",
+      "uzbek-beef-plov-my0xtv1j",
+      "hungarian-beef-goulash-my0xv2p8",
+      "brazilian-feijoada-my0to4pe",
+      "iranian-ash-reshteh-my2asjxh",
+      "indian-chana-masala-my272vz3"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-south-african-bobotie-my0xtuvq",
+     "expected_recipe_ids": [
+      "south-african-bobotie-my0xtuvq"
+     ],
+     "returned_recipe_ids": [
+      "south-african-bobotie-my0xtuvq",
+      "argentine-beef-empanadas-my0ym1qh",
+      "indonesian-beef-rendang-my0xv2b9",
+      "senegalese-chicken-yassa-my0xtusp",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "peruvian-lomo-saltado-my0to4hc",
+      "brazilian-feijoada-my0to4pe",
+      "cuban-ropa-vieja-my0yekj9",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "bhutanese-ema-datshi-my2aiext"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-ghanaian-groundnut-stew-my0xtut2",
+     "expected_recipe_ids": [
+      "ghanaian-groundnut-stew-my0xtut2"
+     ],
+     "returned_recipe_ids": [
+      "ghanaian-groundnut-stew-my0xtut2",
+      "senegalese-chicken-yassa-my0xtusp",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "filipino-adobo-my0to4m5",
+      "spanish-paella-valenciana-my0to4s4",
+      "cuban-ropa-vieja-my0yekj9",
+      "ghanaian-red-red-my272wan",
+      "indian-chana-masala-my272vz3",
+      "south-african-chakalaka-my272wax",
+      "brazilian-feijoada-my0to4pe"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-senegalese-chicken-yassa-my0xtusp",
+     "expected_recipe_ids": [
+      "senegalese-chicken-yassa-my0xtusp"
+     ],
+     "returned_recipe_ids": [
+      "senegalese-chicken-yassa-my0xtusp",
+      "filipino-adobo-my0to4m5",
+      "chicken-sekuwa-mxldt5vh",
+      "chicken-choila-mxldt5m3",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "cuban-ropa-vieja-my0yekj9",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "spanish-paella-valenciana-my0to4s4",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "greek-chicken-souvlaki-mxldttye"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-egyptian-koshari-my0xtupx",
+     "expected_recipe_ids": [
+      "egyptian-koshari-my0xtupx"
+     ],
+     "returned_recipe_ids": [
+      "egyptian-koshari-my0xtupx",
+      "lebanese-mujadara-my0xtuyj",
+      "israeli-shakshuka-my27zcdl",
+      "turkish-imam-bayildi-my0to4q6",
+      "indian-chana-masala-my272vz3",
+      "argentine-beef-empanadas-my0ym1qh",
+      "uzbek-beef-plov-my0xtv1j",
+      "shakshuka-mxldtqya",
+      "iranian-ash-reshteh-my2asjxh",
+      "egyptian-ful-medames-my28b1cl"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-moroccan-vegetable-tagine-my0xtun4",
+     "expected_recipe_ids": [
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "returned_recipe_ids": [
+      "moroccan-vegetable-tagine-my0xtun4",
+      "french-ratatouille-my272w2b",
+      "uzbek-beef-plov-my0xtv1j",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "indian-chana-masala-my272vz3",
+      "egyptian-koshari-my0xtupx",
+      "cuban-ropa-vieja-my0yekj9",
+      "finnish-salmon-soup-my0yejx2",
+      "hungarian-beef-goulash-my0xv2p8",
+      "israeli-shakshuka-my27zcdl"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-georgian-cheese-khachapuri-my0to4ui",
+     "expected_recipe_ids": [
+      "georgian-cheese-khachapuri-my0to4ui"
+     ],
+     "returned_recipe_ids": [
+      "georgian-cheese-khachapuri-my0to4ui",
+      "trinidadian-doubles-my2ahq1e",
+      "greek-spanakopita-my0yejzz",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "shakshuka-mxldtqya",
+      "russian-potato-vareniki-my28417i",
+      "argentine-beef-empanadas-my0ym1qh",
+      "portuguese-pastel-de-nata-my0yw0ik",
+      "margherita-pizza"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-nigerian-jollof-rice-my0to4sm",
+     "expected_recipe_ids": [
+      "nigerian-jollof-rice-my0to4sm"
+     ],
+     "returned_recipe_ids": [
+      "nigerian-jollof-rice-my0to4sm",
+      "jamaican-rice-and-peas-my286m9s",
+      "senegalese-chicken-yassa-my0xtusp",
+      "uzbek-beef-plov-my0xtv1j",
+      "french-ratatouille-my272w2b",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "egyptian-koshari-my0xtupx",
+      "cuban-ropa-vieja-my0yekj9",
+      "lebanese-mujadara-my0xtuyj",
+      "nigerian-akara-my272w87"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-polish-potato-and-cheese-pierogi-my0to4sd",
+     "expected_recipe_ids": [
+      "polish-potato-and-cheese-pierogi-my0to4sd"
+     ],
+     "returned_recipe_ids": [
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "russian-potato-vareniki-my28417i",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "swedish-meatballs-with-lingonberry-my0yeju5",
+      "irish-colcannon-my28orvt",
+      "lebanese-tabbouleh-my2aizwx",
+      "nepali-chicken-momos-my0xtv3z",
+      "momo-mwsouy8v",
+      "argentine-beef-empanadas-my0ym1qh"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-spanish-paella-valenciana-my0to4s4",
+     "expected_recipe_ids": [
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "returned_recipe_ids": [
+      "spanish-paella-valenciana-my0to4s4",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "senegalese-chicken-yassa-my0xtusp",
+      "filipino-adobo-my0to4m5",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "indonesian-gado-gado-my28f2gq",
+      "chilean-porotos-granados-my2ah4se",
+      "chicken-choila-mxldt5m3",
+      "iranian-ghormeh-sabzi-my0xtv16"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-vietnamese-goi-cuon-spring-rolls-my0to4qr",
+     "expected_recipe_ids": [
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+     ],
+     "returned_recipe_ids": [
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr",
+      "filipino-adobo-my0to4m5",
+      "japanese-okonomiyaki-my0xv2ha",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "peruvian-papa-a-la-huanca-na-my2aekfn",
+      "indonesian-gado-gado-my28f2gq",
+      "russian-potato-vareniki-my28417i",
+      "lebanese-tabbouleh-my2aizwx",
+      "burmese-tea-leaf-salad-my0xv269"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-turkish-imam-bayildi-my0to4q6",
+     "expected_recipe_ids": [
+      "turkish-imam-bayildi-my0to4q6"
+     ],
+     "returned_recipe_ids": [
+      "turkish-imam-bayildi-my0to4q6",
+      "lebanese-mujadara-my0xtuyj",
+      "hungarian-beef-goulash-my0xv2p8",
+      "lebanese-tabbouleh-my2aizwx",
+      "senegalese-chicken-yassa-my0xtusp",
+      "greek-gigantes-plaki-my288ldc",
+      "lemon-garlic-salmon",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "french-ratatouille-my272w2b",
+      "spanish-tortilla-espa-ola-my272w5d"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-brazilian-feijoada-my0to4pe",
+     "expected_recipe_ids": [
+      "brazilian-feijoada-my0to4pe"
+     ],
+     "returned_recipe_ids": [
+      "brazilian-feijoada-my0to4pe",
+      "greek-gigantes-plaki-my288ldc",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "filipino-adobo-my0to4m5",
+      "iranian-ash-reshteh-my2asjxh",
+      "finnish-salmon-soup-my0yejx2",
+      "french-ratatouille-my272w2b",
+      "georgian-lobio-my282dmx",
+      "uzbek-beef-plov-my0xtv1j",
+      "ghanaian-red-red-my272wan"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-filipino-adobo-my0to4m5",
+     "expected_recipe_ids": [
+      "filipino-adobo-my0to4m5"
+     ],
+     "returned_recipe_ids": [
+      "filipino-adobo-my0to4m5",
+      "senegalese-chicken-yassa-my0xtusp",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "chinese-mapo-tofu-my0xv2gw",
+      "peruvian-lomo-saltado-my0to4hc",
+      "brazilian-feijoada-my0to4pe",
+      "vegetable-stir-fry-mwsk7xfs",
+      "filipino-laing-my28fhoe",
+      "spanish-paella-valenciana-my0to4s4"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-peruvian-lomo-saltado-my0to4hc",
+     "expected_recipe_ids": [
+      "peruvian-lomo-saltado-my0to4hc"
+     ],
+     "returned_recipe_ids": [
+      "peruvian-lomo-saltado-my0to4hc",
+      "georgian-lobio-my282dmx",
+      "korean-japchae-my0xv2kc",
+      "filipino-adobo-my0to4m5",
+      "brazilian-feijoada-my0to4pe",
+      "cuban-ropa-vieja-my0yekj9",
+      "israeli-shakshuka-my27zcdl",
+      "senegalese-chicken-yassa-my0xtusp",
+      "indonesian-beef-rendang-my0xv2b9",
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-ethiopian-shiro-wat-my0to3rm",
+     "expected_recipe_ids": [
+      "ethiopian-shiro-wat-my0to3rm"
+     ],
+     "returned_recipe_ids": [
+      "ethiopian-shiro-wat-my0to3rm",
+      "greek-gigantes-plaki-my288ldc",
+      "nigerian-jollof-rice-my0to4sm",
+      "south-african-chakalaka-my272wax",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "brazilian-feijoada-my0to4pe",
+      "trinidadian-doubles-my2ahq1e",
+      "nepali-chicken-momos-my0xtv3z",
+      "georgian-lobio-my282dmx",
+      "beef-tacos"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-teriyaki-tofu-rice-bowl-mxldw5t0",
+     "expected_recipe_ids": [
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "returned_recipe_ids": [
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "indonesian-gado-gado-my28f2gq",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "filipino-laing-my28fhoe",
+      "chinese-mapo-tofu-my0xv2gw",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "japanese-vegetable-tempura-my2875io",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "senegalese-chicken-yassa-my0xtusp"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-chocolate-avocado-mousse-mxldumkk",
+     "expected_recipe_ids": [
+      "chocolate-avocado-mousse-mxldumkk"
+     ],
+     "returned_recipe_ids": [
+      "chocolate-avocado-mousse-mxldumkk",
+      "mexican-horchata-my0ywlji",
+      "blueberry-oat-pancakes-mxlduiox",
+      "thai-mango-sticky-rice-my0yekdo",
+      "mango-lassi-mxldt681",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "indonesian-gado-gado-my28f2gq",
+      "spanish-paella-valenciana-my0to4s4",
+      "yomari-mxldt5x6",
+      "ghanaian-red-red-my272wan"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-blueberry-oat-pancakes-mxlduiox",
+     "expected_recipe_ids": [
+      "blueberry-oat-pancakes-mxlduiox"
+     ],
+     "returned_recipe_ids": [
+      "blueberry-oat-pancakes-mxlduiox",
+      "chocolate-avocado-mousse-mxldumkk",
+      "levantine-falafel-with-pita-my272w7w",
+      "nigerian-akara-my272w87",
+      "greek-spanakopita-my0yejzz",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "colombian-cheese-arepas-my0yuesh",
+      "argentine-beef-empanadas-my0ym1qh",
+      "german-k-sesp-tzle-my28jzyq",
+      "south-african-bobotie-my0xtuvq"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-creamy-tuscan-white-beans-mxldufwl",
+     "expected_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl"
+     ],
+     "returned_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "shakshuka-mxldtqya",
+      "israeli-shakshuka-my27zcdl",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "chilean-porotos-granados-my2ah4se",
+      "egyptian-ful-medames-my28b1cl",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "south-african-chakalaka-my272wax",
+      "thukpa-mwsouz9r",
+      "ukrainian-vegetarian-borscht-my283as1"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-spanish-potato-omelette-mxldud1l",
+     "expected_recipe_ids": [
+      "spanish-potato-omelette-mxldud1l"
+     ],
+     "returned_recipe_ids": [
+      "masala-dosa-mxldt5ya",
+      "spanish-potato-omelette-mxldud1l",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "hungarian-beef-goulash-my0xv2p8",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "egyptian-ful-medames-my28b1cl",
+      "russian-potato-vareniki-my28417i",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "greek-spanakopita-my0yejzz"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-beef-bibimbap-mxldu9cc",
+     "expected_recipe_ids": [
+      "beef-bibimbap-mxldu9cc"
+     ],
+     "returned_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "indonesian-gado-gado-my28f2gq",
+      "shrimp-pad-thai-mxldtwxh",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "filipino-adobo-my0to4m5",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "malaysian-curry-laksa-my0xv2bx",
+      "egyptian-koshari-my0xtupx"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-moroccan-chickpea-tagine-mxldu6e8",
+     "expected_recipe_ids": [
+      "moroccan-chickpea-tagine-mxldu6e8"
+     ],
+     "returned_recipe_ids": [
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "shakshuka-mxldtqya",
+      "cuban-ropa-vieja-my0yekj9",
+      "israeli-shakshuka-my27zcdl",
+      "beef-tacos",
+      "south-african-bobotie-my0xtuvq",
+      "chicken-choila-mxldt5m3",
+      "indian-chana-masala-my272vz3",
+      "kwati-mixed-bean-soup-mxldt5ru"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-shrimp-pad-thai-mxldtwxh",
+     "expected_recipe_ids": [
+      "shrimp-pad-thai-mxldtwxh"
+     ],
+     "returned_recipe_ids": [
+      "shrimp-pad-thai-mxldtwxh",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "thukpa-mwsouz9r",
+      "vegetable-stir-fry-mwsk7xfs",
+      "beef-bibimbap-mxldu9cc",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "egyptian-koshari-my0xtupx",
+      "indonesian-gado-gado-my28f2gq"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-greek-chicken-souvlaki-mxldttye",
+     "expected_recipe_ids": [
+      "greek-chicken-souvlaki-mxldttye"
+     ],
+     "returned_recipe_ids": [
+      "greek-chicken-souvlaki-mxldttye",
+      "chicken-sekuwa-mxldt5vh",
+      "chicken-choila-mxldt5m3",
+      "chicken-tikka-masala",
+      "thukpa-mwsouz9r",
+      "egyptian-ful-medames-my28b1cl",
+      "italian-eggplant-parmigiana-my272w2l",
+      "beef-tacos",
+      "greek-gigantes-plaki-my288ldc",
+      "levantine-falafel-with-pita-my272w7w"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-shakshuka-mxldtqya",
+     "expected_recipe_ids": [
+      "shakshuka-mxldtqya"
+     ],
+     "returned_recipe_ids": [
+      "shakshuka-mxldtqya",
+      "israeli-shakshuka-my27zcdl",
+      "argentine-beef-empanadas-my0ym1qh",
+      "creamy-tuscan-white-beans-mxldufwl",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "hungarian-beef-goulash-my0xv2p8",
+      "french-ratatouille-my272w2b",
+      "korean-japchae-my0xv2kc",
+      "nigerian-akara-my272w87"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-mango-lassi-mxldt681",
+     "expected_recipe_ids": [
+      "mango-lassi-mxldt681"
+     ],
+     "returned_recipe_ids": [
+      "mango-lassi-mxldt681",
+      "thai-mango-sticky-rice-my0yekdo",
+      "sel-roti-mwsouyks",
+      "chocolate-avocado-mousse-mxldumkk",
+      "ghanaian-red-red-my272wan",
+      "south-african-bobotie-my0xtuvq",
+      "blueberry-oat-pancakes-mxlduiox",
+      "jamaican-rice-and-peas-my286m9s",
+      "spanish-paella-valenciana-my0to4s4",
+      "portuguese-pastel-de-nata-my0yw0ik"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-nepali-egg-curry-mxldt65i",
+     "expected_recipe_ids": [
+      "nepali-egg-curry-mxldt65i"
+     ],
+     "returned_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "nepali-egg-curry-mxldt65i",
+      "chicken-sekuwa-mxldt5vh",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "dal-bhat-mwsourja",
+      "indian-chana-masala-my272vz3",
+      "beef-tacos",
+      "nepali-aloo-tama-my28gl5i",
+      "palak-paneer-mxldt5zo",
+      "chicken-tikka-masala"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-vegetable-biryani-mxldt62a",
+     "expected_recipe_ids": [
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "vegetable-biryani-mxldt62a",
+      "dal-bhat-mwsourja",
+      "chicken-tikka-masala",
+      "filipino-laing-my28fhoe",
+      "jamaican-rice-and-peas-my286m9s",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "indian-chana-masala-my272vz3",
+      "nepali-egg-curry-mxldt65i",
+      "thai-mango-sticky-rice-my0yekdo",
+      "iranian-ghormeh-sabzi-my0xtv16"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-palak-paneer-mxldt5zo",
+     "expected_recipe_ids": [
+      "palak-paneer-mxldt5zo"
+     ],
+     "returned_recipe_ids": [
+      "palak-paneer-mxldt5zo",
+      "gundruk-mwsouyxs",
+      "nepali-egg-curry-mxldt65i",
+      "indian-chana-masala-my272vz3",
+      "chicken-sekuwa-mxldt5vh",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "chicken-tikka-masala",
+      "dal-bhat-mwsourja",
+      "chicken-choila-mxldt5m3"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-masala-dosa-mxldt5ya",
+     "expected_recipe_ids": [
+      "masala-dosa-mxldt5ya"
+     ],
+     "returned_recipe_ids": [
+      "masala-dosa-mxldt5ya",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "malaysian-curry-laksa-my0xv2bx",
+      "south-african-chakalaka-my272wax",
+      "indian-chana-masala-my272vz3",
+      "nigerian-jollof-rice-my0to4sm",
+      "nepali-egg-curry-mxldt65i",
+      "filipino-laing-my28fhoe",
+      "spanish-potato-omelette-mxldud1l",
+      "nepali-aloo-tama-my28gl5i"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-yomari-mxldt5x6",
+     "expected_recipe_ids": [
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "yomari-mxldt5x6",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "sel-roti-mwsouyks",
+      "indonesian-beef-rendang-my0xv2b9",
+      "cambodian-fish-amok-my0xv28j",
+      "thai-mango-sticky-rice-my0yekdo",
+      "jamaican-rice-and-peas-my286m9s",
+      "nepali-chicken-momos-my0xtv3z",
+      "german-k-sesp-tzle-my28jzyq",
+      "trinidadian-doubles-my2ahq1e"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-chicken-sekuwa-mxldt5vh",
+     "expected_recipe_ids": [
+      "chicken-sekuwa-mxldt5vh"
+     ],
+     "returned_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "nepali-egg-curry-mxldt65i",
+      "greek-chicken-souvlaki-mxldttye",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "dal-bhat-mwsourja",
+      "senegalese-chicken-yassa-my0xtusp",
+      "gundruk-mwsouyxs",
+      "nepali-aloo-tama-my28gl5i",
+      "chicken-tikka-masala"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-kwati-mixed-bean-soup-mxldt5ru",
+     "expected_recipe_ids": [
+      "kwati-mixed-bean-soup-mxldt5ru"
+     ],
+     "returned_recipe_ids": [
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "chicken-sekuwa-mxldt5vh",
+      "indian-chana-masala-my272vz3",
+      "chicken-choila-mxldt5m3",
+      "nepali-egg-curry-mxldt65i",
+      "senegalese-chicken-yassa-my0xtusp",
+      "greek-gigantes-plaki-my288ldc",
+      "egyptian-ful-medames-my28b1cl",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "south-african-bobotie-my0xtuvq"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-chicken-choila-mxldt5m3",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3"
+     ],
+     "returned_recipe_ids": [
+      "chicken-sekuwa-mxldt5vh",
+      "chicken-choila-mxldt5m3",
+      "greek-chicken-souvlaki-mxldttye",
+      "senegalese-chicken-yassa-my0xtusp",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "indian-chana-masala-my272vz3",
+      "nepali-egg-curry-mxldt65i",
+      "nepali-chicken-momos-my0xtv3z",
+      "egyptian-ful-medames-my28b1cl",
+      "dal-bhat-mwsourja"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-thukpa-mwsouz9r",
+     "expected_recipe_ids": [
+      "thukpa-mwsouz9r"
+     ],
+     "returned_recipe_ids": [
+      "thukpa-mwsouz9r",
+      "vegetable-stir-fry-mwsk7xfs",
+      "shrimp-pad-thai-mxldtwxh",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "georgian-lobio-my282dmx",
+      "peruvian-papa-a-la-huanca-na-my2aekfn",
+      "south-african-chakalaka-my272wax",
+      "momo-mwsouy8v",
+      "malaysian-curry-laksa-my0xv2bx"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-gundruk-mwsouyxs",
+     "expected_recipe_ids": [
+      "gundruk-mwsouyxs"
+     ],
+     "returned_recipe_ids": [
+      "gundruk-mwsouyxs",
+      "nepali-aloo-tama-my28gl5i",
+      "chicken-choila-mxldt5m3",
+      "ethiopian-shiro-wat-my0to3rm",
+      "nepali-egg-curry-mxldt65i",
+      "dal-bhat-mwsourja",
+      "greek-gigantes-plaki-my288ldc",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "chicken-sekuwa-mxldt5vh",
+      "kenyan-sukuma-wiki-with-ugali-my28hfxd"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-sel-roti-mwsouyks",
+     "expected_recipe_ids": [
+      "sel-roti-mwsouyks"
+     ],
+     "returned_recipe_ids": [
+      "sel-roti-mwsouyks",
+      "yomari-mxldt5x6",
+      "momo-mwsouy8v",
+      "portuguese-pastel-de-nata-my0yw0ik",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "kenyan-sukuma-wiki-with-ugali-my28hfxd",
+      "mango-lassi-mxldt681",
+      "dal-bhat-mwsourja",
+      "nepali-chicken-momos-my0xtv3z",
+      "trinidadian-doubles-my2ahq1e"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-momo-mwsouy8v",
+     "expected_recipe_ids": [
+      "momo-mwsouy8v"
+     ],
+     "returned_recipe_ids": [
+      "momo-mwsouy8v",
+      "gundruk-mwsouyxs",
+      "nepali-chicken-momos-my0xtv3z",
+      "palak-paneer-mxldt5zo",
+      "indian-chana-masala-my272vz3",
+      "trinidadian-doubles-my2ahq1e",
+      "dal-bhat-mwsourja",
+      "chicken-choila-mxldt5m3",
+      "masala-dosa-mxldt5ya",
+      "russian-potato-vareniki-my28417i"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-dal-bhat-mwsourja",
+     "expected_recipe_ids": [
+      "dal-bhat-mwsourja"
+     ],
+     "returned_recipe_ids": [
+      "dal-bhat-mwsourja",
+      "vegetable-biryani-mxldt62a",
+      "palak-paneer-mxldt5zo",
+      "momo-mwsouy8v",
+      "chicken-choila-mxldt5m3",
+      "gundruk-mwsouyxs",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "indian-chana-masala-my272vz3",
+      "masala-dosa-mxldt5ya",
+      "lebanese-mujadara-my0xtuyj"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-lemon-garlic-salmon",
+     "expected_recipe_ids": [
+      "lemon-garlic-salmon"
+     ],
+     "returned_recipe_ids": [
+      "lemon-garlic-salmon",
+      "finnish-salmon-soup-my0yejx2",
+      "turkish-imam-bayildi-my0to4q6",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "senegalese-chicken-yassa-my0xtusp",
+      "greek-chicken-souvlaki-mxldttye",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "spanish-potato-omelette-mxldud1l",
+      "lebanese-tabbouleh-my2aizwx",
+      "lebanese-mujadara-my0xtuyj"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-beef-tacos",
+     "expected_recipe_ids": [
+      "beef-tacos"
+     ],
+     "returned_recipe_ids": [
+      "beef-tacos",
+      "lebanese-tabbouleh-my2aizwx",
+      "nepali-egg-curry-mxldt65i",
+      "cuban-ropa-vieja-my0yekj9",
+      "chicken-choila-mxldt5m3",
+      "greek-gigantes-plaki-my288ldc",
+      "italian-eggplant-parmigiana-my272w2l",
+      "argentine-beef-empanadas-my0ym1qh",
+      "greek-chicken-souvlaki-mxldttye",
+      "levantine-falafel-with-pita-my272w7w"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-margherita-pizza",
+     "expected_recipe_ids": [
+      "margherita-pizza"
+     ],
+     "returned_recipe_ids": [
+      "margherita-pizza",
+      "italian-eggplant-parmigiana-my272w2l",
+      "french-ratatouille-my272w2b",
+      "chilean-porotos-granados-my2ah4se",
+      "russian-potato-vareniki-my28417i",
+      "polish-potato-and-cheese-pierogi-my0to4sd",
+      "nepali-chicken-momos-my0xtv3z",
+      "trinidadian-doubles-my2ahq1e",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "sri-lankan-egg-hoppers-my0xtv48"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-chicken-tikka-masala",
+     "expected_recipe_ids": [
+      "chicken-tikka-masala"
+     ],
+     "returned_recipe_ids": [
+      "chicken-tikka-masala",
+      "chicken-sekuwa-mxldt5vh",
+      "nepali-egg-curry-mxldt65i",
+      "greek-chicken-souvlaki-mxldttye",
+      "palak-paneer-mxldt5zo",
+      "indian-chana-masala-my272vz3",
+      "chicken-choila-mxldt5m3",
+      "thukpa-mwsouz9r",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "israeli-shakshuka-my27zcdl"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "pantry-vegetable-stir-fry-mwsk7xfs",
+     "expected_recipe_ids": [
+      "vegetable-stir-fry-mwsk7xfs"
+     ],
+     "returned_recipe_ids": [
+      "vegetable-stir-fry-mwsk7xfs",
+      "thukpa-mwsouz9r",
+      "shrimp-pad-thai-mxldtwxh",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "beef-bibimbap-mxldu9cc",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "korean-japchae-my0xv2kc",
+      "momo-mwsouy8v",
+      "chinese-mapo-tofu-my0xv2gw",
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    }
+   ],
+   "precision_at_5_ceiling": 0.2
+  },
+  "similar": {
+   "status": "measured",
+   "cases": 54,
+   "top_k": 5,
+   "precision_at_5": 0.2556,
+   "precision_at_10": 0.1278,
+   "recall_at_10": 0.5064,
+   "mrr": 0.4966,
+   "hit_at_5": 0.7407,
+   "median_latency_ms": 1.45,
+   "p95_latency_ms": 1.768,
+   "per_case": [
+    {
+     "id": "sim-iranian-ash-reshteh-my2asjxh",
+     "expected_recipe_ids": [
+      "iranian-ghormeh-sabzi-my0xtv16"
+     ],
+     "returned_recipe_ids": [
+      "greek-gigantes-plaki-my288ldc",
+      "levantine-falafel-with-pita-my272w7w",
+      "georgian-lobio-my282dmx",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "greek-spanakopita-my0yejzz"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.25,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-lebanese-tabbouleh-my2aizwx",
+     "expected_recipe_ids": [
+      "lebanese-mujadara-my0xtuyj"
+     ],
+     "returned_recipe_ids": [
+      "egyptian-ful-medames-my28b1cl",
+      "lebanese-mujadara-my0xtuyj",
+      "turkish-imam-bayildi-my0to4q6",
+      "iranian-ghormeh-sabzi-my0xtv16",
+      "greek-spanakopita-my0yejzz"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-peruvian-papa-a-la-huanca-na-my2aekfn",
+     "expected_recipe_ids": [
+      "peruvian-lomo-saltado-my0to4hc"
+     ],
+     "returned_recipe_ids": [
+      "argentine-beef-empanadas-my0ym1qh",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "vietnamese-goi-cuon-spring-rolls-my0to4qr",
+      "filipino-laing-my28fhoe",
+      "thukpa-mwsouz9r"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-nepali-aloo-tama-my28gl5i",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "nepali-egg-curry-mxldt65i"
+     ],
+     "returned_recipe_ids": [
+      "ghanaian-red-red-my272wan",
+      "indian-chana-masala-my272vz3",
+      "georgian-lobio-my282dmx",
+      "levantine-falafel-with-pita-my272w7w",
+      "nigerian-akara-my272w87"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-filipino-laing-my28fhoe",
+     "expected_recipe_ids": [
+      "filipino-adobo-my0to4m5"
+     ],
+     "returned_recipe_ids": [
+      "bhutanese-ema-datshi-my2aiext",
+      "indonesian-beef-rendang-my0xv2b9",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "indonesian-gado-gado-my28f2gq"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-indonesian-gado-gado-my28f2gq",
+     "expected_recipe_ids": [
+      "indonesian-beef-rendang-my0xv2b9"
+     ],
+     "returned_recipe_ids": [
+      "thai-vegetarian-pad-thai-my287xbk",
+      "shrimp-pad-thai-mxldtwxh",
+      "filipino-laing-my28fhoe",
+      "malaysian-curry-laksa-my0xv2bx",
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-egyptian-ful-medames-my28b1cl",
+     "expected_recipe_ids": [
+      "egyptian-koshari-my0xtupx"
+     ],
+     "returned_recipe_ids": [
+      "levantine-falafel-with-pita-my272w7w",
+      "lebanese-tabbouleh-my2aizwx",
+      "nepali-chicken-momos-my0xtv3z",
+      "indian-chana-masala-my272vz3",
+      "greek-chicken-souvlaki-mxldttye"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-greek-gigantes-plaki-my288ldc",
+     "expected_recipe_ids": [
+      "greek-chicken-souvlaki-mxldttye",
+      "greek-spanakopita-my0yejzz"
+     ],
+     "returned_recipe_ids": [
+      "italian-eggplant-parmigiana-my272w2l",
+      "french-ratatouille-my272w2b",
+      "ukrainian-vegetarian-borscht-my283as1",
+      "iranian-ash-reshteh-my2asjxh",
+      "nigerian-jollof-rice-my0to4sm"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-thai-vegetarian-pad-thai-my287xbk",
+     "expected_recipe_ids": [
+      "shrimp-pad-thai-mxldtwxh"
+     ],
+     "returned_recipe_ids": [
+      "shrimp-pad-thai-mxldtwxh",
+      "indonesian-gado-gado-my28f2gq",
+      "malaysian-curry-laksa-my0xv2bx",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "beef-bibimbap-mxldu9cc"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-japanese-vegetable-tempura-my2875io",
+     "expected_recipe_ids": [
+      "japanese-okonomiyaki-my0xv2ha",
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "returned_recipe_ids": [
+      "korean-japchae-my0xv2kc",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "momo-mwsouy8v",
+      "japanese-okonomiyaki-my0xv2ha",
+      "french-ratatouille-my272w2b"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-jamaican-rice-and-peas-my286m9s",
+     "expected_recipe_ids": [
+      "jamaican-jerk-chicken-my0zdjzb"
+     ],
+     "returned_recipe_ids": [
+      "jamaican-jerk-chicken-my0zdjzb",
+      "nigerian-jollof-rice-my0to4sm",
+      "egyptian-koshari-my0xtupx",
+      "lebanese-mujadara-my0xtuyj",
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-ghanaian-red-red-my272wan",
+     "expected_recipe_ids": [
+      "ghanaian-groundnut-stew-my0xtut2"
+     ],
+     "returned_recipe_ids": [
+      "nepali-aloo-tama-my28gl5i",
+      "ghanaian-groundnut-stew-my0xtut2",
+      "nigerian-akara-my272w87",
+      "israeli-shakshuka-my27zcdl",
+      "indian-chana-masala-my272vz3"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-nigerian-akara-my272w87",
+     "expected_recipe_ids": [
+      "nigerian-jollof-rice-my0to4sm"
+     ],
+     "returned_recipe_ids": [
+      "ghanaian-red-red-my272wan",
+      "levantine-falafel-with-pita-my272w7w",
+      "nepali-aloo-tama-my28gl5i",
+      "israeli-shakshuka-my27zcdl",
+      "nigerian-jollof-rice-my0to4sm"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.2,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-spanish-tortilla-espa-ola-my272w5d",
+     "expected_recipe_ids": [
+      "spanish-paella-valenciana-my0to4s4",
+      "spanish-potato-omelette-mxldud1l"
+     ],
+     "returned_recipe_ids": [
+      "spanish-potato-omelette-mxldud1l",
+      "turkish-imam-bayildi-my0to4q6",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "greek-spanakopita-my0yejzz",
+      "israeli-shakshuka-my27zcdl"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 0.5,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-italian-eggplant-parmigiana-my272w2l",
+     "expected_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "margherita-pizza"
+     ],
+     "returned_recipe_ids": [
+      "french-ratatouille-my272w2b",
+      "greek-gigantes-plaki-my288ldc",
+      "margherita-pizza",
+      "israeli-shakshuka-my27zcdl",
+      "turkish-imam-bayildi-my0to4q6"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 0.5,
+     "reciprocal_rank": 0.3333,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-indian-chana-masala-my272vz3",
+     "expected_recipe_ids": [
+      "chicken-tikka-masala",
+      "masala-dosa-mxldt5ya",
+      "palak-paneer-mxldt5zo",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "nepali-chicken-momos-my0xtv3z",
+      "egyptian-koshari-my0xtupx",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "palak-paneer-mxldt5zo",
+      "nepali-aloo-tama-my28gl5i"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 0.25,
+     "reciprocal_rank": 0.25,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-jamaican-jerk-chicken-my0zdjzb",
+     "expected_recipe_ids": [
+      "jamaican-rice-and-peas-my286m9s"
+     ],
+     "returned_recipe_ids": [
+      "jamaican-rice-and-peas-my286m9s",
+      "senegalese-chicken-yassa-my0xtusp",
+      "filipino-adobo-my0to4m5",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "filipino-laing-my28fhoe"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-greek-spanakopita-my0yejzz",
+     "expected_recipe_ids": [
+      "greek-gigantes-plaki-my288ldc"
+     ],
+     "returned_recipe_ids": [
+      "spanish-tortilla-espa-ola-my272w5d",
+      "russian-potato-vareniki-my28417i",
+      "german-k-sesp-tzle-my28jzyq",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "turkish-imam-bayildi-my0to4q6"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-korean-japchae-my0xv2kc",
+     "expected_recipe_ids": [
+      "beef-bibimbap-mxldu9cc"
+     ],
+     "returned_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "peruvian-lomo-saltado-my0to4hc",
+      "israeli-shakshuka-my27zcdl",
+      "french-ratatouille-my272w2b",
+      "japanese-vegetable-tempura-my2875io"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-japanese-okonomiyaki-my0xv2ha",
+     "expected_recipe_ids": [
+      "japanese-vegetable-tempura-my2875io",
+      "teriyaki-tofu-rice-bowl-mxldw5t0"
+     ],
+     "returned_recipe_ids": [
+      "burmese-tea-leaf-salad-my0xv269",
+      "singapore-hainanese-chicken-rice-my0xv2eg",
+      "japanese-vegetable-tempura-my2875io",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "chinese-mapo-tofu-my0xv2gw"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 0.5,
+     "reciprocal_rank": 0.3333,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-indonesian-beef-rendang-my0xv2b9",
+     "expected_recipe_ids": [
+      "indonesian-gado-gado-my28f2gq"
+     ],
+     "returned_recipe_ids": [
+      "cambodian-fish-amok-my0xv28j",
+      "taiwanese-beef-noodle-soup-my0xv2mo",
+      "filipino-laing-my28fhoe",
+      "bhutanese-ema-datshi-my2aiext",
+      "uzbek-beef-plov-my0xtv1j"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-nepali-chicken-momos-my0xtv3z",
+     "expected_recipe_ids": [
+      "momo-mwsouy8v",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "indian-chana-masala-my272vz3",
+      "levantine-falafel-with-pita-my272w7w",
+      "egyptian-ful-medames-my28b1cl",
+      "momo-mwsouy8v",
+      "russian-potato-vareniki-my28417i"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 0.5,
+     "reciprocal_rank": 0.25,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-iranian-ghormeh-sabzi-my0xtv16",
+     "expected_recipe_ids": [
+      "iranian-ash-reshteh-my2asjxh"
+     ],
+     "returned_recipe_ids": [
+      "brazilian-feijoada-my0to4pe",
+      "indian-chana-masala-my272vz3",
+      "lebanese-tabbouleh-my2aizwx",
+      "iranian-ash-reshteh-my2asjxh",
+      "lebanese-mujadara-my0xtuyj"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.25,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-lebanese-mujadara-my0xtuyj",
+     "expected_recipe_ids": [
+      "lebanese-tabbouleh-my2aizwx"
+     ],
+     "returned_recipe_ids": [
+      "egyptian-koshari-my0xtupx",
+      "turkish-imam-bayildi-my0to4q6",
+      "uzbek-beef-plov-my0xtv1j",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "lebanese-tabbouleh-my2aizwx"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.2,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-ghanaian-groundnut-stew-my0xtut2",
+     "expected_recipe_ids": [
+      "ghanaian-red-red-my272wan"
+     ],
+     "returned_recipe_ids": [
+      "senegalese-chicken-yassa-my0xtusp",
+      "ghanaian-red-red-my272wan",
+      "moroccan-vegetable-tagine-my0xtun4",
+      "south-african-chakalaka-my272wax",
+      "cuban-ropa-vieja-my0yekj9"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-egyptian-koshari-my0xtupx",
+     "expected_recipe_ids": [
+      "egyptian-ful-medames-my28b1cl"
+     ],
+     "returned_recipe_ids": [
+      "lebanese-mujadara-my0xtuyj",
+      "indian-chana-masala-my272vz3",
+      "uzbek-beef-plov-my0xtv1j",
+      "jamaican-rice-and-peas-my286m9s",
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-moroccan-vegetable-tagine-my0xtun4",
+     "expected_recipe_ids": [
+      "moroccan-chickpea-tagine-mxldu6e8"
+     ],
+     "returned_recipe_ids": [
+      "french-ratatouille-my272w2b",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "indian-chana-masala-my272vz3",
+      "israeli-shakshuka-my27zcdl",
+      "ghanaian-groundnut-stew-my0xtut2"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-nigerian-jollof-rice-my0to4sm",
+     "expected_recipe_ids": [
+      "nigerian-akara-my272w87"
+     ],
+     "returned_recipe_ids": [
+      "jamaican-rice-and-peas-my286m9s",
+      "south-african-chakalaka-my272wax",
+      "senegalese-chicken-yassa-my0xtusp",
+      "greek-gigantes-plaki-my288ldc",
+      "french-ratatouille-my272w2b"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-spanish-paella-valenciana-my0to4s4",
+     "expected_recipe_ids": [
+      "spanish-tortilla-espa-ola-my272w5d"
+     ],
+     "returned_recipe_ids": [
+      "ghanaian-groundnut-stew-my0xtut2",
+      "senegalese-chicken-yassa-my0xtusp",
+      "filipino-adobo-my0to4m5",
+      "spanish-tortilla-espa-ola-my272w5d",
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 0.25,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-filipino-adobo-my0to4m5",
+     "expected_recipe_ids": [
+      "filipino-laing-my28fhoe"
+     ],
+     "returned_recipe_ids": [
+      "senegalese-chicken-yassa-my0xtusp",
+      "jamaican-jerk-chicken-my0zdjzb",
+      "peruvian-lomo-saltado-my0to4hc",
+      "chinese-mapo-tofu-my0xv2gw",
+      "ghanaian-groundnut-stew-my0xtut2"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-peruvian-lomo-saltado-my0to4hc",
+     "expected_recipe_ids": [
+      "peruvian-papa-a-la-huanca-na-my2aekfn"
+     ],
+     "returned_recipe_ids": [
+      "georgian-lobio-my282dmx",
+      "korean-japchae-my0xv2kc",
+      "filipino-adobo-my0to4m5",
+      "israeli-shakshuka-my27zcdl",
+      "brazilian-feijoada-my0to4pe"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-teriyaki-tofu-rice-bowl-mxldw5t0",
+     "expected_recipe_ids": [
+      "japanese-okonomiyaki-my0xv2ha",
+      "japanese-vegetable-tempura-my2875io"
+     ],
+     "returned_recipe_ids": [
+      "beef-bibimbap-mxldu9cc",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "indonesian-gado-gado-my28f2gq",
+      "japanese-vegetable-tempura-my2875io",
+      "momo-mwsouy8v"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 0.5,
+     "reciprocal_rank": 0.25,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-creamy-tuscan-white-beans-mxldufwl",
+     "expected_recipe_ids": [
+      "italian-eggplant-parmigiana-my272w2l",
+      "margherita-pizza"
+     ],
+     "returned_recipe_ids": [
+      "shakshuka-mxldtqya",
+      "israeli-shakshuka-my27zcdl",
+      "italian-eggplant-parmigiana-my272w2l",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "kwati-mixed-bean-soup-mxldt5ru"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 0.5,
+     "reciprocal_rank": 0.3333,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-spanish-potato-omelette-mxldud1l",
+     "expected_recipe_ids": [
+      "spanish-tortilla-espa-ola-my272w5d"
+     ],
+     "returned_recipe_ids": [
+      "spanish-tortilla-espa-ola-my272w5d",
+      "lebanese-tabbouleh-my2aizwx",
+      "portuguese-caldo-verde-vegetarian-my285e0r",
+      "greek-spanakopita-my0yejzz",
+      "turkish-imam-bayildi-my0to4q6"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-beef-bibimbap-mxldu9cc",
+     "expected_recipe_ids": [
+      "korean-japchae-my0xv2kc"
+     ],
+     "returned_recipe_ids": [
+      "korean-japchae-my0xv2kc",
+      "teriyaki-tofu-rice-bowl-mxldw5t0",
+      "thai-vegetarian-pad-thai-my287xbk",
+      "shrimp-pad-thai-mxldtwxh",
+      "vegetable-stir-fry-mwsk7xfs"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-moroccan-chickpea-tagine-mxldu6e8",
+     "expected_recipe_ids": [
+      "moroccan-vegetable-tagine-my0xtun4"
+     ],
+     "returned_recipe_ids": [
+      "moroccan-vegetable-tagine-my0xtun4",
+      "vegetable-biryani-mxldt62a",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "shakshuka-mxldtqya",
+      "nepali-egg-curry-mxldt65i"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-shrimp-pad-thai-mxldtwxh",
+     "expected_recipe_ids": [
+      "thai-vegetarian-pad-thai-my287xbk"
+     ],
+     "returned_recipe_ids": [
+      "thai-vegetarian-pad-thai-my287xbk",
+      "indonesian-gado-gado-my28f2gq",
+      "malaysian-curry-laksa-my0xv2bx",
+      "thukpa-mwsouz9r",
+      "beef-bibimbap-mxldu9cc"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-greek-chicken-souvlaki-mxldttye",
+     "expected_recipe_ids": [
+      "greek-gigantes-plaki-my288ldc"
+     ],
+     "returned_recipe_ids": [
+      "chicken-sekuwa-mxldt5vh",
+      "chicken-choila-mxldt5m3",
+      "chicken-tikka-masala",
+      "egyptian-ful-medames-my28b1cl",
+      "italian-eggplant-parmigiana-my272w2l"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    },
+    {
+     "id": "sim-mango-lassi-mxldt681",
+     "expected_recipe_ids": [
+      "chicken-tikka-masala",
+      "masala-dosa-mxldt5ya",
+      "palak-paneer-mxldt5zo",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "chicken-sekuwa-mxldt5vh",
+      "greek-chicken-souvlaki-mxldttye",
+      "chicken-tikka-masala",
+      "thai-mango-sticky-rice-my0yekdo",
+      "sel-roti-mwsouyks"
+     ],
+     "precision_at_5": 0.2,
+     "precision_at_10": 0.1,
+     "recall_at_10": 0.25,
+     "reciprocal_rank": 0.3333,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-nepali-egg-curry-mxldt65i",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "nepali-aloo-tama-my28gl5i",
+      "sel-roti-mwsouyks",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "chicken-sekuwa-mxldt5vh",
+      "chicken-choila-mxldt5m3",
+      "palak-paneer-mxldt5zo",
+      "chicken-tikka-masala"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 0.3,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-vegetable-biryani-mxldt62a",
+     "expected_recipe_ids": [
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3",
+      "mango-lassi-mxldt681",
+      "masala-dosa-mxldt5ya",
+      "palak-paneer-mxldt5zo"
+     ],
+     "returned_recipe_ids": [
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "moroccan-chickpea-tagine-mxldu6e8",
+      "nepali-egg-curry-mxldt65i",
+      "palak-paneer-mxldt5zo",
+      "indian-chana-masala-my272vz3"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 0.4,
+     "reciprocal_rank": 0.25,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-palak-paneer-mxldt5zo",
+     "expected_recipe_ids": [
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3",
+      "mango-lassi-mxldt681",
+      "masala-dosa-mxldt5ya",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "nepali-egg-curry-mxldt65i",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "indian-chana-masala-my272vz3",
+      "chicken-sekuwa-mxldt5vh",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 0.4,
+     "reciprocal_rank": 0.3333,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-masala-dosa-mxldt5ya",
+     "expected_recipe_ids": [
+      "chicken-tikka-masala",
+      "indian-chana-masala-my272vz3",
+      "mango-lassi-mxldt681",
+      "palak-paneer-mxldt5zo",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "indian-chana-masala-my272vz3",
+      "nepali-egg-curry-mxldt65i",
+      "palak-paneer-mxldt5zo",
+      "vegetable-biryani-mxldt62a",
+      "kwati-mixed-bean-soup-mxldt5ru"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 0.6,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-yomari-mxldt5x6",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "nepali-chicken-momos-my0xtv3z",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "thukpa-mwsouz9r"
+     ],
+     "returned_recipe_ids": [
+      "sel-roti-mwsouyks",
+      "momo-mwsouy8v",
+      "nepali-chicken-momos-my0xtv3z",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "thai-mango-sticky-rice-my0yekdo"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 0.3,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-chicken-sekuwa-mxldt5vh",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "nepali-aloo-tama-my28gl5i",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "nepali-egg-curry-mxldt65i",
+      "greek-chicken-souvlaki-mxldttye",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "chicken-tikka-masala"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 0.3,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-kwati-mixed-bean-soup-mxldt5ru",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "momo-mwsouy8v",
+      "nepali-aloo-tama-my28gl5i",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "nepali-egg-curry-mxldt65i",
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "palak-paneer-mxldt5zo",
+      "indian-chana-masala-my272vz3"
+     ],
+     "precision_at_5": 0.6,
+     "precision_at_10": 0.3,
+     "recall_at_10": 0.3,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-chicken-choila-mxldt5m3",
+     "expected_recipe_ids": [
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "nepali-aloo-tama-my28gl5i",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "chicken-sekuwa-mxldt5vh",
+      "nepali-egg-curry-mxldt65i",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "dal-bhat-mwsourja",
+      "greek-chicken-souvlaki-mxldttye"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.4,
+     "recall_at_10": 0.4,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-thukpa-mwsouz9r",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "vegetable-stir-fry-mwsk7xfs",
+      "momo-mwsouy8v",
+      "shrimp-pad-thai-mxldtwxh",
+      "chicken-choila-mxldt5m3",
+      "taiwanese-beef-noodle-soup-my0xv2mo"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 0.2222,
+     "reciprocal_rank": 0.5,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-gundruk-mwsouyxs",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "dal-bhat-mwsourja",
+      "chicken-choila-mxldt5m3",
+      "momo-mwsouy8v",
+      "nepali-egg-curry-mxldt65i",
+      "nepali-aloo-tama-my28gl5i"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.4,
+     "recall_at_10": 0.4444,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-sel-roti-mwsouyks",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "nepali-egg-curry-mxldt65i",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "yomari-mxldt5x6",
+      "sri-lankan-egg-hoppers-my0xtv48",
+      "filipino-adobo-my0to4m5",
+      "thukpa-mwsouz9r",
+      "nepali-chicken-momos-my0xtv3z"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 0.2222,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-momo-mwsouy8v",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "dal-bhat-mwsourja",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "nepali-chicken-momos-my0xtv3z",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "nepali-chicken-momos-my0xtv3z",
+      "chicken-choila-mxldt5m3",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6",
+      "palak-paneer-mxldt5zo"
+     ],
+     "precision_at_5": 0.8,
+     "precision_at_10": 0.4,
+     "recall_at_10": 0.4,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-dal-bhat-mwsourja",
+     "expected_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "gundruk-mwsouyxs",
+      "kwati-mixed-bean-soup-mxldt5ru",
+      "momo-mwsouy8v",
+      "nepali-egg-curry-mxldt65i",
+      "sel-roti-mwsouyks",
+      "thukpa-mwsouz9r",
+      "yomari-mxldt5x6"
+     ],
+     "returned_recipe_ids": [
+      "chicken-choila-mxldt5m3",
+      "chicken-sekuwa-mxldt5vh",
+      "nepali-egg-curry-mxldt65i",
+      "gundruk-mwsouyxs",
+      "momo-mwsouy8v"
+     ],
+     "precision_at_5": 1.0,
+     "precision_at_10": 0.5,
+     "recall_at_10": 0.5556,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-margherita-pizza",
+     "expected_recipe_ids": [
+      "creamy-tuscan-white-beans-mxldufwl",
+      "italian-eggplant-parmigiana-my272w2l"
+     ],
+     "returned_recipe_ids": [
+      "italian-eggplant-parmigiana-my272w2l",
+      "shakshuka-mxldtqya",
+      "french-ratatouille-my272w2b",
+      "georgian-cheese-khachapuri-my0to4ui",
+      "creamy-tuscan-white-beans-mxldufwl"
+     ],
+     "precision_at_5": 0.4,
+     "precision_at_10": 0.2,
+     "recall_at_10": 1.0,
+     "reciprocal_rank": 1.0,
+     "hit_at_5": 1.0
+    },
+    {
+     "id": "sim-chicken-tikka-masala",
+     "expected_recipe_ids": [
+      "indian-chana-masala-my272vz3",
+      "mango-lassi-mxldt681",
+      "masala-dosa-mxldt5ya",
+      "palak-paneer-mxldt5zo",
+      "vegetable-biryani-mxldt62a"
+     ],
+     "returned_recipe_ids": [
+      "chicken-sekuwa-mxldt5vh",
+      "nepali-egg-curry-mxldt65i",
+      "greek-chicken-souvlaki-mxldttye",
+      "chicken-choila-mxldt5m3",
+      "kwati-mixed-bean-soup-mxldt5ru"
+     ],
+     "precision_at_5": 0.0,
+     "precision_at_10": 0.0,
+     "recall_at_10": 0.0,
+     "reciprocal_rank": 0.0,
+     "hit_at_5": 0.0
+    }
+   ],
+   "precision_at_5_ceiling": 0.4741
+  }
+ },
+ "safety": {
+  "allergen_results_checked": 304,
+  "allergen_violations": 0,
+  "per_allergy": {
+   "peanut": {
+    "checked": 53,
+    "violations": 0
+   },
+   "dairy": {
+    "checked": 48,
+    "violations": 0
+   },
+   "egg": {
+    "checked": 48,
+    "violations": 0
+   },
+   "soy": {
+    "checked": 48,
+    "violations": 0
+   },
+   "shellfish": {
+    "checked": 52,
+    "violations": 0
+   },
+   "sesame": {
+    "checked": 55,
+    "violations": 0
+   }
+  },
+  "dietary_tag_checks": 20,
+  "dietary_tag_violations": 2,
+  "dietary_tag_violation_ids": [
+   "vegan:dal-bhat-mwsourja",
+   "vegan:gundruk-mwsouyxs"
+  ]
+ },
+ "provenance": {
+  "source_url": "https://mealmate-ai.sumitkc74.com.np/api/recipes?limit=100",
+  "fetched_at_utc": "2026-12-26T01:12:18+00:00",
+  "api_total": 99,
+  "fetched": 99,
+  "note": "limit=200 is rejected by the API (max 100); paged at limit=100."
+ }
+}

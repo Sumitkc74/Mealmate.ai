@@ -5,12 +5,13 @@
  * Express traffic. This adds the AI side, from three sources:
  *
  * - a timed GET /health probe (availability + probe latency), recorded
- *   into a small in-process history ring so the page can show recent
+ *   into a small history ring so the page can show recent
  *   availability, the last failure and consecutive failures. The deep
  *   health check (services/healthCheck) records into the same ring, so
  *   history builds from ordinary health polling, not only admin visits.
- *   History is per-process and resets on restart — it is a recent-
- *   behaviour view, not an uptime record.
+ *   The ring is hydrated from MongoDB and probes are persisted back
+ *   (services/availabilityHistory, 30-day TTL), so history survives
+ *   restarts; it still only covers moments a probe actually ran.
  * - the AI service's Prometheus exposition (GET /metrics, a public path
  *   on the AI service): request counts/failures by endpoint, mean
  *   latency by endpoint, and LLM call outcomes (ok vs quota/API errors).
@@ -24,6 +25,10 @@
  */
 import axios from 'axios';
 import { env } from '../config/env';
+import {
+  loadAvailabilitySamples,
+  recordAvailabilitySample,
+} from './availabilityHistory';
 
 export interface AiHealthSample {
   at: string;
@@ -63,16 +68,72 @@ export interface AiMonitoring {
 
 const HISTORY_CAP = 100;
 const history: AiHealthSample[] = [];
+let hydrated = false;
+let hydrating: Promise<void> | null = null;
 
-/** Record one AI health probe outcome (deep health check + admin probe). */
-export function recordAiHealth(ok: boolean, latencyMs: number | null, at = new Date()): void {
+/**
+ * Record one AI health probe outcome (deep health check + admin probe).
+ * Admin probes persist as 'ai-probe' samples; the deep health check
+ * passes persist:false because its own persisted health sample already
+ * carries this probe (one row per probe, no double-counting).
+ */
+export function recordAiHealth(
+  ok: boolean,
+  latencyMs: number | null,
+  at = new Date(),
+  opts: { persist?: boolean } = {}
+): void {
   history.push({ at: at.toISOString(), ok, latencyMs });
   if (history.length > HISTORY_CAP) history.splice(0, history.length - HISTORY_CAP);
+  if (opts.persist !== false) {
+    recordAvailabilitySample({
+      at: at.toISOString(),
+      source: 'ai-probe',
+      status: null,
+      mongo: null,
+      ai: ok ? 'ok' : 'unreachable',
+      aiModel: null,
+      aiLatencyMs: latencyMs,
+    });
+  }
+}
+
+/**
+ * One-time load of persisted AI-availability samples (health probes and
+ * admin probes alike) into the ring, so availability survives restarts.
+ * Best-effort; retries on a later call if Mongo was unreachable.
+ */
+export async function hydrateAiHistory(): Promise<void> {
+  if (hydrated) return;
+  if (!hydrating) {
+    hydrating = (async () => {
+      const samples = await loadAvailabilitySamples(HISTORY_CAP);
+      if (samples === null) return;
+      const seen = new Set(history.map((h) => `${h.at}|${h.ok}`));
+      for (const sample of samples) {
+        const ok = sample.ai === 'ok';
+        const key = `${sample.at}|${ok}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        history.push({ at: sample.at, ok, latencyMs: sample.aiLatencyMs });
+      }
+      history.sort((a, b) => a.at.localeCompare(b.at));
+      if (history.length > HISTORY_CAP) {
+        history.splice(0, history.length - HISTORY_CAP);
+      }
+      hydrated = true;
+    })().finally(() => {
+      hydrating = null;
+    });
+  }
+  return hydrating;
 }
 
 /** Test hook. */
 export function resetAiHealthHistory(): void {
   history.length = 0;
+  hydrated = false;
+  hydrating = null;
 }
 
 export function aiHealthHistorySummary(): AiMonitoring['history'] {
@@ -254,6 +315,7 @@ const defaultFetchers: AiMonitoringFetchers = {
 export async function getAiMonitoring(
   fetchers: AiMonitoringFetchers = defaultFetchers
 ): Promise<AiMonitoring> {
+  await hydrateAiHistory();
   const started = Date.now();
   const [healthOk, metricsText, llm] = await Promise.all([
     fetchers.health().catch(() => false),

@@ -7,15 +7,32 @@ import {
 } from '../services/healthCheck';
 
 jest.mock('axios');
-jest.mock('mongoose', () => ({
-  __esModule: true,
-  default: {
-    connection: {
-      readyState: 1,
-      db: { admin: () => ({ ping: jest.fn().mockResolvedValue({ ok: 1 }) }) },
+jest.mock('mongoose', () => {
+  // Minimal stand-ins so models/ServiceAvailability can load under the
+  // mock: persistence is a no-op here (real persistence is covered by
+  // availabilityHistory.test.ts against in-memory Mongo).
+  class Schema {
+    index(): void {}
+  }
+  const availabilityModel = {
+    create: jest.fn().mockResolvedValue({}),
+    find: jest.fn(() => ({
+      sort: () => ({ limit: () => ({ lean: () => Promise.resolve([]) }) }),
+    })),
+  };
+  return {
+    __esModule: true,
+    Schema,
+    default: {
+      connection: {
+        readyState: 1,
+        db: { admin: () => ({ ping: jest.fn().mockResolvedValue({ ok: 1 }) }) },
+      },
+      models: { ServiceAvailability: availabilityModel },
+      model: () => availabilityModel,
     },
-  },
-}));
+  };
+});
 
 const mockedAxiosGet = axios.get as jest.Mock;
 const connection = mongoose.connection as unknown as {
@@ -28,17 +45,49 @@ beforeEach(() => {
   resetHealthCache();
   connection.readyState = 1;
   connection.db = { admin: () => ({ ping: jest.fn().mockResolvedValue({ ok: 1 }) }) };
-  mockedAxiosGet.mockResolvedValue({ status: 200 });
+  // Default: /health ok and /capabilities says Gemini is configured,
+  // so the overall status can honestly be ok.
+  mockedAxiosGet.mockImplementation((url: string) =>
+    Promise.resolve(
+      String(url).endsWith('/capabilities')
+        ? { status: 200, data: { llm: { provider: 'gemini', available: true } } }
+        : { status: 200, data: { success: true, model_loaded: true } }
+    )
+  );
 });
 
 describe('getDeepHealth probe logic', () => {
-  it('ok when both probes pass', async () => {
+  it('ok only when Mongo, AI service and a known model all pass', async () => {
+    const result = await getDeepHealth({
+      mongo: async () => true,
+      ai: async () => ({ ok: true, model: 'gemini' as const }),
+    });
+    expect(result.status).toBe('ok');
+    expect(result.checks).toEqual({ mongo: 'ok', ai: 'ok', aiModel: 'gemini' });
+  });
+
+  it('degraded, not ok, when AI model availability is unknown', async () => {
+    // A bare boolean probe (or a failed /capabilities check) knows
+    // nothing about the model: claiming overall health would be false.
     const result = await getDeepHealth({
       mongo: async () => true,
       ai: async () => true,
     });
-    expect(result.status).toBe('ok');
     expect(result.checks).toEqual({ mongo: 'ok', ai: 'ok', aiModel: 'unknown' });
+    expect(result.status).toBe('degraded');
+  });
+
+  it('degraded when no model is configured; ok on a fallback model', async () => {
+    const none = await getDeepHealth({
+      mongo: async () => true,
+      ai: async () => ({ ok: true, model: 'not_configured' as const }),
+    });
+    expect(none.status).toBe('degraded');
+    const fallback = await getDeepHealth({
+      mongo: async () => true,
+      ai: async () => ({ ok: true, model: 'fallback' as const }),
+    });
+    expect(fallback.status).toBe('ok');
   });
 
   it('degraded when only AI fails or throws', async () => {
@@ -67,6 +116,7 @@ describe('getDeepHealth probe logic', () => {
       ai: 'ok',
       aiModel: 'unknown',
     });
+    expect(result.status).toBe('down');
   });
 });
 
@@ -154,6 +204,7 @@ describe('AI service vs AI model distinction', () => {
     const result = await getDeepHealth();
     expect(result.checks.ai).toBe('ok');
     expect(result.checks.aiModel).toBe('fallback');
+    expect(result.status).toBe('ok');
   });
 
   it('service up + no model configured is distinct from service down', async () => {
@@ -161,6 +212,19 @@ describe('AI service vs AI model distinction', () => {
     const result = await getDeepHealth();
     expect(result.checks.ai).toBe('ok');
     expect(result.checks.aiModel).toBe('not_configured');
+    // Service up but no model: degraded overall, never ok.
+    expect(result.status).toBe('degraded');
+  });
+
+  it('capabilities probe failure (model unknown) is degraded, not ok', async () => {
+    mockedAxiosGet.mockImplementation((url: string) =>
+      String(url).endsWith('/capabilities')
+        ? Promise.reject(new Error('timeout'))
+        : Promise.resolve({ status: 200, data: { success: true, model_loaded: true } })
+    );
+    const result = await getDeepHealth();
+    expect(result.checks).toEqual({ mongo: 'ok', ai: 'ok', aiModel: 'unknown' });
+    expect(result.status).toBe('degraded');
   });
 
   it('service unreachable reports aiModel unknown, never a config claim', async () => {
@@ -172,9 +236,12 @@ describe('AI service vs AI model distinction', () => {
   });
 });
 
-describe('in-process history, uptime and incidents', () => {
+describe('probe history, uptime and incidents', () => {
   it('records probes, computes ok percent and groups incidents', async () => {
-    const ok = { mongo: async () => true, ai: async () => true };
+    const ok = {
+      mongo: async () => true,
+      ai: async () => ({ ok: true, model: 'gemini' as const }),
+    };
     const degraded = { mongo: async () => true, ai: async () => false };
     const down = { mongo: async () => false, ai: async () => false };
     await getDeepHealth(ok);
@@ -207,7 +274,7 @@ describe('in-process history, uptime and incidents', () => {
     resetHealthCache();
     const after = await getDeepHealth({
       mongo: async () => true,
-      ai: async () => true,
+      ai: async () => ({ ok: true, model: 'gemini' as const }),
     });
     expect(after.history).toHaveLength(1);
     expect(after.incidents).toHaveLength(0);

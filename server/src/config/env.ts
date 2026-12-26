@@ -54,6 +54,13 @@ const EnvSchema = z.object({
   // grocery reference prices. Without it the no-key API (25 queries a
   // day) is used; results are cached either way. Server env only.
   BLS_API_KEY: z.string().optional(),
+  // Public generative AI demo kill switch. Default OFF: enabling
+  // spends Gemini quota on anonymous guests, so it is the owner's
+  // explicit decision (docs/GENERATIVE_DEMO_PROPOSAL.md). Only the
+  // exact string "true" enables it; caps are per UTC day.
+  GUEST_GEN_DEMO_ENABLED: z.string().optional(),
+  GUEST_GEN_DEMO_PER_IP_DAILY: z.coerce.number().int().positive().optional(),
+  GUEST_GEN_DEMO_GLOBAL_DAILY: z.coerce.number().int().positive().optional(),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

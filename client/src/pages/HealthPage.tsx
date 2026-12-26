@@ -186,9 +186,22 @@ export function HealthPage() {
     void check();
   }, [check]);
 
+  // Defence in depth: an older server could report overall `ok`
+  // while the model check says unknown/not set up. That is degraded,
+  // not "everything is working". A missing aiModel (older server
+  // without the field) keeps the server's own verdict.
+  const effectiveStatus: HealthResponse['status'] =
+    state.kind === 'loaded' &&
+    state.health.status === 'ok' &&
+    (state.health.checks.aiModel === 'unknown' ||
+      state.health.checks.aiModel === 'not_configured')
+      ? 'degraded'
+      : state.kind === 'loaded'
+        ? state.health.status
+        : 'degraded';
   const overall =
     state.kind === 'loaded'
-      ? OVERALL[state.health.status]
+      ? OVERALL[effectiveStatus]
       : state.kind === 'unreachable'
         ? {
             label: 'We could not check the service',
@@ -290,9 +303,9 @@ export function HealthPage() {
             {state.health.uptime.since
               ? `, since ${formatWhen(state.health.uptime.since)}.`
               : '.'}{' '}
-            This history is kept in the server's memory only, so it starts
-            again whenever the server restarts — it is a recent snapshot,
-            not a full uptime record.
+            Checks are saved for 30 days, so this history survives server
+            restarts — but it only covers times a check actually ran, so
+            it is a recent snapshot, not a full uptime record.
           </p>
 
           {state.health.incidents && state.health.incidents.length > 0 ? (

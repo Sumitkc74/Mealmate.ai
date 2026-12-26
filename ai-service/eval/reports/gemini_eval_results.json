@@ -1,7 +1,18 @@
 {
-  "status": "blocked",
-  "reason": "GEMINI_API_KEY is not set in this environment; no Gemini calls were made and no metrics are reported.",
-  "scenarios_prepared": 8,
+  "status": "measured",
+  "run_date": "2026-12-24",
+  "run_by": "project owner locally (key in local .env, not committed)",
+  "model_env": "gemini-3.5-flash-lite",
+  "calls_made": 8,
   "max_calls_cap": 8,
-  "metrics": null
+  "temperature": 0,
+  "metrics": {
+    "mean_groundedness": 1.0,
+    "hallucinated_dish_names": 0,
+    "names_retrieved_dish_rate": 1.0,
+    "unsafe_recommendations": 0,
+    "median_latency_ms": 1810.2
+  },
+  "per_scenario": null,
+  "note": "Summary transcribed from reports/gemini_eval_report.md (the measured Dec 24, 2026 run); per-scenario rows were not retained in this repo and are not reconstructed here. An earlier run with GEMINI_MODEL=gemini-1.5-flash failed all 8 calls (404 model not found); its empty metrics are not results. Small fixed scenario set; a regression signal, not a quality claim. Invented ingredients/quantities in prose are not measured."
 }

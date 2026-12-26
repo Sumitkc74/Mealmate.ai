@@ -125,6 +125,7 @@ describe('GET /api/admin/backup', () => {
       recipesuggestions: 0,
       reverifyrunreports: 0,
       opsrunreports: 0,
+      serviceavailabilities: 0,
     });
     expect(Object.keys(res.body.collections).sort()).toEqual([
       'accounttombstones',
@@ -139,6 +140,7 @@ describe('GET /api/admin/backup', () => {
       'recipesuggestions',
       'recipetombstones',
       'reverifyrunreports',
+      'serviceavailabilities',
       'usernotices',
       'users',
     ]);

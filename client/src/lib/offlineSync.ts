@@ -67,10 +67,34 @@ function cacheKey(listId: string): string {
   return `${CACHE_PREFIX}${cacheScope()}:${listId}`;
 }
 
+function isPendingUpdate(value: unknown): value is PendingGroceryUpdate {
+  if (!value || typeof value !== 'object') return false;
+  const entry = value as Record<string, unknown>;
+  return (
+    typeof entry.id === 'string' &&
+    entry.id.length > 0 &&
+    (entry.userId === undefined || typeof entry.userId === 'string') &&
+    typeof entry.listId === 'string' &&
+    entry.listId.length > 0 &&
+    typeof entry.itemId === 'string' &&
+    entry.itemId.length > 0 &&
+    !!entry.patch &&
+    typeof entry.patch === 'object' &&
+    !Array.isArray(entry.patch) &&
+    typeof entry.timestamp === 'number' &&
+    Number.isFinite(entry.timestamp)
+  );
+}
+
 export function getOfflineGroceryQueue(): PendingGroceryUpdate[] {
   try {
     const raw = localStorage.getItem(QUEUE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    // Corrupted/foreign storage (partial write, older shape, manual
+    // edit) must never crash replay or wedge the queue forever:
+    // keep the well-formed entries, drop the rest.
+    return Array.isArray(parsed) ? parsed.filter(isPendingUpdate) : [];
   } catch {
     return [];
   }

@@ -85,6 +85,7 @@ describe('HealthPage', () => {
       'fetch',
       mockHealth({
         success: true,
+        // Even if a server says ok, no model set up is not "everything working".
         status: 'ok',
         checks: { mongo: 'ok', ai: 'ok', aiModel: 'not_configured' },
       })
@@ -95,6 +96,25 @@ describe('HealthPage', () => {
     expect(screen.getByText(/no ai model is set up behind it/i)).toBeInTheDocument();
     // Helper itself still shows Working; only the model is missing.
     expect(screen.getAllByText('Working')).toHaveLength(2);
+    expect(screen.queryByText(/everything is working/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/mostly working — ai is unavailable/i)).toBeInTheDocument();
+  });
+
+  it('does not call it healthy when AI model availability is unknown', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockHealth({
+        success: true,
+        status: 'ok',
+        checks: { mongo: 'ok', ai: 'ok', aiModel: 'unknown' },
+      })
+    );
+    render(<HealthPage />);
+    expect(
+      await screen.findByText(/mostly working — ai is unavailable/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/everything is working/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Unknown')).toBeInTheDocument();
   });
 
   it('shows Gemini ready, uptime, incidents and the resets-on-restart label', async () => {
@@ -122,7 +142,7 @@ describe('HealthPage', () => {
     render(<HealthPage />);
     expect(await screen.findByText('Gemini ready')).toBeInTheDocument();
     expect(screen.getByText(/working in 50% of the last 2 checks/i)).toBeInTheDocument();
-    expect(screen.getByText(/starts again whenever the server restarts/i)).toBeInTheDocument();
+    expect(screen.getByText(/survives server\s+restarts/i)).toBeInTheDocument();
     expect(screen.getByText(/ai was unavailable/i)).toBeInTheDocument();
     expect(screen.getByText(/not a full uptime record/i)).toBeInTheDocument();
   });

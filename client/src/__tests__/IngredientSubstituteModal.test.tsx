@@ -55,6 +55,34 @@ describe('IngredientSubstituteModal', () => {
     expect(await screen.findByText('flax egg')).toBeInTheDocument();
   });
 
+  it('shows an allergen-specific warning naming what the swap contains', async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        success: true,
+        ingredient: 'butter',
+        substitutions: [
+          {
+            target: 'butter',
+            substitute: 'cashew cream',
+            ratio: '1:1',
+            context: 'vegan',
+            notes: 'Blend until smooth.',
+          },
+          {
+            target: 'butter',
+            substitute: 'olive oil',
+            ratio: '1:0.75',
+            context: 'savoury',
+            notes: 'Great for sauteing.',
+          },
+        ],
+      },
+    });
+    renderOpen();
+    expect(await screen.findByText(/contains tree nuts/i)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/tree nuts/i);
+  });
+
   it('says the service is waking up when the request fails without a response', async () => {
     mockedGet.mockRejectedValue(axiosFailure());
 

@@ -25,6 +25,7 @@ import {
   type GuestDemoAnswer,
 } from '@/lib/guestAiDemo';
 import type { Recipe } from '@/types';
+import { GuestGenDemo } from './GuestGenDemo';
 
 /**
  * Floating cooking-assistant chat widget. Renders a sparkly FAB in the
@@ -790,6 +791,12 @@ function GuestAiDemo() {
           ))}
         </div>
       </div>
+
+      <GuestGenDemo
+        pantryIngredients={guestPantry.map((item) => item.ingredient)}
+        allergies={guestAllergies}
+        dietaryPreferences={guestDietary}
+      />
 
       {selected && (
         <div aria-live="polite" className="flex flex-col gap-2">

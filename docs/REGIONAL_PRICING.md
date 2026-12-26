@@ -120,3 +120,61 @@ Added December 24, 2026.
   Nepal, via HDX (median across monitored markets)", with the same
   price-month and retrieval-date labeling as USD. Market medians are
   not Kathmandu retail prices; the UI says stores may differ.
+
+## EUR reference pricing — researched again December 25, 2026, not integrated
+
+Conflict noted: the owner previously said to ignore EUR; a later
+improvement list asked for European reference pricing if there is a
+European audience. Research was done, but nothing was integrated,
+for both reasons below. EUR keeps the plain fallback ("Online
+reference prices are not available right now. You can still enter
+your own prices."), and entered EUR prices plus currency conversion
+(below) keep working.
+
+No genuinely free, no-key, reliable per-item retail source exists
+for Europe as a whole:
+
+- Open Prices (Open Food Facts) is free/no-key for reads, but
+  crowdsourced by barcode + shop, thin, and heavily skewed to
+  France; generic ingredients like "rice" mostly do not match.
+- Eurostat HICP publishes price indices, not absolute per-item
+  prices, so it cannot price a grocery line.
+- EC DG AGRI / ECB farm-gate and wholesale prices are not retail
+  shelf prices; showing them as grocery prices would mislead.
+- Turnkey retailer price files exist only per country (e.g.
+  Croatia's mandated daily files, Norway's Kassalapp) — one small
+  market each, not a European source, and Norway is not EUR.
+- Pan-European aggregators (Numbeo, Pepesto, Spoonacular) are
+  paid and/or key-required — excluded by the no-paid-APIs rule.
+
+Revisit only if the owner confirms a European audience and picks a
+country (then a per-country source behind the same provider
+interface) or accepts Open Prices' sparse coverage with clear
+labelling.
+
+## Currency conversion rates (live, free, no key)
+
+Added December 25, 2026. Conversion between USD/NPR/EUR (grocery
+totals, sustainability cost) now uses Frankfurter
+(https://frankfurter.dev): free, no key, no signup, daily reference
+rates blended from central banks and other official sources
+including the ECB. These are daily reference rates, not live
+market quotes.
+
+- Server: `GET /api/grocery/exchange-rates`
+  (`server/src/services/exchangeRates.ts`) — 12-hour cache,
+  stale-on-error with a 5-minute failure cache, sanity bounds on
+  EUR/NPR, and a cold-start fallback to MealMate's built-in static
+  approximate rates (1 USD ≈ 133 NPR ≈ 0.92 EUR, from 24 Dec 2026),
+  labelled as built-in, never as live.
+- Client: `client/src/lib/exchangeRates.ts` (12-hour browser cache
+  for live rates only) + `useExchangeRates`; totals and the
+  sustainability panel convert at the same rates they label.
+- Every converted amount names its rate, source, and rate date,
+  e.g. "Converted at 1 USD ≈ 0.8611 EUR — Frankfurter (daily
+  reference rates from central banks, including the European
+  Central Bank), rate date 24 Dec 2026." The static fallback keeps
+  the "built-in approximate rate … not a live exchange rate"
+  wording.
+- Tests: `server/src/__tests__/exchangeRates.test.ts`,
+  `client/src/__tests__/exchangeRates.test.ts`.

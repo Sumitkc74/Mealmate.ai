@@ -60,3 +60,26 @@ propagate in realtime to other open sessions of the same account
 (`useMealPlanRealtime`, `useGroceryRealtime`, cross-tab sync), and
 React Query caches are invalidated after migration so the UI shows
 the merged account data, not the pre-migration snapshot.
+
+## Recovery validation
+
+Beyond the narrative test above, recovery is covered by
+`client/src/__tests__/authSyncRecovery.test.ts`:
+
+- A queued offline edit survives a reload (storage is the only
+  carry-over) and replays exactly once.
+- Corrupted queue storage (invalid JSON, non-array shape) reads as
+  an empty queue instead of crashing replay; malformed entries are
+  dropped while well-formed entries in the same queue still replay
+  (`getOfflineGroceryQueue` validates every entry).
+- A queued edit overlays a refetched server list in the UI until
+  it syncs, and never overlays another account's view.
+- A corrupted cached grocery list is evicted, never served.
+
+Guest migration failure/retry, account-scoped replay, 401/403
+retention, and permanent-rejection dropping are covered in
+`guestMigration.test.ts`, `useGuestMigration.test.tsx`,
+`offlineSync.test.tsx`, and `authSyncDemo.test.ts`. Not covered by
+automated tests: a real second device/browser session and real
+network loss mid-PATCH — those need a manual check on the deployed
+app with a disposable account.

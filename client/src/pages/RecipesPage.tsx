@@ -313,6 +313,10 @@ export function RecipesPage() {
         favoriteIds,
         cookableOnly,
         isCookable: (r) => Boolean(pantryMatchFor(r, pantry)?.cookable),
+        pantryMissingFraction: (r) => {
+          const match = pantryMatchFor(r, pantry);
+          return match ? 1 - match.percent / 100 : null;
+        },
         limit: 6,
       }
     );

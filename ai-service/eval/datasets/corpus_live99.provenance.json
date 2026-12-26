@@ -1,0 +1,7 @@
+{
+ "source_url": "https://mealmate-ai.sumitkc74.com.np/api/recipes?limit=100",
+ "fetched_at_utc": "2026-12-26T01:12:18+00:00",
+ "api_total": 99,
+ "fetched": 99,
+ "note": "limit=200 is rejected by the API (max 100); paged at limit=100."
+}

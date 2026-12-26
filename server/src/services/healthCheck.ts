@@ -22,17 +22,28 @@
  * reports config presence only (is a Gemini key configured, or a
  * fallback provider?) and never calls Gemini, so it spends no quota.
  * "Service up but no model configured" is a real, different state from
- * "service asleep", and the status page labels them separately.
+ * "service asleep", and the status page labels them separately. The
+ * overall status is only `ok` when a model is known to be configured
+ * (Gemini or a fallback): model availability `unknown` (capabilities
+ * probe failed/timed out/unrecognised) or `not_configured` reports
+ * `degraded`, never a false "everything is working".
  *
- * Every real probe is also kept in a small in-process history ring so
- * /status can show recent checks, uptime and incidents. It is memory
- * only: it resets when the server restarts and only covers checks made
- * since then (the page says so plainly). It is not a monitoring record.
+ * Every real probe is also kept in a small history ring so /status can
+ * show recent checks, uptime and incidents. The ring is hydrated once
+ * from MongoDB (services/availabilityHistory, 30-day TTL) and every
+ * probe is persisted back, so the history survives restarts/deploys.
+ * It only covers moments when a probe actually ran and Mongo was up
+ * to store it — gaps are possible and the page says so plainly. It is
+ * a recent-checks view, not a contractual uptime record.
  */
 import axios from 'axios';
 import mongoose from 'mongoose';
 import { env } from '../config/env';
 import { recordAiHealth } from './aiMonitoring';
+import {
+  loadAvailabilitySamples,
+  recordAvailabilitySample,
+} from './availabilityHistory';
 
 export type CheckState = 'ok' | 'unreachable';
 
@@ -58,10 +69,10 @@ export interface HealthIncident {
 export interface DeepHealth {
   status: 'ok' | 'degraded' | 'down';
   checks: { mongo: CheckState; ai: CheckState; aiModel: AiModelState };
-  /** Recent probes, oldest first. In-process only; resets on restart. */
+  /** Recent probes, oldest first. Persisted in MongoDB; survives restarts. */
   history: HealthHistoryEntry[];
   uptime: {
-    /** Probes recorded since the server started (capped ring). */
+    /** Probes in the recent-history window (capped ring, persisted). */
     samples: number;
     /** Percent of recorded probes with status ok; null before any. */
     okPercent: number | null;
@@ -74,6 +85,8 @@ export interface DeepHealth {
 export interface AiProbeResult {
   ok: boolean;
   model: AiModelState;
+  /** Timed AI /health latency; null when unreachable or not timed. */
+  latencyMs?: number | null;
 }
 
 export interface HealthProbes {
@@ -180,12 +193,15 @@ async function probeAi(): Promise<AiProbeResult> {
   } catch {
     ok = false;
   }
+  const latencyMs = ok ? Date.now() - started : null;
   // Feed the admin AI-monitoring history (availability/latency/failures)
-  // from ordinary health polling, not only admin page visits.
-  recordAiHealth(ok, ok ? Date.now() - started : null);
+  // from ordinary health polling, not only admin page visits. The
+  // health sample persisted in runProbes carries this probe, so the
+  // AI ring must not persist a second copy of it.
+  recordAiHealth(ok, latencyMs, new Date(), { persist: false });
   // If the service itself is unreachable we know nothing about its
   // model config, whatever the parallel capabilities call said.
-  return { ok, model: ok ? await modelPromise : 'unknown' };
+  return { ok, model: ok ? await modelPromise : 'unknown', latencyMs };
 }
 
 const defaultProbes: HealthProbes = { mongo: probeMongo, ai: probeAi };
@@ -202,13 +218,32 @@ async function runProbes(probes: HealthProbes): Promise<DeepHealth> {
     ai: ai.ok ? ('ok' as const) : ('unreachable' as const),
     aiModel: ai.ok ? ai.model : ('unknown' as const),
   };
-  const status = !mongoOk ? 'down' : !ai.ok ? 'degraded' : 'ok';
-  history.push({
+  const modelKnownAvailable =
+    checks.aiModel === 'gemini' || checks.aiModel === 'fallback';
+  const status = !mongoOk
+    ? 'down'
+    : !ai.ok || !modelKnownAvailable
+      ? 'degraded'
+      : 'ok';
+  const entry: HealthHistoryEntry = {
     at: new Date().toISOString(),
     status,
     mongo: checks.mongo,
     ai: checks.ai,
     aiModel: checks.aiModel,
+  };
+  history.push(entry);
+  // Persist for restart survival (fire-and-forget, skipped when Mongo
+  // is down — see availabilityHistory). Explicit-probe test calls also
+  // record, matching the in-process ring's existing behaviour.
+  recordAvailabilitySample({
+    at: entry.at,
+    source: 'health',
+    status: entry.status,
+    mongo: entry.mongo,
+    ai: entry.ai,
+    aiModel: entry.aiModel,
+    aiLatencyMs: ai.latencyMs ?? null,
   });
   if (history.length > HEALTH_HISTORY_MAX) {
     history.splice(0, history.length - HEALTH_HISTORY_MAX);
@@ -218,12 +253,53 @@ async function runProbes(probes: HealthProbes): Promise<DeepHealth> {
 
 let cached: { at: number; result: DeepHealth } | null = null;
 let inFlight: Promise<DeepHealth> | null = null;
+let hydrated = false;
+let hydrating: Promise<void> | null = null;
+
+/**
+ * One-time load of persisted probe history into the ring (restart
+ * survival). Best-effort: if Mongo is down/slow the load returns null
+ * and hydration retries on a later probe; live probes keep appending
+ * meanwhile and are merged by timestamp, never duplicated.
+ */
+async function ensureHydrated(): Promise<void> {
+  if (hydrated) return;
+  if (!hydrating) {
+    hydrating = (async () => {
+      const samples = await loadAvailabilitySamples(HEALTH_HISTORY_MAX, 'health');
+      if (samples === null) return; // retry next probe
+      const seen = new Set(history.map((h) => `${h.at}|${h.status}`));
+      for (const sample of samples) {
+        if (!sample.status || !sample.mongo) continue;
+        const key = `${sample.at}|${sample.status}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        history.push({
+          at: sample.at,
+          status: sample.status,
+          mongo: sample.mongo,
+          ai: sample.ai,
+          aiModel: sample.aiModel ?? 'unknown',
+        });
+      }
+      history.sort((a, b) => a.at.localeCompare(b.at));
+      if (history.length > HEALTH_HISTORY_MAX) {
+        history.splice(0, history.length - HEALTH_HISTORY_MAX);
+      }
+      hydrated = true;
+    })().finally(() => {
+      hydrating = null;
+    });
+  }
+  return hydrating;
+}
 
 /**
  * Cached deep-health result. Passing explicit probes (tests) bypasses
  * the cache so each call really runs them.
  */
 export async function getDeepHealth(probes?: HealthProbes): Promise<DeepHealth> {
+  await ensureHydrated();
   if (probes) return runProbes(probes);
   if (cached && Date.now() - cached.at < HEALTH_CACHE_MS) return cached.result;
   if (!inFlight) {
@@ -243,5 +319,7 @@ export async function getDeepHealth(probes?: HealthProbes): Promise<DeepHealth> 
 export function resetHealthCache(): void {
   cached = null;
   inFlight = null;
+  hydrated = false;
+  hydrating = null;
   history.length = 0;
 }

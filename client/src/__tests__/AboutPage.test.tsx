@@ -24,7 +24,10 @@ describe('AboutPage', () => {
     expect(screen.getByRole('heading', { name: /how the ai is measured/i })).toBeInTheDocument();
     expect(screen.getByText(/50 search descriptions, 30 pantry/)).toBeInTheDocument();
     expect(screen.getAllByText(/Hit@5 1\.00/).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/0 hallucinated dish names/)).toBeInTheDocument();
+    // RAG fallback run and the measured Gemini run both report this.
+    expect(screen.getAllByText(/0 hallucinated dish names/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/Gemini answers \(8 scenarios\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Groundedness 1\.0/)).toBeInTheDocument();
     expect(screen.getByText(/0 of 201 returned recipes/)).toBeInTheDocument();
     expect(screen.getByText(/Hit@5 0\.93/)).toBeInTheDocument();
     expect(screen.getByText(/no latency figure is quoted/)).toBeInTheDocument();
@@ -74,7 +77,7 @@ describe('AboutPage', () => {
     // Dated coverage snapshot with the exact reproduce commands.
     expect(
       screen.getByText(
-        /Test coverage measured on Dec 23, 2026: the website \(client, excluding test files\) was 83\.31% lines, 83\.31% statements, 75\.53% functions, and 80\.45% branches; the server, re-measured in full on Dec 25, 2026 \(795 tests passed\), was 84\.25% lines, 81\.24% statements, 85\.20% functions, and 68\.24% branches/
+        /Test coverage measured on Dec 23, 2026: the website \(client, excluding test files\) was 83\.31% lines, 83\.31% statements, 75\.53% functions, and 80\.45% branches; the server, re-measured in full on Dec 25, 2026 \(835 tests passed\), was 84\.53% lines, 81\.53% statements, 84\.96% functions, and 68\.51% branches/
       )
     ).toBeInTheDocument();
     expect(

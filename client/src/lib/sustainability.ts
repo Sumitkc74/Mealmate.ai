@@ -94,21 +94,26 @@ export function saveSustainabilityCurrency(code: SustainabilityCurrency): void {
   }
 }
 
-/** Convert a USD amount at the static approximate rate. */
+/**
+ * Convert a USD amount. Uses live rates when the caller passes them
+ * (see lib/exchangeRates.ts); otherwise the static approximate rate.
+ */
 export function convertFromUsd(
   amountUsd: number,
-  code: SustainabilityCurrency
+  code: SustainabilityCurrency,
+  ratesFromUsd?: Record<SustainabilityCurrency, number>
 ): number {
-  return amountUsd * currencyInfo(code).rateFromUsd;
+  return amountUsd * (ratesFromUsd?.[code] ?? currencyInfo(code).rateFromUsd);
 }
 
 /** "$9.00", "Rs 1,197", "€8.28" — symbol + grouped amount. */
 export function formatSustainabilityCost(
   amountUsd: number,
-  code: SustainabilityCurrency
+  code: SustainabilityCurrency,
+  ratesFromUsd?: Record<SustainabilityCurrency, number>
 ): string {
   const info = currencyInfo(code);
-  const amount = convertFromUsd(amountUsd, code).toLocaleString('en-US', {
+  const amount = convertFromUsd(amountUsd, code, ratesFromUsd).toLocaleString('en-US', {
     minimumFractionDigits: info.decimals,
     maximumFractionDigits: info.decimals,
   });

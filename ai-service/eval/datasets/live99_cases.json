@@ -1,0 +1,3601 @@
+{
+ "search_metadata": [
+  {
+   "id": "meta-cuisine-american",
+   "query": "american",
+   "rule": "cuisine equals query",
+   "expected_recipe_ids": [
+    "blueberry-oat-pancakes-mxlduiox",
+    "chocolate-avocado-mousse-mxldumkk",
+    "lemon-garlic-salmon"
+   ]
+  },
+  {
+   "id": "meta-cuisine-greek",
+   "query": "greek",
+   "rule": "cuisine equals query",
+   "expected_recipe_ids": [
+    "greek-chicken-souvlaki-mxldttye",
+    "greek-gigantes-plaki-my288ldc",
+    "greek-spanakopita-my0yejzz"
+   ]
+  },
+  {
+   "id": "meta-cuisine-indian",
+   "query": "indian",
+   "rule": "cuisine equals query",
+   "expected_recipe_ids": [
+    "chicken-tikka-masala",
+    "indian-chana-masala-my272vz3",
+    "mango-lassi-mxldt681",
+    "masala-dosa-mxldt5ya",
+    "palak-paneer-mxldt5zo",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "meta-cuisine-italian",
+   "query": "italian",
+   "rule": "cuisine equals query",
+   "expected_recipe_ids": [
+    "creamy-tuscan-white-beans-mxldufwl",
+    "italian-eggplant-parmigiana-my272w2l",
+    "margherita-pizza"
+   ]
+  },
+  {
+   "id": "meta-cuisine-japanese",
+   "query": "japanese",
+   "rule": "cuisine equals query",
+   "expected_recipe_ids": [
+    "japanese-okonomiyaki-my0xv2ha",
+    "japanese-vegetable-tempura-my2875io",
+    "teriyaki-tofu-rice-bowl-mxldw5t0"
+   ]
+  },
+  {
+   "id": "meta-cuisine-nepali",
+   "query": "nepali",
+   "rule": "cuisine equals query",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "momo-mwsouy8v",
+    "nepali-aloo-tama-my28gl5i",
+    "nepali-chicken-momos-my0xtv3z",
+    "nepali-egg-curry-mxldt65i",
+    "sel-roti-mwsouyks",
+    "thukpa-mwsouz9r",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "meta-cuisine-spanish",
+   "query": "spanish",
+   "rule": "cuisine equals query",
+   "expected_recipe_ids": [
+    "spanish-paella-valenciana-my0to4s4",
+    "spanish-potato-omelette-mxldud1l",
+    "spanish-tortilla-espa-ola-my272w5d"
+   ]
+  },
+  {
+   "id": "meta-cuisine-thai",
+   "query": "thai",
+   "rule": "cuisine equals query",
+   "expected_recipe_ids": [
+    "shrimp-pad-thai-mxldtwxh",
+    "thai-mango-sticky-rice-my0yekdo",
+    "thai-vegetarian-pad-thai-my287xbk"
+   ]
+  },
+  {
+   "id": "meta-tag-baked",
+   "query": "baked",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "argentine-beef-empanadas-my0ym1qh",
+    "georgian-cheese-khachapuri-my0to4ui",
+    "german-k-sesp-tzle-my28jzyq",
+    "greek-gigantes-plaki-my288ldc",
+    "greek-spanakopita-my0yejzz",
+    "italian-eggplant-parmigiana-my272w2l",
+    "portuguese-pastel-de-nata-my0yw0ik",
+    "south-african-bobotie-my0xtuvq",
+    "turkish-imam-bayildi-my0to4q6"
+   ]
+  },
+  {
+   "id": "meta-tag-beef",
+   "query": "beef",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "argentine-beef-empanadas-my0ym1qh",
+    "cuban-ropa-vieja-my0yekj9",
+    "hungarian-beef-goulash-my0xv2p8",
+    "indonesian-beef-rendang-my0xv2b9",
+    "peruvian-lomo-saltado-my0to4hc",
+    "south-african-bobotie-my0xtuvq",
+    "taiwanese-beef-noodle-soup-my0xv2mo",
+    "uzbek-beef-plov-my0xtv1j"
+   ]
+  },
+  {
+   "id": "meta-tag-braised",
+   "query": "braised",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "cuban-ropa-vieja-my0yekj9",
+    "filipino-adobo-my0to4m5",
+    "senegalese-chicken-yassa-my0xtusp"
+   ]
+  },
+  {
+   "id": "meta-tag-breakfast",
+   "query": "breakfast",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "blueberry-oat-pancakes-mxlduiox",
+    "colombian-cheese-arepas-my0yuesh",
+    "egyptian-ful-medames-my28b1cl",
+    "israeli-shakshuka-my27zcdl",
+    "masala-dosa-mxldt5ya",
+    "shakshuka-mxldtqya",
+    "spanish-potato-omelette-mxldud1l",
+    "sri-lankan-egg-hoppers-my0xtv48"
+   ]
+  },
+  {
+   "id": "meta-tag-chicken",
+   "query": "chicken",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "filipino-adobo-my0to4m5",
+    "ghanaian-groundnut-stew-my0xtut2",
+    "jamaican-jerk-chicken-my0zdjzb",
+    "nepali-chicken-momos-my0xtv3z",
+    "senegalese-chicken-yassa-my0xtusp",
+    "singapore-hainanese-chicken-rice-my0xv2eg",
+    "spanish-paella-valenciana-my0to4s4"
+   ]
+  },
+  {
+   "id": "meta-tag-comfort-food",
+   "query": "comfort food",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "egyptian-koshari-my0xtupx",
+    "georgian-cheese-khachapuri-my0to4ui",
+    "german-k-sesp-tzle-my28jzyq",
+    "iranian-ash-reshteh-my2asjxh",
+    "irish-colcannon-my28orvt",
+    "italian-eggplant-parmigiana-my272w2l",
+    "polish-potato-and-cheese-pierogi-my0to4sd",
+    "russian-potato-vareniki-my28417i",
+    "south-african-bobotie-my0xtuvq",
+    "swedish-meatballs-with-lingonberry-my0yeju5"
+   ]
+  },
+  {
+   "id": "meta-tag-curry",
+   "query": "curry",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "cambodian-fish-amok-my0xv28j",
+    "chicken-tikka-masala",
+    "indian-chana-masala-my272vz3",
+    "indonesian-beef-rendang-my0xv2b9",
+    "nepali-aloo-tama-my28gl5i",
+    "nepali-egg-curry-mxldt65i",
+    "palak-paneer-mxldt5zo"
+   ]
+  },
+  {
+   "id": "meta-tag-dessert",
+   "query": "dessert",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "chocolate-avocado-mousse-mxldumkk",
+    "mango-lassi-mxldt681",
+    "portuguese-pastel-de-nata-my0yw0ik",
+    "thai-mango-sticky-rice-my0yekdo",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "meta-tag-dumplings",
+   "query": "dumplings",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "nepali-chicken-momos-my0xtv3z",
+    "polish-potato-and-cheese-pierogi-my0to4sd",
+    "russian-potato-vareniki-my28417i"
+   ]
+  },
+  {
+   "id": "meta-tag-grilled",
+   "query": "grilled",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "chicken-sekuwa-mxldt5vh",
+    "greek-chicken-souvlaki-mxldttye",
+    "jamaican-jerk-chicken-my0zdjzb"
+   ]
+  },
+  {
+   "id": "meta-tag-healthy",
+   "query": "healthy",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "beef-tacos",
+    "chicken-tikka-masala",
+    "lemon-garlic-salmon"
+   ]
+  },
+  {
+   "id": "meta-tag-high-protein",
+   "query": "high protein",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "beef-bibimbap-mxldu9cc",
+    "beef-tacos",
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "chicken-tikka-masala",
+    "creamy-tuscan-white-beans-mxldufwl",
+    "greek-chicken-souvlaki-mxldttye",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "lemon-garlic-salmon",
+    "nepali-egg-curry-mxldt65i",
+    "teriyaki-tofu-rice-bowl-mxldw5t0"
+   ]
+  },
+  {
+   "id": "meta-tag-indian",
+   "query": "indian",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "chicken-tikka-masala",
+    "mango-lassi-mxldt681",
+    "masala-dosa-mxldt5ya",
+    "palak-paneer-mxldt5zo",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "meta-tag-nepali",
+   "query": "nepali",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "momo-mwsouy8v",
+    "nepali-egg-curry-mxldt65i",
+    "sel-roti-mwsouyks",
+    "thukpa-mwsouz9r",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "meta-tag-noodles",
+   "query": "noodles",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "korean-japchae-my0xv2kc",
+    "malaysian-curry-laksa-my0xv2bx",
+    "taiwanese-beef-noodle-soup-my0xv2mo",
+    "thai-vegetarian-pad-thai-my287xbk",
+    "thukpa-mwsouz9r"
+   ]
+  },
+  {
+   "id": "meta-tag-one-pot",
+   "query": "one pot",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "brazilian-feijoada-my0to4pe",
+    "cuban-ropa-vieja-my0yekj9",
+    "filipino-adobo-my0to4m5",
+    "finnish-salmon-soup-my0yejx2",
+    "ghanaian-groundnut-stew-my0xtut2",
+    "hungarian-beef-goulash-my0xv2p8",
+    "lebanese-mujadara-my0xtuyj",
+    "moroccan-vegetable-tagine-my0xtun4",
+    "nigerian-jollof-rice-my0to4sm",
+    "senegalese-chicken-yassa-my0xtusp",
+    "uzbek-beef-plov-my0xtv1j"
+   ]
+  },
+  {
+   "id": "meta-tag-rice",
+   "query": "rice",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "beef-bibimbap-mxldu9cc",
+    "nigerian-jollof-rice-my0to4sm",
+    "singapore-hainanese-chicken-rice-my0xv2eg",
+    "spanish-paella-valenciana-my0to4s4",
+    "uzbek-beef-plov-my0xtv1j",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "meta-tag-salad",
+   "query": "salad",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "burmese-tea-leaf-salad-my0xv269",
+    "indonesian-gado-gado-my28f2gq",
+    "lebanese-tabbouleh-my2aizwx"
+   ]
+  },
+  {
+   "id": "meta-tag-seafood",
+   "query": "seafood",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "lemon-garlic-salmon",
+    "malaysian-curry-laksa-my0xv2bx",
+    "shrimp-pad-thai-mxldtwxh"
+   ]
+  },
+  {
+   "id": "meta-tag-side",
+   "query": "side",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "irish-colcannon-my28orvt",
+    "jamaican-rice-and-peas-my286m9s",
+    "kenyan-sukuma-wiki-with-ugali-my28hfxd",
+    "lebanese-tabbouleh-my2aizwx",
+    "south-african-chakalaka-my272wax"
+   ]
+  },
+  {
+   "id": "meta-tag-snack",
+   "query": "snack",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "argentine-beef-empanadas-my0ym1qh",
+    "burmese-tea-leaf-salad-my0xv269",
+    "colombian-cheese-arepas-my0yuesh",
+    "egyptian-ful-medames-my28b1cl",
+    "greek-spanakopita-my0yejzz",
+    "japanese-okonomiyaki-my0xv2ha",
+    "japanese-vegetable-tempura-my2875io",
+    "lebanese-tabbouleh-my2aizwx",
+    "levantine-falafel-with-pita-my272w7w",
+    "mexican-horchata-my0ywlji",
+    "nepali-chicken-momos-my0xtv3z",
+    "nigerian-akara-my272w87",
+    "peruvian-papa-a-la-huanca-na-my2aekfn",
+    "portuguese-pastel-de-nata-my0yw0ik",
+    "spanish-tortilla-espa-ola-my272w5d",
+    "sri-lankan-egg-hoppers-my0xtv48",
+    "thai-mango-sticky-rice-my0yekdo",
+    "trinidadian-doubles-my2ahq1e"
+   ]
+  },
+  {
+   "id": "meta-tag-soup",
+   "query": "soup",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "finnish-salmon-soup-my0yejx2",
+    "hungarian-beef-goulash-my0xv2p8",
+    "iranian-ash-reshteh-my2asjxh",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "malaysian-curry-laksa-my0xv2bx",
+    "portuguese-caldo-verde-vegetarian-my285e0r",
+    "taiwanese-beef-noodle-soup-my0xv2mo",
+    "thukpa-mwsouz9r",
+    "ukrainian-vegetarian-borscht-my283as1"
+   ]
+  },
+  {
+   "id": "meta-tag-spicy",
+   "query": "spicy",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "bhutanese-ema-datshi-my2aiext",
+    "chicken-choila-mxldt5m3",
+    "chinese-mapo-tofu-my0xv2gw",
+    "ethiopian-shiro-wat-my0to3rm",
+    "filipino-laing-my28fhoe",
+    "jamaican-jerk-chicken-my0zdjzb",
+    "malaysian-curry-laksa-my0xv2bx",
+    "nigerian-jollof-rice-my0to4sm",
+    "south-african-chakalaka-my272wax"
+   ]
+  },
+  {
+   "id": "meta-tag-steamed",
+   "query": "steamed",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "cambodian-fish-amok-my0xv28j",
+    "momo-mwsouy8v",
+    "nepali-chicken-momos-my0xtv3z",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "meta-tag-stew",
+   "query": "stew",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "brazilian-feijoada-my0to4pe",
+    "chilean-porotos-granados-my2ah4se",
+    "ethiopian-shiro-wat-my0to3rm",
+    "french-ratatouille-my272w2b",
+    "georgian-lobio-my282dmx",
+    "ghanaian-groundnut-stew-my0xtut2",
+    "ghanaian-red-red-my272wan",
+    "iranian-ghormeh-sabzi-my0xtv16",
+    "moroccan-chickpea-tagine-mxldu6e8",
+    "moroccan-vegetable-tagine-my0xtun4"
+   ]
+  },
+  {
+   "id": "meta-tag-stir-fry",
+   "query": "stir fry",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "chinese-mapo-tofu-my0xv2gw",
+    "korean-japchae-my0xv2kc",
+    "peruvian-lomo-saltado-my0to4hc",
+    "thai-vegetarian-pad-thai-my287xbk"
+   ]
+  },
+  {
+   "id": "meta-tag-street-food",
+   "query": "street food",
+   "rule": "tag equals query",
+   "expected_recipe_ids": [
+    "argentine-beef-empanadas-my0ym1qh",
+    "egyptian-koshari-my0xtupx",
+    "japanese-okonomiyaki-my0xv2ha",
+    "levantine-falafel-with-pita-my272w7w",
+    "nigerian-akara-my272w87",
+    "trinidadian-doubles-my2ahq1e"
+   ]
+  },
+  {
+   "id": "meta-egyptian-vegan",
+   "query": "egyptian vegan",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "egyptian-ful-medames-my28b1cl",
+    "egyptian-koshari-my0xtupx"
+   ]
+  },
+  {
+   "id": "meta-filipino-dinner",
+   "query": "filipino dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "filipino-adobo-my0to4m5",
+    "filipino-laing-my28fhoe"
+   ]
+  },
+  {
+   "id": "meta-ghanaian-dinner",
+   "query": "ghanaian dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "ghanaian-groundnut-stew-my0xtut2",
+    "ghanaian-red-red-my272wan"
+   ]
+  },
+  {
+   "id": "meta-ghanaian-stew",
+   "query": "ghanaian stew",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "ghanaian-groundnut-stew-my0xtut2",
+    "ghanaian-red-red-my272wan"
+   ]
+  },
+  {
+   "id": "meta-greek-baked",
+   "query": "greek baked",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "greek-gigantes-plaki-my288ldc",
+    "greek-spanakopita-my0yejzz"
+   ]
+  },
+  {
+   "id": "meta-greek-dinner",
+   "query": "greek dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "greek-chicken-souvlaki-mxldttye",
+    "greek-gigantes-plaki-my288ldc"
+   ]
+  },
+  {
+   "id": "meta-indian-curry",
+   "query": "indian curry",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "chicken-tikka-masala",
+    "indian-chana-masala-my272vz3",
+    "palak-paneer-mxldt5zo"
+   ]
+  },
+  {
+   "id": "meta-indian-dinner",
+   "query": "indian dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "chicken-tikka-masala",
+    "indian-chana-masala-my272vz3",
+    "palak-paneer-mxldt5zo",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "meta-indian-indian",
+   "query": "indian indian",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "chicken-tikka-masala",
+    "mango-lassi-mxldt681",
+    "masala-dosa-mxldt5ya",
+    "palak-paneer-mxldt5zo",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "meta-indian-vegan",
+   "query": "indian vegan",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "indian-chana-masala-my272vz3",
+    "masala-dosa-mxldt5ya",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "meta-indian-vegetarian",
+   "query": "indian vegetarian",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "mango-lassi-mxldt681",
+    "palak-paneer-mxldt5zo"
+   ]
+  },
+  {
+   "id": "meta-indonesian-dinner",
+   "query": "indonesian dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "indonesian-beef-rendang-my0xv2b9",
+    "indonesian-gado-gado-my28f2gq"
+   ]
+  },
+  {
+   "id": "meta-iranian-dinner",
+   "query": "iranian dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "iranian-ash-reshteh-my2asjxh",
+    "iranian-ghormeh-sabzi-my0xtv16"
+   ]
+  },
+  {
+   "id": "meta-italian-dinner",
+   "query": "italian dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "creamy-tuscan-white-beans-mxldufwl",
+    "italian-eggplant-parmigiana-my272w2l",
+    "margherita-pizza"
+   ]
+  },
+  {
+   "id": "meta-italian-italian",
+   "query": "italian italian",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "creamy-tuscan-white-beans-mxldufwl",
+    "margherita-pizza"
+   ]
+  },
+  {
+   "id": "meta-italian-vegetarian",
+   "query": "italian vegetarian",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "creamy-tuscan-white-beans-mxldufwl",
+    "italian-eggplant-parmigiana-my272w2l",
+    "margherita-pizza"
+   ]
+  },
+  {
+   "id": "meta-jamaican-dinner",
+   "query": "jamaican dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "jamaican-jerk-chicken-my0zdjzb",
+    "jamaican-rice-and-peas-my286m9s"
+   ]
+  },
+  {
+   "id": "meta-japanese-dinner",
+   "query": "japanese dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "japanese-okonomiyaki-my0xv2ha",
+    "japanese-vegetable-tempura-my2875io",
+    "teriyaki-tofu-rice-bowl-mxldw5t0"
+   ]
+  },
+  {
+   "id": "meta-japanese-snack",
+   "query": "japanese snack",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "japanese-okonomiyaki-my0xv2ha",
+    "japanese-vegetable-tempura-my2875io"
+   ]
+  },
+  {
+   "id": "meta-japanese-vegan",
+   "query": "japanese vegan",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "japanese-vegetable-tempura-my2875io",
+    "teriyaki-tofu-rice-bowl-mxldw5t0"
+   ]
+  },
+  {
+   "id": "meta-korean-dinner",
+   "query": "korean dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "beef-bibimbap-mxldu9cc",
+    "korean-japchae-my0xv2kc"
+   ]
+  },
+  {
+   "id": "meta-lebanese-vegan",
+   "query": "lebanese vegan",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "lebanese-mujadara-my0xtuyj",
+    "lebanese-tabbouleh-my2aizwx"
+   ]
+  },
+  {
+   "id": "meta-moroccan-dinner",
+   "query": "moroccan dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "moroccan-chickpea-tagine-mxldu6e8",
+    "moroccan-vegetable-tagine-my0xtun4"
+   ]
+  },
+  {
+   "id": "meta-moroccan-stew",
+   "query": "moroccan stew",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "moroccan-chickpea-tagine-mxldu6e8",
+    "moroccan-vegetable-tagine-my0xtun4"
+   ]
+  },
+  {
+   "id": "meta-moroccan-vegan",
+   "query": "moroccan vegan",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "moroccan-chickpea-tagine-mxldu6e8",
+    "moroccan-vegetable-tagine-my0xtun4"
+   ]
+  },
+  {
+   "id": "meta-nepali-curry",
+   "query": "nepali curry",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "nepali-aloo-tama-my28gl5i",
+    "nepali-egg-curry-mxldt65i"
+   ]
+  },
+  {
+   "id": "meta-nepali-dinner",
+   "query": "nepali dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "nepali-aloo-tama-my28gl5i",
+    "nepali-egg-curry-mxldt65i"
+   ]
+  },
+  {
+   "id": "meta-nepali-high-protein",
+   "query": "nepali high protein",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "nepali-egg-curry-mxldt65i"
+   ]
+  },
+  {
+   "id": "meta-nepali-nepali",
+   "query": "nepali nepali",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "momo-mwsouy8v",
+    "nepali-egg-curry-mxldt65i",
+    "sel-roti-mwsouyks",
+    "thukpa-mwsouz9r",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "meta-nepali-soup",
+   "query": "nepali soup",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "thukpa-mwsouz9r"
+   ]
+  },
+  {
+   "id": "meta-nepali-steamed",
+   "query": "nepali steamed",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "momo-mwsouy8v",
+    "nepali-chicken-momos-my0xtv3z",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "meta-nepali-vegan",
+   "query": "nepali vegan",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "nepali-aloo-tama-my28gl5i"
+   ]
+  },
+  {
+   "id": "meta-nepali-vegetarian",
+   "query": "nepali vegetarian",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "meta-nigerian-gluten-free",
+   "query": "nigerian gluten free",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "nigerian-akara-my272w87",
+    "nigerian-jollof-rice-my0to4sm"
+   ]
+  },
+  {
+   "id": "meta-peruvian-dinner",
+   "query": "peruvian dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "peruvian-lomo-saltado-my0to4hc",
+    "peruvian-papa-a-la-huanca-na-my2aekfn"
+   ]
+  },
+  {
+   "id": "meta-spanish-dinner",
+   "query": "spanish dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "spanish-paella-valenciana-my0to4s4",
+    "spanish-tortilla-espa-ola-my272w5d"
+   ]
+  },
+  {
+   "id": "meta-spanish-gluten-free",
+   "query": "spanish gluten free",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "spanish-paella-valenciana-my0to4s4",
+    "spanish-tortilla-espa-ola-my272w5d"
+   ]
+  },
+  {
+   "id": "meta-spanish-vegetarian",
+   "query": "spanish vegetarian",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "spanish-potato-omelette-mxldud1l",
+    "spanish-tortilla-espa-ola-my272w5d"
+   ]
+  },
+  {
+   "id": "meta-thai-dinner",
+   "query": "thai dinner",
+   "rule": "cuisine and tag both match",
+   "expected_recipe_ids": [
+    "shrimp-pad-thai-mxldtwxh",
+    "thai-vegetarian-pad-thai-my287xbk"
+   ]
+  }
+ ],
+ "search_ingredient": [
+  {
+   "id": "ing-beef",
+   "query": "beef",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "argentine-beef-empanadas-my0ym1qh",
+    "beef-bibimbap-mxldu9cc",
+    "beef-tacos",
+    "cuban-ropa-vieja-my0yekj9",
+    "hungarian-beef-goulash-my0xv2p8",
+    "indonesian-beef-rendang-my0xv2b9",
+    "korean-japchae-my0xv2kc",
+    "peruvian-lomo-saltado-my0to4hc",
+    "south-african-bobotie-my0xtuvq",
+    "swedish-meatballs-with-lingonberry-my0yeju5",
+    "taiwanese-beef-noodle-soup-my0xv2mo",
+    "uzbek-beef-plov-my0xtv1j"
+   ]
+  },
+  {
+   "id": "ing-brown",
+   "query": "brown",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "beef-bibimbap-mxldu9cc",
+    "cambodian-fish-amok-my0xv28j",
+    "egyptian-koshari-my0xtupx",
+    "filipino-adobo-my0to4m5",
+    "indonesian-beef-rendang-my0xv2b9",
+    "indonesian-gado-gado-my28f2gq",
+    "iranian-ash-reshteh-my2asjxh",
+    "jamaican-jerk-chicken-my0zdjzb",
+    "lebanese-mujadara-my0xtuyj",
+    "shrimp-pad-thai-mxldtwxh",
+    "taiwanese-beef-noodle-soup-my0xv2mo",
+    "thai-vegetarian-pad-thai-my287xbk"
+   ]
+  },
+  {
+   "id": "ing-coriander",
+   "query": "coriander",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "egyptian-koshari-my0xtupx",
+    "georgian-lobio-my282dmx",
+    "indian-chana-masala-my272vz3",
+    "indonesian-beef-rendang-my0xv2b9",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "levantine-falafel-with-pita-my272w7w",
+    "nepali-aloo-tama-my28gl5i",
+    "nepali-chicken-momos-my0xtv3z",
+    "nepali-egg-curry-mxldt65i",
+    "palak-paneer-mxldt5zo"
+   ]
+  },
+  {
+   "id": "ing-lime",
+   "query": "lime",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "beef-tacos",
+    "burmese-tea-leaf-salad-my0xv269",
+    "cambodian-fish-amok-my0xv28j",
+    "indonesian-beef-rendang-my0xv2b9",
+    "indonesian-gado-gado-my28f2gq",
+    "jamaican-jerk-chicken-my0zdjzb",
+    "malaysian-curry-laksa-my0xv2bx",
+    "shrimp-pad-thai-mxldtwxh",
+    "singapore-hainanese-chicken-rice-my0xv2eg",
+    "sri-lankan-egg-hoppers-my0xtv48",
+    "thai-vegetarian-pad-thai-my287xbk",
+    "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+   ]
+  },
+  {
+   "id": "ing-rinsed",
+   "query": "rinsed",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "burmese-tea-leaf-salad-my0xv269",
+    "chinese-mapo-tofu-my0xv2gw",
+    "egyptian-koshari-my0xtupx",
+    "indian-chana-masala-my272vz3",
+    "iranian-ghormeh-sabzi-my0xtv16",
+    "jamaican-rice-and-peas-my286m9s",
+    "lebanese-mujadara-my0xtuyj",
+    "moroccan-vegetable-tagine-my0xtun4",
+    "nepali-aloo-tama-my28gl5i",
+    "nigerian-jollof-rice-my0to4sm",
+    "singapore-hainanese-chicken-rice-my0xv2eg",
+    "uzbek-beef-plov-my0xtv1j"
+   ]
+  },
+  {
+   "id": "ing-smoked",
+   "query": "smoked",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "argentine-beef-empanadas-my0ym1qh",
+    "brazilian-feijoada-my0to4pe",
+    "chilean-porotos-granados-my2ah4se",
+    "cuban-ropa-vieja-my0yekj9",
+    "ghanaian-groundnut-stew-my0xtut2",
+    "ghanaian-red-red-my272wan",
+    "israeli-shakshuka-my27zcdl",
+    "moroccan-vegetable-tagine-my0xtun4",
+    "nigerian-akara-my272w87",
+    "portuguese-caldo-verde-vegetarian-my285e0r",
+    "spanish-paella-valenciana-my0to4s4",
+    "spanish-tortilla-espa-ola-my272w5d"
+   ]
+  },
+  {
+   "id": "ing-carrots",
+   "query": "carrots",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "beef-bibimbap-mxldu9cc",
+    "finnish-salmon-soup-my0yejx2",
+    "greek-gigantes-plaki-my288ldc",
+    "hungarian-beef-goulash-my0xv2p8",
+    "korean-japchae-my0xv2kc",
+    "moroccan-vegetable-tagine-my0xtun4",
+    "south-african-chakalaka-my272wax",
+    "thukpa-mwsouz9r",
+    "ukrainian-vegetarian-borscht-my283as1",
+    "uzbek-beef-plov-my0xtv1j",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "ing-drained",
+   "query": "drained",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "egyptian-ful-medames-my28b1cl",
+    "egyptian-koshari-my0xtupx",
+    "indian-chana-masala-my272vz3",
+    "iranian-ghormeh-sabzi-my0xtv16",
+    "jamaican-rice-and-peas-my286m9s",
+    "levantine-falafel-with-pita-my272w7w",
+    "moroccan-vegetable-tagine-my0xtun4",
+    "polish-potato-and-cheese-pierogi-my0to4sd",
+    "trinidadian-doubles-my2ahq1e",
+    "ukrainian-vegetarian-borscht-my283as1",
+    "uzbek-beef-plov-my0xtv1j"
+   ]
+  },
+  {
+   "id": "ing-sesame",
+   "query": "sesame",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "beef-bibimbap-mxldu9cc",
+    "burmese-tea-leaf-salad-my0xv269",
+    "korean-japchae-my0xv2kc",
+    "momo-mwsouy8v",
+    "nepali-chicken-momos-my0xtv3z",
+    "singapore-hainanese-chicken-rice-my0xv2eg",
+    "teriyaki-tofu-rice-bowl-mxldw5t0",
+    "thai-mango-sticky-rice-my0yekdo",
+    "vegetable-stir-fry-mwsk7xfs",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "ing-chickpeas",
+   "query": "chickpeas",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "burmese-tea-leaf-salad-my0xv269",
+    "egyptian-koshari-my0xtupx",
+    "indian-chana-masala-my272vz3",
+    "iranian-ash-reshteh-my2asjxh",
+    "levantine-falafel-with-pita-my272w7w",
+    "moroccan-chickpea-tagine-mxldu6e8",
+    "moroccan-vegetable-tagine-my0xtun4",
+    "trinidadian-doubles-my2ahq1e",
+    "uzbek-beef-plov-my0xtv1j"
+   ]
+  },
+  {
+   "id": "ing-mustard",
+   "query": "mustard",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "masala-dosa-mxldt5ya",
+    "nepali-aloo-tama-my28gl5i",
+    "nepali-egg-curry-mxldt65i",
+    "senegalese-chicken-yassa-my0xtusp"
+   ]
+  },
+  {
+   "id": "ing-cheese",
+   "query": "cheese",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "bhutanese-ema-datshi-my2aiext",
+    "colombian-cheese-arepas-my0yuesh",
+    "creamy-tuscan-white-beans-mxldufwl",
+    "georgian-cheese-khachapuri-my0to4ui",
+    "greek-spanakopita-my0yejzz",
+    "margherita-pizza",
+    "polish-potato-and-cheese-pierogi-my0to4sd",
+    "shakshuka-mxldtqya"
+   ]
+  },
+  {
+   "id": "ing-chilies",
+   "query": "chilies",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "bhutanese-ema-datshi-my2aiext",
+    "burmese-tea-leaf-salad-my0xv269",
+    "chicken-choila-mxldt5m3",
+    "filipino-laing-my28fhoe",
+    "indonesian-beef-rendang-my0xv2b9",
+    "nepali-aloo-tama-my28gl5i",
+    "singapore-hainanese-chicken-rice-my0xv2eg",
+    "taiwanese-beef-noodle-soup-my0xv2mo"
+   ]
+  },
+  {
+   "id": "ing-cinnamon",
+   "query": "cinnamon",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "blueberry-oat-pancakes-mxlduiox",
+    "jamaican-jerk-chicken-my0zdjzb",
+    "lebanese-mujadara-my0xtuyj",
+    "mexican-horchata-my0ywlji",
+    "moroccan-chickpea-tagine-mxldu6e8",
+    "moroccan-vegetable-tagine-my0xtun4",
+    "portuguese-pastel-de-nata-my0yw0ik",
+    "taiwanese-beef-noodle-soup-my0xv2mo"
+   ]
+  },
+  {
+   "id": "ing-grain",
+   "query": "grain",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "beef-bibimbap-mxldu9cc",
+    "egyptian-koshari-my0xtupx",
+    "jamaican-rice-and-peas-my286m9s",
+    "lebanese-mujadara-my0xtuyj",
+    "mexican-horchata-my0ywlji",
+    "nigerian-jollof-rice-my0to4sm",
+    "spanish-paella-valenciana-my0to4s4",
+    "uzbek-beef-plov-my0xtv1j"
+   ]
+  },
+  {
+   "id": "ing-noodles",
+   "query": "noodles",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "iranian-ash-reshteh-my2asjxh",
+    "korean-japchae-my0xv2kc",
+    "malaysian-curry-laksa-my0xv2bx",
+    "shrimp-pad-thai-mxldtwxh",
+    "taiwanese-beef-noodle-soup-my0xv2mo",
+    "thai-vegetarian-pad-thai-my287xbk",
+    "thukpa-mwsouz9r",
+    "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+   ]
+  },
+  {
+   "id": "ing-shredded",
+   "query": "shredded",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "burmese-tea-leaf-salad-my0xv269",
+    "indonesian-gado-gado-my28f2gq",
+    "irish-colcannon-my28orvt",
+    "japanese-okonomiyaki-my0xv2ha",
+    "kenyan-sukuma-wiki-with-ugali-my28hfxd",
+    "portuguese-caldo-verde-vegetarian-my285e0r",
+    "south-african-chakalaka-my272wax",
+    "ukrainian-vegetarian-borscht-my283as1"
+   ]
+  },
+  {
+   "id": "ing-spinach",
+   "query": "spinach",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "beef-bibimbap-mxldu9cc",
+    "cambodian-fish-amok-my0xv28j",
+    "creamy-tuscan-white-beans-mxldufwl",
+    "dal-bhat-mwsourja",
+    "greek-spanakopita-my0yejzz",
+    "iranian-ash-reshteh-my2asjxh",
+    "korean-japchae-my0xv2kc",
+    "palak-paneer-mxldt5zo"
+   ]
+  },
+  {
+   "id": "ing-tomato",
+   "query": "tomato",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "beef-tacos",
+    "ethiopian-shiro-wat-my0to3rm",
+    "ghanaian-groundnut-stew-my0xtut2",
+    "greek-gigantes-plaki-my288ldc",
+    "gundruk-mwsouyxs",
+    "nigerian-jollof-rice-my0to4sm",
+    "south-african-chakalaka-my272wax",
+    "spanish-paella-valenciana-my0to4s4"
+   ]
+  },
+  {
+   "id": "ing-bean",
+   "query": "bean",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "beef-bibimbap-mxldu9cc",
+    "chinese-mapo-tofu-my0xv2gw",
+    "indonesian-gado-gado-my28f2gq",
+    "malaysian-curry-laksa-my0xv2bx",
+    "shrimp-pad-thai-mxldtwxh",
+    "taiwanese-beef-noodle-soup-my0xv2mo",
+    "thai-vegetarian-pad-thai-my287xbk"
+   ]
+  },
+  {
+   "id": "ing-bread",
+   "query": "bread",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "creamy-tuscan-white-beans-mxldufwl",
+    "finnish-salmon-soup-my0yejx2",
+    "greek-chicken-souvlaki-mxldttye",
+    "israeli-shakshuka-my27zcdl",
+    "portuguese-caldo-verde-vegetarian-my285e0r",
+    "shakshuka-mxldtqya",
+    "south-african-bobotie-my0xtuvq"
+   ]
+  },
+  {
+   "id": "ing-cabbage",
+   "query": "cabbage",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "burmese-tea-leaf-salad-my0xv269",
+    "indonesian-gado-gado-my28f2gq",
+    "irish-colcannon-my28orvt",
+    "japanese-okonomiyaki-my0xv2ha",
+    "south-african-chakalaka-my272wax",
+    "thukpa-mwsouz9r",
+    "ukrainian-vegetarian-borscht-my283as1"
+   ]
+  },
+  {
+   "id": "ing-cream",
+   "query": "cream",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "creamy-tuscan-white-beans-mxldufwl",
+    "finnish-salmon-soup-my0yejx2",
+    "palak-paneer-mxldt5zo",
+    "polish-potato-and-cheese-pierogi-my0to4sd",
+    "russian-potato-vareniki-my28417i",
+    "swedish-meatballs-with-lingonberry-my0yeju5",
+    "ukrainian-vegetarian-borscht-my283as1"
+   ]
+  },
+  {
+   "id": "ing-halved",
+   "query": "halved",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "malaysian-curry-laksa-my0xv2bx",
+    "moroccan-vegetable-tagine-my0xtun4",
+    "peruvian-papa-a-la-huanca-na-my2aekfn",
+    "senegalese-chicken-yassa-my0xtusp",
+    "spanish-paella-valenciana-my0to4s4",
+    "taiwanese-beef-noodle-soup-my0xv2mo",
+    "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+   ]
+  },
+  {
+   "id": "ing-masala",
+   "query": "masala",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "chicken-sekuwa-mxldt5vh",
+    "chicken-tikka-masala",
+    "indian-chana-masala-my272vz3",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "nepali-egg-curry-mxldt65i",
+    "palak-paneer-mxldt5zo",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "ing-sweet",
+   "query": "sweet",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "ghanaian-groundnut-stew-my0xtut2",
+    "hungarian-beef-goulash-my0xv2p8",
+    "japanese-vegetable-tempura-my2875io",
+    "korean-japchae-my0xv2kc",
+    "moroccan-chickpea-tagine-mxldu6e8",
+    "moroccan-vegetable-tagine-my0xtun4",
+    "spanish-paella-valenciana-my0to4s4"
+   ]
+  },
+  {
+   "id": "ing-cucumber",
+   "query": "cucumber",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "greek-chicken-souvlaki-mxldttye",
+    "lebanese-mujadara-my0xtuyj",
+    "levantine-falafel-with-pita-my272w7w",
+    "singapore-hainanese-chicken-rice-my0xv2eg",
+    "trinidadian-doubles-my2ahq1e",
+    "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+   ]
+  },
+  {
+   "id": "ing-curry",
+   "query": "curry",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "malaysian-curry-laksa-my0xv2bx",
+    "masala-dosa-mxldt5ya",
+    "nigerian-jollof-rice-my0to4sm",
+    "south-african-bobotie-my0xtuvq",
+    "south-african-chakalaka-my272wax",
+    "trinidadian-doubles-my2ahq1e"
+   ]
+  },
+  {
+   "id": "ing-garam",
+   "query": "garam",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "chicken-sekuwa-mxldt5vh",
+    "chicken-tikka-masala",
+    "indian-chana-masala-my272vz3",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "nepali-egg-curry-mxldt65i",
+    "palak-paneer-mxldt5zo"
+   ]
+  },
+  {
+   "id": "ing-long",
+   "query": "long",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "egyptian-koshari-my0xtupx",
+    "jamaican-rice-and-peas-my286m9s",
+    "lebanese-mujadara-my0xtuyj",
+    "mexican-horchata-my0ywlji",
+    "nigerian-jollof-rice-my0to4sm",
+    "uzbek-beef-plov-my0xtv1j"
+   ]
+  },
+  {
+   "id": "ing-pork",
+   "query": "pork",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "brazilian-feijoada-my0to4pe",
+    "chinese-mapo-tofu-my0xv2gw",
+    "filipino-adobo-my0to4m5",
+    "japanese-okonomiyaki-my0xv2ha",
+    "swedish-meatballs-with-lingonberry-my0yeju5",
+    "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+   ]
+  },
+  {
+   "id": "ing-thighs",
+   "query": "thighs",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "filipino-adobo-my0to4m5",
+    "jamaican-jerk-chicken-my0zdjzb",
+    "senegalese-chicken-yassa-my0xtusp",
+    "spanish-paella-valenciana-my0to4s4"
+   ]
+  },
+  {
+   "id": "ing-bone",
+   "query": "bone",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "filipino-adobo-my0to4m5",
+    "ghanaian-groundnut-stew-my0xtut2",
+    "jamaican-jerk-chicken-my0zdjzb",
+    "senegalese-chicken-yassa-my0xtusp",
+    "spanish-paella-valenciana-my0to4s4"
+   ]
+  },
+  {
+   "id": "ing-bonnet",
+   "query": "bonnet",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "ghanaian-red-red-my272wan",
+    "jamaican-jerk-chicken-my0zdjzb",
+    "jamaican-rice-and-peas-my286m9s",
+    "nigerian-jollof-rice-my0to4sm",
+    "senegalese-chicken-yassa-my0xtusp"
+   ]
+  },
+  {
+   "id": "ing-cubed",
+   "query": "cubed",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "chilean-porotos-granados-my2ah4se",
+    "indonesian-gado-gado-my28f2gq",
+    "nepali-aloo-tama-my28gl5i",
+    "polish-potato-and-cheese-pierogi-my0to4sd",
+    "thai-vegetarian-pad-thai-my287xbk"
+   ]
+  },
+  {
+   "id": "ing-feta",
+   "query": "feta",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "bhutanese-ema-datshi-my2aiext",
+    "georgian-cheese-khachapuri-my0to4ui",
+    "greek-spanakopita-my0yejzz",
+    "peruvian-papa-a-la-huanca-na-my2aekfn",
+    "shakshuka-mxldtqya"
+   ]
+  },
+  {
+   "id": "ing-kidney",
+   "query": "kidney",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "georgian-lobio-my282dmx",
+    "iranian-ash-reshteh-my2asjxh",
+    "iranian-ghormeh-sabzi-my0xtv16",
+    "jamaican-rice-and-peas-my286m9s",
+    "ukrainian-vegetarian-borscht-my283as1"
+   ]
+  },
+  {
+   "id": "ing-melted",
+   "query": "melted",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "argentine-beef-empanadas-my0ym1qh",
+    "blueberry-oat-pancakes-mxlduiox",
+    "colombian-cheese-arepas-my0yuesh",
+    "georgian-cheese-khachapuri-my0to4ui",
+    "greek-spanakopita-my0yejzz"
+   ]
+  },
+  {
+   "id": "ing-mozzarella",
+   "query": "mozzarella",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "bhutanese-ema-datshi-my2aiext",
+    "colombian-cheese-arepas-my0yuesh",
+    "georgian-cheese-khachapuri-my0to4ui",
+    "italian-eggplant-parmigiana-my272w2l",
+    "margherita-pizza"
+   ]
+  },
+  {
+   "id": "ing-oregano",
+   "query": "oregano",
+   "rule": "ingredient token present as whole word",
+   "expected_recipe_ids": [
+    "beef-tacos",
+    "cuban-ropa-vieja-my0yekj9",
+    "greek-chicken-souvlaki-mxldttye",
+    "greek-gigantes-plaki-my288ldc",
+    "italian-eggplant-parmigiana-my272w2l"
+   ]
+  }
+ ],
+ "recommend_pantry": [
+  {
+   "id": "pantry-iranian-ash-reshteh-my2asjxh",
+   "pantry_ingredients": [
+    "chickpeas, soaked overnight",
+    "brown lentils",
+    "yellow onions, sliced",
+    "fresh cilantro, chopped",
+    "dried mint",
+    "oil",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "iranian-ash-reshteh-my2asjxh"
+   ]
+  },
+  {
+   "id": "pantry-lebanese-tabbouleh-my2aizwx",
+   "pantry_ingredients": [
+    "fine bulgur wheat",
+    "fresh mint, finely chopped",
+    "scallions, finely sliced",
+    "olive oil",
+    "black pepper"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "lebanese-tabbouleh-my2aizwx"
+   ]
+  },
+  {
+   "id": "pantry-bhutanese-ema-datshi-my2aiext",
+   "pantry_ingredients": [
+    "fresh green or red chilies, slit lengthways",
+    "tomatoes, chopped",
+    "grated cheese (feta and mozzarella mix)",
+    "water",
+    "cooked red or white rice, for serving"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "bhutanese-ema-datshi-my2aiext"
+   ]
+  },
+  {
+   "id": "pantry-trinidadian-doubles-my2ahq1e",
+   "pantry_ingredients": [
+    "all-purpose flour",
+    "instant yeast",
+    "chickpeas, drained",
+    "ground cumin",
+    "yellow onion, chopped",
+    "cucumber, grated",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "trinidadian-doubles-my2ahq1e"
+   ]
+  },
+  {
+   "id": "pantry-chilean-porotos-granados-my2ah4se",
+   "pantry_ingredients": [
+    "fresh or frozen cranberry beans",
+    "corn kernels",
+    "garlic, minced",
+    "ground cumin",
+    "fresh basil leaves, torn",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "chilean-porotos-granados-my2ah4se"
+   ]
+  },
+  {
+   "id": "pantry-peruvian-papa-a-la-huanca-na-my2aekfn",
+   "pantry_ingredients": [
+    "yellow potatoes",
+    "evaporated milk",
+    "saltine crackers",
+    "garlic",
+    "black olives",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "peruvian-papa-a-la-huanca-na-my2aekfn"
+   ]
+  },
+  {
+   "id": "pantry-irish-colcannon-my28orvt",
+   "pantry_ingredients": [
+    "potatoes, peeled and quartered",
+    "scallions, sliced",
+    "milk, warmed",
+    "black pepper"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "irish-colcannon-my28orvt"
+   ]
+  },
+  {
+   "id": "pantry-german-k-sesp-tzle-my28jzyq",
+   "pantry_ingredients": [
+    "all-purpose flour",
+    "milk",
+    "yellow onions, sliced",
+    "salt",
+    "black pepper"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "german-k-sesp-tzle-my28jzyq"
+   ]
+  },
+  {
+   "id": "pantry-kenyan-sukuma-wiki-with-ugali-my28hfxd",
+   "pantry_ingredients": [
+    "collard greens or kale, finely shredded",
+    "tomatoes, chopped",
+    "vegetable oil",
+    "water for ugali",
+    "chili flakes"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "kenyan-sukuma-wiki-with-ugali-my28hfxd"
+   ]
+  },
+  {
+   "id": "pantry-nepali-aloo-tama-my28gl5i",
+   "pantry_ingredients": [
+    "potatoes, cubed",
+    "black-eyed peas, soaked overnight",
+    "tomatoes, chopped",
+    "fenugreek seeds",
+    "ground cumin",
+    "mustard oil or vegetable oil",
+    "fresh cilantro, chopped"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "nepali-aloo-tama-my28gl5i"
+   ]
+  },
+  {
+   "id": "pantry-filipino-laing-my28fhoe",
+   "pantry_ingredients": [
+    "dried taro leaves",
+    "yellow onion, sliced",
+    "garlic, minced",
+    "vegetable oil",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "filipino-laing-my28fhoe"
+   ]
+  },
+  {
+   "id": "pantry-indonesian-gado-gado-my28f2gq",
+   "pantry_ingredients": [
+    "potatoes, cubed",
+    "cabbage, shredded",
+    "firm tofu, cubed",
+    "peanut butter",
+    "soy sauce",
+    "lime juice",
+    "red chili, minced",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "indonesian-gado-gado-my28f2gq"
+   ]
+  },
+  {
+   "id": "pantry-egyptian-ful-medames-my28b1cl",
+   "pantry_ingredients": [
+    "canned fava beans, drained",
+    "garlic, crushed",
+    "olive oil",
+    "red onion, finely chopped",
+    "chili flakes",
+    "warm pita breads"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "egyptian-ful-medames-my28b1cl"
+   ]
+  },
+  {
+   "id": "pantry-greek-gigantes-plaki-my288ldc",
+   "pantry_ingredients": [
+    "dried giant butter beans, soaked overnight",
+    "yellow onion, chopped",
+    "celery stalks, diced",
+    "olive oil",
+    "dried oregano",
+    "sugar",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "greek-gigantes-plaki-my288ldc"
+   ]
+  },
+  {
+   "id": "pantry-thai-vegetarian-pad-thai-my287xbk",
+   "pantry_ingredients": [
+    "flat rice noodles",
+    "eggs",
+    "scallions, cut into lengths",
+    "tamarind paste",
+    "brown sugar",
+    "roasted peanuts, crushed",
+    "chili flakes"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "thai-vegetarian-pad-thai-my287xbk"
+   ]
+  },
+  {
+   "id": "pantry-japanese-vegetable-tempura-my2875io",
+   "pantry_ingredients": [
+    "sweet potato, sliced into rounds",
+    "eggplant, sliced",
+    "green beans",
+    "cornstarch",
+    "vegetable oil for frying",
+    "mirin",
+    "grated ginger"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "japanese-vegetable-tempura-my2875io"
+   ]
+  },
+  {
+   "id": "pantry-jamaican-rice-and-peas-my286m9s",
+   "pantry_ingredients": [
+    "long-grain rice, rinsed",
+    "coconut milk",
+    "scallions, chopped",
+    "fresh thyme sprigs",
+    "ground allspice",
+    "black pepper"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "jamaican-rice-and-peas-my286m9s"
+   ]
+  },
+  {
+   "id": "pantry-portuguese-caldo-verde-vegetarian-my285e0r",
+   "pantry_ingredients": [
+    "potatoes, peeled and diced",
+    "yellow onion, chopped",
+    "vegetable stock",
+    "smoked paprika",
+    "salt",
+    "crusty bread, for serving"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "portuguese-caldo-verde-vegetarian-my285e0r"
+   ]
+  },
+  {
+   "id": "pantry-russian-potato-vareniki-my28417i",
+   "pantry_ingredients": [
+    "all-purpose flour",
+    "egg",
+    "yellow onion, finely chopped",
+    "milk",
+    "black pepper",
+    "fresh dill, chopped"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "russian-potato-vareniki-my28417i"
+   ]
+  },
+  {
+   "id": "pantry-ukrainian-vegetarian-borscht-my283as1",
+   "pantry_ingredients": [
+    "beetroots, peeled and grated",
+    "potatoes, diced",
+    "yellow onion, chopped",
+    "canned chopped tomatoes",
+    "vegetable stock",
+    "lemon juice",
+    "fresh dill, chopped",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "ukrainian-vegetarian-borscht-my283as1"
+   ]
+  },
+  {
+   "id": "pantry-georgian-lobio-my282dmx",
+   "pantry_ingredients": [
+    "dried kidney beans, soaked overnight",
+    "walnuts, finely ground",
+    "ground coriander",
+    "ajika or chili paste",
+    "vegetable oil",
+    "pomegranate seeds"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "georgian-lobio-my282dmx"
+   ]
+  },
+  {
+   "id": "pantry-israeli-shakshuka-my27zcdl",
+   "pantry_ingredients": [
+    "eggs",
+    "red bell pepper, sliced",
+    "garlic, minced",
+    "ground cumin",
+    "olive oil",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "israeli-shakshuka-my27zcdl"
+   ]
+  },
+  {
+   "id": "pantry-south-african-chakalaka-my272wax",
+   "pantry_ingredients": [
+    "yellow onion, chopped",
+    "carrots, grated",
+    "canned baked beans in tomato sauce",
+    "garlic, minced",
+    "curry powder",
+    "vegetable oil"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "south-african-chakalaka-my272wax"
+   ]
+  },
+  {
+   "id": "pantry-ghanaian-red-red-my272wan",
+   "pantry_ingredients": [
+    "black-eyed peas, soaked overnight",
+    "canned chopped tomatoes",
+    "red palm oil (or vegetable oil with paprika)",
+    "garlic, minced",
+    "smoked paprika",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "ghanaian-red-red-my272wan"
+   ]
+  },
+  {
+   "id": "pantry-nigerian-akara-my272w87",
+   "pantry_ingredients": [
+    "black-eyed peas, soaked and skins rubbed off",
+    "red chili pepper",
+    "salt",
+    "vegetable oil for frying",
+    "ground crayfish substitute (smoked paprika)"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "nigerian-akara-my272w87"
+   ]
+  },
+  {
+   "id": "pantry-levantine-falafel-with-pita-my272w7w",
+   "pantry_ingredients": [
+    "dried chickpeas, soaked overnight and drained",
+    "fresh parsley",
+    "garlic",
+    "ground coriander",
+    "all-purpose flour",
+    "pita breads",
+    "lemon juice",
+    "cucumber, chopped"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "levantine-falafel-with-pita-my272w7w"
+   ]
+  },
+  {
+   "id": "pantry-spanish-tortilla-espa-ola-my272w5d",
+   "pantry_ingredients": [
+    "potatoes, peeled and thinly sliced",
+    "eggs",
+    "salt",
+    "fresh parsley, chopped"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "spanish-tortilla-espa-ola-my272w5d"
+   ]
+  },
+  {
+   "id": "pantry-italian-eggplant-parmigiana-my272w2l",
+   "pantry_ingredients": [
+    "eggplant, sliced lengthways",
+    "mozzarella, sliced",
+    "garlic, minced",
+    "fresh basil leaves",
+    "sugar",
+    "black pepper"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "italian-eggplant-parmigiana-my272w2l"
+   ]
+  },
+  {
+   "id": "pantry-french-ratatouille-my272w2b",
+   "pantry_ingredients": [
+    "eggplant, cut into chunks",
+    "red bell pepper, sliced",
+    "canned chopped tomatoes",
+    "olive oil",
+    "bay leaves",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "french-ratatouille-my272w2b"
+   ]
+  },
+  {
+   "id": "pantry-indian-chana-masala-my272vz3",
+   "pantry_ingredients": [
+    "chickpeas, drained and rinsed",
+    "canned chopped tomatoes",
+    "garlic, minced",
+    "ground cumin",
+    "garam masala",
+    "vegetable oil",
+    "lemon juice"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "indian-chana-masala-my272vz3"
+   ]
+  },
+  {
+   "id": "pantry-jamaican-jerk-chicken-my0zdjzb",
+   "pantry_ingredients": [
+    "bone-in chicken thighs and drumsticks",
+    "green onions",
+    "fresh ginger, chopped",
+    "fresh thyme leaves",
+    "brown sugar",
+    "lime juice",
+    "ground cinnamon",
+    "cooked rice and peas, for serving"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "jamaican-jerk-chicken-my0zdjzb"
+   ]
+  },
+  {
+   "id": "pantry-mexican-horchata-my0ywlji",
+   "pantry_ingredients": [
+    "long-grain white rice",
+    "cinnamon sticks",
+    "sugar",
+    "ground cinnamon, for serving",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "mexican-horchata-my0ywlji"
+   ]
+  },
+  {
+   "id": "pantry-portuguese-pastel-de-nata-my0yw0ik",
+   "pantry_ingredients": [
+    "puff pastry sheet",
+    "egg yolks",
+    "all-purpose flour",
+    "cinnamon stick",
+    "ground cinnamon, for dusting",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "portuguese-pastel-de-nata-my0yw0ik"
+   ]
+  },
+  {
+   "id": "pantry-colombian-cheese-arepas-my0yuesh",
+   "pantry_ingredients": [
+    "precooked white cornmeal (masarepa)",
+    "mozzarella or quesillo cheese, grated",
+    "milk",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "colombian-cheese-arepas-my0yuesh"
+   ]
+  },
+  {
+   "id": "pantry-argentine-beef-empanadas-my0ym1qh",
+   "pantry_ingredients": [
+    "all-purpose flour",
+    "warm water",
+    "yellow onions, diced",
+    "green olives, chopped",
+    "hard-boiled eggs, chopped",
+    "ground cumin",
+    "egg, beaten, for egg wash"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "argentine-beef-empanadas-my0ym1qh"
+   ]
+  },
+  {
+   "id": "pantry-cuban-ropa-vieja-my0yekj9",
+   "pantry_ingredients": [
+    "beef flank steak or chuck",
+    "red and green bell peppers, sliced",
+    "garlic, minced",
+    "capers",
+    "smoked paprika",
+    "bay leaves",
+    "olive oil",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "cuban-ropa-vieja-my0yekj9"
+   ]
+  },
+  {
+   "id": "pantry-thai-mango-sticky-rice-my0yekdo",
+   "pantry_ingredients": [
+    "glutinous sticky rice, soaked overnight",
+    "sugar",
+    "ripe mangoes, sliced",
+    "toasted sesame seeds or mung beans, for serving"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "thai-mango-sticky-rice-my0yekdo"
+   ]
+  },
+  {
+   "id": "pantry-greek-spanakopita-my0yejzz",
+   "pantry_ingredients": [
+    "fresh spinach",
+    "filo pastry sheets",
+    "yellow onion, finely chopped",
+    "fresh dill, chopped",
+    "olive oil or melted butter, for brushing",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "greek-spanakopita-my0yejzz"
+   ]
+  },
+  {
+   "id": "pantry-finnish-salmon-soup-my0yejx2",
+   "pantry_ingredients": [
+    "salmon fillets, skin removed, cut into chunks",
+    "leeks, sliced",
+    "butter",
+    "heavy cream",
+    "whole allspice berries",
+    "salt",
+    "rye bread, for serving"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "finnish-salmon-soup-my0yejx2"
+   ]
+  },
+  {
+   "id": "pantry-swedish-meatballs-with-lingonberry-my0yeju5",
+   "pantry_ingredients": [
+    "ground beef",
+    "yellow onion, finely grated",
+    "milk",
+    "ground allspice",
+    "butter",
+    "heavy cream",
+    "lingonberry jam, for serving",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "swedish-meatballs-with-lingonberry-my0yeju5"
+   ]
+  },
+  {
+   "id": "pantry-hungarian-beef-goulash-my0xv2p8",
+   "pantry_ingredients": [
+    "beef chuck, cut into cubes",
+    "potatoes, cut into chunks",
+    "red bell pepper, diced",
+    "sweet hungarian paprika",
+    "garlic, minced",
+    "lard or vegetable oil",
+    "black pepper"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "hungarian-beef-goulash-my0xv2p8"
+   ]
+  },
+  {
+   "id": "pantry-taiwanese-beef-noodle-soup-my0xv2mo",
+   "pantry_ingredients": [
+    "beef shank, cut into large chunks",
+    "bok choy, halved",
+    "fresh ginger, sliced",
+    "doubanjiang chili bean paste",
+    "dark soy sauce",
+    "star anise",
+    "dried red chilies",
+    "green onions, sliced, for serving"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "taiwanese-beef-noodle-soup-my0xv2mo"
+   ]
+  },
+  {
+   "id": "pantry-korean-japchae-my0xv2kc",
+   "pantry_ingredients": [
+    "sweet potato glass noodles (dangmyeon)",
+    "spinach",
+    "shiitake mushrooms, sliced",
+    "red bell pepper, sliced",
+    "sugar",
+    "garlic, minced",
+    "neutral oil"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "korean-japchae-my0xv2kc"
+   ]
+  },
+  {
+   "id": "pantry-japanese-okonomiyaki-my0xv2ha",
+   "pantry_ingredients": [
+    "all-purpose flour",
+    "eggs",
+    "green onions, sliced",
+    "pickled red ginger, optional",
+    "japanese mayonnaise",
+    "aonori seaweed flakes",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "japanese-okonomiyaki-my0xv2ha"
+   ]
+  },
+  {
+   "id": "pantry-chinese-mapo-tofu-my0xv2gw",
+   "pantry_ingredients": [
+    "soft or medium tofu, cut into cubes",
+    "doubanjiang chili bean paste",
+    "garlic, minced",
+    "sichuan peppercorns, toasted and ground",
+    "light soy sauce",
+    "cornstarch mixed with water",
+    "neutral oil"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "chinese-mapo-tofu-my0xv2gw"
+   ]
+  },
+  {
+   "id": "pantry-singapore-hainanese-chicken-rice-my0xv2eg",
+   "pantry_ingredients": [
+    "whole chicken, about 1.4 kg",
+    "fresh ginger, sliced and grated",
+    "garlic, minced",
+    "sesame oil",
+    "cucumber, sliced",
+    "neutral oil",
+    "water, for poaching"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "singapore-hainanese-chicken-rice-my0xv2eg"
+   ]
+  },
+  {
+   "id": "pantry-malaysian-curry-laksa-my0xv2bx",
+   "pantry_ingredients": [
+    "rice vermicelli noodles",
+    "tofu puffs, halved",
+    "chicken stock",
+    "shallots, minced",
+    "bean sprouts",
+    "sugar",
+    "fresh mint or laksa leaves"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "malaysian-curry-laksa-my0xv2bx"
+   ]
+  },
+  {
+   "id": "pantry-indonesian-beef-rendang-my0xv2b9",
+   "pantry_ingredients": [
+    "beef chuck, cut into large chunks",
+    "shallots, chopped",
+    "fresh ginger, grated",
+    "lemongrass stalks, bruised",
+    "ground turmeric",
+    "kaffir lime leaves",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "indonesian-beef-rendang-my0xv2b9"
+   ]
+  },
+  {
+   "id": "pantry-cambodian-fish-amok-my0xv28j",
+   "pantry_ingredients": [
+    "firm white fish fillets, cut into chunks",
+    "eggs",
+    "fresh ginger or galangal, grated",
+    "garlic, minced",
+    "fish sauce",
+    "kaffir lime leaves, finely sliced",
+    "cooked jasmine rice, for serving"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "cambodian-fish-amok-my0xv28j"
+   ]
+  },
+  {
+   "id": "pantry-burmese-tea-leaf-salad-my0xv269",
+   "pantry_ingredients": [
+    "fermented tea leaves (laphet), rinsed and chopped",
+    "tomatoes, diced",
+    "fried broad beans or chickpeas",
+    "garlic, thinly sliced and fried crisp",
+    "peanut oil",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "burmese-tea-leaf-salad-my0xv269"
+   ]
+  },
+  {
+   "id": "pantry-sri-lankan-egg-hoppers-my0xtv48",
+   "pantry_ingredients": [
+    "rice flour",
+    "warm water",
+    "sugar",
+    "vegetable oil, for the pan",
+    "freshly grated coconut, for sambol",
+    "chili flakes, for sambol"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "sri-lankan-egg-hoppers-my0xtv48"
+   ]
+  },
+  {
+   "id": "pantry-nepali-chicken-momos-my0xtv3z",
+   "pantry_ingredients": [
+    "all-purpose flour",
+    "ground chicken",
+    "fresh ginger, grated",
+    "fresh cilantro, chopped",
+    "ground coriander",
+    "tomatoes, for the achar",
+    "lemon juice, for the achar"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "nepali-chicken-momos-my0xtv3z"
+   ]
+  },
+  {
+   "id": "pantry-uzbek-beef-plov-my0xtv1j",
+   "pantry_ingredients": [
+    "beef chuck, cut into chunks",
+    "carrots, cut into matchsticks",
+    "vegetable oil",
+    "ground cumin",
+    "hot water",
+    "black pepper"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "uzbek-beef-plov-my0xtv1j"
+   ]
+  },
+  {
+   "id": "pantry-iranian-ghormeh-sabzi-my0xtv16",
+   "pantry_ingredients": [
+    "lamb shoulder, cut into chunks",
+    "fresh cilantro, finely chopped",
+    "dried fenugreek leaves",
+    "yellow onion, diced",
+    "ground turmeric",
+    "water",
+    "black pepper"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "iranian-ghormeh-sabzi-my0xtv16"
+   ]
+  },
+  {
+   "id": "pantry-lebanese-mujadara-my0xtuyj",
+   "pantry_ingredients": [
+    "brown or green lentils, rinsed",
+    "yellow onions, thinly sliced",
+    "ground cumin",
+    "water",
+    "black pepper",
+    "cucumber, diced, for serving",
+    "fresh parsley, chopped"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "lebanese-mujadara-my0xtuyj"
+   ]
+  },
+  {
+   "id": "pantry-south-african-bobotie-my0xtuvq",
+   "pantry_ingredients": [
+    "ground beef",
+    "white bread slices, crusts removed",
+    "eggs",
+    "raisins",
+    "ground turmeric",
+    "lemon juice",
+    "butter",
+    "cooked yellow rice, for serving"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "south-african-bobotie-my0xtuvq"
+   ]
+  },
+  {
+   "id": "pantry-ghanaian-groundnut-stew-my0xtut2",
+   "pantry_ingredients": [
+    "bone-in chicken pieces",
+    "canned chopped tomatoes",
+    "fresh ginger, grated",
+    "tomato paste",
+    "sweet potato, cut into chunks",
+    "smoked paprika",
+    "cooked white rice, for serving"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "ghanaian-groundnut-stew-my0xtut2"
+   ]
+  },
+  {
+   "id": "pantry-senegalese-chicken-yassa-my0xtusp",
+   "pantry_ingredients": [
+    "bone-in chicken thighs",
+    "lemon juice",
+    "garlic, minced",
+    "vegetable oil",
+    "bay leaves",
+    "green olives",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "senegalese-chicken-yassa-my0xtusp"
+   ]
+  },
+  {
+   "id": "pantry-egyptian-koshari-my0xtupx",
+   "pantry_ingredients": [
+    "brown lentils, rinsed",
+    "small elbow macaroni",
+    "yellow onions, thinly sliced",
+    "garlic, minced",
+    "ground cumin",
+    "chili flakes",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "egyptian-koshari-my0xtupx"
+   ]
+  },
+  {
+   "id": "pantry-moroccan-vegetable-tagine-my0xtun4",
+   "pantry_ingredients": [
+    "chickpeas, drained and rinsed",
+    "zucchini, cut into half-moons",
+    "carrots, cut into coins",
+    "dried apricots, halved",
+    "ground cumin",
+    "smoked paprika",
+    "couscous, for serving",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "moroccan-vegetable-tagine-my0xtun4"
+   ]
+  },
+  {
+   "id": "pantry-georgian-cheese-khachapuri-my0to4ui",
+   "pantry_ingredients": [
+    "all-purpose flour",
+    "instant yeast",
+    "salt",
+    "egg",
+    "feta cheese, crumbled"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "georgian-cheese-khachapuri-my0to4ui"
+   ]
+  },
+  {
+   "id": "pantry-nigerian-jollof-rice-my0to4sm",
+   "pantry_ingredients": [
+    "long-grain parboiled rice, rinsed",
+    "red bell peppers, roughly chopped",
+    "scotch bonnet pepper",
+    "vegetable oil",
+    "dried thyme",
+    "bay leaves"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "nigerian-jollof-rice-my0to4sm"
+   ]
+  },
+  {
+   "id": "pantry-polish-potato-and-cheese-pierogi-my0to4sd",
+   "pantry_ingredients": [
+    "all-purpose flour",
+    "egg",
+    "potatoes, peeled and cubed",
+    "yellow onion, finely diced",
+    "black pepper"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "polish-potato-and-cheese-pierogi-my0to4sd"
+   ]
+  },
+  {
+   "id": "pantry-spanish-paella-valenciana-my0to4s4",
+   "pantry_ingredients": [
+    "bone-in chicken thighs, cut into chunks",
+    "flat green beans, trimmed and halved",
+    "ripe tomato, grated",
+    "sweet smoked paprika",
+    "chicken stock",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "spanish-paella-valenciana-my0to4s4"
+   ]
+  },
+  {
+   "id": "pantry-vietnamese-goi-cuon-spring-rolls-my0to4qr",
+   "pantry_ingredients": [
+    "rice paper wrappers",
+    "pork belly or loin, boiled and thinly sliced",
+    "butter lettuce leaves",
+    "fresh cilantro",
+    "peanut butter",
+    "warm water",
+    "chili sauce"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "vietnamese-goi-cuon-spring-rolls-my0to4qr"
+   ]
+  },
+  {
+   "id": "pantry-turkish-imam-bayildi-my0to4q6",
+   "pantry_ingredients": [
+    "medium eggplants",
+    "tomatoes, diced",
+    "garlic, sliced",
+    "sugar",
+    "black pepper",
+    "lemon juice"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "turkish-imam-bayildi-my0to4q6"
+   ]
+  },
+  {
+   "id": "pantry-brazilian-feijoada-my0to4pe",
+   "pantry_ingredients": [
+    "dried black beans, soaked overnight",
+    "pork shoulder, cut into chunks",
+    "yellow onion, chopped",
+    "bay leaves",
+    "water",
+    "black pepper",
+    "oranges, sliced, for serving"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "brazilian-feijoada-my0to4pe"
+   ]
+  },
+  {
+   "id": "pantry-filipino-adobo-my0to4m5",
+   "pantry_ingredients": [
+    "bone-in chicken thighs",
+    "soy sauce",
+    "garlic, crushed",
+    "whole black peppercorns",
+    "water",
+    "cooked white rice, for serving"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "filipino-adobo-my0to4m5"
+   ]
+  },
+  {
+   "id": "pantry-peruvian-lomo-saltado-my0to4hc",
+   "pantry_ingredients": [
+    "beef sirloin, cut into strips",
+    "tomatoes, cut into wedges",
+    "cooked white rice, for serving",
+    "red wine vinegar",
+    "ground cumin",
+    "fresh cilantro, chopped",
+    "black pepper"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "peruvian-lomo-saltado-my0to4hc"
+   ]
+  },
+  {
+   "id": "pantry-ethiopian-shiro-wat-my0to3rm",
+   "pantry_ingredients": [
+    "chickpea flour (shiro powder)",
+    "garlic, minced",
+    "berbere spice blend",
+    "tomato paste",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "ethiopian-shiro-wat-my0to3rm"
+   ]
+  },
+  {
+   "id": "pantry-teriyaki-tofu-rice-bowl-mxldw5t0",
+   "pantry_ingredients": [
+    "firm tofu",
+    "cooked rice",
+    "mirin",
+    "vegetable oil",
+    "green onions"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "teriyaki-tofu-rice-bowl-mxldw5t0"
+   ]
+  },
+  {
+   "id": "pantry-chocolate-avocado-mousse-mxldumkk",
+   "pantry_ingredients": [
+    "ripe avocados",
+    "maple syrup",
+    "vanilla extract",
+    "dark chocolate shavings"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "chocolate-avocado-mousse-mxldumkk"
+   ]
+  },
+  {
+   "id": "pantry-blueberry-oat-pancakes-mxlduiox",
+   "pantry_ingredients": [
+    "rolled oats",
+    "baking powder",
+    "milk",
+    "melted butter",
+    "blueberries",
+    "maple syrup"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "blueberry-oat-pancakes-mxlduiox"
+   ]
+  },
+  {
+   "id": "pantry-creamy-tuscan-white-beans-mxldufwl",
+   "pantry_ingredients": [
+    "canned cannellini beans",
+    "garlic",
+    "spinach",
+    "vegetable stock",
+    "parmesan cheese",
+    "chili flakes",
+    "crusty bread"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "creamy-tuscan-white-beans-mxldufwl"
+   ]
+  },
+  {
+   "id": "pantry-spanish-potato-omelette-mxldud1l",
+   "pantry_ingredients": [
+    "potatoes",
+    "onion",
+    "salt",
+    "parsley"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "spanish-potato-omelette-mxldud1l"
+   ]
+  },
+  {
+   "id": "pantry-beef-bibimbap-mxldu9cc",
+   "pantry_ingredients": [
+    "cooked short-grain rice",
+    "soy sauce",
+    "brown sugar",
+    "carrots",
+    "bean sprouts",
+    "kimchi",
+    "vegetable oil"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "beef-bibimbap-mxldu9cc"
+   ]
+  },
+  {
+   "id": "pantry-moroccan-chickpea-tagine-mxldu6e8",
+   "pantry_ingredients": [
+    "canned chickpeas",
+    "onion",
+    "garlic",
+    "cumin",
+    "paprika",
+    "dried apricots",
+    "cilantro"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "moroccan-chickpea-tagine-mxldu6e8"
+   ]
+  },
+  {
+   "id": "pantry-shrimp-pad-thai-mxldtwxh",
+   "pantry_ingredients": [
+    "rice noodles",
+    "eggs",
+    "spring onions",
+    "tamarind paste",
+    "brown sugar",
+    "vegetable oil",
+    "chili flakes"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "shrimp-pad-thai-mxldtwxh"
+   ]
+  },
+  {
+   "id": "pantry-greek-chicken-souvlaki-mxldttye",
+   "pantry_ingredients": [
+    "boneless chicken breast",
+    "lemon juice",
+    "dried oregano",
+    "cucumber",
+    "red onion",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "greek-chicken-souvlaki-mxldttye"
+   ]
+  },
+  {
+   "id": "pantry-shakshuka-mxldtqya",
+   "pantry_ingredients": [
+    "eggs",
+    "red bell pepper",
+    "garlic",
+    "paprika",
+    "chili flakes",
+    "cilantro",
+    "crusty bread"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "shakshuka-mxldtqya"
+   ]
+  },
+  {
+   "id": "pantry-mango-lassi-mxldt681",
+   "pantry_ingredients": [
+    "ripe mango",
+    "milk",
+    "ground cardamom"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "mango-lassi-mxldt681"
+   ]
+  },
+  {
+   "id": "pantry-nepali-egg-curry-mxldt65i",
+   "pantry_ingredients": [
+    "eggs",
+    "tomatoes",
+    "ginger",
+    "turmeric",
+    "coriander",
+    "chili powder",
+    "cilantro"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "nepali-egg-curry-mxldt65i"
+   ]
+  },
+  {
+   "id": "pantry-vegetable-biryani-mxldt62a",
+   "pantry_ingredients": [
+    "basmati rice",
+    "carrots",
+    "peas",
+    "tomatoes",
+    "ginger",
+    "biryani masala",
+    "coconut milk",
+    "cilantro"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "pantry-palak-paneer-mxldt5zo",
+   "pantry_ingredients": [
+    "paneer",
+    "onion",
+    "garlic",
+    "green chili",
+    "cumin",
+    "garam masala",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "palak-paneer-mxldt5zo"
+   ]
+  },
+  {
+   "id": "pantry-masala-dosa-mxldt5ya",
+   "pantry_ingredients": [
+    "dosa batter",
+    "onion",
+    "ginger",
+    "curry leaves",
+    "vegetable oil",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "masala-dosa-mxldt5ya"
+   ]
+  },
+  {
+   "id": "pantry-yomari-mxldt5x6",
+   "pantry_ingredients": [
+    "rice flour",
+    "molasses",
+    "grated coconut",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "pantry-chicken-sekuwa-mxldt5vh",
+   "pantry_ingredients": [
+    "boneless chicken thighs",
+    "mustard oil",
+    "garlic",
+    "turmeric",
+    "coriander",
+    "chili powder",
+    "red onion"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "chicken-sekuwa-mxldt5vh"
+   ]
+  },
+  {
+   "id": "pantry-kwati-mixed-bean-soup-mxldt5ru",
+   "pantry_ingredients": [
+    "canned mixed beans",
+    "tomatoes",
+    "ginger",
+    "turmeric",
+    "coriander",
+    "bay leaves",
+    "lemon juice",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "kwati-mixed-bean-soup-mxldt5ru"
+   ]
+  },
+  {
+   "id": "pantry-chicken-choila-mxldt5m3",
+   "pantry_ingredients": [
+    "boneless chicken thighs",
+    "red onion",
+    "ginger",
+    "turmeric",
+    "coriander",
+    "lemon juice",
+    "salt"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3"
+   ]
+  },
+  {
+   "id": "pantry-thukpa-mwsouz9r",
+   "pantry_ingredients": [
+    "noodles",
+    "onion",
+    "ginger",
+    "cabbage",
+    "chili paste",
+    "spring onions"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "thukpa-mwsouz9r"
+   ]
+  },
+  {
+   "id": "pantry-gundruk-mwsouyxs",
+   "pantry_ingredients": [
+    "gundruk (fermented greens)",
+    "garlic",
+    "mustard oil",
+    "tomato"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "gundruk-mwsouyxs"
+   ]
+  },
+  {
+   "id": "pantry-sel-roti-mwsouyks",
+   "pantry_ingredients": [
+    "rice flour",
+    "water",
+    "cardamom"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "sel-roti-mwsouyks"
+   ]
+  },
+  {
+   "id": "pantry-momo-mwsouy8v",
+   "pantry_ingredients": [
+    "all-purpose flour",
+    "minced chicken",
+    "garlic",
+    "green chili",
+    "salt",
+    "tomatoes"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "momo-mwsouy8v"
+   ]
+  },
+  {
+   "id": "pantry-dal-bhat-mwsourja",
+   "pantry_ingredients": [
+    "basmati rice",
+    "red lentils",
+    "onion",
+    "ginger",
+    "cumin",
+    "spinach",
+    "green chili"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "dal-bhat-mwsourja"
+   ]
+  },
+  {
+   "id": "pantry-lemon-garlic-salmon",
+   "pantry_ingredients": [
+    "salmon fillet",
+    "garlic",
+    "lemon zest",
+    "asparagus",
+    "black pepper"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "lemon-garlic-salmon"
+   ]
+  },
+  {
+   "id": "pantry-beef-tacos",
+   "pantry_ingredients": [
+    "lean ground beef",
+    "onion",
+    "chili powder",
+    "dried oregano",
+    "water",
+    "romaine lettuce",
+    "fresh cilantro"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "beef-tacos"
+   ]
+  },
+  {
+   "id": "pantry-margherita-pizza",
+   "pantry_ingredients": [
+    "whole wheat flour",
+    "warm water",
+    "salt",
+    "garlic",
+    "fresh basil leaves"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "margherita-pizza"
+   ]
+  },
+  {
+   "id": "pantry-chicken-tikka-masala",
+   "pantry_ingredients": [
+    "chicken breast, boneless skinless",
+    "garlic",
+    "garam masala",
+    "cumin powder",
+    "onion",
+    "bell pepper",
+    "fresh cilantro"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "chicken-tikka-masala"
+   ]
+  },
+  {
+   "id": "pantry-vegetable-stir-fry-mwsk7xfs",
+   "pantry_ingredients": [
+    "mixed vegetables",
+    "garlic",
+    "sesame oil",
+    "spring onions"
+   ],
+   "dietary_preferences": [],
+   "rule": "pantry is every second ingredient of the expected recipe",
+   "expected_recipe_ids": [
+    "vegetable-stir-fry-mwsk7xfs"
+   ]
+  }
+ ],
+ "similar": [
+  {
+   "id": "sim-iranian-ash-reshteh-my2asjxh",
+   "seed_recipe_id": "iranian-ash-reshteh-my2asjxh",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "iranian-ghormeh-sabzi-my0xtv16"
+   ]
+  },
+  {
+   "id": "sim-lebanese-tabbouleh-my2aizwx",
+   "seed_recipe_id": "lebanese-tabbouleh-my2aizwx",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "lebanese-mujadara-my0xtuyj"
+   ]
+  },
+  {
+   "id": "sim-peruvian-papa-a-la-huanca-na-my2aekfn",
+   "seed_recipe_id": "peruvian-papa-a-la-huanca-na-my2aekfn",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "peruvian-lomo-saltado-my0to4hc"
+   ]
+  },
+  {
+   "id": "sim-nepali-aloo-tama-my28gl5i",
+   "seed_recipe_id": "nepali-aloo-tama-my28gl5i",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "nepali-egg-curry-mxldt65i"
+   ]
+  },
+  {
+   "id": "sim-filipino-laing-my28fhoe",
+   "seed_recipe_id": "filipino-laing-my28fhoe",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "filipino-adobo-my0to4m5"
+   ]
+  },
+  {
+   "id": "sim-indonesian-gado-gado-my28f2gq",
+   "seed_recipe_id": "indonesian-gado-gado-my28f2gq",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "indonesian-beef-rendang-my0xv2b9"
+   ]
+  },
+  {
+   "id": "sim-egyptian-ful-medames-my28b1cl",
+   "seed_recipe_id": "egyptian-ful-medames-my28b1cl",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "egyptian-koshari-my0xtupx"
+   ]
+  },
+  {
+   "id": "sim-greek-gigantes-plaki-my288ldc",
+   "seed_recipe_id": "greek-gigantes-plaki-my288ldc",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "greek-chicken-souvlaki-mxldttye",
+    "greek-spanakopita-my0yejzz"
+   ]
+  },
+  {
+   "id": "sim-thai-vegetarian-pad-thai-my287xbk",
+   "seed_recipe_id": "thai-vegetarian-pad-thai-my287xbk",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "shrimp-pad-thai-mxldtwxh"
+   ]
+  },
+  {
+   "id": "sim-japanese-vegetable-tempura-my2875io",
+   "seed_recipe_id": "japanese-vegetable-tempura-my2875io",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "japanese-okonomiyaki-my0xv2ha",
+    "teriyaki-tofu-rice-bowl-mxldw5t0"
+   ]
+  },
+  {
+   "id": "sim-jamaican-rice-and-peas-my286m9s",
+   "seed_recipe_id": "jamaican-rice-and-peas-my286m9s",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "jamaican-jerk-chicken-my0zdjzb"
+   ]
+  },
+  {
+   "id": "sim-ghanaian-red-red-my272wan",
+   "seed_recipe_id": "ghanaian-red-red-my272wan",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "ghanaian-groundnut-stew-my0xtut2"
+   ]
+  },
+  {
+   "id": "sim-nigerian-akara-my272w87",
+   "seed_recipe_id": "nigerian-akara-my272w87",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "nigerian-jollof-rice-my0to4sm"
+   ]
+  },
+  {
+   "id": "sim-spanish-tortilla-espa-ola-my272w5d",
+   "seed_recipe_id": "spanish-tortilla-espa-ola-my272w5d",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "spanish-paella-valenciana-my0to4s4",
+    "spanish-potato-omelette-mxldud1l"
+   ]
+  },
+  {
+   "id": "sim-italian-eggplant-parmigiana-my272w2l",
+   "seed_recipe_id": "italian-eggplant-parmigiana-my272w2l",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "creamy-tuscan-white-beans-mxldufwl",
+    "margherita-pizza"
+   ]
+  },
+  {
+   "id": "sim-indian-chana-masala-my272vz3",
+   "seed_recipe_id": "indian-chana-masala-my272vz3",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-tikka-masala",
+    "masala-dosa-mxldt5ya",
+    "palak-paneer-mxldt5zo",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "sim-jamaican-jerk-chicken-my0zdjzb",
+   "seed_recipe_id": "jamaican-jerk-chicken-my0zdjzb",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "jamaican-rice-and-peas-my286m9s"
+   ]
+  },
+  {
+   "id": "sim-greek-spanakopita-my0yejzz",
+   "seed_recipe_id": "greek-spanakopita-my0yejzz",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "greek-gigantes-plaki-my288ldc"
+   ]
+  },
+  {
+   "id": "sim-korean-japchae-my0xv2kc",
+   "seed_recipe_id": "korean-japchae-my0xv2kc",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "beef-bibimbap-mxldu9cc"
+   ]
+  },
+  {
+   "id": "sim-japanese-okonomiyaki-my0xv2ha",
+   "seed_recipe_id": "japanese-okonomiyaki-my0xv2ha",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "japanese-vegetable-tempura-my2875io",
+    "teriyaki-tofu-rice-bowl-mxldw5t0"
+   ]
+  },
+  {
+   "id": "sim-indonesian-beef-rendang-my0xv2b9",
+   "seed_recipe_id": "indonesian-beef-rendang-my0xv2b9",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "indonesian-gado-gado-my28f2gq"
+   ]
+  },
+  {
+   "id": "sim-nepali-chicken-momos-my0xtv3z",
+   "seed_recipe_id": "nepali-chicken-momos-my0xtv3z",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "momo-mwsouy8v",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "sim-iranian-ghormeh-sabzi-my0xtv16",
+   "seed_recipe_id": "iranian-ghormeh-sabzi-my0xtv16",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "iranian-ash-reshteh-my2asjxh"
+   ]
+  },
+  {
+   "id": "sim-lebanese-mujadara-my0xtuyj",
+   "seed_recipe_id": "lebanese-mujadara-my0xtuyj",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "lebanese-tabbouleh-my2aizwx"
+   ]
+  },
+  {
+   "id": "sim-ghanaian-groundnut-stew-my0xtut2",
+   "seed_recipe_id": "ghanaian-groundnut-stew-my0xtut2",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "ghanaian-red-red-my272wan"
+   ]
+  },
+  {
+   "id": "sim-egyptian-koshari-my0xtupx",
+   "seed_recipe_id": "egyptian-koshari-my0xtupx",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "egyptian-ful-medames-my28b1cl"
+   ]
+  },
+  {
+   "id": "sim-moroccan-vegetable-tagine-my0xtun4",
+   "seed_recipe_id": "moroccan-vegetable-tagine-my0xtun4",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "moroccan-chickpea-tagine-mxldu6e8"
+   ]
+  },
+  {
+   "id": "sim-nigerian-jollof-rice-my0to4sm",
+   "seed_recipe_id": "nigerian-jollof-rice-my0to4sm",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "nigerian-akara-my272w87"
+   ]
+  },
+  {
+   "id": "sim-spanish-paella-valenciana-my0to4s4",
+   "seed_recipe_id": "spanish-paella-valenciana-my0to4s4",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "spanish-tortilla-espa-ola-my272w5d"
+   ]
+  },
+  {
+   "id": "sim-filipino-adobo-my0to4m5",
+   "seed_recipe_id": "filipino-adobo-my0to4m5",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "filipino-laing-my28fhoe"
+   ]
+  },
+  {
+   "id": "sim-peruvian-lomo-saltado-my0to4hc",
+   "seed_recipe_id": "peruvian-lomo-saltado-my0to4hc",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "peruvian-papa-a-la-huanca-na-my2aekfn"
+   ]
+  },
+  {
+   "id": "sim-teriyaki-tofu-rice-bowl-mxldw5t0",
+   "seed_recipe_id": "teriyaki-tofu-rice-bowl-mxldw5t0",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "japanese-okonomiyaki-my0xv2ha",
+    "japanese-vegetable-tempura-my2875io"
+   ]
+  },
+  {
+   "id": "sim-creamy-tuscan-white-beans-mxldufwl",
+   "seed_recipe_id": "creamy-tuscan-white-beans-mxldufwl",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "italian-eggplant-parmigiana-my272w2l",
+    "margherita-pizza"
+   ]
+  },
+  {
+   "id": "sim-spanish-potato-omelette-mxldud1l",
+   "seed_recipe_id": "spanish-potato-omelette-mxldud1l",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "spanish-tortilla-espa-ola-my272w5d"
+   ]
+  },
+  {
+   "id": "sim-beef-bibimbap-mxldu9cc",
+   "seed_recipe_id": "beef-bibimbap-mxldu9cc",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "korean-japchae-my0xv2kc"
+   ]
+  },
+  {
+   "id": "sim-moroccan-chickpea-tagine-mxldu6e8",
+   "seed_recipe_id": "moroccan-chickpea-tagine-mxldu6e8",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "moroccan-vegetable-tagine-my0xtun4"
+   ]
+  },
+  {
+   "id": "sim-shrimp-pad-thai-mxldtwxh",
+   "seed_recipe_id": "shrimp-pad-thai-mxldtwxh",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "thai-vegetarian-pad-thai-my287xbk"
+   ]
+  },
+  {
+   "id": "sim-greek-chicken-souvlaki-mxldttye",
+   "seed_recipe_id": "greek-chicken-souvlaki-mxldttye",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "greek-gigantes-plaki-my288ldc"
+   ]
+  },
+  {
+   "id": "sim-mango-lassi-mxldt681",
+   "seed_recipe_id": "mango-lassi-mxldt681",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-tikka-masala",
+    "masala-dosa-mxldt5ya",
+    "palak-paneer-mxldt5zo",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "sim-nepali-egg-curry-mxldt65i",
+   "seed_recipe_id": "nepali-egg-curry-mxldt65i",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "momo-mwsouy8v",
+    "nepali-aloo-tama-my28gl5i",
+    "sel-roti-mwsouyks",
+    "thukpa-mwsouz9r",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "sim-vegetable-biryani-mxldt62a",
+   "seed_recipe_id": "vegetable-biryani-mxldt62a",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-tikka-masala",
+    "indian-chana-masala-my272vz3",
+    "mango-lassi-mxldt681",
+    "masala-dosa-mxldt5ya",
+    "palak-paneer-mxldt5zo"
+   ]
+  },
+  {
+   "id": "sim-palak-paneer-mxldt5zo",
+   "seed_recipe_id": "palak-paneer-mxldt5zo",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-tikka-masala",
+    "indian-chana-masala-my272vz3",
+    "mango-lassi-mxldt681",
+    "masala-dosa-mxldt5ya",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "sim-masala-dosa-mxldt5ya",
+   "seed_recipe_id": "masala-dosa-mxldt5ya",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-tikka-masala",
+    "indian-chana-masala-my272vz3",
+    "mango-lassi-mxldt681",
+    "palak-paneer-mxldt5zo",
+    "vegetable-biryani-mxldt62a"
+   ]
+  },
+  {
+   "id": "sim-yomari-mxldt5x6",
+   "seed_recipe_id": "yomari-mxldt5x6",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "momo-mwsouy8v",
+    "nepali-chicken-momos-my0xtv3z",
+    "nepali-egg-curry-mxldt65i",
+    "sel-roti-mwsouyks",
+    "thukpa-mwsouz9r"
+   ]
+  },
+  {
+   "id": "sim-chicken-sekuwa-mxldt5vh",
+   "seed_recipe_id": "chicken-sekuwa-mxldt5vh",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "momo-mwsouy8v",
+    "nepali-aloo-tama-my28gl5i",
+    "nepali-egg-curry-mxldt65i",
+    "sel-roti-mwsouyks",
+    "thukpa-mwsouz9r",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "sim-kwati-mixed-bean-soup-mxldt5ru",
+   "seed_recipe_id": "kwati-mixed-bean-soup-mxldt5ru",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "momo-mwsouy8v",
+    "nepali-aloo-tama-my28gl5i",
+    "nepali-egg-curry-mxldt65i",
+    "sel-roti-mwsouyks",
+    "thukpa-mwsouz9r",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "sim-chicken-choila-mxldt5m3",
+   "seed_recipe_id": "chicken-choila-mxldt5m3",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "momo-mwsouy8v",
+    "nepali-aloo-tama-my28gl5i",
+    "nepali-egg-curry-mxldt65i",
+    "sel-roti-mwsouyks",
+    "thukpa-mwsouz9r",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "sim-thukpa-mwsouz9r",
+   "seed_recipe_id": "thukpa-mwsouz9r",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "momo-mwsouy8v",
+    "nepali-egg-curry-mxldt65i",
+    "sel-roti-mwsouyks",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "sim-gundruk-mwsouyxs",
+   "seed_recipe_id": "gundruk-mwsouyxs",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "momo-mwsouy8v",
+    "nepali-egg-curry-mxldt65i",
+    "sel-roti-mwsouyks",
+    "thukpa-mwsouz9r",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "sim-sel-roti-mwsouyks",
+   "seed_recipe_id": "sel-roti-mwsouyks",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "momo-mwsouy8v",
+    "nepali-egg-curry-mxldt65i",
+    "thukpa-mwsouz9r",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "sim-momo-mwsouy8v",
+   "seed_recipe_id": "momo-mwsouy8v",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "dal-bhat-mwsourja",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "nepali-chicken-momos-my0xtv3z",
+    "nepali-egg-curry-mxldt65i",
+    "sel-roti-mwsouyks",
+    "thukpa-mwsouz9r",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "sim-dal-bhat-mwsourja",
+   "seed_recipe_id": "dal-bhat-mwsourja",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "chicken-choila-mxldt5m3",
+    "chicken-sekuwa-mxldt5vh",
+    "gundruk-mwsouyxs",
+    "kwati-mixed-bean-soup-mxldt5ru",
+    "momo-mwsouy8v",
+    "nepali-egg-curry-mxldt65i",
+    "sel-roti-mwsouyks",
+    "thukpa-mwsouz9r",
+    "yomari-mxldt5x6"
+   ]
+  },
+  {
+   "id": "sim-margherita-pizza",
+   "seed_recipe_id": "margherita-pizza",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "creamy-tuscan-white-beans-mxldufwl",
+    "italian-eggplant-parmigiana-my272w2l"
+   ]
+  },
+  {
+   "id": "sim-chicken-tikka-masala",
+   "seed_recipe_id": "chicken-tikka-masala",
+   "rule": "same cuisine and at least one shared tag",
+   "expected_recipe_ids": [
+    "indian-chana-masala-my272vz3",
+    "mango-lassi-mxldt681",
+    "masala-dosa-mxldt5ya",
+    "palak-paneer-mxldt5zo",
+    "vegetable-biryani-mxldt62a"
+   ]
+  }
+ ]
+}

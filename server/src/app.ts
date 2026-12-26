@@ -22,6 +22,7 @@ import nutritionRoutes from './routes/nutritionRoutes';
 import aiRoutes from './routes/aiRoutes';
 import adminRoutes from './routes/adminRoutes';
 import noticeRoutes from './routes/noticeRoutes';
+import guestGenDemoRoutes from './routes/guestGenDemoRoutes';
 
 export function createApp(): Express {
   const app = express();
@@ -114,8 +115,8 @@ export function createApp(): Express {
         success: health.status !== 'down',
         status: health.status,
         checks: health.checks,
-        // Recent-probe history for the public /status page. In-process
-        // only (resets on restart); contains no operational secrets.
+        // Recent-probe history for the public /status page, persisted
+        // in MongoDB so it survives restarts; no operational secrets.
         history: health.history,
         uptime: health.uptime,
         incidents: health.incidents,
@@ -153,6 +154,8 @@ export function createApp(): Express {
   app.use('/api/ai', aiRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/notices', noticeRoutes);
+  // Public generative demo; OFF unless GUEST_GEN_DEMO_ENABLED=true.
+  app.use('/api/guest-demo', guestGenDemoRoutes);
 
   // 404 + error handler (always last)
   app.use(notFoundHandler);

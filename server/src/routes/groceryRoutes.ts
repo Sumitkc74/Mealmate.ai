@@ -10,6 +10,7 @@ import {
   deleteGroceryList,
 } from '../controllers/groceryController';
 import { getReferencePrices } from '../controllers/regionalPriceController';
+import { getExchangeRatesHandler } from '../controllers/exchangeRateController';
 import { protect } from '../middleware/authMiddleware';
 import { validate } from '../middleware/validate';
 import {
@@ -26,6 +27,9 @@ const router = Router();
 // lists too, and the data is public statistics. Must stay above
 // `protect` and above `/:id` so it is not read as a list id.
 router.get('/reference-prices', getReferencePrices);
+// Public, read-only conversion rates (live Frankfurter, labelled
+// static fallback) — same placement rules as reference prices.
+router.get('/exchange-rates', getExchangeRatesHandler);
 
 router.use(protect);
 

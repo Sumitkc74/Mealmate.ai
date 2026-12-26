@@ -8,11 +8,12 @@ import {
   loadSustainabilityHistory,
   recordSustainabilitySnapshot,
   saveSustainabilityCurrency,
-  staticRateNote,
   sustainabilityWeekKey,
   type SustainabilityCurrency,
   type SustainabilitySnapshot,
 } from '@/lib/sustainability';
+import { exchangeRateNote } from '@/lib/exchangeRates';
+import { useExchangeRates } from '@/hooks/useExchangeRates';
 
 interface Props {
   /** Aggregated footprint for the meals currently in the plan. */
@@ -91,7 +92,8 @@ export function SustainabilityPanel({
     );
   }, [week, co2, costUsd, meals]);
 
-  const rateNote = staticRateNote(currency);
+  const exchangeRates = useExchangeRates();
+  const rateNote = exchangeRateNote(currency, exchangeRates);
   const shownHistory = history.slice(-SUSTAINABILITY_HISTORY_SHOWN_WEEKS);
   const maxCo2 = Math.max(...shownHistory.map((s) => s.co2), 0);
 
@@ -170,7 +172,7 @@ export function SustainabilityPanel({
             />
             <Metric
               label="Estimated cost"
-              value={formatSustainabilityCost(summary.cost_usd, currency)}
+              value={formatSustainabilityCost(summary.cost_usd, currency, exchangeRates.ratesFromUsd)}
               subtitle="for the meals shown"
             />
             <div className={`min-w-0 rounded-lg p-4 ring-1 ${ecoColor(summary.eco_score)}`}>
@@ -270,7 +272,7 @@ export function SustainabilityPanel({
                     <span className="capitalize text-text">{d.day}</span>
                     <span className="text-xs font-mono text-text-muted">
                       {d.co2_kg.toFixed(1)} kg CO₂ ·{' '}
-                      {formatSustainabilityCost(d.cost_usd, currency)}
+                      {formatSustainabilityCost(d.cost_usd, currency, exchangeRates.ratesFromUsd)}
                     </span>
                   </li>
                 ))}
@@ -310,7 +312,7 @@ export function SustainabilityPanel({
                 </span>
                 <span className="shrink-0 text-xs font-mono text-text-muted">
                   {s.co2.toFixed(1)} kg CO₂ ·{' '}
-                  {formatSustainabilityCost(s.costUSD, currency)} · {s.meals}{' '}
+                  {formatSustainabilityCost(s.costUSD, currency, exchangeRates.ratesFromUsd)} · {s.meals}{' '}
                   {s.meals === 1 ? 'meal' : 'meals'}
                 </span>
               </li>

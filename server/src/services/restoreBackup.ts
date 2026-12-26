@@ -52,6 +52,7 @@ export const RESTORABLE_COLLECTIONS = new Set([
   'linkcheckreports',
   'opsrunreports',
   'reverifyrunreports',
+  'serviceavailabilities',
   'adminguards',
   'abuseunblocks', // legacy collection in older backups
 ]);
