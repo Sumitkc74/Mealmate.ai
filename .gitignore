@@ -62,3 +62,6 @@ Thumbs.db
 
 # Local persistent dev database (mongodb-memory-server with dbPath)
 server/.mongo-data/
+
+# Downloaded eval datasets (images not committed)
+ai-service/eval/datasets/aicook/

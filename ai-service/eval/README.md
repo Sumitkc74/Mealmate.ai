@@ -183,3 +183,35 @@ on a quota error.
 65 labeled queries (hybrid P@5 0.3908, hit@5 0.9846, MRR 0.8669;
 see `reports/baseline_compare_report.md`). Methodology/limitations:
 `docs/EVALUATION_METHODOLOGY.md`.
+
+## Real-photo pantry-vision evaluation (AICook)
+
+`eval/eval_vision.py`: 30-image deterministic sample (seed 42) of
+AICook v1 — 516 real fridge photos, 30 ingredient classes, MIT
+licence (Karel Cornelis, Roboflow Universe
+`karel-cornelis-q2qqg/aicook-lcv4d`) — scored through the same
+`app.vision.parse_image` logic as `POST /pantry/vision`:
+precision [share of named items actually labelled] / recall [share
+of labelled items named] / F1, micro + macro, strict and
+30-class-vocabulary-filtered precision (Gemini may correctly name
+visible items outside the 30 labelled classes).
+
+Download blocker (verified Dec 26, 2026): Roboflow's export API
+requires a free account API key even for this public MIT dataset —
+unauthenticated export returns 401 "This method requires your API
+key" — so no images are committed. Owner, once:
+
+```powershell
+$env:ROBOFLOW_API_KEY = "<free Roboflow key>"
+.\.venv\Scripts\python.exe eval/eval_vision.py --download-aicook
+.\.venv\Scripts\python.exe eval/eval_vision.py   # mock, no quota
+$env:GEMINI_API_KEY = "<key from ai-service/.env>"
+.\.venv\Scripts\python.exe eval/eval_vision.py --live --confirm-quota
+```
+
+Images land in `eval/datasets/aicook/` (gitignored, licence note
+written alongside). Live = 30 calls default (hard cap 60), 5 s
+pacing, per-image checkpoint/resume. Mock echoes ground-truth
+labels and validates loading/sampling/scoring only — not a model
+result. Limits: one fridge, fixed camera, 30 classes; not yet
+live-run (no dataset downloaded as of Dec 26, 2026).

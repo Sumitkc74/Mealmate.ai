@@ -1,0 +1,490 @@
+"""Real-photo pantry-vision evaluation (AICook fridge dataset).
+
+Ground truth: AICook (Karel Cornelis, Roboflow Universe
+``karel-cornelis-q2qqg/aicook-lcv4d`` v1, 516 real fridge photos,
+30 ingredient classes, MIT licence -- verified on the project page
+Dec 26, 2026). Roboflow's export API requires an account API key
+even for public MIT datasets (verified Dec 26, 2026: unauthenticated
+``api.roboflow.com/.../1/coco`` -> 401 "This method requires your
+API key"), so images are NOT committed here. The owner downloads
+once with a free Roboflow key:
+
+    set ROBOFLOW_API_KEY=...            (PowerShell: $env:ROBOFLOW_API_KEY="...")
+    python eval/eval_vision.py --download-aicook
+
+which fetches the COCO export into ``eval/datasets/aicook/``
+(gitignored; MIT licence + citation kept in ``AICOOK_LICENSE.md``
+written next to it). Any local COCO or YOLO export directory also
+works via ``--dataset-dir``.
+
+Scoring: a deterministic sample of 30 images (seed 42) goes through
+the same ``app.vision.parse_image`` logic as ``POST /pantry/vision``.
+Per-image set precision/recall/F1 [share of named items actually
+labelled / share of labelled items named / their harmonic mean],
+plus micro (pooled) and macro (per-image mean) aggregates. Two
+precision views are reported: strict (every named item counts) and
+vocabulary-filtered (only names mapping to the 30 AICook classes
+count -- Gemini may correctly name visible items outside the
+30-class ground truth, which strict precision unfairly penalises;
+recall is identical either way).
+
+DEFAULT IS MOCK: the mock provider returns the ground-truth labels,
+validating loading/sampling/scoring only -- NOT a model result.
+Live needs ``--live --confirm-quota`` + ``GEMINI_API_KEY``, is paced
+5 s between calls (12/min, under the 15/min free-tier cap),
+checkpointed per image, and capped at 30 calls by default
+(hard cap 60).
+
+Run from ai-service:
+``python eval/eval_vision.py``                       (mock)
+``python eval/eval_vision.py --live --confirm-quota`` (owner only)
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import random
+import re
+import statistics
+import sys
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+HERE = Path(__file__).resolve().parent
+REPORTS = HERE / "reports"
+DEFAULT_DATASET = HERE / "datasets" / "aicook"
+HARD_CAP = 60
+AICOOK_WORKSPACE = "karel-cornelis-q2qqg"
+AICOOK_PROJECT = "aicook-lcv4d"
+AICOOK_VERSION = 1  # v1 = 516 original photos, no augmentation
+
+# AICook class names (30): project page + arXiv:2304.02016 ingredient
+# list (apple, banana, beef, blueberries, bread, butter, carrot,
+# cheese, chicken, chicken breast, chocolate, corn, eggs, flour,
+# goat cheese, green beans, ground beef, ham, heavy cream, lime,
+# milk, mushrooms, onion, potato, shrimp, spinach, strawberries,
+# sugar, sweet potato, tomato). Canonical forms below; normalize()
+# folds label/prediction variants onto them.
+AICOOK_CLASSES = [
+    "apple", "banana", "beef", "blueberries", "bread", "butter",
+    "carrot", "cheese", "chicken", "chicken_breast", "chocolate",
+    "corn", "eggs", "flour", "goat_cheese", "green_beans",
+    "ground_beef", "ham", "heavy_cream", "lime", "milk", "mushroom",
+    "onion", "potato", "shrimp", "spinach", "strawberries", "sugar",
+    "sweet_potato", "tomato",
+]
+
+# Gemini names -> AICook class. Only unambiguous folds; anything else
+# stays unmatched (strict FP, dropped in vocabulary-filtered view).
+SYNONYMS = {
+    "egg": "eggs", "blueberry": "blueberries", "tomatoes": "tomato",
+    "potatoes": "potato", "carrots": "carrot", "onions": "onion",
+    "apples": "apple", "bananas": "banana", "limes": "lime",
+    "mushrooms": "mushroom", "strawberry": "strawberries",
+    "chicken breast": "chicken_breast", "chicken breasts": "chicken_breast",
+    "goat cheese": "goat_cheese", "green bean": "green_beans",
+    "ground beef": "ground_beef", "minced beef": "ground_beef",
+    "heavy cream": "heavy_cream", "sweet potatoes": "sweet_potato",
+    "sweet corn": "corn", "corn cob": "corn", "prawn": "shrimp",
+    "prawns": "shrimp", "shrimps": "shrimp",
+    "loaf of bread": "bread", "sliced bread": "bread",
+    "milk carton": "milk", "bottle of milk": "milk",
+    "block of cheese": "cheese", "cheese block": "cheese",
+}
+
+
+def normalize(name: str) -> str:
+    """Fold a predicted/label name to an AICook class name if known."""
+    n = re.sub(r"[^a-z ]", " ", name.strip().lower().replace("_", " "))
+    n = re.sub(r"\s+", " ", n).strip()
+    if n in SYNONYMS:
+        return SYNONYMS[n]
+    underscored = n.replace(" ", "_")
+    if underscored in AICOOK_CLASSES:
+        return underscored
+    if n.endswith("s") and n[:-1] in AICOOK_CLASSES:
+        return n[:-1]
+    return underscored
+
+
+# --- dataset loading ------------------------------------------------------
+
+def load_coco(dataset_dir: Path) -> list[dict[str, Any]]:
+    """COCO export: _annotations.coco.json in root or split subdirs."""
+    cases: list[dict[str, Any]] = []
+    for ann_file in sorted(dataset_dir.rglob("_annotations.coco.json")):
+        data = json.loads(ann_file.read_text(encoding="utf-8"))
+        cats = {c["id"]: c["name"] for c in data.get("categories", [])}
+        labels: dict[int, set[str]] = {}
+        for ann in data.get("annotations", []):
+            name = cats.get(ann["category_id"], "")
+            if name:
+                labels.setdefault(ann["image_id"], set()).add(normalize(name))
+        for img in data.get("images", []):
+            path = ann_file.parent / img["file_name"]
+            expected = sorted(labels.get(img["id"], set()))
+            if expected and path.exists():
+                cases.append({"id": img["file_name"], "path": str(path),
+                              "expected_items": expected})
+    return cases
+
+
+def load_yolo(dataset_dir: Path) -> list[dict[str, Any]]:
+    """YOLO export: data.yaml class names + images/ + labels/ splits."""
+    yaml_file = dataset_dir / "data.yaml"
+    if not yaml_file.exists():
+        return []
+    text = yaml_file.read_text(encoding="utf-8")
+    m = re.search(r"names:\s*\[(.*?)\]", text, re.DOTALL)
+    if m:
+        names = [s.strip().strip("'\"") for s in m.group(1).split(",") if s.strip()]
+    else:  # block list under `names:`
+        names = []
+        in_names = False
+        for line in text.splitlines():
+            if re.match(r"^names:\s*$", line):
+                in_names = True
+                continue
+            if in_names:
+                item = re.match(r"^\s*-\s*(.+)$", line)
+                if item:
+                    names.append(item.group(1).strip().strip("'\""))
+                elif line.strip() and not line.startswith(" "):
+                    break
+    cases: list[dict[str, Any]] = []
+    for label_file in sorted(dataset_dir.rglob("labels/*.txt")):
+        expected = set()
+        for line in label_file.read_text(encoding="utf-8").splitlines():
+            parts = line.split()
+            if parts and parts[0].isdigit() and int(parts[0]) < len(names):
+                expected.add(normalize(names[int(parts[0])]))
+        if not expected:
+            continue
+        images_dir = label_file.parent.parent / "images"
+        for ext in (".jpg", ".jpeg", ".png", ".webp"):
+            path = images_dir / (label_file.stem + ext)
+            if path.exists():
+                cases.append({"id": path.name, "path": str(path),
+                              "expected_items": sorted(expected)})
+                break
+    return cases
+
+
+def load_dataset(dataset_dir: Path) -> list[dict[str, Any]]:
+    cases = load_coco(dataset_dir) or load_yolo(dataset_dir)
+    # De-duplicate by file name (splits can repeat augmented copies).
+    seen: dict[str, dict[str, Any]] = {}
+    for case in cases:
+        seen.setdefault(case["id"], case)
+    return sorted(seen.values(), key=lambda c: c["id"])
+
+
+def sample_cases(cases: list[dict[str, Any]], n: int = 30,
+                 seed: int = 42) -> list[dict[str, Any]]:
+    """Deterministic sample: same 30 images every run (comparable)."""
+    if len(cases) <= n:
+        return list(cases)
+    return sorted(random.Random(seed).sample(cases, n), key=lambda c: c["id"])
+
+
+# --- download (owner key required) ----------------------------------------
+
+def download_aicook(dest: Path, api_key: str | None,
+                    opener: Callable[..., Any] = urllib.request.urlopen,
+                    sleep: Callable[[float], None] = time.sleep) -> Path:
+    """Fetch the AICook v1 COCO export via Roboflow's export API.
+
+    Raises RuntimeError with the exact blocker when no key is given:
+    Roboflow requires an account API key even for public MIT data.
+    """
+    if not api_key:
+        raise RuntimeError(
+            "AICook download blocked: Roboflow's export API requires a "
+            "free account API key even for this public MIT-licensed "
+            "dataset (unauthenticated request returns 401 'This method "
+            "requires your API key'). Create a free account at "
+            "roboflow.com, copy your API key, set ROBOFLOW_API_KEY, and "
+            "re-run with --download-aicook. The key is only sent to "
+            "api.roboflow.com and is never written to disk.")
+    url = (f"https://api.roboflow.com/{AICOOK_WORKSPACE}/{AICOOK_PROJECT}/"
+           f"{AICOOK_VERSION}/coco?api_key={api_key}")
+    link = None
+    for _ in range(30):  # export generates on demand; poll until ready
+        req = urllib.request.Request(url, headers={"User-Agent": "MealMate-eval/1.0"})
+        with opener(req, timeout=30) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        link = (payload.get("export") or {}).get("link")
+        if link:
+            break
+        sleep(5)
+    if not link:
+        raise RuntimeError("Roboflow export did not become ready after 30 polls.")
+    dest.mkdir(parents=True, exist_ok=True)
+    zip_path = dest / "aicook-v1-coco.zip"
+    req = urllib.request.Request(link, headers={"User-Agent": "MealMate-eval/1.0"})
+    with opener(req, timeout=120) as resp, open(zip_path, "wb") as fh:
+        fh.write(resp.read())
+    with zipfile.ZipFile(zip_path) as zf:
+        zf.extractall(dest)
+    zip_path.unlink()
+    (dest / "AICOOK_LICENSE.md").write_text(
+        "# AICook dataset\n\n516 real fridge photos, 30 ingredient classes, "
+        "by Karel Cornelis (Erasmus Brussels postgraduate applied AI "
+        "groupwork, 2021).\nLicence: MIT (per Roboflow Universe project "
+        "page).\nSource: https://universe.roboflow.com/"
+        "karel-cornelis-q2qqg/aicook-lcv4d\nImages are gitignored and "
+        "used only for local evaluation; cite the dataset if results "
+        "are published.\n", encoding="utf-8")
+    return dest
+
+
+# --- scoring --------------------------------------------------------------
+
+def score_case(case: dict[str, Any], predicted: list[str]) -> dict[str, Any]:
+    expected = {normalize(i) for i in case["expected_items"]}
+    named = {normalize(p) for p in predicted if p.strip()}
+    vocab = set(AICOOK_CLASSES)
+    named_vocab = named & vocab
+    tp = len(expected & named)
+    row: dict[str, Any] = {
+        "id": case["id"],
+        "expected_items": sorted(expected),
+        "predicted_items": sorted(named),
+        "missed_items": sorted(expected - named),
+        "extra_items": sorted(named - expected),
+        "extra_outside_vocabulary": sorted(named - expected - vocab),
+        "true_positives": tp,
+        "recall": round(tp / len(expected), 4) if expected else 0.0,
+        "precision_strict": round(tp / len(named), 4) if named else 0.0,
+        "precision_vocab": (round(tp / len(named_vocab), 4)
+                            if named_vocab else 0.0),
+    }
+    for key in ("precision_strict", "precision_vocab"):
+        p, r = row[key], row["recall"]
+        row["f1_" + key.split("_", 1)[1]] = (
+            round(2 * p * r / (p + r), 4) if p + r else 0.0)
+    return row
+
+
+def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    if not rows:
+        return {}
+    tp = sum(r["true_positives"] for r in rows)
+    named = sum(len(r["predicted_items"]) for r in rows)
+    named_vocab = named - sum(len(r["extra_outside_vocabulary"]) for r in rows)
+    expected = sum(len(r["expected_items"]) for r in rows)
+
+    def prf(p_num: int, p_den: int) -> dict[str, float]:
+        p = p_num / p_den if p_den else 0.0
+        r = tp / expected if expected else 0.0
+        return {"precision": round(p, 4), "recall": round(r, 4),
+                "f1": round(2 * p * r / (p + r), 4) if p + r else 0.0}
+
+    return {
+        "images": len(rows),
+        "micro_strict": prf(tp, named),
+        "micro_vocab": prf(tp, named_vocab),
+        "macro_precision_strict": round(
+            statistics.fmean(r["precision_strict"] for r in rows), 4),
+        "macro_precision_vocab": round(
+            statistics.fmean(r["precision_vocab"] for r in rows), 4),
+        "macro_recall": round(statistics.fmean(r["recall"] for r in rows), 4),
+        "macro_f1_vocab": round(
+            statistics.fmean(r["f1_vocab"] for r in rows), 4),
+    }
+
+
+# --- providers ------------------------------------------------------------
+
+def mock_provider(case: dict[str, Any]) -> list[str]:
+    """Ground-truth echo: validates harness/scoring, NOT a model."""
+    return list(case["expected_items"])
+
+
+def live_provider(case: dict[str, Any]) -> list[str]:  # pragma: no cover
+    """Same logic as POST /pantry/vision (app.vision.parse_image)."""
+    from app import vision
+    data = Path(case["path"]).read_bytes()
+    items = vision.parse_image(base64.b64encode(data).decode())
+    if items is None:
+        raise RuntimeError("vision unavailable (no key / API error)")
+    return [i.ingredient for i in items]
+
+
+def is_quota_error(exc: BaseException) -> bool:
+    name, msg = type(exc).__name__.lower(), str(exc).lower()
+    return "quota" in name or "resourceexhausted" in name or "429" in msg
+
+
+def _fingerprint(cases: list[dict[str, Any]]) -> str:
+    return hashlib.sha256(json.dumps(
+        [(c["id"], c["expected_items"]) for c in cases]).encode()).hexdigest()
+
+
+def run(provider: Callable[[dict[str, Any]], list[str]],
+        cases: list[dict[str, Any]], mode: str, delay_seconds: float = 0.0,
+        checkpoint_path: Path | None = None,
+        quota_retry_seconds: float = 35.0,
+        sleep: Callable[[float], None] = time.sleep,
+        progress: bool = False) -> dict[str, Any]:
+    rows: list[dict[str, Any]] = []
+    latencies: list[float] = []
+    if checkpoint_path and checkpoint_path.exists():
+        try:
+            saved = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+            if saved.get("mode") == mode and \
+                    saved.get("fingerprint") == _fingerprint(cases):
+                ids = {c["id"] for c in cases}
+                rows = [r for r in saved.get("per_case", []) if r["id"] in ids]
+                latencies = [float(x) for x in
+                             saved.get("latencies_ms", [])[:len(rows)]]
+        except (OSError, ValueError):
+            rows, latencies = [], []
+    done = {r["id"] for r in rows}
+    resumed, calls = len(rows), 0
+    for index, case in enumerate(cases, 1):
+        if case["id"] in done:
+            continue
+        if calls and delay_seconds > 0:
+            sleep(delay_seconds)
+        start = time.perf_counter()
+        try:
+            predicted = provider(case)
+        except Exception as exc:
+            if not is_quota_error(exc):
+                raise
+            sleep(quota_retry_seconds)
+            start = time.perf_counter()
+            predicted = provider(case)  # 2nd failure propagates, ckpt kept
+        calls += 1
+        latencies.append((time.perf_counter() - start) * 1000)
+        rows.append(score_case(case, predicted))
+        if checkpoint_path:
+            checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = checkpoint_path.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps({
+                "mode": mode, "fingerprint": _fingerprint(cases),
+                "per_case": rows, "latencies_ms": latencies,
+            }, indent=2) + "\n", encoding="utf-8")
+            tmp.replace(checkpoint_path)
+        if progress:
+            print(f"[{index}/{len(cases)}] {case['id']}", flush=True)
+    order = {c["id"]: i for i, c in enumerate(cases)}
+    rows.sort(key=lambda r: order[r["id"]])
+    return {
+        "mode": mode,
+        "status": ("mock_harness_validation" if mode == "mock"
+                   else "measured_live"),
+        "note": ("Mock provider echoes ground-truth labels; validates "
+                 "loading/sampling/scoring only, NOT a model result."
+                 if mode == "mock" else
+                 "Live Gemini vision via app.vision.parse_image "
+                 "(same logic as POST /pantry/vision)."),
+        "dataset": "AICook v1 (516 real fridge photos, 30 classes, MIT)",
+        "sample_seed": 42,
+        "resumed_cases": resumed,
+        "median_latency_ms": (round(statistics.median(latencies), 2)
+                              if latencies else 0.0),
+        "aggregate": aggregate(rows),
+        "per_case": rows,
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--dataset-dir", type=Path, default=DEFAULT_DATASET)
+    ap.add_argument("--download-aicook", action="store_true",
+                    help="download AICook v1 COCO export "
+                         "(needs ROBOFLOW_API_KEY, free account)")
+    ap.add_argument("--live", action="store_true")
+    ap.add_argument("--confirm-quota", action="store_true")
+    ap.add_argument("--sample", type=int, default=30)
+    ap.add_argument("--delay-seconds", type=float, default=None)
+    ap.add_argument("--fresh", action="store_true")
+    args = ap.parse_args()
+
+    if args.download_aicook:
+        try:
+            dest = download_aicook(args.dataset_dir,
+                                   os.environ.get("ROBOFLOW_API_KEY"))
+        except RuntimeError as exc:
+            print(str(exc))
+            return 2
+        print(f"AICook downloaded to {dest}")
+
+    cases_all = load_dataset(args.dataset_dir) \
+        if args.dataset_dir.exists() else []
+    if not cases_all:
+        print(f"No labelled images found in {args.dataset_dir}. "
+              "Download first: set ROBOFLOW_API_KEY (free Roboflow "
+              "account) and run with --download-aicook. No calls made.")
+        return 2
+    n = max(0, min(args.sample, HARD_CAP))
+    cases = sample_cases(cases_all, n)
+    print(f"Dataset: {len(cases_all)} labelled images; "
+          f"sample: {len(cases)} (seed 42).")
+
+    if args.live:
+        if not args.confirm_quota:
+            print("Refusing live run without --confirm-quota.")
+            return 2
+        if not os.environ.get("GEMINI_API_KEY"):
+            print("Refusing live run: GEMINI_API_KEY not set. No calls made.")
+            return 2
+        checkpoint = REPORTS / "vision_eval_live_checkpoint.json"
+        if args.fresh and checkpoint.exists():
+            checkpoint.unlink()
+        delay = 5.0 if args.delay_seconds is None else max(0.0, args.delay_seconds)
+        results = run(live_provider, cases, "live", delay_seconds=delay,
+                      checkpoint_path=checkpoint, progress=True)
+        stem = "vision_eval_live"
+    else:
+        results = run(mock_provider, cases, "mock")
+        stem = "vision_eval"
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    (REPORTS / f"{stem}_results.json").write_text(
+        json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    agg = results["aggregate"]
+    lines = [
+        "# Pantry-vision evaluation (real fridge photos)", "",
+        f"Mode: **{results['mode']}** — {results['note']}", "",
+        f"Dataset: {results['dataset']}; sample {agg.get('images', 0)} "
+        "images (seed 42).", "",
+        f"- Micro precision (strict) {agg['micro_strict']['precision']} "
+        "[share of all named items that are labelled], recall "
+        f"{agg['micro_strict']['recall']} [share of labelled items "
+        f"named], F1 {agg['micro_strict']['f1']}",
+        f"- Micro precision (30-class vocabulary only) "
+        f"{agg['micro_vocab']['precision']}, F1 {agg['micro_vocab']['f1']} "
+        "[ignores correctly named items outside the 30 labelled classes]",
+        f"- Macro recall {agg['macro_recall']} [per-image mean], macro "
+        f"F1 (vocabulary) {agg['macro_f1_vocab']}",
+        f"- Median latency {results['median_latency_ms']} ms"
+        + (" [mock echo, not a model]" if results["mode"] == "mock" else ""),
+        "", "Limits: one fridge, fixed camera, 30 classes (AICook); "
+        "ground truth has no items outside those classes, so strict "
+        "precision understates correctness. Live run (owner): "
+        "`python eval/eval_vision.py --live --confirm-quota` "
+        f"(default 30 calls, hard cap {HARD_CAP}, 5 s pacing).",
+    ]
+    (REPORTS / f"{stem}_report.md").write_text(
+        "\n".join(lines) + "\n", encoding="utf-8")
+    print(f"mode={results['mode']} images={agg.get('images', 0)} "
+          f"micro_vocab={agg.get('micro_vocab')} -> reports/{stem}_report.md")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
