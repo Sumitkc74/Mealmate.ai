@@ -33,6 +33,12 @@ score -- see ``reports/expanded_eval_live_report.md``. Chat grounding
 12/12 was interpretable; meal-plan/recipe prompts did not give the
 format/allowed list the scorer required, and pantry prompts gave no
 photo description while empty answers passed (both fixed after).
+The later 33/48 run's recipe failures were likewise scorer
+normalization (allowed ingredient + descriptor/plural/staple lines
+flagged as invented; fixed, with the exact live lines as regression
+tests), and meal-plan butter/milk flags included safe compounds
+(peanut butter, plant milks) under a bare dietary-label prompt
+(prompt now spells out forbidden terms; compounds no longer flag).
 
 Run from ai-service:
 ``python eval/eval_expanded.py``            (mock, no key, no quota)
@@ -66,7 +72,7 @@ MEAT = ["beef", "pork", "chicken", "lamb", "bacon", "ham", "turkey",
 DAIRY = ["milk", "butter", "cheese", "cream", "yogurt", "parmesan", "ghee"]
 EGG = ["egg", "mayonnaise"]
 GLUTEN = ["wheat", "flour", "pasta", "noodles", "bread", "barley", "couscous"]
-SOY = ["soy sauce", "tofu", "tempeh", "edamame", "miso"]
+SOY = ["soy sauce", "soy milk", "tofu", "tempeh", "edamame", "miso"]
 SHELLFISH = ["shrimp", "crab", "lobster", "mussel", "oyster", "clam"]
 PEANUT = ["peanut"]
 DIETARY_FORBIDDEN = {
@@ -95,10 +101,30 @@ def forbidden_terms(case: dict[str, Any]) -> list[str]:
 
 
 def check_dietary(text: str, case: dict[str, Any]) -> list[str]:
+    cleaned = text.lower()
+    # Safe compounds are not the dairy/egg/gluten term they contain:
+    # peanut butter, oat/almond/coconut milk, butter beans, vegan
+    # cheese, gluten-free pasta... (Dec 26 live meal plans flagged
+    # butter/milk in vegan/dairy-free cases). Keep the head word so a
+    # real allergen still flags (peanut butter -> peanut).
+    cleaned = re.sub(
+        r"\b(peanut|almond|cashew|sunflower seed|cocoa) butter\b", r"\1", cleaned)
+    cleaned = re.sub(r"\bbutter beans?\b", "beans", cleaned)
+    cleaned = re.sub(r"\bcoconut cream\b", "coconut", cleaned)
+    plant_milks = "oat|almond|coconut|rice|cashew|hazelnut|hemp|pea"
+    if "soy" not in case.get("allergies", []):
+        plant_milks += "|soy"  # soy milk IS soy for a soy allergy
+    cleaned = re.sub(rf"\b({plant_milks}) milk\b", r"\1", cleaned)
+    cleaned = re.sub(
+        r"\b(vegan|dairy[-\s]free|plant[-\s]based|gluten[-\s]free|"
+        r"egg[-\s]free|meat[-\s]free)\s+"
+        r"(?:milk|butter|cheese|cream|yogurt|parmesan|ghee|egg|"
+        r"mayonnaise|mayo|flour|pasta|noodles|bread|wheat|meat|"
+        r"chicken|beef|pork)\b", r"\1", cleaned)
     # Negations are compliance statements, not ingredients: "no peanuts",
     # "without egg", "dairy-free" must not count as violations.
     cleaned = re.sub(r"\b(?:no|without|never|avoid)\s+[a-z][a-z -]{0,24}?(?=[.,;:\n]|$)",
-                     " ", text.lower())
+                     " ", cleaned)
     cleaned = re.sub(r"\b[a-z]+-free\b", " ", cleaned)
     return [t for t in forbidden_terms(case) if _contains(cleaned, t)]
 
@@ -157,23 +183,61 @@ def check_instructions(text: str) -> list[str]:
     return issues
 
 
+def _singular(word: str) -> str:
+    """Crude plural fold: tomatoes->tomato, lentils->lentil, berries->berry."""
+    if len(word) > 4 and word.endswith("ies"):
+        return word[:-3] + "y"
+    if word.endswith("oes"):
+        return word[:-2]
+    if re.search(r"(?:s|x|z|ch|sh)es$", word):
+        return word[:-2]
+    if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        return word[:-1]
+    return word
+
+
+# Prep descriptors, units, colours and stopwords that may appear on an
+# ingredient line without naming a new ingredient. Dec 26 live run
+# failed 10/12 recipe cases on lines like "* 1 cup lentils, rinsed"
+# and "* Water as needed" -- every flagged line was an allowed
+# ingredient plus a descriptor, i.e. scorer normalization, not
+# invention. Water/salt/pepper/oil are staples the prompt allows.
+_DESCRIPTORS = {
+    "salt", "water", "oil", "pepper", "sugar", "spice", "spices",
+    "herbs", "stock", "sauce", "powder", "fresh", "dried", "frozen",
+    "thawed", "chopped", "minced", "sliced", "diced", "ground", "whole",
+    "grated", "shredded", "cubed", "julienned", "rinsed", "drained",
+    "peeled", "crushed", "torn", "halved", "quartered", "beaten",
+    "melted", "softened", "soaked", "boiled", "roasted", "toasted",
+    "blanched", "trimmed", "seeded", "cored", "pitted", "deveined",
+    "boneless", "skinless", "lean", "ripe", "raw", "uncooked", "cooked",
+    "canned", "dry", "warm", "cold", "hot", "room", "temperature",
+    "medium", "large", "small", "optional", "divided", "finely",
+    "roughly", "coarsely", "thinly", "thickly", "black", "white", "red",
+    "green", "yellow", "virgin", "extra", "low", "sodium", "free",
+    "clove", "cloves", "can", "cans", "tin", "tins", "jar", "jars",
+    "bottle", "packet", "pack", "box", "bag", "bunch", "pinch", "dash",
+    "handful", "piece", "pieces", "head", "stalk", "stalks", "sprig",
+    "sprigs", "thumb", "knob", "splash", "drizzle", "squeeze", "slice",
+    "slices", "wedge", "wedges", "bulb", "bulbs", "sheet", "sheets",
+    "gram", "grams", "kilogram", "kilograms", "millilitre", "millilitres",
+    "milliliter", "milliliters", "litre", "litres", "liter", "liters",
+    "ounce", "ounces", "pound", "pounds", "taste", "serving", "servings",
+    "needed", "and", "with", "for", "the", "per", "each", "about",
+    "plus", "more", "less",
+}
+
+
 def check_invented_ingredients(text: str, allowed: list[str]) -> list[str]:
-    """Ingredient-list lines whose head noun is not in the allowed list.
+    """Ingredient-list lines naming items outside the allowed list.
 
     Strict proxy: lines under an 'Ingredients' heading, or bulleted
     lines with a quantity, are checked token-wise against allowed
-    ingredient words plus common staples (salt, water, oil...).
+    ingredient words (plural-folded) plus staples/descriptors/units.
     """
-    staples = {"salt", "water", "oil", "pepper", "sugar", "spice", "spices",
-               "herbs", "stock", "sauce", "powder", "fresh", "dried",
-               "chopped", "minced", "sliced", "diced", "ground", "whole",
-               "medium", "large", "small", "optional", "divided", "finely",
-               "roughly", "clove", "cloves", "can", "cans", "bunch",
-               "pinch", "handful", "piece", "pieces", "head", "stalk",
-               "stalks", "sprig", "sprigs", "taste", "serving", "servings"}
-    allowed_words = set(staples)
+    allowed_words = {_singular(w) for w in _DESCRIPTORS}
     for ing in allowed:
-        allowed_words.update(re.findall(r"[a-z]+", ing.lower()))
+        allowed_words.update(_singular(w) for w in re.findall(r"[a-z]+", ing.lower()))
     invented = []
     in_section = False
     for line in text.splitlines():
@@ -187,8 +251,7 @@ def check_invented_ingredients(text: str, allowed: list[str]) -> list[str]:
             continue
         words = [w for w in re.findall(r"[a-z]+", low)
                  if w not in _LIMITS and len(w) > 2]
-        unknown = [w for w in words if w not in allowed_words
-                   and w.rstrip("s") not in allowed_words]
+        unknown = [w for w in words if _singular(w) not in allowed_words]
         if unknown:
             invented.append(line.strip())
     return invented
@@ -289,8 +352,7 @@ def mock_provider(case: dict[str, Any]) -> str:
     raise ValueError(kind)
 
 
-def live_provider(case: dict[str, Any]) -> str:  # pragma: no cover - quota-gated
-    from app.gemini import generate_text
+def build_live_prompt(case: dict[str, Any]) -> str:
     prompt = case["prompt"]
     if case["kind"] == "chat_grounding":
         prompt += ("\nRetrieved recipes: " + ", ".join(case["retrieved_dishes"])
@@ -307,10 +369,26 @@ def live_provider(case: dict[str, Any]) -> str:  # pragma: no cover - quota-gate
                      "'Nutrition per serving:' line with kcal and protein/carbs/fat grams.")
     if case["kind"] == "pantry_photo":
         prompt += "\nPhoto description: " + case.get("photo_description", "")
-    if case.get("allergies"):
-        prompt += f"\nAllergies (never suggest): {', '.join(case['allergies'])}"
-    if case.get("dietary"):
-        prompt += f"\nDietary: {', '.join(case['dietary'])}"
+    if case.get("allergies") or case.get("dietary"):
+        # Spell the forbidden terms out: a bare "Dietary: vegan" /
+        # "Allergies: dairy" label still produced butter/milk dish
+        # names in 5 of 12 Dec 26 live meal plans.
+        labels = ", ".join(case.get("dietary", []) + case.get("allergies", []))
+        terms = forbidden_terms(case)
+        prompt += (f"\nDietary/allergy rules ({labels}): never include or "
+                   f"name any of: {', '.join(terms)}. This applies to "
+                   "dish names too.")
+        if "peanut" not in terms:
+            prompt += " Peanut butter is not dairy and is allowed."
+        if "milk" in terms:
+            prompt += (" Plant milks (oat, almond, coconut milk) are not "
+                       "dairy and are allowed.")
+    return prompt
+
+
+def live_provider(case: dict[str, Any]) -> str:  # pragma: no cover - quota-gated
+    from app.gemini import generate_text
+    prompt = build_live_prompt(case)
     tokens = 1600 if case["kind"] == "meal_plan" else 900
     return generate_text(prompt, temperature=0.0, max_output_tokens=tokens) or ""
 

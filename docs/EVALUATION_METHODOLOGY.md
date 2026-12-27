@@ -64,6 +64,24 @@ does and does not mean. Per-harness detail lives in
   (meal plan 6/12, recipe generation 3/12, median 895.66 ms), so
   there was no overall gain — one category up, one down, within
   single-run noise.
+- Per-case rows from that run (owner-supplied Dec 26, 2026) showed
+  the recipe-generation failures were scorer normalization, not
+  invention: every flagged line was an allowed ingredient plus a
+  prep descriptor/unit/plural or a staple ("1 cup lentils, rinsed",
+  "200g tomatoes, chopped", "Water as needed", "Salt and pepper to
+  taste"), with no dietary/quantity/nutrition/instruction
+  violations. The scorer now strips descriptors/units, folds
+  plurals, and treats water/salt/pepper/oil as staples; re-scoring
+  those exact lines passes them, while genuinely unlisted
+  ingredients (lemon, cucumber, paprika) still flag. Meal-plan
+  failures were butter/milk terms in vegan/dairy-allergy cases:
+  the prompt only gave a bare dietary label, and the scorer flagged
+  safe compounds (peanut butter, plant milks, vegan cheese). The
+  live prompt now spells out every forbidden term, and the scorer
+  no longer flags safe compounds (genuine dairy, peanut butter for
+  a peanut allergy, and soy milk for a soy allergy still flag).
+  The published 33/48 stands as measured; a live re-run with the
+  fixed scorer/prompt is required before quoting a new score.
 - An earlier same-day run printed 24/48 and is **invalid, superseded**:
   prompts omitted the required format/allowed list and pantry
   prompts had no description while empty answers passed. Detail:
