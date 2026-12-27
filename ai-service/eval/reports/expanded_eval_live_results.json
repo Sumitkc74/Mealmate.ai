@@ -2,10 +2,10 @@
   "mode": "live",
   "status": "measured_live_fixed_harness",
   "run_date": "2026-12-26",
-  "note": "Fixed-harness re-run supersedes the earlier flawed 24/48 run. Pantry cases are synthetic text descriptions, not images. Recipe pass is all-or-nothing against a strict 20-ingredient allowed list; per-case failure split not available (raw rows local). See expanded_eval_live_report.md.",
+  "note": "Re-run after prompt/validation strengthening (ac016f4): also 33/48, no overall gain vs previous fixed-harness run (meal 6/12, recipe 3/12, median 895.66ms). Pantry synthetic text, not images. Recipe strict 20-ingredient list; raw rows local.",
   "cases": 48,
   "passed": 33,
-  "median_latency_ms": 895.66,
+  "median_latency_ms": 806.8,
   "by_kind": {
     "chat_grounding": {
       "cases": 12,
@@ -13,7 +13,7 @@
     },
     "meal_plan": {
       "cases": 12,
-      "passed": 6
+      "passed": 7
     },
     "pantry_photo": {
       "cases": 12,
@@ -24,7 +24,7 @@
     },
     "recipe_generation": {
       "cases": 12,
-      "passed": 3
+      "passed": 2
     }
   }
 }
