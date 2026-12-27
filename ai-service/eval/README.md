@@ -161,7 +161,12 @@ photo-item precision/recall. Mock 48/48 (harness validation, not a
 model result). Live Dec 26, 2026 printed 24/48 but is **not a valid
 model score** (harness prompt/scorer bugs; only chat grounding
 12/12 interpretable) — see `reports/expanded_eval_live_report.md`;
-fixed harness needs a re-run.
+fixed harness needs a re-run. Live runs pace 5 s between calls
+(12/min, under the 15/min free-tier cap; `--delay-seconds` to
+change), checkpoint after every case
+(`reports/expanded_eval_live_checkpoint.json`, resume by re-running
+the same command, `--fresh` to restart), and retry once after 35 s
+on a quota error.
 `eval/baseline_compare.py`: keyword vs semantic vs hybrid-RRF on the
 65 labeled queries (hybrid P@5 0.3908, hit@5 0.9846, MRR 0.8669;
 see `reports/baseline_compare_report.md`). Methodology/limitations:

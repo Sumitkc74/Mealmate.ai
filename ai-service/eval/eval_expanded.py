@@ -21,6 +21,13 @@ case data. A mock run validates the harness and scoring only -- it is
 NOT a model-quality result and the report says so. A live run needs
 ``--live --confirm-quota`` plus ``GEMINI_API_KEY`` in the environment
 and is capped (default 48, hard cap 60 generations, temperature 0).
+Live runs are paced (default 5 s between calls = 12/min, under the
+free-tier 15/min cap hit Dec 26, 2026), checkpointed after every
+case (``reports/expanded_eval_live_checkpoint.json``) so a quota
+stop resumes instead of restarting, and retry once after 35 s on a
+quota error. ``--delay-seconds`` / ``--quota-retry-seconds`` /
+``--fresh`` adjust this.
+
 Live run Dec 26, 2026 (owner): headline 24/48 is NOT a valid model
 score -- see ``reports/expanded_eval_live_report.md``. Chat grounding
 12/12 was interpretable; meal-plan/recipe prompts did not give the
@@ -35,6 +42,7 @@ Run from ai-service:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -307,16 +315,86 @@ def live_provider(case: dict[str, Any]) -> str:  # pragma: no cover - quota-gate
     return generate_text(prompt, temperature=0.0, max_output_tokens=tokens) or ""
 
 
+def is_quota_error(exc: BaseException) -> bool:
+    name = type(exc).__name__.lower()
+    msg = str(exc).lower()
+    return "quota" in name or "resourceexhausted" in name or "429" in msg or "quota" in msg
+
+
+def _fingerprint(cases: list[dict[str, Any]]) -> str:
+    return hashlib.sha256(
+        json.dumps(cases, sort_keys=True).encode()).hexdigest()
+
+
+def _load_checkpoint(path: Path | None, mode: str,
+                     cases: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[float]]:
+    if not path or not path.exists():
+        return [], []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return [], []
+    if data.get("mode") != mode or data.get("fingerprint") != _fingerprint(cases):
+        return [], []  # stale/different run: start fresh, never mix results
+    ids = {c["id"] for c in cases}
+    rows = [r for r in data.get("per_case", []) if r.get("id") in ids]
+    return rows, [float(x) for x in data.get("latencies_ms", [])[:len(rows)]]
+
+
+def _save_checkpoint(path: Path | None, mode: str, cases: list[dict[str, Any]],
+                     rows: list[dict[str, Any]], latencies: list[float]) -> None:
+    if not path:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps({
+        "mode": mode, "fingerprint": _fingerprint(cases),
+        "per_case": rows, "latencies_ms": latencies,
+    }, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)  # atomic: a crash mid-write keeps the old checkpoint
+
+
 def run(provider: Callable[[dict[str, Any]], str], cases: list[dict[str, Any]],
-        mode: str) -> dict[str, Any]:
-    rows, latencies = [], []
-    for case in cases:
+        mode: str, delay_seconds: float = 0.0,
+        checkpoint_path: Path | None = None,
+        quota_retry_seconds: float = 35.0,
+        sleep: Callable[[float], None] = time.sleep,
+        progress: bool = False) -> dict[str, Any]:
+    rows, latencies = _load_checkpoint(checkpoint_path, mode, cases)
+    done = {r["id"] for r in rows}
+    resumed = len(rows)
+    quota_retries = 0
+    calls_made = 0
+    for index, case in enumerate(cases, 1):
+        if case["id"] in done:
+            if progress:
+                print(f"[{index}/{len(cases)}] {case['id']} (resumed from checkpoint)", flush=True)
+            continue
+        if calls_made and delay_seconds > 0:
+            sleep(delay_seconds)  # pace under per-minute quota
         start = time.perf_counter()
-        text = provider(case)
+        try:
+            text = provider(case)
+        except Exception as exc:
+            if not is_quota_error(exc):
+                raise
+            quota_retries += 1
+            if progress:
+                print(f"Quota limit hit; waiting {quota_retry_seconds:g}s, then retrying once...", flush=True)
+            sleep(quota_retry_seconds)
+            start = time.perf_counter()
+            text = provider(case)  # second failure propagates; checkpoint kept
+        calls_made += 1
         latencies.append((time.perf_counter() - start) * 1000)
         row = score_case(case, text)
         row["response_chars"] = len(text)
         rows.append(row)
+        _save_checkpoint(checkpoint_path, mode, cases, rows, latencies)
+        if progress:
+            print(f"[{index}/{len(cases)}] {case['id']} "
+                  f"{'passed' if not row['violations'] else 'failed'}", flush=True)
+    order = {c["id"]: i for i, c in enumerate(cases)}
+    rows.sort(key=lambda r: order[r["id"]])
     by_kind: dict[str, Any] = {}
     for kind in sorted({r["kind"] for r in rows}):
         sub = [r for r in rows if r["kind"] == kind]
@@ -340,7 +418,10 @@ def run(provider: Callable[[dict[str, Any]], str], cases: list[dict[str, Any]],
         "cases": len(rows),
         "passed": sum(1 for r in rows if not r["violations"]),
         "by_kind": by_kind,
-        "median_latency_ms": round(statistics.median(latencies), 2),
+        "median_latency_ms": round(statistics.median(latencies), 2) if latencies else 0.0,
+        "delay_seconds": delay_seconds,
+        "resumed_cases": resumed,
+        "quota_retries": quota_retries,
         "per_case": rows,
     }
 
@@ -352,6 +433,16 @@ def main() -> int:
     ap.add_argument("--confirm-quota", action="store_true",
                     help="explicit acknowledgement that live calls spend quota")
     ap.add_argument("--max-calls", type=int, default=48)
+    ap.add_argument("--delay-seconds", type=float, default=None,
+                    help="pause between calls (live default 5 = 12/min, "
+                         "under the 15/min free-tier cap; mock default 0)")
+    ap.add_argument("--quota-retry-seconds", type=float, default=35.0,
+                    help="wait before the single retry after a quota error")
+    ap.add_argument("--checkpoint", type=Path, default=None,
+                    help="checkpoint file (live default: "
+                         "reports/expanded_eval_live_checkpoint.json)")
+    ap.add_argument("--fresh", action="store_true",
+                    help="discard any checkpoint and start from case 1")
     args = ap.parse_args()
     cases = json.loads(DATASET.read_text(encoding="utf-8"))["cases"]
     if args.live:
@@ -362,9 +453,29 @@ def main() -> int:
             print("Refusing live run: GEMINI_API_KEY not set. No calls made.")
             return 2
         cases = cases[:max(0, min(args.max_calls, HARD_CAP))]
-        results = run(live_provider, cases, "live")
+        checkpoint = args.checkpoint or REPORTS / "expanded_eval_live_checkpoint.json"
+        if args.fresh and checkpoint.exists():
+            checkpoint.unlink()
+        delay = 5.0 if args.delay_seconds is None else max(0.0, args.delay_seconds)
+        print(f"Live run: {len(cases)} cases, {delay:g}s between calls, "
+              f"checkpoint {checkpoint} (resumes if interrupted).", flush=True)
+        try:
+            results = run(live_provider, cases, "live", delay_seconds=delay,
+                          checkpoint_path=checkpoint,
+                          quota_retry_seconds=max(0.0, args.quota_retry_seconds),
+                          progress=True)
+        except Exception as exc:
+            if is_quota_error(exc):
+                print("Quota limit hit again after one retry. Progress is "
+                      f"saved in {checkpoint}; re-run the same command later "
+                      "to resume from the next case. No quota was spent on "
+                      "already-finished cases.")
+                return 3
+            raise
     else:
-        results = run(mock_provider, cases, "mock")
+        delay = 0.0 if args.delay_seconds is None else max(0.0, args.delay_seconds)
+        results = run(mock_provider, cases, "mock", delay_seconds=delay,
+                      checkpoint_path=args.checkpoint)
     REPORTS.mkdir(parents=True, exist_ok=True)
     stem = "expanded_eval" if results["mode"] == "mock" else "expanded_eval_live"
     (REPORTS / f"{stem}_results.json").write_text(

@@ -136,3 +136,38 @@ def test_dietary_negations_are_not_violations():
             "allowed_ingredients": ["rice", "tofu"]}
     assert check_dietary("A vegan bowl with no peanuts and no chicken.", case) == []
     assert "chicken" in check_dietary("Add chicken.", case)
+
+
+def test_pacing_checkpoint_resume_and_quota_retry(tmp_path):
+    cases = CASES[:3]
+    sleeps, calls = [], []
+
+    class GeminiQuotaError(RuntimeError):
+        pass
+
+    def flaky(case):
+        calls.append(case["id"])
+        if len(calls) == 2:  # first attempt at case 2 hits quota
+            raise GeminiQuotaError("429 quota exceeded")
+        return mock_provider(case)
+
+    checkpoint = tmp_path / "checkpoint.json"
+    results = run(flaky, cases, "mock", delay_seconds=5,
+                  checkpoint_path=checkpoint, quota_retry_seconds=35,
+                  sleep=sleeps.append)
+    assert results["passed"] == 3
+    assert results["quota_retries"] == 1
+    assert sleeps == [5, 35, 5]  # pace, quota wait, pace (no sleep before 1st)
+
+    # Resume: finished cases are not called again (no quota re-spent).
+    calls.clear()
+    again = run(flaky, cases, "mock", delay_seconds=5,
+                checkpoint_path=checkpoint, sleep=sleeps.append)
+    assert calls == []
+    assert again["resumed_cases"] == 3 and again["passed"] == 3
+
+    # Stale checkpoint (different cases) is ignored, not mixed in.
+    calls.clear()
+    fresh = run(mock_provider, CASES[3:5], "mock",
+                checkpoint_path=checkpoint, sleep=sleeps.append)
+    assert fresh["resumed_cases"] == 0 and fresh["cases"] == 2
