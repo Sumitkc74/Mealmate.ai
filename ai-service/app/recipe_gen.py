@@ -104,6 +104,10 @@ Rules:
   and reflect that in the title (e.g. 'Dairy-Free Chicken Biryani').
 - If the dietary preferences include 'vegetarian' or 'vegan', the recipe MUST
   comply (no meat / no animal products respectively).
+- If the user query lists specific available ingredients (e.g. "using only ...",
+  "with ...", or a pantry list), use ONLY those ingredients and do NOT invent
+  unlisted ingredients (not even water, salt, pepper, or extra vegetables).
+- Return ONLY the single valid JSON object matching the schema above.
 """
 
 

@@ -470,39 +470,77 @@ def generate_with_llm(
             if include_drinks
             else "Do not add drink recipes. "
         )
-        + "Choose ONLY recipe_ids from the provided catalogue. Honour the user's "
-        "dietary preferences and avoid any recipes that contain their allergens. "
-        "Vary cuisines across the week and avoid repeating any recipe more than "
+        + "Choose ONLY recipe_id values from the provided catalogue. Every recipe_id MUST "
+        "appear verbatim in catalogue; do NOT invent recipe_ids or dishes. "
+        + f"STRICTLY EXCLUDE any recipe containing allergens ({', '.join(allergies) or 'none'}) "
+        + f"or violating dietary preferences ({', '.join(prefs) or 'none'}). "
+        + "Vary cuisines across the week and avoid repeating any recipe more than "
         "twice. The user's objective preset is '" + str(objective) + "': prefer "
         "low-emission recipes when 'eco', cheap recipes when 'budget', and "
         "recipes that use the user's pantry items when 'pantry'. "
-        "Respond with strict JSON: "
+        "Respond with strict JSON only (no markdown fences, no prose): "
         '{"days": [{"day": "monday", "meals": [{"slot": "breakfast", "recipe_id": "<id>"}, ...]}, ...]}'
     )
-    user = json.dumps(
-        {
-            "pantry": pantry,
-            "dietary_preferences": prefs,
-            "allergies": allergies,
-            "objective": objective,
-            "weights": weights,
-            "catalogue": catalogue,
-        }
-    )
-
-    try:
-        text = gemini.generate_text(system=system, user=user, temperature=0.4, json_mode=True)
-    except (gemini.GeminiQuotaError, gemini.GeminiModelError):
-        # Quota/model failure: fall back to the heuristic plan instead
-        # of surfacing a 500 — the plan feature stays available.
-        return None
-    if not text:
-        return None
-    data: Any = gemini.parse_json(text)
-    if not isinstance(data, dict):
-        return None
+    user_payload = {
+        "pantry": pantry,
+        "dietary_preferences": prefs,
+        "allergies": allergies,
+        "objective": objective,
+        "weights": weights,
+        "catalogue": catalogue,
+    }
+    user = json.dumps(user_payload)
 
     by_id = {r.recipe_id: r for r in rec.recipes}
+    catalogue_ids = {c["recipe_id"] for c in catalogue}
+
+    data: Any = None
+    correction = ""
+    for _attempt in range(2):
+        prompt_user = user if not correction else f"{user}\n\nCORRECTION REQUIRED: {correction}"
+        try:
+            text = gemini.generate_text(
+                system=system, user=prompt_user, temperature=0.4, json_mode=True
+            )
+        except (gemini.GeminiQuotaError, gemini.GeminiModelError):
+            # Quota/model failure: fall back to the heuristic plan instead
+            # of surfacing a 500 — the plan feature stays available.
+            return None
+        if not text:
+            correction = "Empty response. Return valid JSON matching the required schema."
+            continue
+        parsed: Any = gemini.parse_json(text)
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("days"), list):
+            correction = (
+                "Response was not valid JSON with a 'days' array. "
+                "Return strict JSON only: {\"days\": [{\"day\": ..., \"meals\": [{\"slot\": ..., \"recipe_id\": ...}]}]}."
+            )
+            continue
+
+        # Validate returned recipe_ids against catalogue, allergies, and dietary prefs.
+        bad_ids: list[str] = []
+        for d in parsed.get("days", []) or []:
+            for m in (d.get("meals", []) or []) if isinstance(d, dict) else []:
+                rid = str(m.get("recipe_id", ""))
+                recipe = by_id.get(rid)
+                if (
+                    rid not in catalogue_ids
+                    or not recipe
+                    or _violates_allergy(recipe, allergies)
+                    or violates_dietary([recipe.title, *recipe.ingredients], prefs)
+                ):
+                    bad_ids.append(rid or "<empty>")
+        if bad_ids and _attempt == 0:
+            correction = (
+                f"These recipe_ids are invalid or violate allergies/dietary preferences: {bad_ids[:8]}. "
+                "Use ONLY recipe_ids from the provided catalogue."
+            )
+            continue
+        data = parsed
+        break
+
+    if not isinstance(data, dict):
+        return None
     days: list[MealPlanDay] = []
     returned = data.get("days", []) or []
     chosen_footprints: list[RecipeFootprint] = []
