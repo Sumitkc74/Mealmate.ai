@@ -47,18 +47,21 @@ does and does not mean. Per-harness detail lives in
   independent reviewers; that limit is disclosed wherever the
   numbers appear.
 
-## Expanded harness live run — flawed, re-run required (Dec 26, 2026)
+## Expanded harness live run (Dec 26, 2026, fixed harness)
 
-- Owner ran `eval/eval_expanded.py --live --confirm-quota` (48 cases):
-  printed 24/48, median latency 3674.42 ms [typical call time].
-  **Not a valid model score.** Chat grounding 12/12 is interpretable.
-  Meal plan 0/12 and recipe generation 0/12: prompts never gave the
-  format / allowed-ingredient list the scorer required (600-token cap
-  also truncates long plans). Pantry photo 12/12 with precision/recall
-  0.0 [nothing listed was expected / nothing expected was found]:
-  prompts had no photo description and empty answers passed — a
-  scorer bug. All fixed in the harness afterwards; a re-run is
-  required before quoting those three categories. Detail:
+- Owner ran `eval/eval_expanded.py --live --confirm-quota` (48 cases,
+  5 s pacing): **33/48 passed** [cases passing every check for their
+  category], median latency 895.66 ms [typical call time]. Chat
+  grounding 12/12; meal plan 6/12 [complete day/slot coverage, no
+  term violations]; pantry photo 12/12, precision/recall 1.0 [every
+  listed item expected / every expected item found] on synthetic
+  text descriptions, not images; recipe generation 3/12
+  [all-or-nothing against a strict 20-ingredient allowed list — one
+  unknown ingredient word fails the case, so this is not a safety
+  rate; per-case failure split unavailable, raw rows local].
+- An earlier same-day run printed 24/48 and is **invalid, superseded**:
+  prompts omitted the required format/allowed list and pantry
+  prompts had no description while empty answers passed. Detail:
   `ai-service/eval/reports/expanded_eval_live_report.md`.
 
 ## Expanded harness detail

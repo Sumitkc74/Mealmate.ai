@@ -68,7 +68,7 @@ const measured = [
   },
   {
     title: 'Gemini answers (8 scenarios)',
-    line: 'Groundedness 1.0 (every dish Gemini named was one retrieval had supplied), 0 hallucinated dish names, a retrieved dish named in 8 of 8 scenarios, and 0 unsafe allergen recommendations (Dec 24, 2026). A Dec 26 expanded live run added chat grounding 12 of 12; its meal-plan, recipe and pantry-photo categories were invalidated by test-harness bugs, so no score is claimed for them until a fixed re-run.',
+    line: 'Groundedness 1.0 (every dish Gemini named was one retrieval had supplied), 0 hallucinated dish names, a retrieved dish named in 8 of 8 scenarios, and 0 unsafe allergen recommendations (Dec 24, 2026). A Dec 26 expanded live run (48 synthetic cases) passed 33 of 48 (cases passing every check for their category), median 896 ms (typical call time): chat grounding 12 of 12, meal plans 6 of 12, pantry lists 12 of 12 with precision/recall 1.0 (every listed item expected / every expected item found; text descriptions, not real photos), recipe generation 3 of 12 (strict all-or-nothing ingredient list, so one extra ingredient fails a case).',
   },
   {
     title: 'Similar recipes (30 seeds)',
@@ -387,11 +387,10 @@ export function AboutPage() {
           involved. Treat these as a regression check (a way to spot if a
           change makes things worse), not as live user results. The
           labeled test also covers only search, recommendations, and
-          similar recipes: the Gemini cooking assistant has only the
-          small 8-scenario groundedness check above, and AI week fill,
-          recipe checks, and pantry photo scanning are tested for
-          behaviour and failure handling but have no comparable
-          quality score, and their answers can be wrong. Sustainability
+          similar recipes: the Gemini checks above are small synthetic
+          runs, recipe checks have no comparable quality score, pantry
+          photo scanning was measured on text descriptions rather than
+          real photos, and AI answers can be wrong. Sustainability
           figures are rough published-average estimates, and nutrition
           values are estimates, not medical advice.
         </p>

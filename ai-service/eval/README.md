@@ -158,10 +158,14 @@ meal plan / recipe generation / pantry photo) scoring hallucinated
 dishes, invented ingredients, quantity/nutrition/instruction
 plausibility, dietary compliance, plan coverage/variety, and
 photo-item precision/recall. Mock 48/48 (harness validation, not a
-model result). Live Dec 26, 2026 printed 24/48 but is **not a valid
-model score** (harness prompt/scorer bugs; only chat grounding
-12/12 interpretable) — see `reports/expanded_eval_live_report.md`;
-fixed harness needs a re-run. Live runs pace 5 s between calls
+model result). Live Dec 26, 2026 (fixed harness): **33/48 passed**
+[cases passing every check for their category], median 895.66 ms
+[typical call time] — chat 12/12, meal plan 6/12, pantry 12/12
+precision/recall 1.0 [every listed item expected / every expected
+item found; synthetic text, not images], recipe generation 3/12
+[strict all-or-nothing 20-ingredient list]. An earlier same-day
+24/48 run was harness-flawed and is superseded — see
+`reports/expanded_eval_live_report.md`. Live runs pace 5 s between calls
 (12/min, under the 15/min free-tier cap; `--delay-seconds` to
 change), checkpoint after every case
 (`reports/expanded_eval_live_checkpoint.json`, resume by re-running
