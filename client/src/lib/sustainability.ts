@@ -265,3 +265,31 @@ export function recordSustainabilitySnapshot(
   }
   return next;
 }
+
+/** Half-up 1-decimal kg, so 7.65 shows 7.7 everywhere (not float 7.6). */
+export function formatCo2Kg(value: number): string {
+  return (Math.round((value + 1e-9) * 10) / 10).toFixed(1);
+}
+
+/**
+ * Daily values rounded to 1 decimal that sum to the rounded total
+ * (largest-remainder), so the breakdown never reads 7.6 under a 7.7 total.
+ */
+export function roundedDailyCo2(
+  days: { co2_kg: number }[],
+  total: number
+): number[] {
+  const target = Math.round((total + 1e-9) * 10);
+  const floors = days.map((d) => Math.floor(d.co2_kg * 10 + 1e-9));
+  let remainder = target - floors.reduce((a, b) => a + b, 0);
+  const order = days
+    .map((d, i) => ({ i, frac: d.co2_kg * 10 - floors[i]! }))
+    .sort((a, b) => b.frac - a.frac);
+  const out = [...floors];
+  for (const { i } of order) {
+    if (remainder <= 0) break;
+    out[i]! += 1;
+    remainder -= 1;
+  }
+  return out.map((v) => v / 10);
+}

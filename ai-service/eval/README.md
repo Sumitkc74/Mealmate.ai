@@ -267,11 +267,17 @@ Live-run Dec 27, 2026 by the owner
 (`GEMINI_VISION_MODEL=gemini-3.5-flash-lite`,
 `--live --confirm-quota --limit 120 --stratified`, 120 images,
 seed 42, strata all '6+ labels'):
-precision 0.9517 [share of named items within the 30-class
-vocabulary actually labelled], recall 0.7102 [share of labelled
-items named — about 29% missed], F1 0.8134 [combined
-precision/recall score], all micro_vocab [vocabulary-filtered;
-strict precision not reported]. One fridge, fixed camera, one
+strict precision 0.7461 [share of all named items actually
+labelled], vocabulary precision 0.9517 [share of named items
+within the 30-class vocabulary actually labelled], recall 0.7102
+[share of labelled items named — about 29% missed], strict F1
+0.7277 / vocabulary F1 0.8134 [combined precision/recall scores];
+counts tp=1005, fp strict=342 / fp vocab=51, fn=410 [correctly
+named / named but not labelled / labelled but missed]. The strict
+figures were re-scored Dec 27, 2026 from the resumed checkpoint
+of the same run (no new Gemini calls) — same predictions, not a
+new model run; 291 of the 342 strict false positives were items
+outside the 30 classes, possibly correctly named but unlabelled. One fridge, fixed camera, one
 run — a regression signal, not general fridge performance. The
 earlier 30-image run scored 0.9569/0.7093/0.8147, so the larger
 sample confirms the estimate, not an improvement.

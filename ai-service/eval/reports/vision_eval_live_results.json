@@ -6,15 +6,37 @@
   "dataset": "AICook v1 (MIT, Karel Cornelis, Roboflow Universe karel-cornelis-q2qqg/aicook-lcv4d)",
   "images": 120,
   "sample": "stratified by label count, seed 42; strata {'6+ labels': 120}",
+  "counts": {
+    "true_positives": 1005,
+    "false_positives_strict": 342,
+    "false_positives_vocab": 51,
+    "false_negatives": 410
+  },
+  "micro_strict": {
+    "precision": 0.7461,
+    "recall": 0.7102,
+    "f1": 0.7277
+  },
   "micro_vocab": {
     "precision": 0.9517,
     "recall": 0.7102,
     "f1": 0.8134
   },
+  "macro_strict": {
+    "precision": 0.7487,
+    "recall": 0.7119,
+    "f1": 0.7286
+  },
+  "macro_vocab": {
+    "precision": 0.9538,
+    "recall": 0.7119,
+    "f1": 0.811
+  },
+  "median_latency_ms": 2831.88,
   "previous_30_image_run": {
     "precision": 0.9569,
     "recall": 0.7093,
     "f1": 0.8147
   },
-  "note": "Owner-reported summary; per-image rows local only. Micro_vocab filters to 30 labelled classes; strict precision not reported."
+  "note": "Owner-reported summary; per-image rows local only. Strict counts every named item; micro_vocab filters named items to the 30 labelled classes, so correctly named items outside that vocabulary do not count against vocab precision. Strict figures re-scored Dec 27, 2026 from the resumed checkpoint of the same 120-image run (no new Gemini calls), so they describe the same predictions, not a new model run."
 }

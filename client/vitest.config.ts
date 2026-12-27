@@ -10,6 +10,8 @@ export default mergeConfig(
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
       css: true,
+      // Playwright specs under e2e/ run via `npm run test:e2e`, not vitest.
+      exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
       coverage: {
         provider: 'v8',
         reporter: ['text', 'html', 'lcov'],

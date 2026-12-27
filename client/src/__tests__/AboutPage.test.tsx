@@ -112,7 +112,7 @@ describe('AboutPage', () => {
     expect(screen.getByText(/no comparable\s+quality score/)).toBeInTheDocument();
     // Real-photo vision disclaimer (not text descriptions) + eval link.
     expect(screen.queryByText(/measured on text descriptions rather than/)).not.toBeInTheDocument();
-    expect(screen.getAllByText(/precision 0\.9517, recall 0\.7102, F1 0\.8134/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/strict precision 0\.7461/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/120 AICook fridge photos from one fridge/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Evaluation' })).toHaveAttribute(
       'href',

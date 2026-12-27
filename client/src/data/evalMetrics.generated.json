@@ -95,6 +95,15 @@
     "date": "2026-12-27",
     "model": "gemini-3.5-flash-lite",
     "images": 120,
+    "strictPrecision": 0.7461,
+    "strictRecall": 0.7102,
+    "strictF1": 0.7277,
+    "counts": {
+      "truePositives": 1005,
+      "falsePositivesStrict": 342,
+      "falsePositivesVocab": 51,
+      "falseNegatives": 410
+    },
     "precision": 0.9517,
     "recall": 0.7102,
     "f1": 0.8134,

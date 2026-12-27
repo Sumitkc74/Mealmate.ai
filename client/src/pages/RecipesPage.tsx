@@ -47,6 +47,11 @@ const SORTS = [
   { value: 'fastest', label: 'Fastest' },
   { value: 'relevance', label: 'Relevance' },
 ] as const;
+const RELAX_OPTIONS = [
+  { value: 'time', label: 'Cooking time limit' },
+  { value: 'cuisine', label: 'Cuisine' },
+  { value: 'main-ingredient', label: 'Main ingredient I named' },
+] as const;
 
 export function RecipesPage() {
   usePageMetadata({
@@ -107,18 +112,18 @@ export function RecipesPage() {
   // absent = the default, time and cuisine; `relax=none` = relax
   // nothing). Allergies and dietary rules are safety rules and are
   // never offered here.
-  const RELAX_OPTIONS = [
-    { value: 'time', label: 'Cooking time limit' },
-    { value: 'cuisine', label: 'Cuisine' },
-    { value: 'main-ingredient', label: 'Main ingredient I named' },
-  ] as const;
   const relaxParam = searchParams.get('relax');
-  const relaxable =
-    relaxParam === null
-      ? ['time', 'cuisine']
-      : RELAX_OPTIONS.map((o) => o.value).filter((v) =>
-          relaxParam.split(',').includes(v)
-        );
+  // Memoized so effects/memos below can depend on the array itself
+  // (a fresh array each render would re-run them every render).
+  const relaxable = useMemo<string[]>(
+    () =>
+      relaxParam === null
+        ? ['time', 'cuisine']
+        : RELAX_OPTIONS.map((o) => o.value).filter((v) =>
+            relaxParam.split(',').includes(v)
+          ),
+    [relaxParam]
+  );
   const toggleRelaxable = (value: string, allowed: boolean) => {
     const next = RELAX_OPTIONS.map((o) => o.value).filter((v) =>
       v === value ? allowed : relaxable.includes(v)
@@ -368,8 +373,7 @@ export function RecipesPage() {
     favoriteIds,
     cookableOnly,
     pantry,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    relaxable.join(','),
+    relaxable,
   ]);
 
   // Cuisine/tag options come from the full library: the filtered load

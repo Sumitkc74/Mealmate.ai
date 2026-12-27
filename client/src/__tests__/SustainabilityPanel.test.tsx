@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SustainabilityPanel, formatCo2Kg, roundedDailyCo2 } from '@/components/planner/SustainabilityPanel';
+import { SustainabilityPanel } from '@/components/planner/SustainabilityPanel';
 import {
   SUSTAINABILITY_CURRENCY_STORAGE_KEY,
+  formatCo2Kg,
   loadSustainabilityHistory,
   recordSustainabilitySnapshot,
+  roundedDailyCo2,
 } from '@/lib/sustainability';
 
 const summary = { co2_kg: 4.0, cost_usd: 9.0, eco_score: 0.73, meals: 3 };

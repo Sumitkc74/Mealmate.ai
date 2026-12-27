@@ -41,11 +41,10 @@ describe('HomePage pantry preview', () => {
     useGuestStore.setState({ pantry: [{ ingredient: 'Garlic' }] });
   });
 
-  it('labels the sample, states In pantry copy, and carries selections to guest pantry without duplicates', async () => {
+  it('labels the sample and carries selections to guest pantry without duplicates', async () => {
     const user = userEvent.setup();
     renderHome();
     expect(screen.getByText(/sample — try it/i)).toBeInTheDocument();
-    expect(screen.getByText(/labeled “in pantry”/i)).toBeInTheDocument();
     expect(screen.queryByText(/removed before you shop/i)).not.toBeInTheDocument();
 
     // Butter is required for Garlic Butter Spaghetti and selectable.

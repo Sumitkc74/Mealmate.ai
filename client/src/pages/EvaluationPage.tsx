@@ -75,7 +75,7 @@ const sections: Array<{
   },
   {
     title: `Pantry photo scanning on real photos (${vision.images} images, one fridge)`,
-    line: `Precision ${fmt(vision.precision)} (named items within the 30 labelled classes that were actually labelled), recall ${fmt(vision.recall)} (labelled items that were named, so about ${100 - per100(vision.recall)} of every 100 labelled items were missed), F1 ${fmt(vision.f1)} (one combined precision-and-recall score; 1 would be perfect). Measured ${vision.date} on a ${vision.images}-image stratified sample of AICook fridge photos (MIT licence; every sampled photo had 6+ labelled items) from one fridge with a fixed camera, in one run — a regression signal only, not proof for other kitchens, lighting, or cameras.`,
+    line: `Strict precision ${fmt(vision.strictPrecision)} (share of all named items that were actually labelled; items named outside the 30 labelled classes count against it, even if correctly named but unlabelled), vocabulary precision ${fmt(vision.precision)} (named items within the 30 labelled classes that were actually labelled), recall ${fmt(vision.recall)} (labelled items that were named, so about ${100 - per100(vision.recall)} of every 100 labelled items were missed), strict F1 ${fmt(vision.strictF1)} and vocabulary F1 ${fmt(vision.f1)} (one combined precision-and-recall score each; 1 would be perfect). Counts: ${vision.counts.truePositives} correctly named, ${vision.counts.falsePositivesStrict} named but not labelled (${vision.counts.falsePositivesVocab} of those inside the 30 classes), ${vision.counts.falseNegatives} labelled but missed. Measured ${vision.date} on a ${vision.images}-image stratified sample of AICook fridge photos (MIT licence; every sampled photo had 6+ labelled items) from one fridge with a fixed camera, in one run — a regression signal only, not proof for other kitchens, lighting, or cameras.`,
     links: reportLinks(
       'vision_eval_live_report.md',
       'vision_eval_live_results.json'
@@ -129,9 +129,9 @@ const metricCards = [
     meaning: `(synthetic cases passing every check, ${expanded.runDate})`,
   },
   {
-    label: 'Pantry photo F1',
-    value: fmt(vision.f1),
-    meaning: `(combined precision and recall on ${vision.images} real photos, one fridge; 1 would be perfect)`,
+    label: 'Pantry photo F1 (strict)',
+    value: fmt(vision.strictF1),
+    meaning: `(combined strict precision and recall on ${vision.images} real photos, one fridge; vocabulary-only F1 ${fmt(vision.f1)}; 1 would be perfect)`,
   },
   {
     label: 'Human agreement',
@@ -306,18 +306,18 @@ const visionSeries: BarSeries[] = [
     label: `${vision.images} images`,
     color: '#a85638',
     values: [
-      { metric: 'Precision (named items that were really there)', value: vision.precision },
+      { metric: 'Vocabulary precision (named items in the 30 classes that were really there)', value: vision.precision },
       { metric: 'Recall (labelled items that were named)', value: vision.recall },
-      { metric: 'F1 (combined precision-and-recall score)', value: vision.f1 },
+      { metric: 'Vocabulary F1 (combined precision-and-recall score)', value: vision.f1 },
     ],
   },
   {
     label: 'Earlier 30 images',
     color: '#cc8662',
     values: [
-      { metric: 'Precision (named items that were really there)', value: vision.previous.precision },
+      { metric: 'Vocabulary precision (named items in the 30 classes that were really there)', value: vision.previous.precision },
       { metric: 'Recall (labelled items that were named)', value: vision.previous.recall },
-      { metric: 'F1 (combined precision-and-recall score)', value: vision.previous.f1 },
+      { metric: 'Vocabulary F1 (combined precision-and-recall score)', value: vision.previous.f1 },
     ],
   },
 ];

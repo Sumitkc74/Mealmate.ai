@@ -154,13 +154,22 @@ does and does not mean. Per-harness detail lives in
   committed), through the same `app.vision.parse_image` logic as
   `POST /pantry/vision`. Report:
   `ai-service/eval/reports/vision_eval_live_report.md`.
-- Precision 0.9517 [share of named items within the 30-class
-  vocabulary that were actually labelled], recall 0.7102 [share of
-  labelled items named — about 29% missed], F1 0.8134 [combined
-  precision/recall score], all micro_vocab [named items filtered
-  to the 30 labelled classes, so correctly named items outside
-  that vocabulary do not count against precision; strict
-  precision was not reported for this run].
+- Strict precision 0.7461 [share of all named items that were
+  actually labelled], vocabulary precision 0.9517 [share of named
+  items within the 30-class vocabulary that were actually
+  labelled], recall 0.7102 [share of labelled items named — about
+  29% missed], strict F1 0.7277 / vocabulary F1 0.8134 [combined
+  precision/recall scores]. Counts: tp=1005 [correctly named],
+  fp strict=342 / fp vocab=51 [named but not labelled, all items /
+  only the 30 classes], fn=410 [labelled but missed]; macro
+  (per-image average) strict 0.7487/0.7119/0.7286, vocab
+  0.9538/0.7119/0.8110. Micro_vocab filters named items to the 30
+  labelled classes, so correctly named items outside that
+  vocabulary do not count against vocab precision — 291 of the 342
+  strict false positives were outside the 30 classes and may have
+  been correctly named but unlabelled. Strict figures re-scored
+  Dec 27, 2026 from the resumed checkpoint of the same run (no new
+  Gemini calls): same predictions, not a new model run.
 - Limits: one fridge, fixed camera, 30 classes, 120 images, one
   run, per-image rows on the owner's machine only — a regression
   signal, not general fridge performance. An earlier 30-image run

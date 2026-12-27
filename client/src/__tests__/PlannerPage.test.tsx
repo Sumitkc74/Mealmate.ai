@@ -428,7 +428,7 @@ describe('PlannerPage', () => {
         await screen.findByRole('heading', { name: /sustainability/i })
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/nothing planned yet\. add meals to see the estimated climate impact/i)
+        await screen.findByText(/nothing planned yet\. add meals to see the estimated climate impact/i)
       ).toBeInTheDocument();
       expect(post).not.toHaveBeenCalledWith(
         '/ai/recipes/footprint/batch',
