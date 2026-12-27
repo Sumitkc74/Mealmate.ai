@@ -122,6 +122,68 @@ def test_anonymized_per_image_has_hash_and_counts_only():
     assert ev.anonymized_per_image(rows) == anon
 
 
+def _legacy_row():
+    """A v1 checkpoint row: item lists present, raw counts absent."""
+    row = ev.score_case({"id": "a.jpg", "expected_items": ["eggs", "milk"]},
+                        ["egg", "cheese", "ketchup bottle"])
+    for key in ("true_positives", "false_positives_strict",
+                "false_positives_vocab", "false_negatives"):
+        del row[key]
+    return row
+
+
+def test_anonymized_and_aggregate_migrate_legacy_rows():
+    # Regression: resuming a v1 checkpoint crashed the anonymized
+    # export with KeyError: 'false_positives_strict'.
+    anon = ev.anonymized_per_image([_legacy_row()])
+    assert anon[0]["true_positives"] == 1
+    assert anon[0]["false_positives_strict"] == 2  # cheese + ketchup
+    assert anon[0]["false_positives_vocab"] == 1
+    assert anon[0]["false_negatives"] == 1
+    agg = ev.aggregate([_legacy_row()])
+    assert agg["counts"]["false_positives_strict"] == 2
+
+
+def test_legacy_checkpoint_resumes_without_calls_and_upgrades(tmp_path):
+    cases = [{"id": "a.jpg", "expected_items": ["eggs", "milk"]}]
+    checkpoint = tmp_path / "vision_eval_live_checkpoint.json"
+    checkpoint.write_text(json.dumps({
+        "mode": "live",  # no schema_version: v1 checkpoint
+        "fingerprint": ev._fingerprint(cases, version=1),
+        "per_case": [_legacy_row()], "latencies_ms": [123.0],
+    }), encoding="utf-8")
+
+    def provider(case):  # pragma: no cover - must not be called
+        raise AssertionError("resumed case re-spent a model call")
+
+    results = ev.run(provider, cases, "live", checkpoint_path=checkpoint)
+    assert results["resumed_cases"] == 1
+    assert results["per_case"][0]["false_positives_strict"] == 2
+    assert ev.anonymized_per_image(results["per_case"])[0][
+        "false_positives_strict"] == 2
+    # The checkpoint on disk is upgraded to the current schema even
+    # though no new case triggered a write.
+    saved = json.loads(checkpoint.read_text(encoding="utf-8"))
+    assert saved["schema_version"] == ev.CHECKPOINT_SCHEMA_VERSION == 2
+    assert saved["fingerprint"] == ev._fingerprint(cases)
+    assert saved["fingerprint"] != ev._fingerprint(cases, version=1)
+    assert saved["per_case"][0]["false_positives_strict"] == 2
+
+
+def test_unknown_checkpoint_schema_is_not_resumed(tmp_path):
+    cases = [{"id": "a.jpg", "expected_items": ["eggs"]}]
+    checkpoint = tmp_path / "ckpt.json"
+    checkpoint.write_text(json.dumps({
+        "mode": "live", "schema_version": 99,
+        "fingerprint": ev._fingerprint(cases, version=99),
+        "per_case": [_legacy_row()], "latencies_ms": [1.0],
+    }), encoding="utf-8")
+    results = ev.run(lambda case: ["egg"], cases, "live",
+                     checkpoint_path=checkpoint)
+    assert results["resumed_cases"] == 0
+    assert results["aggregate"]["images"] == 1
+
+
 def test_mock_run_is_perfect_and_labelled(tmp_path):
     cases = ev.sample_cases(ev.load_dataset(_coco_dataset(tmp_path)), 30)
     results = ev.run(ev.mock_provider, cases, "mock")

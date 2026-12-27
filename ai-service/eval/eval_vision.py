@@ -89,6 +89,12 @@ DEFAULT_DATASET = HERE / "datasets" / "aicook"
 # ~10 minutes and must still be an explicit owner decision.
 HARD_CAP = 120
 DEFAULT_SAMPLE = 30
+# Checkpoint row schema. v1 (implicit, no field in the file) rows
+# predate the raw tp/fp/fn counts; v2 rows carry them. The version
+# is part of the checkpoint fingerprint so a future schema change
+# cannot silently resume incompatible rows -- known older versions
+# are migrated (see _migrate_row), unknown ones are ignored.
+CHECKPOINT_SCHEMA_VERSION = 2
 AICOOK_WORKSPACE = "karel-cornelis-q2qqg"
 AICOOK_PROJECT = "aicook-lcv4d"
 AICOOK_VERSION = 1  # v1 = 516 original photos, no augmentation
@@ -399,9 +405,48 @@ def score_case(case: dict[str, Any], predicted: list[str]) -> dict[str, Any]:
     return row
 
 
+def _migrate_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Upgrade a checkpoint row from an older schema in place-free form.
+
+    v1 rows have no raw counts (``false_positives_strict`` etc.),
+    which crashed the anonymized per-image export on resume. They
+    do carry the expected/predicted item lists, so the counts are
+    recomputed exactly by re-scoring -- no model call is re-spent.
+    Rows without item lists keep whatever they have and get safe
+    defaults for the missing count/rate fields instead of KeyError.
+    """
+    expected = row.get("expected_items")
+    predicted = row.get("predicted_items")
+    if isinstance(expected, list) and isinstance(predicted, list):
+        return score_case(
+            {"id": row.get("id", ""), "expected_items": expected},
+            [str(p) for p in predicted])
+    migrated = dict(row)
+    tp = int(migrated.get("true_positives") or 0)
+    expected_count = int(migrated.get("expected_count")
+                         or tp + int(migrated.get("false_negatives") or 0))
+    predicted_count = int(
+        migrated.get("predicted_count")
+        or tp + int(migrated.get("false_positives_strict") or 0))
+    migrated.setdefault("true_positives", tp)
+    migrated.setdefault("false_positives_strict",
+                        max(predicted_count - tp, 0))
+    migrated.setdefault("false_positives_vocab",
+                        migrated["false_positives_strict"])
+    migrated.setdefault("false_negatives", max(expected_count - tp, 0))
+    for key in ("expected_items", "predicted_items", "missed_items",
+                "extra_items", "extra_outside_vocabulary"):
+        migrated.setdefault(key, [])
+    for key in ("recall", "precision_strict", "precision_vocab",
+                "f1_strict", "f1_vocab"):
+        migrated.setdefault(key, 0.0)
+    return migrated
+
+
 def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
     if not rows:
         return {}
+    rows = [_migrate_row(r) for r in rows]
     tp = sum(r["true_positives"] for r in rows)
     named = sum(len(r["predicted_items"]) for r in rows)
     named_vocab = named - sum(len(r["extra_outside_vocabulary"]) for r in rows)
@@ -447,16 +492,18 @@ def anonymized_per_image(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     its filenames and match rows back, which is why only counts --
     never predictions -- are published this way.
     """
+    # Migrate first: rows resumed from a v1 checkpoint lack the raw
+    # counts and used to crash here with KeyError.
     anonymized = [{
         "image_id_hash": hashlib.sha256(
-            str(row["id"]).encode("utf-8")).hexdigest()[:16],
+            str(row.get("id", "")).encode("utf-8")).hexdigest()[:16],
         "true_positives": row["true_positives"],
         "false_positives_strict": row["false_positives_strict"],
         "false_positives_vocab": row["false_positives_vocab"],
         "false_negatives": row["false_negatives"],
         "expected_count": len(row["expected_items"]),
         "predicted_count": len(row["predicted_items"]),
-    } for row in rows]
+    } for row in (_migrate_row(r) for r in rows)]
     return sorted(anonymized, key=lambda r: r["image_id_hash"])
 
 
@@ -482,9 +529,28 @@ def is_quota_error(exc: BaseException) -> bool:
     return "quota" in name or "resourceexhausted" in name or "429" in msg
 
 
-def _fingerprint(cases: list[dict[str, Any]]) -> str:
+def _fingerprint(cases: list[dict[str, Any]],
+                 version: int = CHECKPOINT_SCHEMA_VERSION) -> str:
+    pairs = [(c["id"], c["expected_items"]) for c in cases]
+    if version == 1:  # legacy formula, pre-schema-version checkpoints
+        return hashlib.sha256(json.dumps(pairs).encode()).hexdigest()
     return hashlib.sha256(json.dumps(
-        [(c["id"], c["expected_items"]) for c in cases]).encode()).hexdigest()
+        {"schema_version": version, "cases": pairs}).encode()).hexdigest()
+
+
+def _write_checkpoint(checkpoint_path: Path, mode: str,
+                      cases: list[dict[str, Any]],
+                      rows: list[dict[str, Any]],
+                      latencies: list[float]) -> None:
+    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = checkpoint_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({
+        "mode": mode,
+        "schema_version": CHECKPOINT_SCHEMA_VERSION,
+        "fingerprint": _fingerprint(cases),
+        "per_case": rows, "latencies_ms": latencies,
+    }, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(checkpoint_path)
 
 
 def run(provider: Callable[[dict[str, Any]], list[str]],
@@ -499,13 +565,26 @@ def run(provider: Callable[[dict[str, Any]], list[str]],
     if checkpoint_path and checkpoint_path.exists():
         try:
             saved = json.loads(checkpoint_path.read_text(encoding="utf-8"))
-            if saved.get("mode") == mode and \
-                    saved.get("fingerprint") == _fingerprint(cases):
+            # v1 checkpoints have no schema_version field. Accept the
+            # current version, or v1 with its legacy fingerprint and
+            # migrate its rows; anything else (unknown future schema,
+            # different sample) is ignored rather than resumed.
+            version = saved.get("schema_version", 1)
+            if saved.get("mode") == mode and version in (
+                    1, CHECKPOINT_SCHEMA_VERSION) and \
+                    saved.get("fingerprint") == _fingerprint(cases, version):
                 ids = {c["id"] for c in cases}
-                rows = [r for r in saved.get("per_case", []) if r["id"] in ids]
+                rows = [_migrate_row(r) for r in saved.get("per_case", [])
+                        if isinstance(r, dict) and r.get("id") in ids]
                 latencies = [float(x) for x in
                              saved.get("latencies_ms", [])[:len(rows)]]
-        except (OSError, ValueError):
+                if version != CHECKPOINT_SCHEMA_VERSION and rows:
+                    # Persist the migration so the file on disk is v2
+                    # even if every case resumes and no new call (and
+                    # therefore no checkpoint write) happens.
+                    _write_checkpoint(checkpoint_path, mode, cases,
+                                      rows, latencies)
+        except (OSError, ValueError, TypeError, AttributeError):
             rows, latencies = [], []
     done = {r["id"] for r in rows}
     resumed, calls = len(rows), 0
@@ -527,13 +606,8 @@ def run(provider: Callable[[dict[str, Any]], list[str]],
         latencies.append((time.perf_counter() - start) * 1000)
         rows.append(score_case(case, predicted))
         if checkpoint_path:
-            checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = checkpoint_path.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps({
-                "mode": mode, "fingerprint": _fingerprint(cases),
-                "per_case": rows, "latencies_ms": latencies,
-            }, indent=2) + "\n", encoding="utf-8")
-            tmp.replace(checkpoint_path)
+            _write_checkpoint(checkpoint_path, mode, cases,
+                              rows, latencies)
         if progress:
             print(f"[{index}/{len(cases)}] {case['id']}", flush=True)
     order = {c["id"]: i for i, c in enumerate(cases)}
