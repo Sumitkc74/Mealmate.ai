@@ -1,0 +1,126 @@
+{
+  "generatedBy": "scripts/generate-eval-metrics.mjs",
+  "sourceReports": [
+    "ai-service/eval/reports/ai_eval_results.json",
+    "ai-service/eval/reports/baseline_compare_results.json",
+    "ai-service/eval/reports/expanded_eval_live_results.json",
+    "ai-service/eval/reports/vision_eval_live_results.json",
+    "ai-service/eval/reports/human_eval_results.json",
+    "ai-service/eval/reports/gemini_eval_results.json"
+  ],
+  "corpusSize": 134,
+  "tasks": {
+    "search": {
+      "cases": 75,
+      "precisionAt5": 0.3787,
+      "precisionAt5CeilingNormalized": 0.6593,
+      "recallAt10": 0.7285,
+      "mrr": 0.8446,
+      "hitAt5": 0.9467,
+      "medianLatencyMs": 10.394
+    },
+    "recommend": {
+      "cases": 42,
+      "precisionAt5": 0.4333,
+      "precisionAt5CeilingNormalized": 0.7008,
+      "recallAt10": 0.7878,
+      "mrr": 0.9484,
+      "hitAt5": 1,
+      "medianLatencyMs": 616.755
+    },
+    "similar": {
+      "cases": 42,
+      "precisionAt5": 0.4333,
+      "precisionAt5CeilingNormalized": 0.5591,
+      "recallAt10": 0.536,
+      "mrr": 0.8004,
+      "hitAt5": 0.9524,
+      "medianLatencyMs": 2.396
+    }
+  },
+  "safety": {
+    "dietaryCases": 18,
+    "allergenResultsChecked": 272,
+    "allergenViolations": 0,
+    "dietaryTagChecks": 90,
+    "dietaryTagViolations": 0
+  },
+  "rankers": {
+    "queries": 75,
+    "corpusRecipes": 134,
+    "keyword": {
+      "precisionAt5": 0.36,
+      "hitAt5": 0.9333,
+      "mrr": 0.8117,
+      "recallAt10": 0.7321
+    },
+    "semantic": {
+      "precisionAt5": 0.3787,
+      "hitAt5": 0.9467,
+      "mrr": 0.8446,
+      "recallAt10": 0.7285
+    },
+    "hybridRrf": {
+      "precisionAt5": 0.4,
+      "hitAt5": 0.9867,
+      "mrr": 0.9036,
+      "recallAt10": 0.7653
+    }
+  },
+  "expanded": {
+    "runDate": "2026-12-26",
+    "cases": 48,
+    "passed": 47,
+    "medianLatencyMs": 1108.78,
+    "byKind": {
+      "chat_grounding": {
+        "cases": 12,
+        "passed": 12
+      },
+      "meal_plan": {
+        "cases": 12,
+        "passed": 12
+      },
+      "pantry_photo": {
+        "cases": 12,
+        "passed": 12
+      },
+      "recipe_generation": {
+        "cases": 12,
+        "passed": 11
+      }
+    }
+  },
+  "vision": {
+    "date": "2026-12-27",
+    "model": "gemini-3.5-flash-lite",
+    "images": 120,
+    "precision": 0.9517,
+    "recall": 0.7102,
+    "f1": 0.8134,
+    "previous": {
+      "precision": 0.9569,
+      "recall": 0.7093,
+      "f1": 0.8147
+    }
+  },
+  "human": {
+    "date": "2026-12-24",
+    "ratedRows": 233,
+    "cases": 50,
+    "raters": 1,
+    "agreementCount": 191,
+    "agreement": 0.8197,
+    "cohenKappa": 0.6363,
+    "humanPrecisionAt5": 0.4823
+  },
+  "gemini": {
+    "runDate": "2026-12-24",
+    "model": "gemini-3.5-flash-lite",
+    "callsMade": 8,
+    "meanGroundedness": 1,
+    "hallucinatedDishNames": 0,
+    "unsafeRecommendations": 0,
+    "medianLatencyMs": 1810.2
+  }
+}

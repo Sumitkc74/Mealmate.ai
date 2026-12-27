@@ -30,8 +30,11 @@ does and does not mean. Per-harness detail lives in
   could hold], hit@5 0.9467 [a labeled-relevant result in the top
   5], MRR 0.8446 [mean reciprocal rank of the first relevant
   result]; recommend P@5 0.4333, ceiling-normalized 0.7008, hit@5
-  1.0000, MRR 0.9484; similar P@5 0.3905, ceiling-normalized
-  0.4992, hit@5 0.8810, MRR 0.7226. Ceiling-normalized P@5 is
+  1.0000, MRR 0.9484; similar P@5 0.4333, ceiling-normalized
+  0.5591, hit@5 0.9524, MRR 0.8004 (after the Dec 27
+  similar-ranking change below; before it P@5 0.3905,
+  ceiling-normalized 0.4992, hit@5 0.8810, MRR 0.7226).
+  Ceiling-normalized P@5 is
   reported alongside raw P@5 because small label sets cap raw P@5
   well below 1.0 (ceilings: search 0.6453, recommend 0.6524,
   similar 0.8190), so raw precision alone would read label-set size
@@ -44,19 +47,58 @@ does and does not mean. Per-harness detail lives in
   eval, so deltas are regression signals, not unbiased estimates.
   Full table, baselines and per-case detail:
   `ai-service/eval/reports/ai_eval_report.md`.
-- **Keyword vs semantic vs hybrid baseline**
-  (`eval/baseline_compare.py`, earlier 65-query set over the same
-  134-recipe corpus, Dec 25, 2026 — a tuning-set comparison, not
-  the current 75-case labeled run above):
-  keyword P@5 0.3692 / hit@5 0.9385 / MRR 0.816; semantic P@5
-  0.3846 / hit@5 0.9692 / MRR 0.8313; hybrid (reciprocal-rank
-  fusion) P@5 0.3908 [share of top-5 labeled relevant] / hit@5
-  0.9846 / MRR 0.8669 / recall@10 0.7613 [share of labeled relevant
-  found in the top 10]. Keyword here is a local token-overlap
-  stand-in for the server fallback, not byte-identical to it. The
-  hybrid gain is on the tuning set; it is a candidate change, not a
-  proven production improvement, and search ranking is not changed
-  by this document.
+- **Keyword vs TF-IDF vs semantic vs hybrid baseline, with
+  statistics** (`eval/baseline_compare.py`, all 75 queries over the
+  134-recipe corpus, Dec 27, 2026; supersedes the Dec 25 65-query
+  run): keyword P@5 0.3600, pure TF-IDF 0.3493, semantic 0.3787,
+  hybrid (reciprocal-rank fusion) 0.4000 [share of top-5 labeled
+  relevant]. Every metric carries a bootstrap 95% CI [interval from
+  resampling the 75 queries with replacement 10,000 times], and
+  ranker pairs carry paired mean differences with CIs and sign-flip
+  permutation p-values [share of random sign flips at least as
+  extreme]. Semantic minus keyword P@5 is +0.0187, CI
+  [-0.0267, 0.0667], p=0.4473, and semantic minus TF-IDF +0.0293,
+  CI [-0.0107, 0.0693], p=0.186 — neither is significant, so this
+  sample does not establish that semantic search beats keyword or
+  plain TF-IDF on P@5. Hybrid minus keyword P@5 +0.0400, CI
+  [0.0133, 0.0693], p=0.0078, and hybrid minus semantic MRR
+  +0.0589 / recall@10 +0.0368 are significant (16 comparisons, no
+  multiple-comparison correction). Keyword is a local token-overlap
+  stand-in for the server fallback, not byte-identical to it.
+  Search ranking is not changed by this comparison; adopting the
+  hybrid remains a candidate change.
+- **Similar-recipe ranking change + frozen held-out split**
+  (Dec 27, 2026): `eval/freeze_heldout.py` froze a deterministic
+  dev/held-out split (266 dev / 75 held-out; sha256 manifest,
+  `--check` fails on drift). Tune on dev only, report held-out once
+  per change; parameters chosen before the freeze saw all cases, so
+  held-out is not pristine for them. The similar ranker now adds
+  tag-set Jaccard and same-cuisine boosts to the TF-IDF cosine,
+  weights selected on the 32 dev similar cases only (dev P@5
+  0.3750 → 0.4437, hit@5 0.8438 → 0.9688). Held-out 10, reported
+  once: P@5 0.4400 → 0.4000 and hit@5 1.0 → 0.9 (down), MRR and
+  recall@10 up — a small-sample wash on precision, not a proven
+  held-out gain. Detail in the eval README.
+- **Recipe depth + verifier evaluation** (Dec 27, 2026):
+  `eval/eval_recipe_depth.py` cross-checks quantity/nutrition/
+  instruction numbers against each other and the recipe's stated
+  servings/times (unit conversion, per-serving amounts,
+  macro-derived calories within 20%, subset and mg-vs-g rules,
+  summed step durations, C/F pairs, step vs listed quantities) on
+  the 82 library source recipes plus labelled corruptions: clean
+  false flags 0/82, and several corruption classes the old
+  plausibility checks missed entirely are now caught at rate 1.0,
+  while quantity x10 (0.50), salt x20 (0.45) and servings x8
+  (0.21) remain partial. The deterministic nutrition estimator's
+  median absolute error vs stated values is 30.0% on calories
+  [typical relative miss; stated values are author estimates] —
+  rough, now measured. `eval/eval_verifier.py` labels 60
+  verification cases: first run flag precision/recall 1.0/0.696
+  [share of flags correct / share of should-flag cases flagged]
+  and allergen 0.794/0.931; fixes from those failures brought the
+  labelled set to 1.0/1.0 (dev and held-out) with all 82 source
+  recipes still verifying clean. Author-labelled regression set,
+  not independent proof.
 - **Complete live library** (`eval/eval_live_library.py`, 99 recipes,
   programmatic cases, no human labels claimed) and **RAG grounding**
   (`eval/eval_rag.py`, 8 scenarios, local fallback text — not
@@ -166,8 +208,11 @@ does and does not mean. Per-harness detail lives in
   temperature plausibility, reported as hallucination sub-scores
   (1.0 = no issue found by that check, null = check not applicable).
   These are proxies: invented quantities or nutrition claims in
-  prose are only plausibility-checked, not verified against a
-  source, and a clean run does not prove the model never invents.
+  prose are plausibility- and consistency-checked (unit conversion,
+  per-serving amounts, macro-calorie agreement, step-vs-listed
+  quantities -- see recipe depth above), not verified against a
+  nutrition database, and a clean run does not prove the model
+  never invents.
 
 ## Gemini health states (what "configured" does not mean)
 
@@ -204,7 +249,11 @@ does and does not mean. Per-harness detail lives in
   false-positive on negations ("no peanuts"); product allergen
   screening uses its own whole-word semantics and is tested
   separately.
-- Nutrition checks are plausibility bounds, not verification
-  against a nutrition database.
+- Nutrition checks are plausibility and internal-consistency
+  bounds, not verification against a nutrition database; the
+  deterministic estimator's measured median error vs stated
+  library values is ~30% on calories.
 - Small samples: differences of a few points between rankers or
-  runs are within noise for 48–65 cases.
+  runs are within noise for 48–75 cases; where a comparison
+  matters, the baseline harness now reports bootstrap CIs and
+  paired permutation p-values instead of bare means.

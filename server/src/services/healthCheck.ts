@@ -28,6 +28,18 @@
  * probe failed/timed out/unrecognised) or `not_configured` reports
  * `degraded`, never a false "everything is working".
  *
+ * Configured is not the same as answering. The same /capabilities
+ * reply carries the AI service's in-process inference state
+ * (`llm.gemini_health`: whether the last real model call succeeded,
+ * when the last successful answer was, and how the last failure
+ * failed). That is exposed as `checks.aiInference` so the public
+ * status page can show actual inference health, not just config
+ * presence. Reading it makes no model call and spends no quota.
+ * A last attempt that failed reports `degraded`; no attempt yet
+ * since the AI service restarted (`connectivity: 'unknown'`) does
+ * not degrade on its own — the page labels it "not tested yet"
+ * instead of claiming the model is proven.
+ *
  * Every real probe is also kept in a small history ring so /status can
  * show recent checks, uptime and incidents. The ring is hydrated once
  * from MongoDB (services/availabilityHistory, 30-day TTL) and every
@@ -74,6 +86,24 @@ export interface HealthIncident {
   kind: 'down' | 'ai_unavailable' | 'model_unknown';
 }
 
+/**
+ * Actual inference health from the AI service's last real model
+ * calls (in-process state; resets when that service restarts).
+ */
+export interface AiInferenceState {
+  /** 'ok' = last real attempt answered; 'failed' = it failed; 'unknown' = none yet. */
+  connectivity: 'ok' | 'failed' | 'unknown';
+  /** At least one real generation has succeeded since the AI service started. */
+  generationVerified: boolean;
+  /** ISO time of the last successful AI response; null if none yet. */
+  lastSuccessAt: string | null;
+  /** ISO time of the last failed attempt; null if none. */
+  lastFailureAt: string | null;
+  /** Plain error kind of the last failure (e.g. 'quota_exceeded'); null if none. */
+  lastErrorKind: string | null;
+  consecutiveFailures: number;
+}
+
 export interface DeepHealth {
   status: 'ok' | 'degraded' | 'down';
   checks: {
@@ -84,6 +114,11 @@ export interface DeepHealth {
     aiProvider: string | null;
     /** Model name the AI service reports as configured; null if unknown/none. */
     aiModelName: string | null;
+    /**
+     * Actual inference health + last successful AI response; null
+     * when the AI service is unreachable or too old to report it.
+     */
+    aiInference: AiInferenceState | null;
   };
   /** Recent probes, oldest first. Persisted in MongoDB; survives restarts. */
   history: HealthHistoryEntry[];
@@ -115,6 +150,7 @@ export interface AiProbeResult {
   model: AiModelState;
   provider?: string | null;
   modelName?: string | null;
+  inference?: AiInferenceState | null;
   /** Timed AI /health latency; null when unreachable or not timed. */
   latencyMs?: number | null;
 }
@@ -205,6 +241,46 @@ interface AiModelProbe {
   model: AiModelState;
   provider: string | null;
   modelName: string | null;
+  inference: AiInferenceState | null;
+}
+
+/** Epoch-seconds field from the AI service -> ISO string, or null. */
+function epochToIso(value: unknown): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
+  const date = new Date(value * 1000);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+/**
+ * Parse `llm.gemini_health` from /capabilities. Anything malformed
+ * reads as null (not reported) rather than a guessed health claim.
+ */
+function parseAiInference(llm: Record<string, unknown>): AiInferenceState | null {
+  const health = llm.gemini_health;
+  if (!health || typeof health !== 'object') return null;
+  const h = health as Record<string, unknown>;
+  if (
+    h.connectivity !== 'ok' &&
+    h.connectivity !== 'failed' &&
+    h.connectivity !== 'unknown'
+  ) {
+    return null;
+  }
+  return {
+    connectivity: h.connectivity,
+    generationVerified: h.generation_verified === true,
+    lastSuccessAt: epochToIso(h.last_success_at),
+    lastFailureAt: epochToIso(h.last_failure_at),
+    lastErrorKind:
+      typeof h.last_error_kind === 'string' && h.last_error_kind
+        ? h.last_error_kind
+        : null,
+    consecutiveFailures:
+      typeof h.consecutive_failures === 'number' &&
+      Number.isFinite(h.consecutive_failures)
+        ? Math.max(0, Math.floor(h.consecutive_failures))
+        : 0,
+  };
 }
 
 async function probeAiModel(): Promise<AiModelProbe> {
@@ -215,7 +291,12 @@ async function probeAiModel(): Promise<AiModelProbe> {
   // AI service (only /health is), so the shared service key must go
   // with it — without the header production answered 401 and the model
   // read as "unknown" forever, however healthy it was.
-  const unknown: AiModelProbe = { model: 'unknown', provider: null, modelName: null };
+  const unknown: AiModelProbe = {
+    model: 'unknown',
+    provider: null,
+    modelName: null,
+    inference: null,
+  };
   try {
     const res = await axios.get(`${env.AI_SERVICE_URL}/capabilities`, {
       timeout: PROBE_TIMEOUT_MS,
@@ -227,12 +308,16 @@ async function probeAiModel(): Promise<AiModelProbe> {
     if (!llm || typeof llm.available !== 'boolean') return unknown;
     const provider = typeof llm.provider === 'string' && llm.provider ? llm.provider : null;
     const modelName = typeof llm.model === 'string' && llm.model ? llm.model : null;
-    if (!llm.available) return { model: 'not_configured', provider, modelName };
-    if (!provider) return unknown;
+    const inference = parseAiInference(llm);
+    if (!llm.available) {
+      return { model: 'not_configured', provider, modelName, inference };
+    }
+    if (!provider) return { ...unknown, inference };
     return {
       model: provider === 'gemini' && llm.fallback_active !== true ? 'gemini' : 'fallback',
       provider,
       modelName,
+      inference,
     };
   } catch {
     return unknown;
@@ -266,9 +351,18 @@ async function probeAi(): Promise<AiProbeResult> {
   recordAiHealth(ok, latencyMs, new Date(), { persist: false });
   // If the service itself is unreachable we know nothing about its
   // model config, whatever the parallel capabilities call said.
-  if (!ok) return { ok, model: 'unknown', provider: null, modelName: null, latencyMs };
+  if (!ok) {
+    return { ok, model: 'unknown', provider: null, modelName: null, inference: null, latencyMs };
+  }
   const probed = await modelPromise;
-  return { ok, model: probed.model, provider: probed.provider, modelName: probed.modelName, latencyMs };
+  return {
+    ok,
+    model: probed.model,
+    provider: probed.provider,
+    modelName: probed.modelName,
+    inference: probed.inference,
+    latencyMs,
+  };
 }
 
 const defaultProbes: HealthProbes = { mongo: probeMongo, ai: probeAi };
@@ -286,12 +380,17 @@ async function runProbes(probes: HealthProbes): Promise<DeepHealth> {
     aiModel: ai.ok ? ai.model : ('unknown' as const),
     aiProvider: ai.ok ? (ai.provider ?? null) : null,
     aiModelName: ai.ok ? (ai.modelName ?? null) : null,
+    aiInference: ai.ok ? (ai.inference ?? null) : null,
   };
   const modelKnownAvailable =
     checks.aiModel === 'gemini' || checks.aiModel === 'fallback';
+  // A configured model whose last real attempt failed is not
+  // "everything is working". No attempt yet ('unknown') is labelled
+  // on the status page, not degraded here (see file header).
+  const inferenceFailed = checks.aiInference?.connectivity === 'failed';
   const status = !mongoOk
     ? 'down'
-    : !ai.ok || !modelKnownAvailable
+    : !ai.ok || !modelKnownAvailable || inferenceFailed
       ? 'degraded'
       : 'ok';
   const entry: HealthHistoryEntry = {

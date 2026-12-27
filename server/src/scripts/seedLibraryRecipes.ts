@@ -1,7 +1,8 @@
 /**
  * Seed the shared recipe library with the curated recipes in
  * `libraryRecipes.json`, `libraryRecipes2.json`,
- * `libraryRecipes3.json` and `libraryRecipes4.json` (full records:
+ * `libraryRecipes3.json`, `libraryRecipes4.json` and
+ * `libraryRecipes5.json` (full records:
  * ingredients with quantities, instructions, nutrition and a
  * Wikimedia Commons photo with credit). Pass `--file <name>` to
  * seed only one of them.
@@ -42,6 +43,13 @@
  * creator and licence, Dec 27, 2026) is NOT live yet: seeding is
  * insert-only and the owner applies it deliberately, so nothing
  * here adds these to the live library by itself.
+ *
+ * `libraryRecipes5.json` (+6 quick mains, total time 20 minutes or
+ * less — 2 chicken, 2 fish, 2 plant-based; the earlier files' quick
+ * recipes were salads, snacks and drinks, not mains — with
+ * Wikimedia Commons photos whose creator and licence were verified
+ * via the Commons API and HEAD-checked, Dec 27, 2026) is likewise
+ * NOT live yet, for the same insert-only reason.
  */
 import 'dotenv/config';
 import { existsSync, readFileSync } from 'node:fs';
@@ -56,6 +64,7 @@ export const LIBRARY_RECIPE_FILES = [
   'libraryRecipes2.json',
   'libraryRecipes3.json',
   'libraryRecipes4.json',
+  'libraryRecipes5.json',
 ] as const;
 
 // Beside this file under tsx (src/scripts); tsc does not copy JSON into

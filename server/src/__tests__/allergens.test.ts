@@ -1,4 +1,5 @@
 import { expandAllergies, findAllergyConflict } from '../utils/allergens';
+import { findDietaryConflict } from '../utils/dietary';
 
 describe('expandAllergies', () => {
   it('expands a group allergy to its members', () => {
@@ -189,5 +190,14 @@ describe('ai-service _text.py mirror: safe compounds are not dairy', () => {
 
   it('soy yogurt still blocks a soy allergy', () => {
     expect(findAllergyConflict(['soy yogurt'], ['soy'])).not.toBeNull();
+  });
+});
+
+describe('conflicting constraints: allergy and diet both enforced', () => {
+  it('vegan + peanut allergy blocks peanut butter and chicken', () => {
+    expect(findAllergyConflict(['peanut butter', 'rice'], ['peanut'])).not.toBeNull();
+    expect(findDietaryConflict(['chicken', 'rice'], ['vegan'])).not.toBeNull();
+    expect(findAllergyConflict(['tofu', 'rice'], ['peanut'])).toBeNull();
+    expect(findDietaryConflict(['tofu', 'rice'], ['vegan'])).toBeNull();
   });
 });

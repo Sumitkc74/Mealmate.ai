@@ -1,30 +1,310 @@
 {
-  "queries": 65,
+  "queries": 75,
   "corpus_recipes": 134,
   "rankers": {
     "keyword": {
-      "p_at_5": 0.3692,
-      "hit_at_5": 0.9385,
-      "mrr": 0.816,
-      "recall_at_10": 0.7345,
-      "median_latency_ms": 2.14,
-      "p95_latency_ms": 56.49
+      "p_at_5": 0.36,
+      "p_at_5_ci95": [
+        0.3173,
+        0.4053
+      ],
+      "hit_at_5": 0.9333,
+      "hit_at_5_ci95": [
+        0.88,
+        0.9867
+      ],
+      "mrr": 0.8117,
+      "mrr_ci95": [
+        0.7383,
+        0.8811
+      ],
+      "recall_at_10": 0.7321,
+      "recall_at_10_ci95": [
+        0.6681,
+        0.7946
+      ],
+      "median_latency_ms": 2.06,
+      "p95_latency_ms": 2.7
+    },
+    "tfidf": {
+      "p_at_5": 0.3493,
+      "p_at_5_ci95": [
+        0.3093,
+        0.392
+      ],
+      "hit_at_5": 0.9467,
+      "hit_at_5_ci95": [
+        0.8933,
+        0.9867
+      ],
+      "mrr": 0.7876,
+      "mrr_ci95": [
+        0.7149,
+        0.8567
+      ],
+      "recall_at_10": 0.7019,
+      "recall_at_10_ci95": [
+        0.6334,
+        0.7684
+      ],
+      "median_latency_ms": 1.21,
+      "p95_latency_ms": 2.5
     },
     "semantic": {
-      "p_at_5": 0.3846,
-      "hit_at_5": 0.9692,
-      "mrr": 0.8313,
-      "recall_at_10": 0.7318,
-      "median_latency_ms": 11.42,
-      "p95_latency_ms": 315.95
+      "p_at_5": 0.3787,
+      "p_at_5_ci95": [
+        0.3307,
+        0.4293
+      ],
+      "hit_at_5": 0.9467,
+      "hit_at_5_ci95": [
+        0.8933,
+        0.9867
+      ],
+      "mrr": 0.8446,
+      "mrr_ci95": [
+        0.7746,
+        0.9081
+      ],
+      "recall_at_10": 0.7285,
+      "recall_at_10_ci95": [
+        0.6661,
+        0.7901
+      ],
+      "median_latency_ms": 14.77,
+      "p95_latency_ms": 294.98
     },
     "hybrid_rrf": {
-      "p_at_5": 0.3908,
-      "hit_at_5": 0.9846,
-      "mrr": 0.8669,
-      "recall_at_10": 0.7613,
-      "median_latency_ms": 8.55,
-      "p95_latency_ms": 356.49
+      "p_at_5": 0.4,
+      "p_at_5_ci95": [
+        0.3573,
+        0.4427
+      ],
+      "hit_at_5": 0.9867,
+      "hit_at_5_ci95": [
+        0.96,
+        1.0
+      ],
+      "mrr": 0.9036,
+      "mrr_ci95": [
+        0.8491,
+        0.9522
+      ],
+      "recall_at_10": 0.7653,
+      "recall_at_10_ci95": [
+        0.7045,
+        0.8242
+      ],
+      "median_latency_ms": 13.23,
+      "p95_latency_ms": 269.3
+    }
+  },
+  "statistics": {
+    "bootstrap_resamples": 10000,
+    "permutations": 10000,
+    "seed": 20261227,
+    "note": "CIs resample queries with replacement; paired tests flip the sign of per-query differences. 75 queries cannot resolve a few points of P@5 -- non-significant means 'not distinguishable on this sample', not 'equal'."
+  },
+  "paired_comparisons": {
+    "semantic_minus_keyword": {
+      "p_at_5": {
+        "mean_diff": 0.0187,
+        "ci95": [
+          -0.0267,
+          0.0667
+        ],
+        "permutation_p": 0.4473,
+        "wins": 17,
+        "ties": 44,
+        "losses": 14,
+        "significant_at_0_05": false
+      },
+      "hit_at_5": {
+        "mean_diff": 0.0133,
+        "ci95": [
+          -0.0533,
+          0.08
+        ],
+        "permutation_p": 1.0,
+        "wins": 4,
+        "ties": 68,
+        "losses": 3,
+        "significant_at_0_05": false
+      },
+      "mrr": {
+        "mean_diff": 0.0329,
+        "ci95": [
+          -0.0377,
+          0.1047
+        ],
+        "permutation_p": 0.3679,
+        "wins": 15,
+        "ties": 47,
+        "losses": 13,
+        "significant_at_0_05": false
+      },
+      "recall_at_10": {
+        "mean_diff": -0.0037,
+        "ci95": [
+          -0.0577,
+          0.0528
+        ],
+        "permutation_p": 0.8964,
+        "wins": 12,
+        "ties": 46,
+        "losses": 17,
+        "significant_at_0_05": false
+      }
+    },
+    "semantic_minus_tfidf": {
+      "p_at_5": {
+        "mean_diff": 0.0293,
+        "ci95": [
+          -0.0107,
+          0.0693
+        ],
+        "permutation_p": 0.186,
+        "wins": 16,
+        "ties": 48,
+        "losses": 11,
+        "significant_at_0_05": false
+      },
+      "hit_at_5": {
+        "mean_diff": 0.0,
+        "ci95": [
+          -0.0667,
+          0.0667
+        ],
+        "permutation_p": 1.0,
+        "wins": 3,
+        "ties": 69,
+        "losses": 3,
+        "significant_at_0_05": false
+      },
+      "mrr": {
+        "mean_diff": 0.0571,
+        "ci95": [
+          -0.0002,
+          0.1179
+        ],
+        "permutation_p": 0.0664,
+        "wins": 14,
+        "ties": 55,
+        "losses": 6,
+        "significant_at_0_05": false
+      },
+      "recall_at_10": {
+        "mean_diff": 0.0266,
+        "ci95": [
+          -0.0202,
+          0.0733
+        ],
+        "permutation_p": 0.279,
+        "wins": 15,
+        "ties": 52,
+        "losses": 8,
+        "significant_at_0_05": false
+      }
+    },
+    "hybrid_rrf_minus_semantic": {
+      "p_at_5": {
+        "mean_diff": 0.0213,
+        "ci95": [
+          -0.0107,
+          0.0533
+        ],
+        "permutation_p": 0.2645,
+        "wins": 15,
+        "ties": 50,
+        "losses": 10,
+        "significant_at_0_05": false
+      },
+      "hit_at_5": {
+        "mean_diff": 0.04,
+        "ci95": [
+          -0.0133,
+          0.1067
+        ],
+        "permutation_p": 0.3823,
+        "wins": 4,
+        "ties": 70,
+        "losses": 1,
+        "significant_at_0_05": false
+      },
+      "mrr": {
+        "mean_diff": 0.0589,
+        "ci95": [
+          0.0143,
+          0.1091
+        ],
+        "permutation_p": 0.0176,
+        "wins": 13,
+        "ties": 58,
+        "losses": 4,
+        "significant_at_0_05": true
+      },
+      "recall_at_10": {
+        "mean_diff": 0.0368,
+        "ci95": [
+          0.0077,
+          0.0679
+        ],
+        "permutation_p": 0.0167,
+        "wins": 13,
+        "ties": 59,
+        "losses": 3,
+        "significant_at_0_05": true
+      }
+    },
+    "hybrid_rrf_minus_keyword": {
+      "p_at_5": {
+        "mean_diff": 0.04,
+        "ci95": [
+          0.0133,
+          0.0693
+        ],
+        "permutation_p": 0.0078,
+        "wins": 16,
+        "ties": 55,
+        "losses": 4,
+        "significant_at_0_05": true
+      },
+      "hit_at_5": {
+        "mean_diff": 0.0533,
+        "ci95": [
+          0.0133,
+          0.1067
+        ],
+        "permutation_p": 0.1191,
+        "wins": 4,
+        "ties": 71,
+        "losses": 0,
+        "significant_at_0_05": true
+      },
+      "mrr": {
+        "mean_diff": 0.0919,
+        "ci95": [
+          0.0371,
+          0.1489
+        ],
+        "permutation_p": 0.0011,
+        "wins": 17,
+        "ties": 55,
+        "losses": 3,
+        "significant_at_0_05": true
+      },
+      "recall_at_10": {
+        "mean_diff": 0.0331,
+        "ci95": [
+          -0.0086,
+          0.0786
+        ],
+        "permutation_p": 0.1462,
+        "wins": 12,
+        "ties": 56,
+        "losses": 7,
+        "significant_at_0_05": false
+      }
     }
   }
 }

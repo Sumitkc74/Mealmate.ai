@@ -22,11 +22,25 @@ the same ``app.vision.parse_image`` logic as ``POST /pantry/vision``.
 Per-image set precision/recall/F1 [share of named items actually
 labelled / share of labelled items named / their harmonic mean],
 plus micro (pooled) and macro (per-image mean) aggregates. Two
-precision views are reported: strict (every named item counts) and
-vocabulary-filtered (only names mapping to the 30 AICook classes
-count -- Gemini may correctly name visible items outside the
-30-class ground truth, which strict precision unfairly penalises;
-recall is identical either way).
+precision views are reported side by side, in the per-case rows,
+the aggregate (micro + macro) and the Markdown report: strict
+(every named item counts) and vocabulary-filtered (only names
+mapping to the 30 AICook classes count -- Gemini may correctly
+name visible items outside the 30-class ground truth, which strict
+precision unfairly penalises; recall is identical either way).
+Raw tp/fp/fn counts [correctly named / named but not labelled /
+labelled but missed] are recorded alongside the rates so either
+precision view can be recomputed from the published numbers.
+
+Publishing per-image results: each run also writes
+``reports/{stem}_per_image_anonymized.json`` -- one row per image
+with only a truncated SHA-256 hash of the image id (no filename,
+no item names) plus tp/fp/fn counts, sorted by hash. That file is
+the one safe to publish or commit; the full
+``{stem}_results.json`` keeps filenames and item lists and stays
+local. Note the hash is pseudonymous, not anonymous against
+someone holding the dataset: they could hash the known filenames
+and match rows back to images, so publish counts only, as here.
 
 DEFAULT IS MOCK: the mock provider returns the ground-truth labels,
 validating loading/sampling/scoring only -- NOT a model result.
@@ -367,6 +381,12 @@ def score_case(case: dict[str, Any], predicted: list[str]) -> dict[str, Any]:
         "extra_items": sorted(named - expected),
         "extra_outside_vocabulary": sorted(named - expected - vocab),
         "true_positives": tp,
+        # Raw counts behind both precision views + recall, so the
+        # anonymized per-image file and any republication can be
+        # checked without the item lists.
+        "false_positives_strict": len(named - expected),
+        "false_positives_vocab": len(named_vocab - expected),
+        "false_negatives": len(expected - named),
         "recall": round(tp / len(expected), 4) if expected else 0.0,
         "precision_strict": round(tp / len(named), 4) if named else 0.0,
         "precision_vocab": (round(tp / len(named_vocab), 4)
@@ -395,6 +415,14 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
     return {
         "images": len(rows),
+        # Pooled counts: strict fp counts every unlabelled name,
+        # vocab fp only unlabelled names inside the 30 classes.
+        "counts": {
+            "true_positives": tp,
+            "false_positives_strict": named - tp,
+            "false_positives_vocab": named_vocab - tp,
+            "false_negatives": expected - tp,
+        },
         "micro_strict": prf(tp, named),
         "micro_vocab": prf(tp, named_vocab),
         "macro_precision_strict": round(
@@ -402,9 +430,34 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "macro_precision_vocab": round(
             statistics.fmean(r["precision_vocab"] for r in rows), 4),
         "macro_recall": round(statistics.fmean(r["recall"] for r in rows), 4),
+        "macro_f1_strict": round(
+            statistics.fmean(r["f1_strict"] for r in rows), 4),
         "macro_f1_vocab": round(
             statistics.fmean(r["f1_vocab"] for r in rows), 4),
     }
+
+
+def anonymized_per_image(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Publishable per-image rows: hashed id + tp/fp/fn counts only.
+
+    No filename and no item names, so the file can be committed or
+    shared without redistributing dataset identifiers. Rows are
+    sorted by hash so their order does not mirror the sample order.
+    The hash is pseudonymous: anyone holding the dataset could hash
+    its filenames and match rows back, which is why only counts --
+    never predictions -- are published this way.
+    """
+    anonymized = [{
+        "image_id_hash": hashlib.sha256(
+            str(row["id"]).encode("utf-8")).hexdigest()[:16],
+        "true_positives": row["true_positives"],
+        "false_positives_strict": row["false_positives_strict"],
+        "false_positives_vocab": row["false_positives_vocab"],
+        "false_negatives": row["false_negatives"],
+        "expected_count": len(row["expected_items"]),
+        "predicted_count": len(row["predicted_items"]),
+    } for row in rows]
+    return sorted(anonymized, key=lambda r: r["image_id_hash"])
 
 
 # --- providers ------------------------------------------------------------
@@ -507,6 +560,53 @@ def run(provider: Callable[[dict[str, Any]], list[str]],
     }
 
 
+def build_report(results: dict[str, Any]) -> str:
+    """Markdown summary; strict precision always beside vocab.
+
+    Strict counts every named item; vocabulary-filtered ignores
+    names outside AICook's 30 labelled classes (which may still be
+    correct). Reporting only the vocab view would flatter precision,
+    so both micro and macro views and the raw counts are printed.
+    """
+    agg = results["aggregate"]
+    counts = agg.get("counts", {})
+    lines = [
+        "# Pantry-vision evaluation (real fridge photos)", "",
+        f"Mode: **{results['mode']}** — {results['note']}", "",
+        f"Dataset: {results['dataset']}; sample {agg.get('images', 0)} "
+        f"images ({results['sampling']['method']}; sample strata "
+        f"{results['sampling'].get('sample_strata', {})}).", "",
+        f"- Counts: tp {counts.get('true_positives')} [named and "
+        f"labelled], fp strict {counts.get('false_positives_strict')} "
+        f"[named but not labelled], fp vocab "
+        f"{counts.get('false_positives_vocab')} [named, not labelled, "
+        f"inside the 30 classes], fn {counts.get('false_negatives')} "
+        "[labelled but missed]",
+        f"- Micro precision (strict) {agg['micro_strict']['precision']} "
+        "[share of all named items that are labelled], recall "
+        f"{agg['micro_strict']['recall']} [share of labelled items "
+        f"named], F1 {agg['micro_strict']['f1']}",
+        f"- Micro precision (30-class vocabulary only) "
+        f"{agg['micro_vocab']['precision']}, F1 {agg['micro_vocab']['f1']} "
+        "[ignores correctly named items outside the 30 labelled classes]",
+        f"- Macro precision strict {agg['macro_precision_strict']} / "
+        f"vocabulary {agg['macro_precision_vocab']} [per-image means], "
+        f"macro recall {agg['macro_recall']}, macro F1 strict "
+        f"{agg['macro_f1_strict']} / vocabulary {agg['macro_f1_vocab']}",
+        f"- Median latency {results['median_latency_ms']} ms"
+        + (" [mock echo, not a model]" if results["mode"] == "mock" else ""),
+        "- Per-image tp/fp/fn counts (hashed image ids, no filenames) "
+        "are in the matching `*_per_image_anonymized.json`; that file "
+        "is the publishable one.",
+        "", "Limits: one fridge, fixed camera, 30 classes (AICook); "
+        "ground truth has no items outside those classes, so strict "
+        "precision understates correctness. Live run (owner): "
+        "`python eval/eval_vision.py --live --confirm-quota` "
+        f"(default 30 calls, hard cap {HARD_CAP}, 5 s pacing).",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dataset-dir", type=Path, default=DEFAULT_DATASET)
@@ -574,32 +674,25 @@ def main() -> int:
     REPORTS.mkdir(parents=True, exist_ok=True)
     (REPORTS / f"{stem}_results.json").write_text(
         json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    # Publishable companion: hashed ids + counts only, no filenames
+    # or item names (see anonymized_per_image).
+    (REPORTS / f"{stem}_per_image_anonymized.json").write_text(
+        json.dumps({
+            "mode": results["mode"],
+            "status": results["status"],
+            "dataset": results["dataset"],
+            "sampling": results["sampling"],
+            "aggregate": results["aggregate"],
+            "note": ("Per-image rows carry a truncated SHA-256 hash "
+                     "of the image id plus tp/fp/fn counts only -- "
+                     "no filenames, no item names. Pseudonymous: a "
+                     "dataset holder could hash known filenames and "
+                     "match rows back to images."),
+            "per_image": anonymized_per_image(results["per_case"]),
+        }, indent=2) + "\n", encoding="utf-8")
     agg = results["aggregate"]
-    lines = [
-        "# Pantry-vision evaluation (real fridge photos)", "",
-        f"Mode: **{results['mode']}** — {results['note']}", "",
-        f"Dataset: {results['dataset']}; sample {agg.get('images', 0)} "
-        f"images ({results['sampling']['method']}; sample strata "
-        f"{results['sampling'].get('sample_strata', {})}).", "",
-        f"- Micro precision (strict) {agg['micro_strict']['precision']} "
-        "[share of all named items that are labelled], recall "
-        f"{agg['micro_strict']['recall']} [share of labelled items "
-        f"named], F1 {agg['micro_strict']['f1']}",
-        f"- Micro precision (30-class vocabulary only) "
-        f"{agg['micro_vocab']['precision']}, F1 {agg['micro_vocab']['f1']} "
-        "[ignores correctly named items outside the 30 labelled classes]",
-        f"- Macro recall {agg['macro_recall']} [per-image mean], macro "
-        f"F1 (vocabulary) {agg['macro_f1_vocab']}",
-        f"- Median latency {results['median_latency_ms']} ms"
-        + (" [mock echo, not a model]" if results["mode"] == "mock" else ""),
-        "", "Limits: one fridge, fixed camera, 30 classes (AICook); "
-        "ground truth has no items outside those classes, so strict "
-        "precision understates correctness. Live run (owner): "
-        "`python eval/eval_vision.py --live --confirm-quota` "
-        f"(default 30 calls, hard cap {HARD_CAP}, 5 s pacing).",
-    ]
     (REPORTS / f"{stem}_report.md").write_text(
-        "\n".join(lines) + "\n", encoding="utf-8")
+        build_report(results), encoding="utf-8")
     print(f"mode={results['mode']} images={agg.get('images', 0)} "
           f"micro_vocab={agg.get('micro_vocab')} -> reports/{stem}_report.md")
     return 0

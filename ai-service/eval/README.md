@@ -54,7 +54,8 @@ and `reports/ai_eval_report.md`. Current dataset (Dec 27, 2026):
 (ceiling-normalized 0.6593), hit@5 0.9467, MRR 0.8446; recommend
 P@5 0.4333 (ceiling-normalized 0.7008), hit@5 1.00, MRR 0.9484;
 similar P@5 0.3905 (ceiling-normalized 0.4992), hit@5 0.8810,
-MRR 0.7226; allergen violations 0/272, dietary-tag violations 0/90.
+MRR 0.7226 (before the Dec 27 similar-ranking change below);
+allergen violations 0/272, dietary-tag violations 0/90.
 One author labeler, 1-8 relevant recipes per case, no user
 interaction data — a regression signal, not an absolute quality
 claim. (The earlier 50/30/30-case bundled-corpus run is superseded
@@ -122,7 +123,8 @@ Dec 27 run (75/42/42 cases): search P@5 0.3787
 [share of top-5 labeled relevant] / ceiling-normalized 0.6593,
 hit@5 0.9467, MRR 0.8446, recall@10 0.7285; recommend P@5 0.4333 /
 0.7008, hit@5 1.00, MRR 0.9484; similar P@5 0.3905 / 0.4992,
-hit@5 0.8810, MRR 0.7226; allergen violations 0/272, dietary-tag
+hit@5 0.8810, MRR 0.7226 (pre-change; see below); allergen
+violations 0/272, dietary-tag
 violations 0/90, ingredient-match FP/FN rates 0. The new search
 cases are harder (search-68/69 returned no labeled relevant recipe
 in the top 5), so headline numbers are not directly comparable to
@@ -280,4 +282,102 @@ partially visible items included at lower confidence, with an
 explicit do-not-guess precision guard); the owner re-ran the
 30-image sample and the 120-image stratified sample afterwards
 with recall essentially unchanged (0.7093, then 0.7102), so no
-recall improvement is claimed.
+recall improvement is claimed. A further prompt revision (category
+checklist pass, similar items kept as separate entries, explicit
+"do not stop at a short list" for dense fridges, precision guard
+unchanged) is in `app/vision.py` but **unverified** — it needs a
+live rerun on the same sample, checking strict + vocabulary
+precision alongside recall, before any improvement is claimed.
+
+Strict precision [every named item counts] is now reported beside
+vocabulary precision [only the 30 labelled classes count] in the
+per-case rows, the aggregate (micro + macro, with raw tp/fp/fn
+counts [correctly named / named but not labelled / labelled but
+missed]) and the Markdown report, so the vocabulary view never
+stands alone. Each run also writes
+`reports/{vision_eval|vision_eval_live}_per_image_anonymized.json`:
+one row per image with only a truncated SHA-256 hash of the image
+id plus tp/fp/fn counts — no filenames, no item names — sorted by
+hash. That is the publishable/committable per-image file; the full
+`*_results.json` (filenames + item lists) stays local. The hash is
+pseudonymous, not anonymous against a dataset holder, who could
+hash known filenames and match rows back — hence counts only.
+
+## Similar-recipe ranking + held-out freeze (Dec 27, 2026)
+
+`eval/freeze_heldout.py` froze a deterministic dev/held-out split
+(`datasets/heldout_split.json`, sha256 manifest in
+`datasets/heldout_manifest.json`; `--check` fails on drift):
+held-out iff `sha256(section:case_id) % 4 == 0` -- 266 dev / 75
+held-out across the labeled datasets (similar 32/10, search 55/20;
+the 12 pantry-photo cases landed 12/0 by hash luck). Tune on dev
+only, report held-out once per change. Parameters chosen before
+the freeze (Dec 24 search weights) saw all cases, so held-out is
+not pristine for them.
+
+Similar ranking (`RecommenderService.similar`, tfidf strategy) now
+adds tag-set Jaccard x0.10 + same-cuisine 0.05 to the TF-IDF cosine
+(curated tags/cuisine were diluted by double-weighted ingredients).
+Weights selected on the 32 dev cases only: dev P@5 [share of top-5
+labeled relevant] 0.3750 -> 0.4437, hit@5 0.8438 -> 0.9688, MRR
+[mean reciprocal rank of first relevant, top 10] 0.7600 -> 0.8240,
+both dev halves gaining, neighbouring weights a plateau. Held-out
+10, reported once: P@5 0.4400 -> 0.4000 and hit@5 1.0 -> 0.9
+(down), MRR 0.6567 -> 0.7417, recall@10 0.6525 -> 0.6975 (up) --
+a small-sample wash on precision, not a proven held-out gain.
+All 42 cases (`run_ai_eval.py`): P@5 0.3905 -> 0.4333
+(ceiling-normalized 0.4992 -> 0.5591), hit@5 0.8810 -> 0.9524,
+MRR (top 5) 0.7226 -> 0.8004. Search/recommend unchanged.
+
+## Baseline statistics (Dec 27, 2026)
+
+`eval/baseline_compare.py` now runs on all 75 queries with a pure
+TF-IDF ranker added, bootstrap 95% CIs [interval from resampling
+queries with replacement 10,000 times] on every metric, and paired
+comparisons (mean difference, CI, sign-flip permutation p
+[share of random sign flips at least as extreme], win/tie/loss).
+Keyword P@5 0.3600, TF-IDF 0.3493, semantic 0.3787, hybrid-RRF
+0.4000. Semantic minus keyword P@5 +0.0187, CI [-0.0267, 0.0667],
+p=0.4473 -- not significant; semantic minus TF-IDF +0.0293,
+CI [-0.0107, 0.0693], p=0.186 -- not significant. Hybrid minus
+keyword P@5 +0.0400, CI [0.0133, 0.0693], p=0.0078, and hybrid
+minus semantic MRR +0.0589 / recall@10 +0.0368 are significant
+(16 comparisons, no multiple-comparison correction). Honest read:
+75 queries cannot distinguish semantic from keyword/TF-IDF on
+P@5; the hybrid's edge over keyword is the supported claim.
+Report: `reports/baseline_compare_report.md`.
+
+## Recipe depth + verifier evaluation (Dec 27, 2026)
+
+`eval/eval_recipe_depth.py`: quantity/nutrition/instruction depth
+checks in `eval_expanded.py` (unit conversion, dual-unit agreement,
+per-serving amounts, macro-derived calories within 20% of stated,
+fiber/sugar subset rules, sodium mg-vs-g, summed step durations vs
+stated total with passive time excluded, C/F pairs, step quantities
+vs the list) measured on the 82 library source recipes and labelled
+single-field corruptions of them. Clean false flags 0/82 (old
+plausibility checks also 0/82 after nutrition-line scoping fixed
+ingredient numbers being read as nutrients). Detection, old ->
+depth: fiber-above-carbs 0.02 -> 1.0, sodium mg-as-g 0.0 -> 1.0,
+step duration beyond stated total 0.0 -> 1.0, C/F mismatch
+0.0 -> 1.0, step quantity 5x listed 0.0 -> 1.0, quantity x10
+0.03 -> 0.50, salt x20 0.0 -> 0.45, protein x3 0.30 -> 0.65,
+servings x8 0.0 -> 0.21. Deterministic nutrition estimator vs
+stated nutrition: median absolute % error [typical relative miss]
+calories 30.0%, protein 48.6%, carbs 41.9%, fat 32.3%; within 25%
+for only 36.6% of recipes on calories -- the fallback estimator is
+rough, measured here rather than assumed. Stated values are author
+estimates, not lab truth. Report: `reports/recipe_depth_report.md`.
+
+`eval/eval_verifier.py`: 60 hand-labeled verification cases
+(`datasets/verifier_cases.json`) against the deterministic pass.
+First run: flag precision 1.0 / recall 0.696 [share of flags that
+should flag / share of should-flag cases flagged], allergen
+precision 0.794 / recall 0.931. Fixes from the failures
+(safe-compound allergen stripping, derivative keywords whey/
+seitan/shoyu/albumin, narrow title-claim/protein coherence,
+no-cooking-verb score) brought the labelled set to 1.0/1.0 on both,
+dev and held-out, with all 82 source recipes still verifying
+clean. Author-labelled regression set, not independent proof;
+subtler coherence remains the Gemini pass's job. Report:
+`reports/verifier_eval_report.md`.

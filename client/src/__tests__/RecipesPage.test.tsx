@@ -689,4 +689,112 @@ describe('RecipesPage full-library filtering', () => {
     );
     expect(screen.queryByRole('heading', { name: /closest alternatives/i })).not.toBeInTheDocument();
   });
+
+  it('never shows a backend-relaxed result as an exact match', async () => {
+    mockedGet.mockResolvedValue({
+      data: { success: true, page: 1, limit: 12, total: 0, pages: 1, items: [] },
+    });
+    mockedPost.mockImplementation((url: string) =>
+      url === '/ai/recipes/search'
+        ? Promise.resolve({
+            data: {
+              success: true,
+              mode: 'meaning',
+              query: 'quick chicken dinner',
+              count: 2,
+              appliedRelax: ['time', 'cuisine'],
+              ignoredRelax: [],
+              items: [
+                makeRecipe('exact', {
+                  title: 'Quick Chicken Dinner',
+                  relaxed: [],
+                  kept: ['has chicken'],
+                }),
+                makeRecipe('slow', {
+                  title: 'Slow Chicken Dinner',
+                  relaxed: [
+                    {
+                      key: 'time',
+                      label: 'Takes 35 minutes, over your 20-minute limit',
+                      degree: 1.75,
+                    },
+                  ],
+                  kept: ['has chicken'],
+                }),
+              ],
+            },
+          })
+        : Promise.resolve({ data: { success: true, count: 0, results: [] } })
+    );
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /search by meaning/i }));
+    await user.type(screen.getByLabelText(/search recipes/i), 'quick chicken dinner');
+
+    const exactHeading = await screen.findByRole('heading', { name: 'Exact matches' });
+    const alternativesHeading = screen.getByRole('heading', { name: 'Alternatives' });
+    const exactCard = screen.getByText('Quick Chicken Dinner');
+    const slowCard = screen.getByText('Slow Chicken Dinner');
+    // Exact card sits between the Exact heading and Alternatives;
+    // the relaxed card sits after Alternatives, with its label.
+    expect(
+      exactHeading.compareDocumentPosition(exactCard) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      exactCard.compareDocumentPosition(alternativesHeading) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      alternativesHeading.compareDocumentPosition(slowCard) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        (_content, element) =>
+          element?.tagName === 'P' &&
+          /Relaxed:.*over your 20-minute limit/i.test(element.textContent ?? '')
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText(/these are not exact matches/i)).toBeInTheDocument();
+  });
+
+  it('shows no Exact matches heading when every result was relaxed', async () => {
+    mockedGet.mockResolvedValue({
+      data: { success: true, page: 1, limit: 12, total: 0, pages: 1, items: [] },
+    });
+    mockedPost.mockImplementation((url: string) =>
+      url === '/ai/recipes/search'
+        ? Promise.resolve({
+            data: {
+              success: true,
+              mode: 'meaning',
+              query: 'quick chicken dinner',
+              count: 1,
+              appliedRelax: ['time'],
+              items: [
+                makeRecipe('slow', {
+                  title: 'Slow Chicken Dinner',
+                  relaxed: [
+                    { key: 'time', label: 'Takes 35 minutes, over your 20-minute limit' },
+                  ],
+                  kept: ['has chicken'],
+                }),
+              ],
+            },
+          })
+        : Promise.resolve({ data: { success: true, count: 0, results: [] } })
+    );
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /search by meaning/i }));
+    await user.type(screen.getByLabelText(/search recipes/i), 'quick chicken dinner');
+    expect(
+      await screen.findByRole('heading', { name: 'Alternatives' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Slow Chicken Dinner')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Exact matches' })
+    ).not.toBeInTheDocument();
+  });
 });

@@ -1,19 +1,35 @@
-"""Reproducible keyword vs semantic vs hybrid search baseline.
+"""Reproducible keyword vs TF-IDF vs semantic vs hybrid search baseline.
 
-Same 65 hand-labeled search queries and expanded 134-recipe corpus as
-`run_ai_eval.py`, three rankers:
+Same hand-labeled search queries and expanded 134-recipe corpus as
+`run_ai_eval.py` (75 queries since Dec 27, 2026), four rankers:
 
 - keyword: token overlap over title/tags/cuisine/ingredients
   (title x3, tag/cuisine x2, ingredient x1) -- a local stand-in for
   the server's keyword fallback, not byte-identical to it;
+- tfidf: pure TF-IDF cosine over the same recipe documents the
+  recommender indexes (`app._text.doc_text`), no query expansion,
+  no LSA, no exact-term boosts -- the lexical baseline the semantic
+  blend has to beat;
 - semantic: `RecommenderService.search` (TF-IDF/LSA blend + boosts);
-- hybrid: reciprocal-rank fusion (k=60) of the two lists above.
+- hybrid: reciprocal-rank fusion (k=60) of keyword + semantic.
 
 Metrics per ranker: P@5 [share of top-5 labeled relevant], hit@5
 [a relevant result in the top 5], MRR [mean reciprocal rank of the
 first relevant result], recall@10 [share of labeled relevant found
 in the top 10], median/p95 in-process latency [typical / 95th
 percentile call time, no network].
+
+Statistics (Dec 27, 2026): every metric mean carries a bootstrap
+95% CI [interval from resampling the 75 queries with replacement
+10,000 times, seeded -- the range the mean plausibly sits in given
+this sample size], and each ranker pair carries a paired comparison
+on the same queries: mean difference, bootstrap 95% CI of the
+difference, a paired sign-flip permutation p-value [share of random
+sign flips of the per-query differences at least as extreme as the
+observed mean difference; small = the difference is unlikely to be
+sampling noise], and win/tie/loss counts. With 75 queries a few
+points of P@5 is within noise; the report says so instead of
+declaring a winner the sample cannot support.
 
 No LLM, no network, deterministic. Run from ai-service:
 ``python eval/baseline_compare.py``
@@ -23,6 +39,7 @@ Writes ``reports/baseline_compare_{results.json,report.md}``.
 from __future__ import annotations
 
 import json
+import random
 import re
 import statistics
 import sys
@@ -34,12 +51,17 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from app._text import Recipe, doc_text  # noqa: E402
 from app.recommender import RecommenderService  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 CORPUS = HERE / "datasets" / "corpus_expanded.json"
 DATASET = HERE / "datasets" / "ai_eval_dataset.json"
 REPORTS = HERE / "reports"
+METRIC_KEYS = ("p_at_5", "hit_at_5", "mrr", "recall_at_10")
+BOOTSTRAP_RESAMPLES = 10_000
+PERMUTATIONS = 10_000
+SEED = 20261227
 
 
 def _tokens(text: str) -> set[str]:
@@ -57,6 +79,35 @@ def keyword_rank(query: str, recipes: list[dict[str, Any]], top_k: int = 10) -> 
         if score > 0:
             scored.append((-score, r.get("recipe_id") or r["id"]))
     return [rid for _, rid in sorted(scored)[:top_k]]
+
+
+def tfidf_ranker(recipes: list[dict[str, Any]]) -> Any:
+    """Pure TF-IDF cosine ranker over doc_text documents (no boosts)."""
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics.pairwise import cosine_similarity
+
+    rows = [
+        Recipe(
+            recipe_id=r.get("recipe_id") or r["id"],
+            title=r["title"],
+            ingredients=tuple(r.get("ingredients", [])),
+            tags=tuple(r.get("tags", [])),
+            cuisine=r.get("cuisine"),
+        )
+        for r in recipes
+    ]
+    vectorizer = TfidfVectorizer(
+        ngram_range=(1, 2), min_df=1, sublinear_tf=True, stop_words="english")
+    matrix = vectorizer.fit_transform([doc_text(r) for r in rows])
+
+    def rank(query: str, top_k: int = 10) -> list[str]:
+        sims = cosine_similarity(vectorizer.transform([query]), matrix)[0]
+        scored = sorted(
+            (-float(sims[i]), rows[i].recipe_id) for i in range(len(rows))
+             if sims[i] > 0)
+        return [rid for _, rid in scored[:top_k]]
+
+    return rank
 
 
 def rrf(lists: list[list[str]], top_k: int = 10, k: int = 60) -> list[str]:
@@ -84,6 +135,48 @@ def percentile(values: list[float], pct: float) -> float:
     return ordered[idx]
 
 
+def bootstrap_ci(values: list[float], resamples: int = BOOTSTRAP_RESAMPLES,
+                 seed: int = SEED) -> tuple[float, float]:
+    """95% CI for the mean by resampling cases with replacement."""
+    if not values:
+        return (0.0, 0.0)
+    rng = random.Random(seed)
+    n = len(values)
+    means = sorted(sum(rng.choices(values, k=n)) / n for _ in range(resamples))
+    return (means[int(0.025 * resamples)], means[min(resamples - 1, int(0.975 * resamples))])
+
+
+def paired_comparison(a: list[float], b: list[float],
+                      resamples: int = BOOTSTRAP_RESAMPLES,
+                      permutations: int = PERMUTATIONS,
+                      seed: int = SEED) -> dict[str, Any]:
+    """Paired per-query comparison of ranker A minus ranker B.
+
+    Returns the mean difference, its bootstrap 95% CI, a two-sided
+    paired sign-flip permutation p-value, and win/tie/loss counts
+    (queries where A scored higher / equal / lower than B).
+    """
+    diffs = [x - y for x, y in zip(a, b, strict=True)]
+    observed = statistics.fmean(diffs) if diffs else 0.0
+    lo, hi = bootstrap_ci(diffs, resamples=resamples, seed=seed)
+    rng = random.Random(seed + 1)
+    extreme = 0
+    for _ in range(permutations):
+        flipped = (sum(d if rng.random() < 0.5 else -d for d in diffs) / len(diffs)
+                   if diffs else 0.0)
+        if abs(flipped) >= abs(observed):
+            extreme += 1
+    return {
+        "mean_diff": round(observed, 4),
+        "ci95": [round(lo, 4), round(hi, 4)],
+        "permutation_p": round((extreme + 1) / (permutations + 1), 4),
+        "wins": sum(1 for d in diffs if d > 0),
+        "ties": sum(1 for d in diffs if d == 0),
+        "losses": sum(1 for d in diffs if d < 0),
+        "significant_at_0_05": bool(lo > 0 or hi < 0),
+    }
+
+
 def main() -> int:
     corpus = json.loads(CORPUS.read_text(encoding="utf-8"))
     recipes = corpus["recipes"] if isinstance(corpus, dict) else corpus
@@ -93,12 +186,25 @@ def main() -> int:
 
     rankers: dict[str, Any] = {
         "keyword": lambda q: keyword_rank(q, recipes),
+        "tfidf": tfidf_ranker(recipes),
         "semantic": lambda q: [h.recipe_id for h in service.search(q, top_k=10)],
     }
     rankers["hybrid_rrf"] = lambda q: rrf([rankers["keyword"](q), rankers["semantic"](q)])
 
-    results: dict[str, Any] = {"queries": len(queries), "corpus_recipes": len(recipes),
-                               "rankers": {}}
+    results: dict[str, Any] = {
+        "queries": len(queries), "corpus_recipes": len(recipes), "rankers": {},
+        "statistics": {
+            "bootstrap_resamples": BOOTSTRAP_RESAMPLES,
+            "permutations": PERMUTATIONS,
+            "seed": SEED,
+            "note": "CIs resample queries with replacement; paired tests flip "
+                    "the sign of per-query differences. 75 queries cannot "
+                    "resolve a few points of P@5 -- non-significant means "
+                    "'not distinguishable on this sample', not 'equal'.",
+        },
+        "paired_comparisons": {},
+    }
+    per_query: dict[str, list[dict[str, float]]] = {}
     for name, rank in rankers.items():
         rows, latencies = [], []
         for case in queries:
@@ -106,34 +212,79 @@ def main() -> int:
             ranked = rank(case["query"])
             latencies.append((time.perf_counter() - start) * 1000)
             rows.append(metrics(ranked, set(case["expected_recipe_ids"])))
-        agg = {key: round(statistics.fmean(r[key] for r in rows), 4)
-               for key in rows[0]}
+        per_query[name] = rows
+        agg: dict[str, Any] = {}
+        for key in METRIC_KEYS:
+            values = [r[key] for r in rows]
+            lo, hi = bootstrap_ci(values)
+            agg[key] = round(statistics.fmean(values), 4)
+            agg[f"{key}_ci95"] = [round(lo, 4), round(hi, 4)]
         agg["median_latency_ms"] = round(statistics.median(latencies), 2)
         agg["p95_latency_ms"] = round(percentile(latencies, 95), 2)
         results["rankers"][name] = agg
+
+    for a, b in (("semantic", "keyword"), ("semantic", "tfidf"),
+                 ("hybrid_rrf", "semantic"), ("hybrid_rrf", "keyword")):
+        results["paired_comparisons"][f"{a}_minus_{b}"] = {
+            key: paired_comparison([r[key] for r in per_query[a]],
+                                   [r[key] for r in per_query[b]])
+            for key in METRIC_KEYS
+        }
 
     REPORTS.mkdir(parents=True, exist_ok=True)
     (REPORTS / "baseline_compare_results.json").write_text(
         json.dumps(results, indent=2) + "\n", encoding="utf-8")
     lines = [
-        "# Search baseline comparison: keyword vs semantic vs hybrid", "",
+        "# Search baseline comparison: keyword vs TF-IDF vs semantic vs hybrid", "",
         f"{results['queries']} hand-labeled queries, {results['corpus_recipes']}-recipe "
         "expanded corpus, in-process, no LLM/network. Keyword is a local "
-        "token-overlap stand-in for the server fallback; hybrid is "
-        "reciprocal-rank fusion (k=60) of keyword + semantic. One author "
-        "labeler -- a regression signal, not an absolute quality claim.", "",
+        "token-overlap stand-in for the server fallback; TF-IDF is pure "
+        "lexical cosine over the indexed recipe documents (no expansion, "
+        "LSA or boosts); hybrid is reciprocal-rank fusion (k=60) of "
+        "keyword + semantic. One author labeler -- a regression signal, "
+        "not an absolute quality claim.", "",
+        "Intervals are bootstrap 95% CIs [range the mean plausibly sits "
+        f"in, from resampling the {results['queries']} queries with "
+        f"replacement {BOOTSTRAP_RESAMPLES:,} times, seeded].", "",
         "| Ranker | P@5 [share of top-5 relevant] | Hit@5 [relevant in top 5] | "
         "MRR [mean reciprocal rank of first relevant] | Recall@10 [share of "
         "relevant found in top 10] | Median ms | p95 ms [95th percentile] |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for name, a in results["rankers"].items():
-        lines.append(f"| {name} | {a['p_at_5']} | {a['hit_at_5']} | {a['mrr']} | "
-                     f"{a['recall_at_10']} | {a['median_latency_ms']} | {a['p95_latency_ms']} |")
+        def cell(key: str, a: dict[str, Any] = a) -> str:
+            lo, hi = a[f"{key}_ci95"]
+            return f"{a[key]} [{lo}, {hi}]"
+        lines.append(f"| {name} | {cell('p_at_5')} | {cell('hit_at_5')} | "
+                     f"{cell('mrr')} | {cell('recall_at_10')} | "
+                     f"{a['median_latency_ms']} | {a['p95_latency_ms']} |")
+    lines += [
+        "", "## Paired comparisons (same queries, A minus B)", "",
+        "Mean difference with bootstrap 95% CI [interval for the true "
+        "mean difference], paired sign-flip permutation p [share of "
+        "random sign flips at least as extreme; small = unlikely to be "
+        "sampling noise], and win/tie/loss query counts. A CI covering "
+        "0 means the sample cannot distinguish the rankers on that "
+        "metric -- not that they are equal. 16 comparisons are shown "
+        "without multiple-comparison correction, so a lone p just "
+        "under 0.05 should be read cautiously.", "",
+        "| Comparison | Metric | Mean diff | 95% CI | Permutation p | W/T/L | "
+        "Significant at 0.05 |",
+        "| --- | --- | ---: | ---: | ---: | ---: | --- |",
+    ]
+    for comp, by_metric in results["paired_comparisons"].items():
+        for key, c in by_metric.items():
+            lines.append(
+                f"| {comp} | {key} | {c['mean_diff']} | "
+                f"[{c['ci95'][0]}, {c['ci95'][1]}] | {c['permutation_p']} | "
+                f"{c['wins']}/{c['ties']}/{c['losses']} | "
+                f"{'yes' if c['significant_at_0_05'] else 'no'} |")
     lines += ["", "Reproduce: `python eval/baseline_compare.py` (from ai-service)."]
     (REPORTS / "baseline_compare_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     for name, a in results["rankers"].items():
-        print(name, a)
+        print(name, {k: a[k] for k in METRIC_KEYS})
+    for comp, by_metric in results["paired_comparisons"].items():
+        print(comp, "p_at_5", by_metric["p_at_5"])
     return 0
 
 

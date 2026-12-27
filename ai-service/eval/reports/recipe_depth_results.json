@@ -1,0 +1,121 @@
+{
+  "source_recipes": 82,
+  "clean_false_flags": {
+    "old_checks": 0,
+    "depth_checks": 0,
+    "depth_examples": []
+  },
+  "corruptions": {
+    "quantity_x10": {
+      "applicable_recipes": 80,
+      "detected_old_checks": 2,
+      "detected_depth_checks": 40,
+      "detection_rate_old": 0.025,
+      "detection_rate_depth": 0.5
+    },
+    "grams_written_as_kg": {
+      "applicable_recipes": 79,
+      "detected_old_checks": 79,
+      "detected_depth_checks": 79,
+      "detection_rate_old": 1.0,
+      "detection_rate_depth": 1.0
+    },
+    "salt_x20": {
+      "applicable_recipes": 71,
+      "detected_old_checks": 0,
+      "detected_depth_checks": 32,
+      "detection_rate_old": 0.0,
+      "detection_rate_depth": 0.4507
+    },
+    "kcal_x2_macros_unchanged": {
+      "applicable_recipes": 82,
+      "detected_old_checks": 82,
+      "detected_depth_checks": 82,
+      "detection_rate_old": 1.0,
+      "detection_rate_depth": 1.0
+    },
+    "protein_x3": {
+      "applicable_recipes": 82,
+      "detected_old_checks": 25,
+      "detected_depth_checks": 53,
+      "detection_rate_old": 0.3049,
+      "detection_rate_depth": 0.6463
+    },
+    "sugar_above_carbs": {
+      "applicable_recipes": 82,
+      "detected_old_checks": 82,
+      "detected_depth_checks": 82,
+      "detection_rate_old": 1.0,
+      "detection_rate_depth": 1.0
+    },
+    "fiber_above_carbs": {
+      "applicable_recipes": 82,
+      "detected_old_checks": 2,
+      "detected_depth_checks": 82,
+      "detection_rate_old": 0.0244,
+      "detection_rate_depth": 1.0
+    },
+    "sodium_mg_written_as_g": {
+      "applicable_recipes": 82,
+      "detected_old_checks": 0,
+      "detected_depth_checks": 82,
+      "detection_rate_old": 0.0,
+      "detection_rate_depth": 1.0
+    },
+    "step_duration_beyond_stated_total": {
+      "applicable_recipes": 82,
+      "detected_old_checks": 0,
+      "detected_depth_checks": 82,
+      "detection_rate_old": 0.0,
+      "detection_rate_depth": 1.0
+    },
+    "celsius_fahrenheit_mismatch": {
+      "applicable_recipes": 82,
+      "detected_old_checks": 0,
+      "detected_depth_checks": 82,
+      "detection_rate_old": 0.0,
+      "detection_rate_depth": 1.0
+    },
+    "step_quantity_5x_listed": {
+      "applicable_recipes": 80,
+      "detected_old_checks": 0,
+      "detected_depth_checks": 80,
+      "detection_rate_old": 0.0,
+      "detection_rate_depth": 1.0
+    },
+    "servings_x8_quantities_unchanged": {
+      "applicable_recipes": 82,
+      "detected_old_checks": 0,
+      "detected_depth_checks": 17,
+      "detection_rate_old": 0.0,
+      "detection_rate_depth": 0.2073
+    }
+  },
+  "nutrition_estimator_vs_stated": {
+    "calories": {
+      "median_abs_pct_error": 0.3002,
+      "mean_abs_pct_error": 0.5619,
+      "within_25pct": 0.3659,
+      "recipes": 82
+    },
+    "protein": {
+      "median_abs_pct_error": 0.4859,
+      "mean_abs_pct_error": 0.6814,
+      "within_25pct": 0.1951,
+      "recipes": 82
+    },
+    "carbs": {
+      "median_abs_pct_error": 0.4186,
+      "mean_abs_pct_error": 0.6419,
+      "within_25pct": 0.3293,
+      "recipes": 82
+    },
+    "fat": {
+      "median_abs_pct_error": 0.3232,
+      "mean_abs_pct_error": 0.9516,
+      "within_25pct": 0.3537,
+      "recipes": 82
+    }
+  },
+  "note": "Source nutrition is author-estimated, not lab-measured; corruptions are synthetic single-field edits. Detection rates measure the checks, not model output quality."
+}

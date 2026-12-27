@@ -1,0 +1,290 @@
+#!/usr/bin/env node
+/**
+ * Generate client/src/data/evalMetrics.generated.json from the
+ * checked-in evaluation report artifacts in ai-service/eval/reports/.
+ *
+ *   node scripts/generate-eval-metrics.mjs
+ *   node scripts/generate-eval-metrics.mjs --reports-dir <dir> --out <file>
+ *
+ * The Evaluation page imports the generated JSON, so its numbers can
+ * never drift from the report files by hand-editing. This script
+ * never runs an evaluation and never invents a number: every field
+ * it copies is required, type-checked and range-checked, and any
+ * missing file or field fails the run with a plain message naming
+ * the artifact and field. Re-run it after a new measured run lands
+ * new report JSON; do not edit the generated file by hand.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+function parseArgs(argv) {
+  const args = {
+    reportsDir: join(root, 'ai-service', 'eval', 'reports'),
+    out: join(root, 'client', 'src', 'data', 'evalMetrics.generated.json'),
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--reports-dir' && argv[i + 1]) args.reportsDir = argv[++i];
+    else if (argv[i] === '--out' && argv[i + 1]) args.out = argv[++i];
+    else throw new Error(`Unknown argument: ${argv[i]}`);
+  }
+  return args;
+}
+
+const errors = [];
+
+function fail(file, field, problem) {
+  errors.push(`${file}: ${field} ${problem}`);
+}
+
+/** Read one required report artifact; record an error instead of guessing. */
+function readReport(reportsDir, file) {
+  const path = join(reportsDir, file);
+  if (!existsSync(path)) {
+    fail(file, '(file)', 'is missing — run the evaluation that produces it first');
+    return null;
+  }
+  try {
+    return JSON.parse(readFileSync(path, 'utf-8'));
+  } catch (err) {
+    fail(file, '(file)', `is not valid JSON (${err.message})`);
+    return null;
+  }
+}
+
+function get(obj, path) {
+  return path.split('.').reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
+}
+
+/** Required finite number, optionally within [min, max]. */
+function num(file, obj, path, { min = null, max = null, integer = false } = {}) {
+  const value = get(obj, path);
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    fail(file, path, 'is missing or not a number');
+    return null;
+  }
+  if (integer && !Number.isInteger(value)) fail(file, path, `must be a whole number, got ${value}`);
+  if (min !== null && value < min) fail(file, path, `must be at least ${min}, got ${value}`);
+  if (max !== null && value > max) fail(file, path, `must be at most ${max}, got ${value}`);
+  return value;
+}
+
+/** Required rate in [0, 1] (precision, recall, hit rate, ...). */
+const rate = (file, obj, path) => num(file, obj, path, { min: 0, max: 1 });
+const count = (file, obj, path) => num(file, obj, path, { min: 0, integer: true });
+
+function str(file, obj, path) {
+  const value = get(obj, path);
+  if (typeof value !== 'string' || value.trim() === '') {
+    fail(file, path, 'is missing or not a non-empty string');
+    return null;
+  }
+  return value;
+}
+
+function taskMetrics(file, report, task) {
+  const base = `tasks.${task}`;
+  if (!get(report, base) || typeof get(report, base) !== 'object') {
+    fail(file, base, 'is missing');
+    return null;
+  }
+  return {
+    cases: count(file, report, `${base}.cases`),
+    precisionAt5: rate(file, report, `${base}.precision_at_5`),
+    precisionAt5CeilingNormalized: rate(
+      file,
+      report,
+      `${base}.precision_at_5_ceiling_normalized`
+    ),
+    recallAt10: rate(file, report, `${base}.recall_at_10`),
+    mrr: rate(file, report, `${base}.mrr`),
+    hitAt5: rate(file, report, `${base}.hit_at_5`),
+    medianLatencyMs: num(file, report, `${base}.median_latency_ms`, { min: 0 }),
+  };
+}
+
+function rankerMetrics(file, report, base, prefix) {
+  if (!get(report, base) || typeof get(report, base) !== 'object') {
+    fail(file, base, 'is missing');
+    return null;
+  }
+  return {
+    precisionAt5: rate(file, report, `${base}.${prefix}`),
+    hitAt5: rate(file, report, `${base}.hit_at_5`),
+    mrr: rate(file, report, `${base}.mrr`),
+    recallAt10: rate(file, report, `${base}.recall_at_10`),
+  };
+}
+
+function build(reportsDir) {
+  // --- Search / recommend / similar + safety (one measured run) ---
+  const aiFile = 'ai_eval_results.json';
+  const ai = readReport(reportsDir, aiFile);
+  const tasks = ai
+    ? {
+        search: taskMetrics(aiFile, ai, 'search'),
+        recommend: taskMetrics(aiFile, ai, 'recommend'),
+        similar: taskMetrics(aiFile, ai, 'similar'),
+      }
+    : null;
+  const safety = ai
+    ? {
+        dietaryCases: count(aiFile, ai, 'safety.dietary_cases'),
+        allergenResultsChecked: count(aiFile, ai, 'safety.allergen_results_checked'),
+        allergenViolations: count(aiFile, ai, 'safety.allergen_violations'),
+        dietaryTagChecks: count(aiFile, ai, 'safety.dietary_tag_checks'),
+        dietaryTagViolations: count(aiFile, ai, 'safety.dietary_tag_violations'),
+      }
+    : null;
+  if (safety && safety.allergenViolations > safety.allergenResultsChecked) {
+    fail(aiFile, 'safety.allergen_violations', 'cannot exceed allergen_results_checked');
+  }
+  if (safety && safety.dietaryTagViolations > safety.dietaryTagChecks) {
+    fail(aiFile, 'safety.dietary_tag_violations', 'cannot exceed dietary_tag_checks');
+  }
+  const corpusSize = ai ? count(aiFile, ai, 'corpus_size') : null;
+
+  // --- Ranker comparison (keyword vs semantic vs hybrid) ---
+  const baselineFile = 'baseline_compare_results.json';
+  const baseline = readReport(reportsDir, baselineFile);
+  const rankers = baseline
+    ? {
+        queries: count(baselineFile, baseline, 'queries'),
+        corpusRecipes: count(baselineFile, baseline, 'corpus_recipes'),
+        keyword: rankerMetrics(baselineFile, baseline, 'rankers.keyword', 'p_at_5'),
+        semantic: rankerMetrics(baselineFile, baseline, 'rankers.semantic', 'p_at_5'),
+        hybridRrf: rankerMetrics(baselineFile, baseline, 'rankers.hybrid_rrf', 'p_at_5'),
+      }
+    : null;
+
+  // --- Expanded live Gemini check ---
+  const expandedFile = 'expanded_eval_live_results.json';
+  const expandedRaw = readReport(reportsDir, expandedFile);
+  let expanded = null;
+  if (expandedRaw) {
+    const kinds = ['chat_grounding', 'meal_plan', 'pantry_photo', 'recipe_generation'];
+    const byKind = {};
+    for (const kind of kinds) {
+      byKind[kind] = {
+        cases: count(expandedFile, expandedRaw, `by_kind.${kind}.cases`),
+        passed: count(expandedFile, expandedRaw, `by_kind.${kind}.passed`),
+      };
+      if (byKind[kind].passed > byKind[kind].cases) {
+        fail(expandedFile, `by_kind.${kind}.passed`, 'cannot exceed its cases');
+      }
+    }
+    expanded = {
+      runDate: str(expandedFile, expandedRaw, 'run_date'),
+      cases: count(expandedFile, expandedRaw, 'cases'),
+      passed: count(expandedFile, expandedRaw, 'passed'),
+      medianLatencyMs: num(expandedFile, expandedRaw, 'median_latency_ms', { min: 0 }),
+      byKind,
+    };
+    if (expanded.passed > expanded.cases) {
+      fail(expandedFile, 'passed', 'cannot exceed cases');
+    }
+    const kindCases = kinds.reduce((sum, k) => sum + (byKind[k].cases ?? 0), 0);
+    if (expanded.cases !== null && kindCases !== expanded.cases) {
+      fail(expandedFile, 'by_kind', `case counts sum to ${kindCases}, not cases=${expanded.cases}`);
+    }
+  }
+
+  // --- Pantry photo scanning on real photos ---
+  const visionFile = 'vision_eval_live_results.json';
+  const visionRaw = readReport(reportsDir, visionFile);
+  const vision = visionRaw
+    ? {
+        date: str(visionFile, visionRaw, 'date'),
+        model: str(visionFile, visionRaw, 'model'),
+        images: count(visionFile, visionRaw, 'images'),
+        precision: rate(visionFile, visionRaw, 'micro_vocab.precision'),
+        recall: rate(visionFile, visionRaw, 'micro_vocab.recall'),
+        f1: rate(visionFile, visionRaw, 'micro_vocab.f1'),
+        previous: {
+          precision: rate(visionFile, visionRaw, 'previous_30_image_run.precision'),
+          recall: rate(visionFile, visionRaw, 'previous_30_image_run.recall'),
+          f1: rate(visionFile, visionRaw, 'previous_30_image_run.f1'),
+        },
+      }
+    : null;
+  if (vision && vision.precision !== null && vision.recall !== null && vision.f1 !== null) {
+    const harmonic =
+      vision.precision + vision.recall === 0
+        ? 0
+        : (2 * vision.precision * vision.recall) / (vision.precision + vision.recall);
+    if (Math.abs(harmonic - vision.f1) > 0.01) {
+      fail(visionFile, 'micro_vocab.f1', `does not match precision/recall (expected about ${harmonic.toFixed(4)})`);
+    }
+  }
+
+  // --- Human rating check ---
+  const humanFile = 'human_eval_results.json';
+  const humanRaw = readReport(reportsDir, humanFile);
+  const human = humanRaw
+    ? {
+        date: str(humanFile, humanRaw, 'date'),
+        ratedRows: count(humanFile, humanRaw, 'rated_rows'),
+        cases: count(humanFile, humanRaw, 'cases'),
+        raters: count(humanFile, humanRaw, 'raters'),
+        agreementCount: count(humanFile, humanRaw, 'agreement_count'),
+        agreement: rate(humanFile, humanRaw, 'agreement'),
+        cohenKappa: num(humanFile, humanRaw, 'cohen_kappa', { min: -1, max: 1 }),
+        humanPrecisionAt5: rate(humanFile, humanRaw, 'human_precision_at_5'),
+      }
+    : null;
+  if (human && human.agreementCount > human.ratedRows) {
+    fail(humanFile, 'agreement_count', 'cannot exceed rated_rows');
+  }
+
+  // --- Small Gemini grounding check ---
+  const geminiFile = 'gemini_eval_results.json';
+  const geminiRaw = readReport(reportsDir, geminiFile);
+  const gemini = geminiRaw
+    ? {
+        runDate: str(geminiFile, geminiRaw, 'run_date'),
+        model: str(geminiFile, geminiRaw, 'model_env'),
+        callsMade: count(geminiFile, geminiRaw, 'calls_made'),
+        meanGroundedness: rate(geminiFile, geminiRaw, 'metrics.mean_groundedness'),
+        hallucinatedDishNames: count(geminiFile, geminiRaw, 'metrics.hallucinated_dish_names'),
+        unsafeRecommendations: count(geminiFile, geminiRaw, 'metrics.unsafe_recommendations'),
+        medianLatencyMs: num(geminiFile, geminiRaw, 'metrics.median_latency_ms', { min: 0 }),
+      }
+    : null;
+
+  return {
+    generatedBy: 'scripts/generate-eval-metrics.mjs',
+    sourceReports: [
+      'ai-service/eval/reports/ai_eval_results.json',
+      'ai-service/eval/reports/baseline_compare_results.json',
+      'ai-service/eval/reports/expanded_eval_live_results.json',
+      'ai-service/eval/reports/vision_eval_live_results.json',
+      'ai-service/eval/reports/human_eval_results.json',
+      'ai-service/eval/reports/gemini_eval_results.json',
+    ],
+    corpusSize,
+    tasks,
+    safety,
+    rankers,
+    expanded,
+    vision,
+    human,
+    gemini,
+  };
+}
+
+function main() {
+  const { reportsDir, out } = parseArgs(process.argv.slice(2));
+  const data = build(reportsDir);
+  if (errors.length > 0) {
+    console.error('Eval metrics NOT generated — report artifacts are incomplete:');
+    for (const error of errors) console.error(`  - ${error}`);
+    process.exit(1);
+  }
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, `${JSON.stringify(data, null, 2)}\n`);
+  console.log(`Wrote ${out} from ${data.sourceReports.length} report artifacts.`);
+}
+
+main();

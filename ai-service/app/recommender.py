@@ -110,6 +110,24 @@ SEARCH_CUISINE_TERM_BOOST: float = 0.02
 # query) and a query with no vocabulary overlap scores exactly 0.
 SEARCH_MIN_SCORE: float = 0.07
 
+# Similar-recipe (strategy="tfidf", the product default) structured
+# boosts on top of the TF-IDF cosine. doc_text double-weights
+# ingredients and mentions tags/cuisine once, so curated dish-type
+# tags and cuisine are diluted by shared staples (onion/garlic/oil).
+# Adding tag-set Jaccard and a same-cuisine boost re-weights those
+# curated fields without changing the index. Selected Dec 27, 2026
+# on the 32 dev similar cases only (eval/freeze_heldout.py split;
+# neighbouring weights form a plateau, both dev halves gain):
+# dev P@5 [share of top-5 labeled relevant] 0.3750 -> 0.4437,
+# hit@5 0.8438 -> 0.9688, MRR [mean reciprocal rank of first
+# relevant, top 10] 0.7600 -> 0.8240. Held-out 10 cases, reported
+# once after choosing: P@5 0.4400 -> 0.4000 and hit@5 1.0 -> 0.9
+# (down), MRR 0.6567 -> 0.7417 and recall@10 0.6525 -> 0.6975 (up)
+# -- a small-sample wash on precision, not a proven held-out gain.
+# All 42 cases: P@5 0.3905 -> 0.4333, hit@5 0.8810 -> 0.9524.
+SIMILAR_TAG_JACCARD_WEIGHT: float = 0.10
+SIMILAR_CUISINE_MATCH_BOOST: float = 0.05
+
 
 # Plant-based milks are NOT dairy milk: a saved "dairy" (or "milk")
 # allergy must not block a recipe whose only "milk" is a plant milk
@@ -689,6 +707,27 @@ class RecommenderService:
                 sims = 0.5 * tfidf_sims + 0.5 * lsa_sims
             else:
                 sims = cosine_similarity(self._matrix[target_idx], self._matrix)[0]
+                # Structured-field boosts (see SIMILAR_* constants):
+                # curated tags/cuisine are diluted in the TF-IDF
+                # document by double-weighted ingredients.
+                target_recipe = self._recipes[target_idx]
+                target_tags = {_normalize(t) for t in target_recipe.tags}
+                target_cuisine = (
+                    _normalize(target_recipe.cuisine) if target_recipe.cuisine else ""
+                )
+                boosts = np.zeros(len(self._recipes))
+                for i, recipe in enumerate(self._recipes):
+                    tags = {_normalize(t) for t in recipe.tags}
+                    union = target_tags | tags
+                    if union:
+                        boosts[i] += SIMILAR_TAG_JACCARD_WEIGHT * (
+                            len(target_tags & tags) / len(union)
+                        )
+                    if target_cuisine and recipe.cuisine and (
+                        _normalize(recipe.cuisine) == target_cuisine
+                    ):
+                        boosts[i] += SIMILAR_CUISINE_MATCH_BOOST
+                sims = sims + boosts
 
             norm_allergies = set(
                 _normalize_list(get_knowledge_graph().expand_allergens(allergies or []))

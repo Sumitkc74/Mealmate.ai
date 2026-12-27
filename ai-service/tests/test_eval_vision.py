@@ -55,6 +55,71 @@ def test_score_strict_vs_vocab_precision():
     assert row["precision_vocab"] == 0.5
     assert row["extra_outside_vocabulary"] == ["ketchup_bottle"]
     assert row["missed_items"] == ["milk"]
+    # Raw counts behind both precision views.
+    assert row["true_positives"] == 1
+    assert row["false_positives_strict"] == 2  # cheese + ketchup
+    assert row["false_positives_vocab"] == 1  # cheese only
+    assert row["false_negatives"] == 1  # milk
+
+
+def test_aggregate_and_report_carry_strict_beside_vocab():
+    rows = [
+        ev.score_case({"id": "a.jpg", "expected_items": ["eggs", "milk"]},
+                      ["egg", "cheese", "ketchup bottle"]),
+        ev.score_case({"id": "b.jpg", "expected_items": ["apple"]},
+                      ["apple", "banana"]),
+    ]
+    agg = ev.aggregate(rows)
+    assert agg["counts"] == {
+        "true_positives": 2, "false_positives_strict": 3,
+        "false_positives_vocab": 2, "false_negatives": 1}
+    # Strict precision is lower: the out-of-vocabulary name counts.
+    assert agg["micro_strict"]["precision"] == round(2 / 5, 4)
+    assert agg["micro_vocab"]["precision"] == round(2 / 4, 4)
+    assert agg["micro_strict"]["recall"] == agg["micro_vocab"]["recall"]
+    assert agg["macro_precision_strict"] < agg["macro_precision_vocab"]
+    assert "macro_f1_strict" in agg and "macro_f1_vocab" in agg
+    results = ev.run(
+        lambda case: {"a.jpg": ["egg", "cheese", "ketchup bottle"],
+                      "b.jpg": ["apple", "banana"]}[case["id"]],
+        [{"id": "a.jpg", "expected_items": ["eggs", "milk"]},
+         {"id": "b.jpg", "expected_items": ["apple"]}], "mock")
+    report = ev.build_report(results)
+    assert "Micro precision (strict) 0.4" in report
+    assert "Micro precision (30-class vocabulary only) 0.5" in report
+    assert "fp strict 3" in report and "fp vocab 2" in report
+    assert "macro F1 strict" in report
+
+
+def test_anonymized_per_image_has_hash_and_counts_only():
+    rows = [
+        ev.score_case({"id": "fridge-secret-001.jpg",
+                       "expected_items": ["eggs", "milk"]},
+                      ["egg", "cheese", "ketchup bottle"]),
+        ev.score_case({"id": "fridge-secret-002.jpg",
+                       "expected_items": ["apple"]}, ["apple"]),
+    ]
+    anon = ev.anonymized_per_image(rows)
+    assert len(anon) == 2
+    blob = json.dumps(anon)
+    # No filename, no item names anywhere in the publishable rows.
+    assert "fridge-secret" not in blob and ".jpg" not in blob
+    for name in ("eggs", "milk", "cheese", "ketchup", "apple"):
+        assert name not in blob
+    for row in anon:
+        assert set(row) == {
+            "image_id_hash", "true_positives", "false_positives_strict",
+            "false_positives_vocab", "false_negatives",
+            "expected_count", "predicted_count"}
+        assert len(row["image_id_hash"]) == 16
+        int(row["image_id_hash"], 16)  # hex
+    # Counts still reconcile with the full rows, order is by hash.
+    assert sum(r["true_positives"] for r in anon) == 2
+    assert sum(r["false_negatives"] for r in anon) == 1
+    assert [r["image_id_hash"] for r in anon] == sorted(
+        r["image_id_hash"] for r in anon)
+    # Deterministic: same id hashes the same way every run.
+    assert ev.anonymized_per_image(rows) == anon
 
 
 def test_mock_run_is_perfect_and_labelled(tmp_path):
@@ -138,3 +203,10 @@ def test_vision_prompt_systematic_scan_with_precision_guard():
     assert "do not guess" in prompt
     assert "merely likely" in prompt
     assert "omit anything you cannot identify" in prompt
+    # Dec 27 recall revision (unverified until a live rerun):
+    # category checklist, no merging similar items, no early stop.
+    assert "category checklist" in prompt
+    assert "not a shopping list" in prompt
+    assert "separate entries" in prompt
+    assert "do not stop at a short list" in prompt
+    assert "readable labels" in prompt

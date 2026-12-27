@@ -187,16 +187,42 @@ COOKING_ACTIONS: set[str] = {
 # Common Allergen Mapping
 # ---------------------------------------------------------------------------
 ALLERGEN_MAP: dict[str, list[str]] = {
-    "dairy": ["milk", "butter", "cheese", "cream", "yogurt", "yoghurt", "paneer", "sour cream", "ghee", "parmesan", "cheddar", "mozzarella"],
-    "egg": ["egg", "eggs", "egg yolk", "egg white", "mayonnaise", "mayo"],
+    "dairy": ["milk", "butter", "cheese", "cream", "yogurt", "yoghurt", "paneer", "sour cream", "ghee", "parmesan", "cheddar", "mozzarella", "whey", "casein", "lactose", "buttermilk", "curd"],
+    "egg": ["egg", "eggs", "egg yolk", "egg white", "mayonnaise", "mayo", "albumin", "lysozyme"],
     "peanut": ["peanut", "peanuts", "peanut butter", "groundnut"],
     "tree nut": ["almond", "walnut", "cashew", "pecan", "pistachio", "hazelnut", "macadamia", "pine nut"],
-    "gluten": ["flour", "wheat", "pasta", "spaghetti", "bread", "noodle", "barley", "couscous", "semolina"],
-    "soy": ["soy", "tofu", "edamame", "tempeh", "miso", "tamari", "soy sauce"],
-    "fish": ["salmon", "tuna", "cod", "tilapia", "trout", "anchovy", "sardine", "halibut", "snapper"],
+    "gluten": ["flour", "wheat", "pasta", "spaghetti", "bread", "noodle", "barley", "couscous", "semolina", "seitan", "bun", "buns", "rye", "bulgur"],
+    "soy": ["soy", "tofu", "edamame", "tempeh", "miso", "tamari", "soy sauce", "shoyu"],
+    "fish": ["salmon", "tuna", "cod", "tilapia", "trout", "anchovy", "sardine", "halibut", "snapper", "fish sauce"],
     "shellfish": ["shrimp", "prawn", "crab", "lobster", "clam", "mussel", "oyster", "scallop", "squid", "octopus"],
     "sesame": ["sesame", "tahini", "sesame oil"],
 }
+
+# Safe compounds are not the allergen their name contains. Measured
+# Dec 27, 2026 (eval/eval_verifier.py, 60 labelled cases): before
+# this stripping, allergen precision was 0.794 -- coconut/oat/soy
+# milk, peanut/seed butter, butter beans, vegan cheese, coconut
+# yogurt and cream of tartar all labelled dairy, and rice/almond/
+# chickpea flour labelled gluten. Stripping keeps the head word so
+# the real allergen still labels (peanut butter -> peanut, soy milk
+# -> soy, almond flour -> tree nut).
+_SAFE_COMPOUNDS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\b(almond|cashew|coconut|flax|hazelnut|hemp|macadamia|"
+                r"oat|pea|pecan|pistachio|rice|soy|sunflower|walnut)"
+                r"[-\s]+milks?\b"), r"\1"),
+    (re.compile(r"\b(peanut|almond|cashew|sunflower seed|cocoa|"
+                r"hazelnut|walnut|pecan) butter\b"), r"\1"),
+    (re.compile(r"\bbutter beans?\b"), "beans"),
+    (re.compile(r"\bcoconut (cream|yogurt|yoghurt)\b"), "coconut"),
+    (re.compile(r"\bcream of tartar\b"), "tartar"),
+    (re.compile(r"\b(vegan|dairy[-\s]free|plant[-\s]based)\s+"
+                r"(?:milk|butter|cheese|cream|yogurt|yoghurt|parmesan)\b"),
+     r"\1"),
+    (re.compile(r"\b(rice|almond|coconut|chickpea|oat|tapioca|cassava|"
+                r"buckwheat|corn|potato|sorghum|teff) flour\b"), r"\1"),
+    (re.compile(r"\bgluten[-\s]free\s+"
+                r"(?:flour|pasta|noodles?|bread|buns?)\b"), "glutenfree"),
+]
 
 
 def _is_suspicious_word(word: str) -> bool:
@@ -245,6 +271,8 @@ def _detect_allergens(ingredients: list[dict[str, Any]]) -> list[str]:
     found_allergens: set[str] = set()
     for ing in ingredients:
         name = str(ing.get("name", "")).lower()
+        for pattern, replacement in _SAFE_COMPOUNDS:
+            name = pattern.sub(replacement, name)
         for allergen, keywords in ALLERGEN_MAP.items():
             if any(re.search(rf"\b{re.escape(kw)}s?\b", name) for kw in keywords):
                 found_allergens.add(allergen)
@@ -259,6 +287,80 @@ def _find_hazardous(text: str) -> list[str]:
         for hazardous in HAZARDOUS_SUBSTANCES
         if re.search(rf"\b{re.escape(hazardous)}\b", lowered)
     ]
+
+
+# Title/claim coherence the deterministic pass can check without an
+# LLM (eval/eval_verifier.py coherence cases, Dec 27, 2026: before
+# this, flag recall was 0.739 with all 6 coherence cases missed).
+# Narrow on purpose: an explicit dietary claim in the title that the
+# ingredients contradict, or a main protein named in the title that
+# no ingredient contains. "Chicken-style", "mock beef", "vegan
+# chicken" and similar qualified titles are exempt -- they announce
+# the substitution. Anything subtler stays with the Gemini pass.
+_TITLE_PROTEINS = ("chicken", "beef", "pork", "lamb", "turkey", "duck",
+                   "salmon", "tuna", "shrimp", "prawn", "crab", "bacon",
+                   "ham", "sausage")
+_MEAT_TERMS = ("chicken", "beef", "pork", "lamb", "turkey", "duck",
+               "bacon", "ham", "sausage", "salmon", "tuna", "fish",
+               "shrimp", "prawn", "crab", "gelatin", "anchovy")
+_CLAIM_RULES: list[tuple[re.Pattern[str], str, tuple[str, ...]]] = [
+    (re.compile(r"\bvegan\b"), "vegan",
+     (*_MEAT_TERMS, "egg", "milk", "butter", "cheese", "cream",
+      "yogurt", "honey", "ghee", "paneer", "mayonnaise")),
+    (re.compile(r"\bvegetarian\b"), "vegetarian", _MEAT_TERMS),
+    (re.compile(r"\bgluten[-\s]free\b"), "gluten-free",
+     ("wheat", "flour", "pasta", "noodle", "bread", "barley",
+      "couscous", "semolina", "seitan")),
+    (re.compile(r"\bdairy[-\s]free\b"), "dairy-free",
+     ("milk", "butter", "cheese", "cream", "yogurt", "ghee",
+      "paneer", "whey", "casein")),
+]
+_QUALIFIED_TITLE = re.compile(
+    r"\b(style|mock|vegan|vegetarian|plant[-\s]based|meatless|"
+    r"meat[-\s]free|imitation|alternative)\b")
+
+
+def _coherence_issues(
+    title: str, ingredients: list[dict[str, Any]]
+) -> list[RecipeVerificationIssue]:
+    """Explicit title claims / named proteins vs the ingredient list."""
+    issues: list[RecipeVerificationIssue] = []
+    title_lower = title.lower()
+    names = []
+    for ing in ingredients:
+        name = str(ing.get("name", "")).lower()
+        for pattern, replacement in _SAFE_COMPOUNDS:
+            name = pattern.sub(replacement, name)
+        names.append(name)
+    haystack = " ".join(names)
+    # A gluten-free flour etc. must not trip the gluten-free claim:
+    # safe-compound stripping above already removed those phrases.
+    for claim_re, claim, forbidden in _CLAIM_RULES:
+        if claim_re.search(title_lower):
+            hits = sorted({t for t in forbidden
+                           if re.search(rf"\b{re.escape(t)}s?\b", haystack)})
+            if hits:
+                issues.append(RecipeVerificationIssue(
+                    severity="warning",
+                    category="coherence",
+                    message=(f"The title says {claim} but the ingredients "
+                             f"include {', '.join(hits)}. Please check "
+                             f"the title or the ingredients."),
+                    field="title",
+                ))
+    if not _QUALIFIED_TITLE.search(title_lower):
+        for protein in _TITLE_PROTEINS:
+            if re.search(rf"\b{protein}\b", title_lower) and not re.search(
+                    rf"\b{protein}s?\b", haystack):
+                issues.append(RecipeVerificationIssue(
+                    severity="warning",
+                    category="coherence",
+                    message=(f"The title names {protein} but no ingredient "
+                             f"contains it. Please check the title or "
+                             f"the ingredients."),
+                    field="title",
+                ))
+    return issues
 
 
 def deterministic_verify(req: VerifyRecipeRequest) -> VerifyRecipeResponse:
@@ -358,7 +460,11 @@ def deterministic_verify(req: VerifyRecipeRequest) -> VerifyRecipeResponse:
                     field="instructions",
                 )
             )
-            score -= 15
+            # 35, not 15: steps with no cooking action at all are
+            # not a usable recipe, so this alone must reach
+            # needs_review (score < 70), not verify at 85. Measured
+            # in eval/eval_verifier.py (comp-04).
+            score -= 35
 
         for idx, step in enumerate(req.instructions):
             # Hazards hide in instructions too ("pour in the bleach"),
@@ -383,6 +489,12 @@ def deterministic_verify(req: VerifyRecipeRequest) -> VerifyRecipeResponse:
                     )
                 )
                 score -= 30
+
+    coherence = _coherence_issues(title_clean, req.ingredients)
+    if coherence:
+        issues.extend(coherence)
+        # Clear contradiction: flag for review, never verify.
+        score = min(score, 55)
 
     detected_allergens = _detect_allergens(req.ingredients)
     if detected_allergens:

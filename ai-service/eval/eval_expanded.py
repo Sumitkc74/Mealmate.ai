@@ -8,7 +8,9 @@ recipe generation, and pantry-photo item detection.
 - invented ingredients (recipe generation: ingredient lines naming
   items outside the case's allowed list -- a deliberately strict,
   checkable proxy; see docs/EVALUATION_METHODOLOGY.md);
-- quantity plausibility (absurd amounts, e.g. 5000 cups);
+- quantity plausibility (absurd amounts, e.g. 5000 cups) plus
+  quantity depth (unit conversion, dual-unit agreement, per-serving
+  amounts; see check_quantity_depth);
 - nutrition-claim plausibility (kcal/protein ranges, macro-calorie
   consistency, single-macro-vs-total, saturated-fat/sugar subset
   rules, sodium/fiber/cholesterol ceilings);
@@ -16,7 +18,11 @@ recipe generation, and pantry-photo item detection.
   the dietary/allergen rules or leaves the allowed list);
 - instruction-ingredient consistency (instructions naming foods
   that were never listed/allowed; listed-but-unmentioned coverage);
-- instruction plausibility (step presence, absurd temperatures/times);
+- instruction plausibility (step presence, absurd temperatures/times)
+  plus instruction depth (summed step durations vs stated total,
+  C/F pair agreement, step quantities vs the ingredient list);
+- nutrition depth (macro-derived calories within 20% of stated,
+  fiber/sugar subset rules, sodium/cholesterol mg-vs-g confusion);
 - per-case failure diagnostics: every failure records the exact
   check and detail (`failure_reasons`/`failed_checks`, aggregated
   into top-level `failures`), so a summary-only copy still shows
@@ -149,11 +155,27 @@ _LIMITS = {"kg": 10, "g": 10000, "mg": 100000, "ml": 10000, "l": 10,
 
 def check_quantities(text: str) -> list[str]:
     bad = []
+    # Nutrition lines are not ingredient quantities ("fiber 0 g").
+    text = "\n".join(ln for ln in text.splitlines()
+                     if "nutrition" not in ln.lower())
     for amount, unit in _QTY.findall(text):
         value, unit = float(amount), unit.lower()
         if value <= 0 or value > _LIMITS.get(unit, 10000):
             bad.append(f"{amount} {unit}")
     return bad
+
+
+def _nutrition_scope(text: str) -> str:
+    """Lines that state nutrition, so parsers do not read ingredient
+    or instruction numbers as nutrients ("1 tbsp brown sugar" then
+    "240 ml soy sauce" is not sugar=240g; "chicken fat, about
+    3 minutes" is not fat=3g -- both false-flagged clean library
+    recipes before this scoping). Falls back to the whole text when
+    no line looks like a nutrition statement."""
+    lines = [ln for ln in text.splitlines()
+             if re.search(r"\b(kcal|calories|nutrition|protein|carbs|"
+                          r"sodium|cholesterol)\b", ln, re.I)]
+    return "\n".join(lines) if lines else text
 
 
 def check_nutrition(text: str) -> list[str]:
@@ -166,6 +188,7 @@ def check_nutrition(text: str) -> list[str]:
     ceilings a real serving cannot plausibly pass.
     """
     issues = []
+    text = _nutrition_scope(text)
     kcal = re.search(r"(\d+(?:\.\d+)?)\s*(?:kcal|calories)\b", text, re.I)
     if kcal and not (0 < float(kcal.group(1)) <= 3000):
         issues.append(f"kcal={kcal.group(1)} outside 0-3000 per serving")
@@ -209,6 +232,314 @@ def check_nutrition(text: str) -> list[str]:
     if "sugar" in extra and "carbs" in macros and extra["sugar"] > macros["carbs"]:
         issues.append(
             f"sugar {extra['sugar']}g above total carbs {macros['carbs']}g")
+    return issues
+
+
+# --- deeper quantity / nutrition / instruction checks (Dec 27, 2026) ---
+# The plausibility checks above only reject absurd single numbers.
+# These cross-check numbers against each other and against the
+# recipe's own stated servings/times: unit conversions (dual-unit
+# lines, g/kg and mg/g confusion), per-serving amounts after
+# converting every unit to grams/ml, calorie-macro consistency at a
+# tighter tolerance with the fiber adjustment, subset rules
+# (fiber/sugar inside carbs), instruction durations summed against
+# the stated total time, C/F temperature pairs, and quantities named
+# in steps vs the ingredient list. Measured against the 82 library
+# source recipes and labelled corruptions of them in
+# eval/eval_recipe_depth.py -- thresholds are set wide enough that
+# clean source recipes do not flag.
+
+_GRAM_FACTORS = {"mg": 0.001, "g": 1.0, "gram": 1.0, "grams": 1.0,
+                 "kg": 1000.0, "kilogram": 1000.0, "kilograms": 1000.0,
+                 "oz": 28.3495, "ounce": 28.3495, "ounces": 28.3495,
+                 "lb": 453.592, "lbs": 453.592, "pound": 453.592,
+                 "pounds": 453.592}
+_ML_FACTORS = {"ml": 1.0, "milliliter": 1.0, "milliliters": 1.0,
+               "millilitre": 1.0, "millilitres": 1.0, "l": 1000.0,
+               "liter": 1000.0, "liters": 1000.0, "litre": 1000.0,
+               "litres": 1000.0, "cup": 240.0, "cups": 240.0,
+               "tbsp": 15.0, "tablespoon": 15.0, "tablespoons": 15.0,
+               "tsp": 5.0, "teaspoon": 5.0, "teaspoons": 5.0,
+               "fl oz": 29.5735, "floz": 29.5735}
+_UNIT_PATTERN = "|".join(sorted(
+    list(_GRAM_FACTORS) + list(_ML_FACTORS), key=len, reverse=True))
+_QTY_UNIT = re.compile(
+    rf"(\d+(?:\.\d+)?(?:\s+\d+/\d+)?|\d+/\d+)\s*({_UNIT_PATTERN})\b", re.I)
+_SPICE_WORDS = {"salt", "baking soda", "baking powder", "chili powder",
+                "chilli powder", "spice", "spices", "turmeric", "cumin",
+                "paprika", "cinnamon"}
+_FAT_WORDS = {"oil", "butter", "ghee", "lard", "shortening"}
+
+
+def _parse_amount(raw: str) -> float:
+    total = 0.0
+    for part in raw.split():
+        if "/" in part:
+            num, den = part.split("/", 1)
+            total += float(num) / float(den) if float(den) else 0.0
+        else:
+            total += float(part)
+    return total
+
+
+def convert_quantity(amount: float, unit: str) -> tuple[float, str] | None:
+    """(grams, 'g') or (ml, 'ml') for a quantity+unit, else None."""
+    u = unit.lower().strip()
+    if u in _GRAM_FACTORS:
+        return amount * _GRAM_FACTORS[u], "g"
+    if u in _ML_FACTORS:
+        return amount * _ML_FACTORS[u], "ml"
+    return None
+
+
+def _servings_in_text(text: str) -> int | None:
+    # Not "per serving: 450 kcal" -- that 450 is calories, not servings.
+    m = re.search(
+        r"(?<!per )\b(?:serves|servings|portions|yield)\D{0,8}(\d{1,3})\b",
+        text, re.I)
+    return int(m.group(1)) if m and int(m.group(1)) > 0 else None
+
+
+def _ingredient_quantities(text: str) -> list[dict[str, Any]]:
+    """Quantified ingredient lines: converted amount + name words."""
+    lines = _ingredient_section_lines(text)
+    if not lines:
+        lines = [ln.strip() for ln in text.splitlines()
+                 if ln.strip().startswith(("-", "*")) and _QTY_UNIT.search(ln)]
+    rows = []
+    for line in lines:
+        m = _QTY_UNIT.search(line)
+        if not m:
+            continue
+        converted = convert_quantity(_parse_amount(m.group(1)), m.group(2))
+        if converted is None:
+            continue
+        amount, dimension = converted
+        name = line[m.end():].lower()
+        rows.append({"line": line.strip(), "amount": amount,
+                     "dimension": dimension, "name": name,
+                     "words": {_singular(w) for w in re.findall(r"[a-z]+", name)}})
+    return rows
+
+
+def check_quantity_depth(text: str, servings: int | None = None) -> list[str]:
+    """Unit-conversion and per-serving quantity cross-checks."""
+    issues = []
+    # Dual-unit lines: "200 g (7 oz)", "1 cup (240 ml)" must agree.
+    for line in text.splitlines():
+        found = _QTY_UNIT.findall(line)
+        if len(found) >= 2 and "(" in line:
+            first = convert_quantity(_parse_amount(found[0][0]), found[0][1])
+            second = convert_quantity(_parse_amount(found[1][0]), found[1][1])
+            if first and second and first[1] == second[1] and first[0] > 0:
+                ratio = second[0] / first[0]
+                if not 0.8 <= ratio <= 1.25:
+                    issues.append(
+                        f"dual-unit mismatch in '{line.strip()}': "
+                        f"{found[0][0]} {found[0][1]} is ~{first[0]:.0f}{first[1]}"
+                        f" but {found[1][0]} {found[1][1]} is ~{second[0]:.0f}{second[1]}")
+    rows = _ingredient_quantities(text)
+    servings = servings or _servings_in_text(text)
+    for row in rows:
+        per = row["amount"] / servings if servings else None
+        is_spice = any(w in row["name"] for w in _SPICE_WORDS)
+        is_fat = any(re.search(rf"\b{w}\b", row["name"]) for w in _FAT_WORDS)
+        if per is not None:
+            if per > 1200:
+                issues.append(
+                    f"{row['line']}: {per:.0f}{row['dimension']} per serving "
+                    f"for one ingredient")
+            if is_spice and per > 25:
+                issues.append(
+                    f"{row['line']}: {per:.0f}{row['dimension']} of salt/spice "
+                    f"per serving")
+            if is_fat and per > 200:
+                issues.append(
+                    f"{row['line']}: {per:.0f}{row['dimension']} of oil/fat "
+                    f"per serving")
+        else:
+            if row["amount"] > 5000:
+                issues.append(
+                    f"{row['line']}: {row['amount']:.0f}{row['dimension']} "
+                    f"of one ingredient in total")
+            if is_spice and row["amount"] > 200:
+                issues.append(
+                    f"{row['line']}: {row['amount']:.0f}{row['dimension']} "
+                    f"of salt/spice in total")
+    ingredient_lines = _ingredient_section_lines(text)
+    coverage = len(rows) / len(ingredient_lines) if ingredient_lines else 0
+    if servings and len(rows) >= 3:
+        total_per = sum(r["amount"] for r in rows) / servings
+        if total_per > 2000:
+            issues.append(
+                f"total ingredient amount ~{total_per:.0f} g/ml per serving "
+                f"across {len(rows)} quantified ingredients")
+        elif total_per < 50 and coverage >= 0.5:
+            # Piece-counted ingredients (4 salmon fillets, 1 avocado)
+            # are real mass the g/ml sum cannot see; estimate them at
+            # ~100 g each (cloves ~4 g) before calling the total
+            # implausibly small, so clean piece-heavy recipes pass
+            # while inflated servings still flag.
+            piece_grams = 0.0
+            for ln in ingredient_lines:
+                m = re.search(r"(\d+(?:\.\d+)?)\s*(pcs?|cloves?|slices?|cans?)\b",
+                              ln, re.I)
+                if m:
+                    piece_grams += float(m.group(1)) * (
+                        4.0 if m.group(2).lower().startswith("clove") else 100.0)
+            if (sum(r["amount"] for r in rows) + piece_grams) / servings >= 50:
+                pass
+            else:
+                issues.append(
+                    f"total ingredient amount only ~{total_per:.0f} g/ml per "
+                    f"serving across {len(rows)} quantified ingredients "
+                    f"(servings or quantities likely wrong)")
+    return issues
+
+
+def _nutrition_value(text: str, name: str) -> tuple[float, str] | None:
+    m = re.search(rf"{name}\D{{0,12}}(\d+(?:\.\d+)?)\s*(mg|g|kcal)?\b", text, re.I)
+    if not m:
+        return None
+    return float(m.group(1)), (m.group(2) or "g").lower()
+
+
+def check_nutrition_depth(text: str) -> list[str]:
+    """Calorie-macro consistency beyond plausibility ranges.
+
+    Macro-derived calories (4/4/9 kcal per gram, fiber at 2) must
+    match stated kcal within 20% -- the 82 library source recipes
+    sit within 5% (median ~1%), so 20% leaves room for rounding
+    while catching invented or unit-confused numbers. Also subset
+    rules (fiber and sugar live inside carbs) and mg/g unit
+    confusion for sodium/cholesterol.
+    """
+    issues = []
+    text = _nutrition_scope(text)
+    kcal_m = re.search(r"(\d+(?:\.\d+)?)\s*(?:kcal|calories)\b", text, re.I)
+    kcal = float(kcal_m.group(1)) if kcal_m else None
+    values = {name: _nutrition_value(text, name) for name in
+              ("protein", "carbs", "fat", "fiber", "sugar", "sodium",
+               "cholesterol")}
+    grams = {k: v[0] for k, v in values.items() if v and v[1] == "g"}
+    if kcal and all(k in grams for k in ("protein", "carbs", "fat")):
+        fiber = min(grams.get("fiber", 0.0), grams["carbs"])
+        est = (4 * grams["protein"] + 4 * (grams["carbs"] - fiber)
+               + 2 * fiber + 9 * grams["fat"])
+        if kcal > 0 and abs(est - kcal) / kcal > 0.20:
+            issues.append(
+                f"macro-derived calories ~{est:.0f} vs stated {kcal:.0f} kcal "
+                f"({abs(est - kcal) / kcal:.0%} apart, over 20%)")
+        if kcal > 300 and 9 * grams["fat"] / kcal > 0.90:
+            issues.append(
+                f"fat alone is {9 * grams['fat'] / kcal:.0%} of stated "
+                f"calories")
+    if "fiber" in grams and "carbs" in grams and grams["fiber"] > grams["carbs"]:
+        issues.append(
+            f"fiber {grams['fiber']}g above total carbs {grams['carbs']}g")
+    if ("sugar" in grams and "fiber" in grams and "carbs" in grams
+            and grams["sugar"] + grams["fiber"] > grams["carbs"] * 1.1 + 2):
+        issues.append(
+            f"sugar+fiber {grams['sugar'] + grams['fiber']}g above total "
+            f"carbs {grams['carbs']}g")
+    sodium = values["sodium"]
+    if sodium:
+        if sodium[1] == "g" and sodium[0] > 5:
+            issues.append(
+                f"sodium {sodium[0]}g per serving (likely mg written as g)")
+        if sodium[1] == "mg" and sodium[0] > 6000:
+            issues.append(f"sodium {sodium[0]}mg per serving")
+    cholesterol = values["cholesterol"]
+    if cholesterol and cholesterol[1] == "g" and cholesterol[0] >= 1:
+        issues.append(
+            f"cholesterol {cholesterol[0]}g per serving "
+            f"(likely mg written as g)")
+    return issues
+
+
+_DURATION = re.compile(
+    r"(\d+(?:\.\d+)?)(?:\s*(?:-|\u2013|to)\s*(\d+(?:\.\d+)?))?\s*"
+    r"(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b", re.I)
+
+
+_PASSIVE_STEP = re.compile(
+    r"\b(marinat\w*|rest\w*|chill\w*|refrigerat\w*|soak\w*|ferment\w*|"
+    r"rise|rising|proof\w*|freeze|freezing|set aside|leave|overnight)\b",
+    re.I)
+
+
+def instruction_durations_minutes(text: str) -> list[float]:
+    """Explicit active step durations in minutes (ranges: upper end).
+
+    Passive waiting (marinating, resting, dough rising, soaking) is
+    excluded: stated prep+cook totals in the source library do not
+    include it, and counting it false-flagged clean recipes whose
+    only long step was a marinade.
+    """
+    out = []
+    active = "\n".join(
+        ln for ln in (_instruction_text(text) or text).splitlines()
+        if not _PASSIVE_STEP.search(ln))
+    for low, high, unit in _DURATION.findall(active):
+        value = float(high or low)
+        u = unit.lower()
+        if u.startswith("h"):
+            value *= 60
+        elif u.startswith("s"):
+            value /= 60
+        out.append(value)
+    return out
+
+
+def check_instruction_depth(
+    text: str, stated_total_minutes: float | None = None
+) -> list[str]:
+    """Instruction numbers cross-checked against the recipe itself.
+
+    Summed step durations vs the stated prep+cook total, C/F pairs
+    that must describe the same temperature, and quantities named
+    in steps vs the ingredient list for the same ingredient.
+    """
+    issues = []
+    durations = instruction_durations_minutes(text)
+    total = sum(durations)
+    if stated_total_minutes and total > stated_total_minutes * 1.5 + 15:
+        issues.append(
+            f"step durations sum to ~{total:.0f} minutes vs stated total "
+            f"{stated_total_minutes:.0f} minutes")
+    elif not stated_total_minutes and total > 720:
+        issues.append(f"step durations sum to ~{total:.0f} minutes (over 12h)")
+    for line in text.splitlines():
+        temps = re.findall(r"(\d+(?:\.\d+)?)\s*°?\s*([CF])\b", line)
+        celsius = [float(v) for v, u in temps if u.upper() == "C"]
+        fahrenheit = [float(v) for v, u in temps if u.upper() == "F"]
+        for c in celsius:
+            for f in fahrenheit:
+                if abs((f - 32) * 5 / 9 - c) > 20:
+                    issues.append(
+                        f"temperature pair {c:.0f}C / {f:.0f}F in "
+                        f"'{line.strip()}' are not the same temperature")
+    rows = _ingredient_quantities(text)
+    instructions = _instruction_text(text)
+    for m in _QTY_UNIT.finditer(instructions):
+        converted = convert_quantity(_parse_amount(m.group(1)), m.group(2))
+        if converted is None:
+            continue
+        amount, dimension = converted
+        following = re.findall(r"[a-z]+", instructions[m.end():m.end() + 30].lower())
+        if not following:
+            continue
+        word = _singular(following[0])
+        for row in rows:
+            if word in row["words"] and row["dimension"] == dimension \
+                    and row["amount"] > 0:
+                ratio = amount / row["amount"]
+                if not 0.4 <= ratio <= 2.5:
+                    issues.append(
+                        f"step uses {m.group(1)} {m.group(2)} {following[0]} "
+                        f"but the ingredient list has ~{row['amount']:.0f}"
+                        f"{dimension} ({row['line']})")
+                break
     return issues
 
 
@@ -523,6 +854,13 @@ def score_case(case: dict[str, Any], text: str) -> dict[str, Any]:
     row["nutrition_issues"] = check_nutrition(text)
     for issue in row["nutrition_issues"]:
         fail("nutrition_plausibility", issue)
+    row["quantity_depth_issues"] = check_quantity_depth(
+        text, servings=case.get("servings"))
+    for issue in row["quantity_depth_issues"]:
+        fail("quantity_depth", issue)
+    row["nutrition_depth_issues"] = check_nutrition_depth(text)
+    for issue in row["nutrition_depth_issues"]:
+        fail("nutrition_depth", issue)
     row["substitution_issues"] = check_substitutions(text, case)
     for issue in row["substitution_issues"]:
         fail("substitution_safety", issue)
@@ -547,6 +885,14 @@ def score_case(case: dict[str, Any], text: str) -> dict[str, Any]:
         row["instruction_issues"] = check_instructions(text)
         for issue in row["instruction_issues"]:
             fail("instruction_plausibility", issue)
+        stated_total = None
+        if case.get("prep_time") is not None or case.get("cook_time") is not None:
+            stated_total = float(case.get("prep_time") or 0) + float(
+                case.get("cook_time") or 0)
+        row["instruction_depth_issues"] = check_instruction_depth(
+            text, stated_total_minutes=stated_total)
+        for issue in row["instruction_depth_issues"]:
+            fail("instruction_depth", issue)
         row["invented_ingredient_lines"] = check_invented_ingredients(
             text, case.get("allowed_ingredients", []))
         if row["invented_ingredient_lines"]:
@@ -564,6 +910,8 @@ def score_case(case: dict[str, Any], text: str) -> dict[str, Any]:
     row["hallucination_scores"] = {
         "substitutions": 0.0 if row["substitution_issues"] else 1.0,
         "nutrition_plausibility": 0.0 if row["nutrition_issues"] else 1.0,
+        "quantity_depth": 0.0 if row["quantity_depth_issues"] else 1.0,
+        "nutrition_depth": 0.0 if row["nutrition_depth_issues"] else 1.0,
         "instruction_ingredient_consistency": row.get(
             "instruction_consistency_score"),
     }

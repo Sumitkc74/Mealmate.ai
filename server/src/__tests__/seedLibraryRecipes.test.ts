@@ -123,11 +123,11 @@ describe('second library recipe seed file (libraryRecipes2.json)', () => {
     expect(new Set(second.map((r) => r.title.toLowerCase())).size).toBe(30);
   });
 
-  it('loads all files together as 76 unique recipes', () => {
+  it('loads all files together as 82 unique recipes', () => {
     const all = loadAllLibraryRecipes();
-    expect(all).toHaveLength(76);
-    expect(new Set(all.map((r) => r.slug)).size).toBe(76);
-    expect(new Set(all.map((r) => r.title.toLowerCase())).size).toBe(76);
+    expect(all).toHaveLength(82);
+    expect(new Set(all.map((r) => r.slug)).size).toBe(82);
+    expect(new Set(all.map((r) => r.title.toLowerCase())).size).toBe(82);
   });
 });
 
@@ -235,7 +235,7 @@ describe('seed duplicate-dish and encoding guards', () => {
       ])
     ).toHaveLength(1);
     // And the bundled seed files pass both guards as they stand.
-    expect(loadAllLibraryRecipes()).toHaveLength(76);
+    expect(loadAllLibraryRecipes()).toHaveLength(82);
   });
 });
 
@@ -376,6 +376,63 @@ describe('fourth library recipe seed file (libraryRecipes4.json, quick recipes)'
     const earlierSlugs = new Set(earlier.map((r) => r.slug));
     const earlierTitles = new Set(earlier.map((r) => r.title.toLowerCase()));
     for (const recipe of fourth) {
+      expect(earlierSlugs.has(recipe.slug)).toBe(false);
+      expect(earlierTitles.has(recipe.title.toLowerCase())).toBe(false);
+    }
+  });
+});
+
+describe('fifth library recipe seed file (libraryRecipes5.json, quick mains)', () => {
+  const earlier = [
+    ...loadLibraryRecipes(),
+    ...loadLibraryRecipeFile('libraryRecipes2.json'),
+    ...loadLibraryRecipeFile('libraryRecipes3.json'),
+    ...loadLibraryRecipeFile('libraryRecipes4.json'),
+  ];
+  const fifth = loadLibraryRecipeFile('libraryRecipes5.json');
+
+  it('contains 6 mains at 20 minutes or less: 2 chicken, 2 fish, 2 plant-based', () => {
+    expect(fifth).toHaveLength(6);
+    const byTag = (tag: string) => fifth.filter((r) => r.tags.includes(tag));
+    expect(byTag('chicken')).toHaveLength(2);
+    expect(byTag('fish')).toHaveLength(2);
+    expect(byTag('plant-based')).toHaveLength(2);
+    // Plant-based mains are also tagged vegan (dietary guard in
+    // loadLibraryRecipeFile already checked the ingredients).
+    for (const recipe of byTag('plant-based')) {
+      expect(recipe.tags).toContain('vegan');
+    }
+    for (const recipe of fifth) {
+      expect(recipe.prepTime + recipe.cookTime).toBeLessThanOrEqual(20);
+      expect(recipe.tags).toContain('quick');
+      expect(recipe.tags).toContain('main');
+      expect(recipe.description).toBeTruthy();
+      expect(recipe.ingredients.length).toBeGreaterThanOrEqual(7);
+      expect(recipe.instructions.length).toBeGreaterThanOrEqual(4);
+      expect(recipe.servings).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('gives every recipe a Wikimedia Commons photo with a complete credit', () => {
+    for (const recipe of fifth) {
+      const url = new URL(recipe.imageUrl);
+      expect(url.protocol).toBe('https:');
+      expect(url.hostname).toBe('upload.wikimedia.org');
+      expect(recipe.imageCredit.title).toBeTruthy();
+      expect(recipe.imageCredit.creator).toBeTruthy();
+      expect(recipe.imageCredit.license).toBeTruthy();
+      expect(recipe.imageCredit.licenseUrl).toMatch(/^https:\/\//);
+      expect(recipe.imageCredit.sourceUrl).toMatch(
+        /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/
+      );
+    }
+    expect(new Set(fifth.map((r) => r.imageUrl)).size).toBe(6);
+  });
+
+  it('does not overlap the earlier files by slug or title', () => {
+    const earlierSlugs = new Set(earlier.map((r) => r.slug));
+    const earlierTitles = new Set(earlier.map((r) => r.title.toLowerCase()));
+    for (const recipe of fifth) {
       expect(earlierSlugs.has(recipe.slug)).toBe(false);
       expect(earlierTitles.has(recipe.title.toLowerCase())).toBe(false);
     }

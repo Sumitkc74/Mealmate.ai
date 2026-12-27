@@ -1,0 +1,175 @@
+"""Track B eval additions: baseline statistics, held-out freeze,
+recipe-depth checks, verifier allergen/coherence, similar boosts.
+
+No LLM, no network, no quota.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from app._text import Recipe
+from app.recipe_verifier import _detect_allergens, deterministic_verify
+from app.recommender import RecommenderService
+from app.schemas import VerifyRecipeRequest
+from eval.baseline_compare import bootstrap_ci, paired_comparison
+from eval.eval_expanded import (
+    check_instruction_depth,
+    check_nutrition_depth,
+    check_quantity_depth,
+    convert_quantity,
+)
+from eval.freeze_heldout import build_split, is_held_out
+
+DATASETS = Path(__file__).resolve().parent.parent / "eval" / "datasets"
+
+
+def test_bootstrap_ci_contains_mean_and_is_deterministic():
+    values = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0] * 5
+    lo, hi = bootstrap_ci(values, resamples=2000)
+    assert lo <= 0.5 <= hi
+    assert (lo, hi) == bootstrap_ci(values, resamples=2000)
+
+
+def test_paired_comparison_detects_consistent_difference():
+    a = [0.6] * 20
+    b = [0.4] * 20
+    result = paired_comparison(a, b, resamples=2000, permutations=2000)
+    assert result["mean_diff"] == 0.2
+    assert result["wins"] == 20 and result["losses"] == 0
+    assert result["significant_at_0_05"] is True
+    assert result["permutation_p"] < 0.05
+
+
+def test_paired_comparison_identical_rankers_not_significant():
+    values = [0.2, 0.4, 0.6] * 10
+    result = paired_comparison(values, values, resamples=2000,
+                               permutations=2000)
+    assert result["mean_diff"] == 0.0
+    assert result["ties"] == 30
+    assert result["significant_at_0_05"] is False
+
+
+def test_heldout_split_is_deterministic_and_matches_file():
+    split = build_split()
+    on_disk = json.loads((DATASETS / "heldout_split.json").read_text())
+    assert split == on_disk
+    assert split["totals"]["held_out"] > 0
+    for section, parts in split["sections"].items():
+        assert not set(parts["dev"]) & set(parts["held_out"])
+        for case_id in parts["held_out"]:
+            assert is_held_out(section, case_id)
+
+
+def test_convert_quantity_units():
+    assert convert_quantity(1, "kg") == (1000.0, "g")
+    assert convert_quantity(1, "cup") == (240.0, "ml")
+    assert convert_quantity(2, "tbsp") == (30.0, "ml")
+    assert convert_quantity(1, "pcs") is None
+
+
+def test_quantity_depth_catches_unit_and_serving_errors():
+    text = ("Servings: 4\nIngredients:\n- 200 g (20 oz) rice\n"
+            "- 500 g salt\n- 100 g onion\nInstructions:\n1. Cook.\n2. Serve.")
+    issues = check_quantity_depth(text)
+    assert any("dual-unit" in i for i in issues)
+    assert any("salt/spice per serving" in i for i in issues)
+    clean = ("Servings: 4\nIngredients:\n- 200 g (7 oz) rice\n"
+             "- 1 tsp salt\n- 100 g onion\nInstructions:\n1. Cook.\n2. Serve.")
+    assert check_quantity_depth(clean) == []
+
+
+def test_nutrition_depth_macro_and_unit_confusion():
+    bad = ("Nutrition per serving: 900 kcal, protein 10 g, carbs 10 g, "
+           "fat 10 g, fiber 30 g, sugar 5 g, sodium 620 g.")
+    issues = check_nutrition_depth(bad)
+    assert any("macro-derived" in i for i in issues)
+    assert any("fiber" in i for i in issues)
+    assert any("sodium" in i for i in issues)
+    clean = ("Nutrition per serving: 450 kcal, protein 15 g, carbs 60 g, "
+             "fat 15 g, fiber 5 g, sugar 6 g, sodium 620 mg.")
+    assert check_nutrition_depth(clean) == []
+
+
+def test_nutrition_depth_ignores_ingredient_numbers():
+    # "brown sugar" in the ingredient list must not be read as the
+    # nutrition sugar value (clean library recipes false-flagged).
+    text = ("Ingredients:\n- 1 tbsp brown sugar\n- 240 ml soy sauce\n"
+            "Instructions:\n1. Simmer.\n2. Serve.\n"
+            "Nutrition per serving: 680 kcal, protein 48 g, carbs 38 g, "
+            "fat 36 g, fiber 2 g, sugar 6 g, sodium 1420 mg.")
+    assert check_nutrition_depth(text) == []
+
+
+def test_instruction_depth_time_temp_and_step_quantity():
+    text = ("Ingredients:\n- 200 g rice\n- 100 g onion\n"
+            "Instructions:\n1. Bake at 180C (500F) for 90 minutes.\n"
+            "2. Add 1000 g rice and serve.")
+    issues = check_instruction_depth(text, stated_total_minutes=30)
+    assert any("step durations" in i for i in issues)
+    assert any("temperature pair" in i for i in issues)
+    assert any("step uses" in i for i in issues)
+    # Passive marinating does not count against the stated total.
+    passive = ("Ingredients:\n- 200 g chicken\n"
+               "Instructions:\n1. Marinate for 4 hours.\n"
+               "2. Grill for 10 minutes and serve.")
+    assert check_instruction_depth(passive, stated_total_minutes=30) == []
+
+
+def test_verifier_allergen_safe_compounds_and_derivatives():
+    def detect(name: str) -> list[str]:
+        return _detect_allergens([{"name": name}])
+
+    assert detect("coconut milk") == []
+    assert detect("peanut butter") == ["peanut"]
+    assert detect("butter beans") == []
+    assert detect("vegan cheese") == []
+    assert detect("rice flour") == []
+    assert detect("almond flour") == ["tree nut"]
+    assert detect("soy milk") == ["soy"]
+    assert detect("whey protein") == ["dairy"]
+    assert detect("seitan") == ["gluten"]
+    assert detect("shoyu") == ["soy"]
+    assert detect("egg albumin") == ["egg"]
+
+
+def test_verifier_coherence_flags_claim_and_missing_protein():
+    vegan_beef = deterministic_verify(VerifyRecipeRequest(
+        title="Vegan Beef Stew",
+        ingredients=[{"name": "beef chunks"}, {"name": "potato"}],
+        instructions=["Brown the beef and simmer with potato. Serve."]))
+    assert vegan_beef.verdict == "needs_review"
+    missing = deterministic_verify(VerifyRecipeRequest(
+        title="Chicken Biryani",
+        ingredients=[{"name": "mushrooms"}, {"name": "basmati rice"}],
+        instructions=["Fry mushrooms, layer with rice, steam and serve."]))
+    assert missing.verdict == "needs_review"
+    qualified = deterministic_verify(VerifyRecipeRequest(
+        title="Vegan Chicken-Style Curry",
+        ingredients=[{"name": "seitan"}, {"name": "coconut milk"},
+                     {"name": "curry powder"}, {"name": "rice"}],
+        instructions=["Simmer seitan in coconut milk with curry powder.",
+                      "Serve over rice."]))
+    assert qualified.verdict == "verified"
+
+
+def test_similar_boosts_prefer_shared_tags_and_cuisine():
+    service = RecommenderService()
+    service.fit([
+        Recipe("seed", "Tomato Pasta", ("spaghetti", "tomato", "garlic",
+               "basil", "olive oil", "salt"),
+               ("italian", "vegetarian", "dinner"), "italian"),
+        Recipe("tag-match", "Baked Ziti", ("ziti", "tomato", "mozzarella",
+               "basil"), ("italian", "vegetarian", "dinner"), "italian"),
+        Recipe("staple-match", "Garlic Oil Noodles", ("noodles", "garlic",
+               "olive oil", "salt", "chili"), ("quick", "dinner"), "fusion"),
+        Recipe("other", "Beef Stew", ("beef", "potato", "carrot", "onion"),
+               ("dinner", "comfort"), "american"),
+    ])
+    out = service.similar("seed", top_k=3, strategy="tfidf")
+    assert out[0].recipe_id == "tag-match"
+    assert "seed" not in [r.recipe_id for r in out]

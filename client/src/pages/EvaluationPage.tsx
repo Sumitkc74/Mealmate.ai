@@ -1,50 +1,325 @@
 import { Link } from 'react-router-dom';
 import { usePageMetadata } from '@/hooks/usePageMetadata';
+import evalMetrics from '@/data/evalMetrics.generated.json';
 
-// Static snapshot of measured results (Dec 24–27, 2026 runs, as
-// reported on the About page). Update only from a real run — these
-// numbers are not fetched live and do not change with the library.
-const sections = [
+/**
+ * Measured results, generated from the checked-in report artifacts
+ * in ai-service/eval/reports/ by scripts/generate-eval-metrics.mjs
+ * (client/src/data/evalMetrics.generated.json). The script validates
+ * every field it copies and fails on a missing one, so these numbers
+ * cannot drift from the report files by hand-editing. They are a
+ * static snapshot of dated runs — not fetched live, and they do not
+ * change as the recipe library changes. Test coverage is the one
+ * exception: it is a dated snapshot from a coverage run, not a
+ * report artifact, and is labelled as such.
+ */
+
+const REPORT_BASE =
+  'https://github.com/Sumitkc74/Mealmate.ai/blob/main/ai-service/eval/reports';
+
+const { tasks, safety, rankers, expanded, vision, human, gemini, corpusSize } =
+  evalMetrics;
+
+const fmt = (value: number, digits = 4) => value.toFixed(digits);
+const per100 = (value: number) => Math.round(value * 100);
+
+interface ReportLink {
+  label: string;
+  href: string;
+}
+
+function reportLinks(md: string, json: string): ReportLink[] {
+  return [
+    { label: 'Full report', href: `${REPORT_BASE}/${md}` },
+    { label: 'Report data (JSON)', href: `${REPORT_BASE}/${json}` },
+  ];
+}
+
+const sections: Array<{
+  title: string;
+  line: string;
+  links: ReportLink[];
+}> = [
   {
-    title: 'Search by meaning (75 cases, 134-recipe corpus)',
-    line: 'Precision@5 0.3787 (about 38 of every 100 recipes in the first five were labelled right), ceiling-normalized precision@5 0.6593 (raw precision@5 as a share of the highest score possible here, because each search labels only a few right answers, so even a perfect ranking cannot fill all five slots with labelled recipes; 1.00 would mean the top five held every labelled right answer they could hold), Hit@5 0.9467 (a labelled right answer appeared in the first five for about 95 of every 100 searches), MRR 0.8446 (mean reciprocal rank — how high the first right answer sat; 1.00 means first every time). These cases are harder and the corpus is larger than the earlier run, so the numbers are not comparable with the old ones — a lower number here does not mean the ranking got worse.',
+    title: `Search by meaning (${tasks.search.cases} cases, ${corpusSize}-recipe corpus)`,
+    line: `Precision@5 ${fmt(tasks.search.precisionAt5)} (about ${per100(tasks.search.precisionAt5)} of every 100 recipes in the first five were labelled right), ceiling-normalized precision@5 ${fmt(tasks.search.precisionAt5CeilingNormalized)} (raw precision@5 as a share of the highest score possible here, because each search labels only a few right answers, so even a perfect ranking cannot fill all five slots with labelled recipes; 1.00 would mean the top five held every labelled right answer they could hold), Hit@5 ${fmt(tasks.search.hitAt5)} (a labelled right answer appeared in the first five for about ${per100(tasks.search.hitAt5)} of every 100 searches), MRR ${fmt(tasks.search.mrr)} (mean reciprocal rank — how high the first right answer sat; 1.00 means first every time). These cases are harder and the corpus is larger than the earlier run, so the numbers are not comparable with the old ones — a lower number here does not mean the ranking got worse.`,
+    links: reportLinks('ai_eval_report.md', 'ai_eval_results.json'),
   },
   {
-    title: 'Recommendations from your pantry (42 cases)',
-    line: 'Hit@5 1.00 (a right answer in the top five for all 42 pantry cases), MRR 0.9484 (mean reciprocal rank — the first right answer was almost always first; 1.00 is the best possible), precision@5 0.4333 (about 43 of every 100 shown recipes were labelled right), ceiling-normalized precision@5 0.7008 (raw precision@5 as a share of the highest score the labelled answers allow), recall@10 0.7878 (about 79 of every 100 labelled right answers were found in the first ten). These cases are harder and the corpus is larger than the earlier run, so the numbers are not comparable with the old ones — a lower number here does not mean the ranking got worse.',
+    title: `Recommendations from your pantry (${tasks.recommend.cases} cases)`,
+    line: `Hit@5 ${fmt(tasks.recommend.hitAt5, 2)} (a right answer in the top five for all ${tasks.recommend.cases} pantry cases), MRR ${fmt(tasks.recommend.mrr)} (mean reciprocal rank — the first right answer was almost always first; 1.00 is the best possible), precision@5 ${fmt(tasks.recommend.precisionAt5)} (about ${per100(tasks.recommend.precisionAt5)} of every 100 shown recipes were labelled right), ceiling-normalized precision@5 ${fmt(tasks.recommend.precisionAt5CeilingNormalized)} (raw precision@5 as a share of the highest score the labelled answers allow), recall@10 ${fmt(tasks.recommend.recallAt10)} (about ${per100(tasks.recommend.recallAt10)} of every 100 labelled right answers were found in the first ten). These cases are harder and the corpus is larger than the earlier run, so the numbers are not comparable with the old ones — a lower number here does not mean the ranking got worse.`,
+    links: reportLinks('ai_eval_report.md', 'ai_eval_results.json'),
   },
   {
-    title: 'Similar recipes (42 seeds)',
-    line: 'Hit@5 0.8810 (a right answer in the top five for 37 of 42 seed recipes), MRR 0.7226 (mean reciprocal rank — the first right answer usually sat near the top; 1.00 would mean first every time), precision@5 0.3905 (about 39 of every 100 shown recipes were labelled right), ceiling-normalized precision@5 0.4992 (raw precision@5 as a share of the highest score the labelled answers allow). These cases are harder and the corpus is larger than the earlier run, so the numbers are not comparable with the old ones — a lower number here does not mean the ranking got worse.',
+    title: `Similar recipes (${tasks.similar.cases} seeds)`,
+    line: `Hit@5 ${fmt(tasks.similar.hitAt5)} (a right answer in the top five for ${Math.round(tasks.similar.hitAt5 * tasks.similar.cases)} of ${tasks.similar.cases} seed recipes), MRR ${fmt(tasks.similar.mrr)} (mean reciprocal rank — the first right answer usually sat near the top; 1.00 would mean first every time), precision@5 ${fmt(tasks.similar.precisionAt5)} (about ${per100(tasks.similar.precisionAt5)} of every 100 shown recipes were labelled right), ceiling-normalized precision@5 ${fmt(tasks.similar.precisionAt5CeilingNormalized)} (raw precision@5 as a share of the highest score the labelled answers allow). These cases are harder and the corpus is larger than the earlier run, so the numbers are not comparable with the old ones — a lower number here does not mean the ranking got worse.`,
+    links: reportLinks('ai_eval_report.md', 'ai_eval_results.json'),
   },
   {
     title: 'Allergen and dietary safety (same run)',
-    line: 'Allergen violations 0 of 272 (none of the 272 returned recipes contained a requested allergen across 18 dietary cases; this is a hard filter, so 0 is expected), dietary-tag violations 0 of 90 (none of the 90 vegan/vegetarian recommendation results lacked the requested tag). These check the labelled test cases only, not every possible ingredient name.',
+    line: `Allergen violations ${safety.allergenViolations} of ${safety.allergenResultsChecked} (none of the ${safety.allergenResultsChecked} returned recipes contained a requested allergen across ${safety.dietaryCases} dietary cases; this is a hard filter, so 0 is expected), dietary-tag violations ${safety.dietaryTagViolations} of ${safety.dietaryTagChecks} (none of the ${safety.dietaryTagChecks} vegan/vegetarian recommendation results lacked the requested tag). These check the labelled test cases only, not every possible ingredient name.`,
+    links: reportLinks('ai_eval_report.md', 'ai_eval_results.json'),
   },
   {
-    title: 'Expanded Gemini check (48 cases)',
-    line: '47 of 48 passed (cases passing every check for their category in the Dec 26, 2026 expanded live run of 48 synthetic, author-written cases), median 1109 ms (typical call time; half of calls were faster). Chat grounding 12 of 12, meal plans 12 of 12, pantry lists from text descriptions 12 of 12, recipe generation 11 of 12. Earlier runs scored 33 of 48 due to scorer bugs, so the rise is mainly a measurement fix, not a proven model improvement.',
+    title: `Expanded Gemini check (${expanded.cases} cases)`,
+    line: `${expanded.passed} of ${expanded.cases} passed (cases passing every check for their category in the ${expanded.runDate} expanded live run of ${expanded.cases} synthetic, author-written cases), median ${Math.round(expanded.medianLatencyMs)} ms (typical call time; half of calls were faster). Chat grounding ${expanded.byKind.chat_grounding.passed} of ${expanded.byKind.chat_grounding.cases}, meal plans ${expanded.byKind.meal_plan.passed} of ${expanded.byKind.meal_plan.cases}, pantry lists from text descriptions ${expanded.byKind.pantry_photo.passed} of ${expanded.byKind.pantry_photo.cases}, recipe generation ${expanded.byKind.recipe_generation.passed} of ${expanded.byKind.recipe_generation.cases}. Earlier runs scored 33 of 48 due to scorer bugs, so the rise is mainly a measurement fix, not a proven model improvement.`,
+    links: reportLinks(
+      'expanded_eval_live_report.md',
+      'expanded_eval_live_results.json'
+    ),
   },
   {
-    title: 'Pantry photo scanning on real photos (120 images, one fridge)',
-    line: 'Precision 0.9517 (named items within the 30 labelled classes that were actually labelled), recall 0.7102 (labelled items that were named, so about 29 of every 100 labelled items were missed), F1 0.8134 (one combined precision-and-recall score; 1 would be perfect). Measured Dec 27, 2026 on a 120-image stratified sample of AICook fridge photos (MIT licence; every sampled photo had 6+ labelled items) from one fridge with a fixed camera, in one run — a regression signal only, not proof for other kitchens, lighting, or cameras.',
+    title: `Gemini grounding check (${gemini.callsMade} calls)`,
+    line: `Mean groundedness ${fmt(gemini.meanGroundedness, 2)} (answers stayed with the retrieved recipes on this small fixed set; 1.00 is the best possible), hallucinated dish names ${gemini.hallucinatedDishNames} (invented dishes named in answers), unsafe recommendations ${gemini.unsafeRecommendations} (answers breaking the stated allergy or dietary rule), median ${Math.round(gemini.medianLatencyMs)} ms (typical call time; half of calls were faster). Measured ${gemini.runDate} on ${gemini.callsMade} calls only — a regression signal, not a quality claim.`,
+    links: reportLinks('gemini_eval_report.md', 'gemini_eval_results.json'),
   },
   {
-    title: 'Human rating check (233 results, 1 rater)',
-    line: 'Agreement 0.820 (human judgment matched the expected labels on 191 of 233 results), Cohen kappa 0.64 (agreement well above chance; 1 would be perfect), human precision@5 0.48 (about 48 of every 100 shown results judged relevant). Single rater, the project author, so this is a sanity check, not independent validation.',
+    title: `Pantry photo scanning on real photos (${vision.images} images, one fridge)`,
+    line: `Precision ${fmt(vision.precision)} (named items within the 30 labelled classes that were actually labelled), recall ${fmt(vision.recall)} (labelled items that were named, so about ${100 - per100(vision.recall)} of every 100 labelled items were missed), F1 ${fmt(vision.f1)} (one combined precision-and-recall score; 1 would be perfect). Measured ${vision.date} on a ${vision.images}-image stratified sample of AICook fridge photos (MIT licence; every sampled photo had 6+ labelled items) from one fridge with a fixed camera, in one run — a regression signal only, not proof for other kitchens, lighting, or cameras.`,
+    links: reportLinks(
+      'vision_eval_live_report.md',
+      'vision_eval_live_results.json'
+    ),
+  },
+  {
+    title: `Human rating check (${human.ratedRows} results, ${human.raters} rater)`,
+    line: `Agreement ${fmt(human.agreement, 3)} (human judgment matched the expected labels on ${human.agreementCount} of ${human.ratedRows} results), Cohen kappa ${fmt(human.cohenKappa, 2)} (agreement well above chance; 1 would be perfect), human precision@5 ${fmt(human.humanPrecisionAt5, 2)} (about ${per100(human.humanPrecisionAt5)} of every 100 shown results judged relevant). Single rater, the project author, so this is a sanity check, not independent validation.`,
+    links: reportLinks('human_eval_results.md', 'human_eval_results.json'),
   },
   {
     title: 'Test coverage (Dec 26, 2026 snapshot)',
-    line: 'Client 85.90% lines (about 86 of every 100 lines of website code were run by tests), server 84.86% lines (about 85 of every 100 lines of server code were run by tests), excluding test files. Coverage says code was exercised, not that every behaviour is correct, and it drifts as code changes.',
+    line: 'Client 85.90% lines (about 86 of every 100 lines of website code were run by tests), server 84.86% lines (about 85 of every 100 lines of server code were run by tests), excluding test files. This one is a dated snapshot from a coverage run, not generated from a report file. Coverage says code was exercised, not that every behaviour is correct, and it drifts as code changes.',
+    links: [],
   },
 ];
 
 const limits = [
-  'The labelled test sets (75 search, 42 recommendation and 42 similar cases over a 134-recipe corpus) are still small and cleaner than the live library, and one person labelled the right answers. The new cases are harder than the earlier run, so these numbers are not comparable with the old ones.',
+  `The labelled test sets (${tasks.search.cases} search, ${tasks.recommend.cases} recommendation and ${tasks.similar.cases} similar cases over a ${corpusSize}-recipe corpus) are still small and cleaner than the live library, and one person labelled the right answers. The new cases are harder than the earlier run, so these numbers are not comparable with the old ones.`,
   'No real user clicks or cooking outcomes are involved; these are regression checks (a way to spot if a change makes things worse), not live user results.',
   'The expanded Gemini cases are synthetic and author-written, and the human rating has a single rater.',
-  'Pantry photo scanning was measured on 120 real photos from one fridge, so other kitchens may score worse — recall 0.7102 means items are missed.',
+  `Pantry photo scanning was measured on ${vision.images} real photos from one fridge, so other kitchens may score worse — recall ${fmt(vision.recall)} means items are missed.`,
   'Recipe checks have no comparable quality score yet, and AI answers can still be wrong. Nutrition and sustainability figures are estimates, not medical advice.',
+];
+
+/** Headline metric cards; every value comes from the generated data. */
+const metricCards = [
+  {
+    label: 'Search Hit@5',
+    value: fmt(tasks.search.hitAt5),
+    meaning: `(a labelled right answer in the first five, ${tasks.search.cases} searches; 1.00 would be every time)`,
+  },
+  {
+    label: 'Pantry recommendations Hit@5',
+    value: fmt(tasks.recommend.hitAt5, 2),
+    meaning: `(a right answer in the top five for all ${tasks.recommend.cases} pantry cases)`,
+  },
+  {
+    label: 'Similar recipes Hit@5',
+    value: fmt(tasks.similar.hitAt5),
+    meaning: `(a right answer in the top five, ${tasks.similar.cases} seed recipes)`,
+  },
+  {
+    label: 'Allergen violations',
+    value: `${safety.allergenViolations} of ${safety.allergenResultsChecked}`,
+    meaning: '(returned recipes containing a requested allergen; 0 is expected)',
+  },
+  {
+    label: 'Expanded Gemini check',
+    value: `${expanded.passed} of ${expanded.cases}`,
+    meaning: `(synthetic cases passing every check, ${expanded.runDate})`,
+  },
+  {
+    label: 'Pantry photo F1',
+    value: fmt(vision.f1),
+    meaning: `(combined precision and recall on ${vision.images} real photos, one fridge; 1 would be perfect)`,
+  },
+  {
+    label: 'Human agreement',
+    value: fmt(human.agreement, 3),
+    meaning: `(human judgment matched the labels, ${human.ratedRows} results, single rater)`,
+  },
+  {
+    label: 'Ranker comparison',
+    value: fmt(rankers.hybridRrf.mrr),
+    meaning: `(hybrid ranker MRR — how high the first right answer sat, ${rankers.queries} queries; chart below)`,
+  },
+];
+
+interface BarSeries {
+  label: string;
+  color: string;
+  values: Array<{ metric: string; value: number }>;
+}
+
+/**
+ * Small comparison chart as labelled bars (same palette as the
+ * nutrition charts). Values are printed next to every bar, so the
+ * chart never hides the number behind the picture.
+ */
+function ComparisonChart({
+  title,
+  description,
+  series,
+  links,
+}: {
+  title: string;
+  description: string;
+  series: BarSeries[];
+  links: ReportLink[];
+}) {
+  const metrics = series[0]?.values.map((v) => v.metric) ?? [];
+  return (
+    <div className="border border-line rounded-xl p-5 bg-card space-y-4">
+      <div className="space-y-1.5">
+        <h3 className="font-semibold text-ink text-sm">{title}</h3>
+        <p className="text-xs text-ink-soft leading-relaxed">{description}</p>
+      </div>
+      <div className="space-y-4">
+        {metrics.map((metric) => (
+          <div key={metric} className="space-y-1.5">
+            <p className="text-xs font-medium text-ink">{metric}</p>
+            {series.map((row) => {
+              const value =
+                row.values.find((v) => v.metric === metric)?.value ?? 0;
+              return (
+                <div key={row.label} className="flex items-center gap-2.5">
+                  <span className="w-28 shrink-0 text-xs text-ink-soft">
+                    {row.label}
+                  </span>
+                  <div
+                    className="h-3.5 flex-1 rounded bg-canvas"
+                    role="img"
+                    aria-label={`${row.label} ${metric}: ${fmt(value)}`}
+                  >
+                    <div
+                      className="h-full rounded"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, value * 100))}%`,
+                        backgroundColor: row.color,
+                      }}
+                    />
+                  </div>
+                  <span className="w-14 shrink-0 text-xs font-medium text-ink">
+                    {fmt(value)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <ReportLinks links={links} />
+    </div>
+  );
+}
+
+function ReportLinks({ links }: { links: ReportLink[] }) {
+  if (links.length === 0) return null;
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+      {links.map((link) => (
+        <a
+          key={link.href + link.label}
+          href={link.href}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-[36px] items-center py-1 text-brand-700 underline font-medium"
+        >
+          {link.label}
+        </a>
+      ))}
+    </p>
+  );
+}
+
+const taskSeries: BarSeries[] = [
+  {
+    label: 'Search',
+    color: '#a85638',
+    values: [
+      { metric: 'Hit@5 (right answer in first five)', value: tasks.search.hitAt5 },
+      { metric: 'MRR (how high the first right answer sat)', value: tasks.search.mrr },
+      {
+        metric: 'Ceiling-normalized precision@5 (share of best possible)',
+        value: tasks.search.precisionAt5CeilingNormalized,
+      },
+    ],
+  },
+  {
+    label: 'Recommendations',
+    color: '#5f7752',
+    values: [
+      { metric: 'Hit@5 (right answer in first five)', value: tasks.recommend.hitAt5 },
+      { metric: 'MRR (how high the first right answer sat)', value: tasks.recommend.mrr },
+      {
+        metric: 'Ceiling-normalized precision@5 (share of best possible)',
+        value: tasks.recommend.precisionAt5CeilingNormalized,
+      },
+    ],
+  },
+  {
+    label: 'Similar recipes',
+    color: '#cc8662',
+    values: [
+      { metric: 'Hit@5 (right answer in first five)', value: tasks.similar.hitAt5 },
+      { metric: 'MRR (how high the first right answer sat)', value: tasks.similar.mrr },
+      {
+        metric: 'Ceiling-normalized precision@5 (share of best possible)',
+        value: tasks.similar.precisionAt5CeilingNormalized,
+      },
+    ],
+  },
+];
+
+const rankerSeries: BarSeries[] = [
+  {
+    label: 'Keyword only',
+    color: '#cc8662',
+    values: [
+      { metric: 'Precision@5 (labelled right in first five)', value: rankers.keyword.precisionAt5 },
+      { metric: 'Hit@5 (right answer in first five)', value: rankers.keyword.hitAt5 },
+      { metric: 'MRR (how high the first right answer sat)', value: rankers.keyword.mrr },
+    ],
+  },
+  {
+    label: 'Meaning (semantic)',
+    color: '#a85638',
+    values: [
+      { metric: 'Precision@5 (labelled right in first five)', value: rankers.semantic.precisionAt5 },
+      { metric: 'Hit@5 (right answer in first five)', value: rankers.semantic.hitAt5 },
+      { metric: 'MRR (how high the first right answer sat)', value: rankers.semantic.mrr },
+    ],
+  },
+  {
+    label: 'Hybrid (both)',
+    color: '#5f7752',
+    values: [
+      { metric: 'Precision@5 (labelled right in first five)', value: rankers.hybridRrf.precisionAt5 },
+      { metric: 'Hit@5 (right answer in first five)', value: rankers.hybridRrf.hitAt5 },
+      { metric: 'MRR (how high the first right answer sat)', value: rankers.hybridRrf.mrr },
+    ],
+  },
+];
+
+const visionSeries: BarSeries[] = [
+  {
+    label: `${vision.images} images`,
+    color: '#a85638',
+    values: [
+      { metric: 'Precision (named items that were really there)', value: vision.precision },
+      { metric: 'Recall (labelled items that were named)', value: vision.recall },
+      { metric: 'F1 (combined precision-and-recall score)', value: vision.f1 },
+    ],
+  },
+  {
+    label: 'Earlier 30 images',
+    color: '#cc8662',
+    values: [
+      { metric: 'Precision (named items that were really there)', value: vision.previous.precision },
+      { metric: 'Recall (labelled items that were named)', value: vision.previous.recall },
+      { metric: 'F1 (combined precision-and-recall score)', value: vision.previous.f1 },
+    ],
+  },
 ];
 
 export function EvaluationPage() {
@@ -62,17 +337,73 @@ export function EvaluationPage() {
           How MealMate is measured
         </h1>
         <p className="text-sm text-ink-soft leading-relaxed max-w-3xl">
-          These are measured results from dated test runs (Dec 24–27,
-          2026), shown as a static snapshot — they are not fetched live
-          and do not update as the recipe library changes. Each number
-          says in brackets what it means, and the limits are listed
-          plainly at the end. Background is on the{' '}
+          These are measured results from dated test runs, shown as a
+          static snapshot — they are not fetched live and do not update
+          as the recipe library changes. The numbers are generated from
+          the checked-in report files (linked under each section), so
+          they cannot drift from the reports by hand-editing. Each
+          number says in brackets what it means, and the limits are
+          listed plainly at the end. Background is on the{' '}
           <Link to="/about" className="text-brand-700 underline font-medium">
             About
           </Link>{' '}
           page.
         </p>
       </header>
+
+      <section className="space-y-4">
+        <h2 className="font-serif text-2xl font-semibold text-ink">
+          Headline numbers
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {metricCards.map((card) => (
+            <div
+              key={card.label}
+              className="border border-line rounded-xl p-5 bg-card space-y-1.5"
+            >
+              <p className="text-xs font-medium text-ink-soft">{card.label}</p>
+              <p className="font-serif text-2xl font-semibold text-ink">
+                {card.value}
+              </p>
+              <p className="text-xs text-ink-soft leading-relaxed">
+                {card.meaning}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="font-serif text-2xl font-semibold text-ink">
+          Comparisons
+        </h2>
+        <div className="grid gap-4">
+          <ComparisonChart
+            title={`Search, recommendations and similar recipes (${corpusSize}-recipe corpus)`}
+            description="Longer bar is better; 1.00 is the best possible for every metric here. The three tasks have different labelled cases, so compare a task against its own bar, not as a league table."
+            series={taskSeries}
+            links={reportLinks('ai_eval_report.md', 'ai_eval_results.json')}
+          />
+          <ComparisonChart
+            title={`Keyword vs meaning vs hybrid ranking (${rankers.queries} queries, ${rankers.corpusRecipes} recipes)`}
+            description="The same queries ranked three ways. Meaning search and the hybrid of both beat keyword-only on these labelled queries; the gap is small, and these are labelled test cases, not live usage."
+            series={rankerSeries}
+            links={reportLinks(
+              'baseline_compare_report.md',
+              'baseline_compare_results.json'
+            )}
+          />
+          <ComparisonChart
+            title={`Pantry photo scanning: ${vision.images} images vs the earlier 30`}
+            description="Same one fridge, larger sample. Precision stayed high (named items are usually really there); recall is the weak part (labelled items are missed), so treat the scan as a starting list to correct, not a complete inventory."
+            series={visionSeries}
+            links={reportLinks(
+              'vision_eval_live_report.md',
+              'vision_eval_live_results.json'
+            )}
+          />
+        </div>
+      </section>
 
       <section className="space-y-4">
         <h2 className="font-serif text-2xl font-semibold text-ink">
@@ -86,6 +417,7 @@ export function EvaluationPage() {
             >
               <h3 className="font-semibold text-ink text-sm">{item.title}</h3>
               <p className="text-xs text-ink-soft leading-relaxed">{item.line}</p>
+              <ReportLinks links={item.links} />
             </div>
           ))}
         </div>

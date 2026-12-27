@@ -57,9 +57,9 @@ export function GuestGenDemo({ pantryIngredients, allergies, dietaryPreferences 
 
   return (
     <div className="rounded-md bg-white p-3 text-sm text-gray-600 shadow-sm">
-      <p className="font-medium text-gray-800 mb-1">Try an AI demo question</p>
+      <p className="font-medium text-gray-800 mb-1">Try live Gemini</p>
       <p className="text-xs text-gray-500">
-        Fixed questions answered by AI, limited daily.{' '}
+        Fixed questions answered live by Gemini, limited daily to protect the free quota.{' '}
         {status.remainingToday} of today&rsquo;s AI demo answers left.
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -71,7 +71,7 @@ export function GuestGenDemo({ pantryIngredients, allergies, dietaryPreferences 
             onClick={() => void ask(prompt.id)}
             className="rounded-full bg-brand-50 px-2 py-1 text-xs text-brand-700 transition hover:bg-brand-100 disabled:opacity-50"
           >
-            {loadingId === prompt.id ? 'Asking AI…' : prompt.label}
+            {loadingId === prompt.id ? 'Asking Gemini…' : prompt.label}
           </button>
         ))}
       </div>

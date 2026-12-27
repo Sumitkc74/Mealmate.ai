@@ -23,9 +23,9 @@ describe('EvaluationPage', () => {
     expect(screen.getByText(/MRR 0\.8446/)).toBeInTheDocument();
     // Recommendations and similar recipes, new harder cases.
     expect(screen.getByText(/Recommendations from your pantry \(42 cases\)/)).toBeInTheDocument();
-    expect(screen.getByText(/precision@5 0\.4333/)).toBeInTheDocument();
+    expect(screen.getAllByText(/precision@5 0\.4333/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Similar recipes \(42 seeds\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Hit@5 0\.8810/)).toBeInTheDocument();
+    expect(screen.getByText(/Hit@5 0\.9524/)).toBeInTheDocument();
     expect(screen.getAllByText(/not comparable with the old ones/).length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText(/Allergen violations 0 of 272/)).toBeInTheDocument();
     expect(screen.getByText(/dietary-tag violations 0 of 90/)).toBeInTheDocument();
@@ -42,6 +42,30 @@ describe('EvaluationPage', () => {
     // Coverage snapshot.
     expect(screen.getByText(/Client 85\.90% lines/)).toBeInTheDocument();
     expect(screen.getByText(/server 84\.86% lines/)).toBeInTheDocument();
+
+    // Metric cards, comparison charts and report links (generated
+    // from the checked-in report artifacts, not hand-typed).
+    expect(screen.getByRole('heading', { name: 'Headline numbers' })).toBeInTheDocument();
+    expect(screen.getByText('Search Hit@5')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Comparisons' })).toBeInTheDocument();
+    expect(
+      screen.getByText(/keyword vs meaning vs hybrid ranking \(75 queries, 134 recipes\)/i)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Keyword only')).toHaveLength(3);
+    expect(screen.getAllByText('Hybrid (both)')).toHaveLength(3);
+    const reportLinks = screen.getAllByRole('link', { name: 'Full report' });
+    expect(reportLinks.length).toBeGreaterThanOrEqual(5);
+    expect(reportLinks[0]).toHaveAttribute(
+      'href',
+      'https://github.com/Sumitkc74/Mealmate.ai/blob/main/ai-service/eval/reports/ai_eval_report.md'
+    );
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Report data (JSON)' })
+        .some((link) =>
+          link.getAttribute('href')?.endsWith('vision_eval_live_results.json')
+        )
+    ).toBe(true);
     // Limits and the way back to About.
     expect(screen.getByRole('heading', { name: /limits, plainly/i })).toBeInTheDocument();
     expect(screen.getByText(/not live user results/)).toBeInTheDocument();

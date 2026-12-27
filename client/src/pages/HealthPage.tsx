@@ -12,6 +12,19 @@ import { usePageMetadata } from '@/hooks/usePageMetadata';
 type CheckState = 'ok' | 'unreachable';
 type AiModelState = 'gemini' | 'fallback' | 'not_configured' | 'unknown';
 
+/**
+ * Actual inference health from the AI service's last real model
+ * calls. Optional so an older server without it still renders.
+ */
+interface AiInference {
+  connectivity: 'ok' | 'failed' | 'unknown';
+  generationVerified: boolean;
+  lastSuccessAt: string | null;
+  lastFailureAt: string | null;
+  lastErrorKind: string | null;
+  consecutiveFailures: number;
+}
+
 interface HistoryEntry {
   at: string;
   status: 'ok' | 'degraded' | 'down';
@@ -38,6 +51,7 @@ interface HealthResponse {
     aiModel?: AiModelState;
     aiProvider?: string | null;
     aiModelName?: string | null;
+    aiInference?: AiInference | null;
   };
   // Optional so an older server without history still renders.
   history?: HistoryEntry[];
@@ -56,7 +70,7 @@ const MODEL_LABEL: Record<AiModelState, { badge: string; detail: string }> = {
   gemini: {
     badge: 'Gemini ready',
     detail:
-      'The AI model behind the assistant (Gemini) is set up. This only checks that it is configured — it does not send it a message, so it cannot promise the model will answer.',
+      'The AI model behind the assistant (Gemini) is set up. Set up is not the same as answering — the “Last AI answer” card below shows whether a real AI reply has actually succeeded.',
   },
   fallback: {
     badge: 'Backup model ready',
@@ -74,6 +88,66 @@ const MODEL_LABEL: Record<AiModelState, { badge: string; detail: string }> = {
       'We could not confirm whether an AI model is set up. That is not proof the model is down — the check itself could not get an answer, so assistant-style features may or may not reply.',
   },
 };
+
+const INFERENCE_ERROR_LABEL: Record<string, string> = {
+  quota_exceeded: 'the free AI quota was used up',
+  model_not_found: 'the set-up model name was not found',
+  empty_response: 'the model replied with nothing',
+  bad_shape: 'the model reply could not be read',
+  configure_failed: 'the model could not be set up',
+  api_error: 'the AI provider returned an error',
+};
+
+function inferenceCard(inference: AiInference | null | undefined): {
+  badge: string;
+  state: CheckState | 'unknown';
+  detail: string;
+} {
+  if (!inference) {
+    return {
+      badge: 'Not reported',
+      state: 'unknown',
+      detail:
+        'The service does not report actual AI answers yet, so this page can only say a model is set up — not that it is answering.',
+    };
+  }
+  const lastSuccess = inference.lastSuccessAt
+    ? ` Last successful AI response: ${formatWhen(inference.lastSuccessAt)}.`
+    : ' No successful AI response has been recorded since the AI helper last restarted.';
+  if (inference.connectivity === 'ok') {
+    return {
+      badge: 'Answering',
+      state: 'ok',
+      detail:
+        'A real AI reply has succeeded, so the model is not just set up — it is answering.' +
+        lastSuccess,
+    };
+  }
+  if (inference.connectivity === 'failed') {
+    const reason = inference.lastErrorKind
+      ? INFERENCE_ERROR_LABEL[inference.lastErrorKind] ??
+        'the AI provider returned an error'
+      : 'the AI provider returned an error';
+    return {
+      badge: 'Last try failed',
+      state: 'unknown',
+      detail:
+        `The last real AI try failed because ${reason}` +
+        (inference.consecutiveFailures > 1
+          ? ` (${inference.consecutiveFailures} failed tries in a row)`
+          : '') +
+        '. Assistant-style features may not answer until this clears.' +
+        lastSuccess,
+    };
+  }
+  return {
+    badge: 'Not tested yet',
+    state: 'unknown',
+    detail:
+      'No AI answer has been tried since the AI helper last restarted, so the model is set up but not yet proven. This check does not send the model a message, because that would spend AI quota.' +
+      lastSuccess,
+  };
+}
 
 const STATUS_LABEL: Record<HistoryEntry['status'], string> = {
   ok: 'Working',
@@ -99,7 +173,10 @@ type LoadState =
   | { kind: 'unreachable'; checkedAt: Date };
 
 const OVERALL: Record<
-  HealthResponse['status'] | 'degradedUnknownModel' | 'degradedNoModel',
+  | HealthResponse['status']
+  | 'degradedUnknownModel'
+  | 'degradedNoModel'
+  | 'degradedInferenceFailed',
   { label: string; detail: string }
 > = {
   ok: {
@@ -120,6 +197,11 @@ const OVERALL: Record<
     label: 'Mostly working — no AI model set up',
     detail:
       'Recipes, pantry, planner and grocery lists work as normal, and search by meaning can still work. No AI model is set up behind the AI helper, so assistant-style features cannot answer right now.',
+  },
+  degradedInferenceFailed: {
+    label: 'Mostly working — AI answers are failing',
+    detail:
+      'Recipes, pantry, planner and grocery lists work as normal, and search by meaning can still work. The AI model is set up, but its last real try failed, so assistant-style features may not answer right now. The “Last AI answer” card below says when it last succeeded.',
   },
   down: {
     label: 'MealMate is not working right now',
@@ -219,7 +301,8 @@ export function HealthPage() {
     state.kind === 'loaded' &&
     state.health.status === 'ok' &&
     (state.health.checks.aiModel === 'unknown' ||
-      state.health.checks.aiModel === 'not_configured')
+      state.health.checks.aiModel === 'not_configured' ||
+      state.health.checks.aiInference?.connectivity === 'failed')
       ? 'degraded'
       : state.kind === 'loaded'
         ? state.health.status
@@ -234,7 +317,11 @@ export function HealthPage() {
             state.health.checks.ai === 'ok' &&
             state.health.checks.aiModel === 'not_configured'
           ? OVERALL.degradedNoModel
-          : OVERALL[effectiveStatus]
+          : effectiveStatus === 'degraded' &&
+              state.health.checks.ai === 'ok' &&
+              state.health.checks.aiInference?.connectivity === 'failed'
+            ? OVERALL.degradedInferenceFailed
+            : OVERALL[effectiveStatus]
       : state.kind === 'unreachable'
         ? {
             label: 'We could not check the service',
@@ -242,6 +329,10 @@ export function HealthPage() {
               'Your browser could not reach MealMate to ask. This can be your connection, or the service being down. Try again in a moment.',
           }
         : { label: 'Checking…', detail: 'Asking MealMate how it is doing.' };
+
+  const inference = inferenceCard(
+    state.kind === 'loaded' ? state.health.checks.aiInference : undefined
+  );
 
   return (
     <div className="mx-auto max-w-3xl space-y-7 sm:space-y-8">
@@ -324,6 +415,12 @@ export function HealthPage() {
                 : 'unknown'
             ].badge
           }
+        />
+        <CheckCard
+          title="Last AI answer"
+          detail={inference.detail}
+          state={inference.state}
+          badge={inference.badge}
         />
       </div>
 

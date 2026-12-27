@@ -481,46 +481,6 @@ export function HomePage() {
         <SuggestedRecipes />
       </section>
 
-      <section className="border-t border-line pt-7 sm:pt-8">
-        <span className="text-xs font-medium uppercase tracking-wider text-brand-700">
-          Why it helps
-        </span>
-        <h2 className="mt-1 font-serif text-2xl font-semibold text-ink">
-          Less deciding. Less waste. A shorter shopping list.
-        </h2>
-
-        <div className="mt-6 grid gap-4 sm:gap-5 md:grid-cols-3">
-          <div className="rounded-2xl border border-line bg-card p-5">
-            <p className="text-sm font-semibold text-brand-700">1. Use what you have</p>
-            <h3 className="mt-2 font-serif text-lg font-semibold text-ink">
-              Start from your pantry
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              Matching takes your diet and allergies into account.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-line bg-card p-5">
-            <p className="text-sm font-semibold text-brand-700">2. Plan once</p>
-            <h3 className="mt-2 font-serif text-lg font-semibold text-ink">
-              See the whole week
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              Breakfast, lunch, dinner and snacks in one view.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-line bg-card p-5">
-            <p className="text-sm font-semibold text-brand-700">3. Shop once</p>
-            <h3 className="mt-2 font-serif text-lg font-semibold text-ink">
-              Buy only the gaps
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              Ingredients combine across meals; what you have stays
-              labeled “In pantry”.
-            </p>
-          </div>
-        </div>
-      </section>
-
       <section className="border-t border-line pb-2 pt-8">
         <div className="rounded-2xl border border-line bg-canvas-soft p-6 text-center">
           <p className="mx-auto max-w-2xl font-serif text-lg italic text-ink">

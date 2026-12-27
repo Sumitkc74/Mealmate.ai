@@ -35,6 +35,10 @@ import {
 } from '@/lib/recipeFilters';
 import { DIET_PRESETS } from '@/components/pantry/dietPresets';
 import { rankRecipeAlternatives } from '@/lib/recipeAlternatives';
+import {
+  classifySearchResults,
+  type RelaxationMeta,
+} from '@/lib/searchClassification';
 
 const EMPTY_STRINGS: string[] = [];
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
@@ -428,6 +432,62 @@ export function RecipesPage() {
     // Show the start of the new page's list, not the end of the old.
     listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+
+  // Meaning-search results carry the backend's relaxation metadata:
+  // a recipe the server only offered by relaxing a preference is an
+  // alternative, never an exact match. Classify from that metadata
+  // (lib/searchClassification) instead of labelling the whole list
+  // "Exact matches".
+  type LibraryItem = (typeof pagedLibraryRecipes)[number] & RelaxationMeta;
+  const classifiedPage = meaningActive
+    ? classifySearchResults(pagedLibraryRecipes as LibraryItem[])
+    : null;
+  const relaxedVisibleCount = meaningActive
+    ? classifySearchResults(visibleLibraryRecipes as LibraryItem[])
+        .alternatives.length
+    : 0;
+  const resultGroups: Array<{
+    title: string;
+    description: string | null;
+    items: LibraryItem[];
+    showRelaxation: boolean;
+  }> =
+    classifiedPage && classifiedPage.alternatives.length > 0
+      ? [
+          ...(classifiedPage.exact.length > 0
+            ? [
+                {
+                  title: 'Exact matches',
+                  description:
+                    'These match every filter you picked, ranked by how well they fit your description.',
+                  items: classifiedPage.exact,
+                  showRelaxation: false,
+                },
+              ]
+            : []),
+          {
+            title: 'Alternatives',
+            description:
+              'Close to your description, but a filter you allowed relaxing was relaxed — so these are not exact matches. Each recipe says what was kept and what was relaxed. Your saved allergies and dietary rules still apply and are never relaxed.',
+            items: classifiedPage.alternatives,
+            showRelaxation: true,
+          },
+        ]
+      : [
+          {
+            title: debouncedSearch ? 'Exact matches' : 'Recipe library',
+            description: debouncedSearch
+              ? meaningActive
+                ? 'These match every filter you picked, ranked by how well they fit your description.' +
+                  (relaxedVisibleCount > 0
+                    ? ' Alternatives that relax a filter you allowed are listed separately, never as exact matches.'
+                    : '')
+                : 'These match your search and every filter you picked.'
+              : null,
+            items: pagedLibraryRecipes as LibraryItem[],
+            showRelaxation: false,
+          },
+        ];
 
   const totalPages = clientFiltered ? filteredPages : (data?.pages ?? 1);
   const currentPage = clientFiltered ? safePage : page;
@@ -829,29 +889,59 @@ export function RecipesPage() {
       ) : data && visibleLibraryRecipes.length > 0 ? (
         <>
           <div ref={listTopRef} className="scroll-mt-24" />
-          {debouncedSearch ? (
-            <div>
-              <h2 className="text-lg font-semibold text-ink">Exact matches</h2>
-              <p className="mt-1 text-sm text-ink-soft">
-                {meaningActive
-                  ? 'These match every filter you picked, ranked by how well they fit your description.'
-                  : 'These match your search and every filter you picked.'}
-              </p>
-            </div>
-          ) : (
-            <h2 className="sr-only">Recipe library</h2>
-          )}
           {pagination}
-          <div
-            className={cn(
-              'grid gap-5 sm:grid-cols-2 lg:grid-cols-3 transition-opacity',
-              isFetching && 'opacity-70'
-            )}
-          >
-            {pagedLibraryRecipes.map((recipe, index) => (
-              <RecipeCard key={recipe.id} recipe={recipe} priority={index === 0} pantry={pantry} />
-            ))}
-          </div>
+          {resultGroups.map((group) => (
+            <section key={group.title} aria-label={group.title} className="space-y-4">
+              {debouncedSearch ? (
+                <div>
+                  <h2 className="text-lg font-semibold text-ink">{group.title}</h2>
+                  {group.description && (
+                    <p className="mt-1 text-sm text-ink-soft">{group.description}</p>
+                  )}
+                </div>
+              ) : (
+                <h2 className="sr-only">Recipe library</h2>
+              )}
+              <div
+                className={cn(
+                  'grid gap-5 sm:grid-cols-2 lg:grid-cols-3 transition-opacity',
+                  isFetching && 'opacity-70'
+                )}
+              >
+                {group.items.map((recipe, index) =>
+                  group.showRelaxation ? (
+                    <div key={recipe.id} className="space-y-2.5">
+                      <RecipeCard recipe={recipe} pantry={pantry} />
+                      {((recipe.kept?.length ?? 0) > 0 ||
+                        (recipe.relaxed?.length ?? 0) > 0) && (
+                        <p className="text-xs text-ink-soft">
+                          {(recipe.kept?.length ?? 0) > 0 && (
+                            <>
+                              <span className="font-semibold">Kept:</span>{' '}
+                              {recipe.kept!.join('; ')}.{' '}
+                            </>
+                          )}
+                          {(recipe.relaxed?.length ?? 0) > 0 && (
+                            <>
+                              <span className="font-semibold">Relaxed:</span>{' '}
+                              {recipe.relaxed!.map((r) => r.label).join('; ')}.
+                            </>
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <RecipeCard
+                      key={recipe.id}
+                      recipe={recipe}
+                      priority={index === 0}
+                      pantry={pantry}
+                    />
+                  )
+                )}
+              </div>
+            </section>
+          ))}
 
           {pagination}
         </>

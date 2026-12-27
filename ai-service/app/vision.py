@@ -29,12 +29,21 @@ _ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 _MAX_BYTES = 6 * 1024 * 1024  # 6 MB to fit Gemini inline limits
 
 # Recall-oriented scan with a precision guard. The Dec 27, 2026 AICook
-# live run measured precision 0.9569 / recall 0.7093 (vocabulary-
-# filtered micro): the model rarely names items that are not there,
-# but misses ~29% of labelled items, so the prompt now forces a
-# systematic shelf-by-shelf pass and explicit attention to partially
-# visible items, while keeping "do not guess" rules so recall is not
-# bought with invented items.
+# live runs measured precision 0.9517 / recall 0.7102 / F1 0.8134
+# (120-image stratified sample, vocabulary-filtered micro; the
+# earlier 30-image run was 0.9569 / 0.7093): the model rarely names
+# items that are not there, but misses ~29% of labelled items. The
+# shelf-by-shelf scan below was already in place for those runs and
+# recall was essentially unchanged, so this revision adds three
+# further recall levers -- a category checklist pass, keeping similar
+# items as separate entries instead of merging them, and an explicit
+# "do not stop at a short list" instruction for dense fridges --
+# while keeping the "do not guess" rules so recall is not bought
+# with invented items. UNVERIFIED: no live rerun has measured this
+# revision yet (that spends Gemini quota and is the owner's call);
+# do not claim a recall improvement until eval/eval_vision.py is
+# re-run live on the same sample and precision is checked alongside
+# recall.
 VISION_SYSTEM_PROMPT = (
     "You are MealMate's vision pantry assistant. Identify every food item "
     "visible in the user's photo.\n"
@@ -46,6 +55,20 @@ VISION_SYSTEM_PROMPT = (
     "over each shelf looking only for items you have not listed yet, "
     "especially small items (eggs, limes, jars, packets) and items "
     "partly hidden behind or between larger ones.\n"
+    "Then do a category checklist pass: fruit, vegetables, dairy and "
+    "cheese, eggs, meat and seafood, bread and baked goods, jars, "
+    "bottles, sauces and condiments, drinks, and leftovers in "
+    "containers. For each category, look again for visible items in "
+    "that category that are not on your list yet. The checklist is a "
+    "prompt to look, not a shopping list: add an item only if you can "
+    "actually see it. Read readable labels on jars, bottles, cartons "
+    "and containers and name the contents when the label identifies "
+    "them. Keep similar items as separate entries when both are "
+    "visible (for example different cheeses, different fruits, or a "
+    "whole chicken next to chicken breast) instead of merging them "
+    "into one entry. A full fridge usually holds many distinct "
+    "foods, so do not stop at a short list of the most obvious items; "
+    "keep scanning until a full pass adds nothing new.\n"
     "Include partially visible items when enough is visible to identify "
     "them specifically (a recognisable shape, colour pattern, or readable "
     "label fragment); give those a lower confidence. Precision guard: "

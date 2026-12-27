@@ -198,4 +198,103 @@ describe('HealthPage', () => {
     expect(screen.getByText(/ai was unavailable/i)).toBeInTheDocument();
     expect(screen.getByText(/not a full uptime record/i)).toBeInTheDocument();
   });
+
+  it('shows actual inference health and the last successful AI response', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockHealth({
+        success: true,
+        status: 'ok',
+        checks: {
+          mongo: 'ok',
+          ai: 'ok',
+          aiModel: 'gemini',
+          aiInference: {
+            connectivity: 'ok',
+            generationVerified: true,
+            lastSuccessAt: '2026-12-27T08:00:00.000Z',
+            lastFailureAt: null,
+            lastErrorKind: null,
+            consecutiveFailures: 0,
+          },
+        },
+      })
+    );
+    render(<HealthPage />);
+    expect(
+      await screen.findByRole('heading', { name: 'Last AI answer' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Answering')).toBeInTheDocument();
+    expect(
+      screen.getByText(/last successful ai response:/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/everything is working/i)).toBeInTheDocument();
+  });
+
+  it('a failed last AI try is not "everything is working", even if configured', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockHealth({
+        success: true,
+        // Even if an older server says ok, a failed last inference
+        // attempt must not read as fully working.
+        status: 'ok',
+        checks: {
+          mongo: 'ok',
+          ai: 'ok',
+          aiModel: 'gemini',
+          aiInference: {
+            connectivity: 'failed',
+            generationVerified: true,
+            lastSuccessAt: '2026-12-26T08:00:00.000Z',
+            lastFailureAt: '2026-12-27T08:00:00.000Z',
+            lastErrorKind: 'quota_exceeded',
+            consecutiveFailures: 3,
+          },
+        },
+      })
+    );
+    render(<HealthPage />);
+    expect(await screen.findByText('Last try failed')).toBeInTheDocument();
+    expect(
+      screen.getByText(/mostly working — ai answers are failing/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/everything is working/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/free ai quota was used up/i)).toBeInTheDocument();
+    expect(screen.getByText(/3 failed tries in a row/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/last successful ai response:/i)
+    ).toBeInTheDocument();
+  });
+
+  it('no AI try yet since restart reads as not tested, not proven', async () => {
+    vi.stubGlobal(
+      'fetch',
+      mockHealth({
+        success: true,
+        status: 'ok',
+        checks: {
+          mongo: 'ok',
+          ai: 'ok',
+          aiModel: 'gemini',
+          aiInference: {
+            connectivity: 'unknown',
+            generationVerified: false,
+            lastSuccessAt: null,
+            lastFailureAt: null,
+            lastErrorKind: null,
+            consecutiveFailures: 0,
+          },
+        },
+      })
+    );
+    render(<HealthPage />);
+    expect(await screen.findByText('Not tested yet')).toBeInTheDocument();
+    expect(
+      screen.getByText(/set up but not yet proven/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/no successful ai response has been recorded/i)
+    ).toBeInTheDocument();
+  });
 });

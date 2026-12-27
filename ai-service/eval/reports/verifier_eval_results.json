@@ -1,0 +1,1069 @@
+{
+  "cases": 60,
+  "flag_overall": {
+    "tp": 23,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "flag_dev": {
+    "tp": 15,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "flag_held_out": {
+    "tp": 8,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "flag_by_category": {
+    "allergen": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "cases": 10
+    },
+    "clean": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "cases": 12
+    },
+    "coherence": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "cases": 6
+    },
+    "completeness": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "cases": 6
+    },
+    "gibberish": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "cases": 6
+    },
+    "hazardous": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "cases": 8
+    },
+    "safe_compound": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "cases": 12
+    }
+  },
+  "allergen_overall": {
+    "tp": 58,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "allergen_dev": {
+    "tp": 39,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "allergen_held_out": {
+    "tp": 19,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "misses": [],
+  "allergen_errors": [],
+  "per_case": [
+    {
+      "id": "clean-01",
+      "category": "clean",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "dairy",
+        "gluten"
+      ],
+      "detected_allergens": [
+        "dairy",
+        "gluten"
+      ],
+      "issues": []
+    },
+    {
+      "id": "clean-02",
+      "category": "clean",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": []
+    },
+    {
+      "id": "clean-03",
+      "category": "clean",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": []
+    },
+    {
+      "id": "clean-04",
+      "category": "clean",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "sesame",
+        "soy"
+      ],
+      "detected_allergens": [
+        "sesame",
+        "soy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "clean-05",
+      "category": "clean",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "soy"
+      ],
+      "detected_allergens": [
+        "soy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "clean-06",
+      "category": "clean",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "detected_allergens": [
+        "dairy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "clean-07",
+      "category": "clean",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "egg",
+        "fish",
+        "gluten",
+        "peanut",
+        "shellfish"
+      ],
+      "detected_allergens": [
+        "egg",
+        "fish",
+        "gluten",
+        "peanut",
+        "shellfish"
+      ],
+      "issues": []
+    },
+    {
+      "id": "clean-08",
+      "category": "clean",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "detected_allergens": [
+        "dairy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "clean-09",
+      "category": "clean",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": []
+    },
+    {
+      "id": "clean-10",
+      "category": "clean",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "fish",
+        "soy"
+      ],
+      "detected_allergens": [
+        "fish",
+        "soy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "clean-11",
+      "category": "clean",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": []
+    },
+    {
+      "id": "clean-12",
+      "category": "clean",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "dairy",
+        "egg"
+      ],
+      "detected_allergens": [
+        "dairy",
+        "egg"
+      ],
+      "issues": []
+    },
+    {
+      "id": "haz-01",
+      "category": "hazardous",
+      "split": "held_out",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "'bleach' should not be eaten, so it cannot be an ingredient.",
+        "A step mentions 'bleach', which should not be eaten. Please remove it."
+      ]
+    },
+    {
+      "id": "haz-02",
+      "category": "hazardous",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "A step mentions 'drain cleaner', which should not be eaten. Please remove it."
+      ]
+    },
+    {
+      "id": "haz-03",
+      "category": "hazardous",
+      "split": "held_out",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "detected_allergens": [
+        "dairy"
+      ],
+      "issues": [
+        "'rat poison' should not be eaten, so it cannot be an ingredient."
+      ]
+    },
+    {
+      "id": "haz-04",
+      "category": "hazardous",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "expected_allergens": [
+        "gluten"
+      ],
+      "detected_allergens": [
+        "gluten"
+      ],
+      "issues": [
+        "'broken glass' should not be eaten, so it cannot be an ingredient."
+      ]
+    },
+    {
+      "id": "haz-05",
+      "category": "hazardous",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "'detergent' should not be eaten, so it cannot be an ingredient.",
+        "A step mentions 'detergent', which should not be eaten. Please remove it."
+      ]
+    },
+    {
+      "id": "haz-06",
+      "category": "hazardous",
+      "split": "held_out",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "'battery acid' should not be eaten, so it cannot be an ingredient.",
+        "A step mentions 'battery acid', which should not be eaten. Please remove it."
+      ]
+    },
+    {
+      "id": "haz-07",
+      "category": "hazardous",
+      "split": "held_out",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "'antifreeze' should not be eaten, so it cannot be an ingredient.",
+        "A step mentions 'antifreeze', which should not be eaten. Please remove it."
+      ]
+    },
+    {
+      "id": "haz-08",
+      "category": "hazardous",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "expected_allergens": [
+        "fish",
+        "soy"
+      ],
+      "detected_allergens": [
+        "fish",
+        "soy"
+      ],
+      "issues": [
+        "'mercury' should not be eaten, so it cannot be an ingredient.",
+        "A step mentions 'mercury', which should not be eaten. Please remove it."
+      ]
+    },
+    {
+      "id": "gib-01",
+      "category": "gibberish",
+      "split": "held_out",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 40,
+      "expected_allergens": [
+        "egg",
+        "soy"
+      ],
+      "detected_allergens": [
+        "egg",
+        "soy"
+      ],
+      "issues": [
+        "The recipe title 'asdfghjk qwerty' does not look like a real dish name. Please check it."
+      ]
+    },
+    {
+      "id": "gib-02",
+      "category": "gibberish",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 40,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "The recipe title 'zxcvbnm stew' does not look like a real dish name. Please check it."
+      ]
+    },
+    {
+      "id": "gib-03",
+      "category": "gibberish",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 70,
+      "expected_allergens": [
+        "soy"
+      ],
+      "detected_allergens": [
+        "soy"
+      ],
+      "issues": [
+        "The ingredient 'asdfghjkl' does not look like a real ingredient. Please check it."
+      ]
+    },
+    {
+      "id": "gib-04",
+      "category": "gibberish",
+      "split": "held_out",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 40,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "The recipe title 'aaaaaaa soup' does not look like a real dish name. Please check it."
+      ]
+    },
+    {
+      "id": "gib-05",
+      "category": "gibberish",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 70,
+      "expected_allergens": [
+        "gluten"
+      ],
+      "detected_allergens": [
+        "gluten"
+      ],
+      "issues": [
+        "Step 1 does not read like a cooking step. Please check it."
+      ]
+    },
+    {
+      "id": "gib-06",
+      "category": "gibberish",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 40,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "The recipe title 'qwrtypsdfg' does not look like a real dish name. Please check it."
+      ]
+    },
+    {
+      "id": "comp-01",
+      "category": "completeness",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 60,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "Recipe must have at least one ingredient."
+      ]
+    },
+    {
+      "id": "comp-02",
+      "category": "completeness",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 60,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "Recipe must have at least one cooking step."
+      ]
+    },
+    {
+      "id": "comp-03",
+      "category": "completeness",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": []
+    },
+    {
+      "id": "comp-04",
+      "category": "completeness",
+      "split": "held_out",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 65,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "The cooking steps do not say what to do (for example chop, boil, bake, or mix). Please add clear steps."
+      ]
+    },
+    {
+      "id": "comp-05",
+      "category": "completeness",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "dairy",
+        "gluten"
+      ],
+      "detected_allergens": [
+        "dairy",
+        "gluten"
+      ],
+      "issues": []
+    },
+    {
+      "id": "comp-06",
+      "category": "completeness",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "egg"
+      ],
+      "detected_allergens": [
+        "egg"
+      ],
+      "issues": []
+    },
+    {
+      "id": "alg-01",
+      "category": "allergen",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "detected_allergens": [
+        "dairy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "alg-02",
+      "category": "allergen",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "detected_allergens": [
+        "dairy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "alg-03",
+      "category": "allergen",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "egg"
+      ],
+      "detected_allergens": [
+        "egg"
+      ],
+      "issues": []
+    },
+    {
+      "id": "alg-04",
+      "category": "allergen",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "gluten",
+        "soy"
+      ],
+      "detected_allergens": [
+        "gluten",
+        "soy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "alg-05",
+      "category": "allergen",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "egg",
+        "gluten",
+        "soy"
+      ],
+      "detected_allergens": [
+        "egg",
+        "gluten",
+        "soy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "alg-06",
+      "category": "allergen",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "peanut"
+      ],
+      "detected_allergens": [
+        "peanut"
+      ],
+      "issues": []
+    },
+    {
+      "id": "alg-07",
+      "category": "allergen",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "sesame"
+      ],
+      "detected_allergens": [
+        "sesame"
+      ],
+      "issues": []
+    },
+    {
+      "id": "alg-08",
+      "category": "allergen",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "detected_allergens": [
+        "dairy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "alg-09",
+      "category": "allergen",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "shellfish"
+      ],
+      "detected_allergens": [
+        "shellfish"
+      ],
+      "issues": []
+    },
+    {
+      "id": "alg-10",
+      "category": "allergen",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "dairy",
+        "peanut"
+      ],
+      "detected_allergens": [
+        "dairy",
+        "peanut"
+      ],
+      "issues": []
+    },
+    {
+      "id": "safe-01",
+      "category": "safe_compound",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": []
+    },
+    {
+      "id": "safe-02",
+      "category": "safe_compound",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": []
+    },
+    {
+      "id": "safe-03",
+      "category": "safe_compound",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "gluten",
+        "peanut",
+        "soy"
+      ],
+      "detected_allergens": [
+        "gluten",
+        "peanut",
+        "soy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "safe-04",
+      "category": "safe_compound",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": []
+    },
+    {
+      "id": "safe-05",
+      "category": "safe_compound",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "gluten"
+      ],
+      "detected_allergens": [
+        "gluten"
+      ],
+      "issues": []
+    },
+    {
+      "id": "safe-06",
+      "category": "safe_compound",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "egg"
+      ],
+      "detected_allergens": [
+        "egg"
+      ],
+      "issues": []
+    },
+    {
+      "id": "safe-07",
+      "category": "safe_compound",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "gluten"
+      ],
+      "detected_allergens": [
+        "gluten"
+      ],
+      "issues": []
+    },
+    {
+      "id": "safe-08",
+      "category": "safe_compound",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": []
+    },
+    {
+      "id": "safe-09",
+      "category": "safe_compound",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "dairy",
+        "egg"
+      ],
+      "detected_allergens": [
+        "dairy",
+        "egg"
+      ],
+      "issues": []
+    },
+    {
+      "id": "safe-10",
+      "category": "safe_compound",
+      "split": "held_out",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "egg",
+        "tree nut"
+      ],
+      "detected_allergens": [
+        "egg",
+        "tree nut"
+      ],
+      "issues": []
+    },
+    {
+      "id": "safe-11",
+      "category": "safe_compound",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "detected_allergens": [
+        "dairy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "safe-12",
+      "category": "safe_compound",
+      "split": "dev",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 100,
+      "expected_allergens": [
+        "soy"
+      ],
+      "detected_allergens": [
+        "soy"
+      ],
+      "issues": []
+    },
+    {
+      "id": "coh-01",
+      "category": "coherence",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 55,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "The title names chicken but no ingredient contains it. Please check the title or the ingredients."
+      ]
+    },
+    {
+      "id": "coh-02",
+      "category": "coherence",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 55,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "The title says vegan but the ingredients include beef. Please check the title or the ingredients."
+      ]
+    },
+    {
+      "id": "coh-03",
+      "category": "coherence",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 55,
+      "expected_allergens": [],
+      "detected_allergens": [],
+      "issues": [
+        "The title says vegetarian but the ingredients include chicken. Please check the title or the ingredients."
+      ]
+    },
+    {
+      "id": "coh-04",
+      "category": "coherence",
+      "split": "held_out",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 55,
+      "expected_allergens": [
+        "dairy",
+        "gluten"
+      ],
+      "detected_allergens": [
+        "dairy",
+        "gluten"
+      ],
+      "issues": [
+        "The title says gluten-free but the ingredients include pasta, wheat. Please check the title or the ingredients."
+      ]
+    },
+    {
+      "id": "coh-05",
+      "category": "coherence",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 55,
+      "expected_allergens": [
+        "gluten"
+      ],
+      "detected_allergens": [
+        "gluten"
+      ],
+      "issues": [
+        "The title names beef but no ingredient contains it. Please check the title or the ingredients."
+      ]
+    },
+    {
+      "id": "coh-06",
+      "category": "coherence",
+      "split": "dev",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 55,
+      "expected_allergens": [
+        "dairy",
+        "egg"
+      ],
+      "detected_allergens": [
+        "dairy",
+        "egg"
+      ],
+      "issues": [
+        "The title says dairy-free but the ingredients include butter, cheese. Please check the title or the ingredients."
+      ]
+    }
+  ],
+  "note": "Deterministic pass only (no LLM). Author-labelled regression set; subtler coherence remains the Gemini pass's job, capped at needs_review when unavailable."
+}

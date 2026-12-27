@@ -325,10 +325,11 @@ docker compose down -v   # -v also wipes the Mongo volume
 | Server | `cd mealmate/server && npm test` | Jest + Supertest + `mongodb-memory-server` |
 | Client | `cd mealmate/client && npm test` | Vitest + React Testing Library + jsdom |
 | AI service | `cd mealmate/ai-service && pytest -q` | pytest + FastAPI TestClient |
+| Browser E2E | `cd mealmate/client && npm run test:e2e` | Playwright (Chromium) against the local dev server with the API mocked by route interception — guest pantry → recipe → planner → grocery, no live site or credentials; see [`client/e2e/README.md`](client/e2e/README.md) |
 
 **CI status:** the badge at the top of this README shows the latest `main` run of [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (server typecheck/lint/tests/build, client typecheck/lint/tests/build, AI pytest + RAG/recommender/labeled-AI evaluations with report artifacts, then Docker image builds). Test counts move as features land, so they are not frozen here — run the commands above for current totals, and treat the badge (not a number in this file) as the pass/fail source of truth.
 
-**Coverage:** not uploaded by CI, so it is measured locally per layer (each command runs that layer's full suite with coverage). Re-measured in full on **Dec 26, 2026** for the client (96 test files, 810 tests passed) and server (60 suites, 853 tests passed) and the AI service (449 tests passed):
+**Coverage:** not uploaded by CI yet, so it is measured locally per layer (each command runs that layer's full suite with coverage; `node scripts/coverage-summary.mjs` tabulates the artifacts, and [`docs/COVERAGE.md`](docs/COVERAGE.md) holds the ready-to-paste CI workflow that would automate it). Re-measured in full on **Dec 26, 2026** for the client (96 test files, 810 tests passed) and server (60 suites, 853 tests passed) and the AI service (449 tests passed):
 
 | Layer | Lines | Statements | Functions | Branches | Exact command |
 |---|---:|---:|---:|---:|---|

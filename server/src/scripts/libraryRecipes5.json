@@ -1,0 +1,584 @@
+[
+  {
+    "cookTime": 10,
+    "cuisine": "mexican",
+    "description": "Sliced chicken breast seared with peppers and onion, lime and smoked paprika, served in warm corn tortillas. A full main in 20 minutes.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "jeffreyw",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chicken_fajitas.jpg",
+      "title": "Chicken fajitas.jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cf/Chicken_fajitas.jpg/960px-Chicken_fajitas.jpg",
+    "ingredients": [
+      {
+        "name": "chicken breast, sliced into strips",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "bell peppers, sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "red onion, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "smoked paprika",
+        "quantity": 2,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "garlic powder",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "lime, juiced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "corn tortillas",
+        "quantity": 8,
+        "unit": "pcs"
+      },
+      {
+        "name": "avocado, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh coriander leaves",
+        "quantity": 10,
+        "unit": "g"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Toss the chicken strips with the paprika, cumin, garlic powder, salt and half the olive oil.",
+      "Heat the remaining oil in a large frying pan over high heat and sear the chicken for 5-6 minutes until cooked through; set aside.",
+      "In the same pan, cook the peppers and onion for 3-4 minutes until softened at the edges but still with some bite.",
+      "Return the chicken to the pan, squeeze over the lime juice and toss for 30 seconds.",
+      "Warm the corn tortillas in a dry pan, fill with the chicken and vegetables, and top with avocado and coriander."
+    ],
+    "nutrition": {
+      "calories": 420,
+      "carbs": 32,
+      "fat": 15,
+      "fiber": 6,
+      "protein": 38,
+      "sodium": 520,
+      "sugar": 5
+    },
+    "prepTime": 10,
+    "servings": 4,
+    "slug": "mexican-chicken-fajitas",
+    "tags": [
+      "chicken",
+      "quick",
+      "dinner",
+      "gluten-free",
+      "dairy-free",
+      "main"
+    ],
+    "title": "Mexican Chicken Fajitas"
+  },
+  {
+    "cookTime": 12,
+    "cuisine": "japanese",
+    "description": "Chicken thigh pieces glazed in a glossy soy, mirin and honey teriyaki sauce, served over rice with spring onions and sesame.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "Flickr.com user \"Blue Lotus\"",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chicken_teriyaki.jpg",
+      "title": "Chicken teriyaki.jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Chicken_teriyaki.jpg/960px-Chicken_teriyaki.jpg",
+    "ingredients": [
+      {
+        "name": "boneless chicken thighs, cut into bite-size pieces",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "soy sauce",
+        "quantity": 4,
+        "unit": "tbsp"
+      },
+      {
+        "name": "mirin",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "honey",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "grated fresh ginger",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 2,
+        "unit": "cloves"
+      },
+      {
+        "name": "cornstarch",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "neutral oil",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "cooked jasmine rice",
+        "quantity": 600,
+        "unit": "g"
+      },
+      {
+        "name": "spring onions, sliced",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "sesame seeds",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Whisk the soy sauce, mirin, honey, ginger, garlic and cornstarch with 3 tablespoons of water.",
+      "Heat the oil in a large frying pan over medium-high heat and cook the chicken for 8-9 minutes, turning, until golden and cooked through.",
+      "Pour in the sauce and simmer for 2 minutes, stirring, until it thickens to a glossy glaze that coats the chicken.",
+      "Serve over the warm rice, scattered with spring onions and sesame seeds."
+    ],
+    "nutrition": {
+      "calories": 540,
+      "carbs": 58,
+      "fat": 16,
+      "fiber": 2,
+      "protein": 36,
+      "sodium": 980,
+      "sugar": 12
+    },
+    "prepTime": 8,
+    "servings": 4,
+    "slug": "japanese-chicken-teriyaki",
+    "tags": [
+      "chicken",
+      "quick",
+      "dinner",
+      "dairy-free",
+      "main"
+    ],
+    "title": "Japanese Chicken Teriyaki"
+  },
+  {
+    "cookTime": 12,
+    "cuisine": "scandinavian",
+    "description": "Salmon fillets baked with lemon, dill and garlic until just flaky. Five minutes of prep, twelve in the oven.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "MOs810",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Baked_salmon_with_dill_and_lemon.jpg",
+      "title": "Baked salmon with dill and lemon.jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/Baked_salmon_with_dill_and_lemon.jpg/960px-Baked_salmon_with_dill_and_lemon.jpg",
+    "ingredients": [
+      {
+        "name": "salmon fillets",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "lemon, half sliced and half juiced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh dill, chopped",
+        "quantity": 15,
+        "unit": "g"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 2,
+        "unit": "cloves"
+      },
+      {
+        "name": "olive oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper, freshly ground",
+        "quantity": 0.25,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Heat the oven to 200°C (400°F) and line a baking tray with parchment.",
+      "Place the salmon fillets skin-side down on the tray and rub with the olive oil, garlic, salt and pepper.",
+      "Scatter over the dill, lay the lemon slices on top and squeeze over the lemon juice.",
+      "Bake for 10-12 minutes, until the salmon flakes easily and is just opaque in the centre. Serve at once."
+    ],
+    "nutrition": {
+      "calories": 360,
+      "carbs": 2,
+      "fat": 23,
+      "fiber": 0,
+      "protein": 34,
+      "sodium": 340,
+      "sugar": 1
+    },
+    "prepTime": 5,
+    "servings": 4,
+    "slug": "baked-salmon-with-dill-and-lemon",
+    "tags": [
+      "fish",
+      "salmon",
+      "quick",
+      "dinner",
+      "gluten-free",
+      "dairy-free",
+      "main"
+    ],
+    "title": "Baked Salmon with Dill and Lemon"
+  },
+  {
+    "cookTime": 8,
+    "cuisine": "mexican",
+    "description": "Crisp cornmeal-coated white fish in corn tortillas with cabbage slaw, lime crema and coriander, Ensenada style.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "Alejandra Mendoza Santillan",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tacos_de_pescado_estilo_Ensenada.jpg",
+      "title": "Tacos de pescado estilo Ensenada.jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Tacos_de_pescado_estilo_Ensenada.jpg/960px-Tacos_de_pescado_estilo_Ensenada.jpg",
+    "ingredients": [
+      {
+        "name": "firm white fish fillets (cod or haddock), cut into strips",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "fine cornmeal",
+        "quantity": 60,
+        "unit": "g"
+      },
+      {
+        "name": "smoked paprika",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "ground cumin",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "neutral oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "corn tortillas",
+        "quantity": 8,
+        "unit": "pcs"
+      },
+      {
+        "name": "white cabbage, finely shredded",
+        "quantity": 200,
+        "unit": "g"
+      },
+      {
+        "name": "Greek yogurt",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "lime, juiced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh coriander leaves",
+        "quantity": 10,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Mix the cornmeal, paprika, cumin and salt on a plate and coat the fish strips on all sides.",
+      "Stir the yogurt with the lime juice and a pinch of salt; toss half through the cabbage.",
+      "Fry the fish in the hot oil over medium-high heat for 3-4 minutes per side until crisp and cooked through.",
+      "Warm the corn tortillas in a dry pan.",
+      "Fill each tortilla with slaw and fish, spoon over the remaining lime crema and scatter with coriander."
+    ],
+    "nutrition": {
+      "calories": 450,
+      "carbs": 38,
+      "fat": 17,
+      "fiber": 5,
+      "protein": 32,
+      "sodium": 560,
+      "sugar": 4
+    },
+    "prepTime": 10,
+    "servings": 4,
+    "slug": "mexican-baja-fish-tacos",
+    "tags": [
+      "fish",
+      "quick",
+      "dinner",
+      "gluten-free",
+      "main"
+    ],
+    "title": "Mexican Baja Fish Tacos"
+  },
+  {
+    "cookTime": 10,
+    "cuisine": "chinese",
+    "description": "Golden cornstarch-coated tofu tossed with broccoli, carrot and a savoury garlic-ginger soy glaze. Plant-based and ready in 20 minutes.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "Andy Li",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Crispy_Tofu_-_Stir_Fry_by_CK_2025-04-06.jpg",
+      "title": "Crispy Tofu - Stir Fry by CK 2025-04-06.jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Crispy_Tofu_-_Stir_Fry_by_CK_2025-04-06.jpg/960px-Crispy_Tofu_-_Stir_Fry_by_CK_2025-04-06.jpg",
+    "ingredients": [
+      {
+        "name": "extra-firm tofu, pressed and cubed",
+        "quantity": 400,
+        "unit": "g"
+      },
+      {
+        "name": "cornstarch",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "neutral oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "broccoli florets",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "carrot, cut into matchsticks",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 3,
+        "unit": "cloves"
+      },
+      {
+        "name": "grated fresh ginger",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "soy sauce",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "maple syrup",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "rice vinegar",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "spring onions, sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "sesame seeds",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Toss the tofu cubes in the cornstarch until lightly coated.",
+      "Fry in the hot oil over medium-high heat for 6-7 minutes, turning, until crisp and golden on most sides; set aside.",
+      "In the same pan, stir-fry the broccoli and carrot for 3 minutes, then add the garlic and ginger for 30 seconds.",
+      "Return the tofu, pour in the soy sauce, maple syrup and rice vinegar, and toss for 1 minute until glazed.",
+      "Scatter with spring onions and sesame seeds and serve."
+    ],
+    "nutrition": {
+      "calories": 320,
+      "carbs": 22,
+      "fat": 17,
+      "fiber": 5,
+      "protein": 18,
+      "sodium": 760,
+      "sugar": 7
+    },
+    "prepTime": 10,
+    "servings": 4,
+    "slug": "crispy-tofu-stir-fry",
+    "tags": [
+      "vegan",
+      "plant-based",
+      "tofu",
+      "quick",
+      "dinner",
+      "dairy-free",
+      "main"
+    ],
+    "title": "Crispy Tofu Stir-Fry"
+  },
+  {
+    "cookTime": 6,
+    "cuisine": "thai",
+    "description": "Rice noodles in a creamy peanut, lime and tamari sauce with crunchy cucumber, carrot and roasted peanuts.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "Karen and Brad Emerson",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Peanut_noodles_(4260867491).jpg",
+      "title": "Peanut noodles (4260867491).jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/Peanut_noodles_%284260867491%29.jpg/960px-Peanut_noodles_%284260867491%29.jpg",
+    "ingredients": [
+      {
+        "name": "rice noodles",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "peanut butter",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "tamari",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "lime, juiced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "maple syrup",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "sriracha",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "garlic, minced",
+        "quantity": 1,
+        "unit": "cloves"
+      },
+      {
+        "name": "cucumber, cut into matchsticks",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "carrot, grated",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "roasted peanuts, roughly chopped",
+        "quantity": 30,
+        "unit": "g"
+      },
+      {
+        "name": "fresh coriander leaves",
+        "quantity": 10,
+        "unit": "g"
+      }
+    ],
+    "instructions": [
+      "Cook the rice noodles according to the packet (about 5 minutes), then drain and rinse briefly under cold water.",
+      "Whisk the peanut butter, tamari, lime juice, maple syrup, sriracha and garlic with 4-5 tablespoons of warm water until pourable.",
+      "Toss the noodles with the sauce, cucumber and carrot until evenly coated.",
+      "Top with the chopped peanuts and coriander and serve."
+    ],
+    "nutrition": {
+      "calories": 480,
+      "carbs": 62,
+      "fat": 19,
+      "fiber": 5,
+      "protein": 13,
+      "sodium": 820,
+      "sugar": 9
+    },
+    "prepTime": 8,
+    "servings": 4,
+    "slug": "peanut-noodles-with-cucumber-and-carrot",
+    "tags": [
+      "vegan",
+      "plant-based",
+      "quick",
+      "dinner",
+      "gluten-free",
+      "dairy-free",
+      "main"
+    ],
+    "title": "Peanut Noodles with Cucumber and Carrot"
+  }
+]

@@ -73,6 +73,7 @@ describe('getDeepHealth probe logic', () => {
       aiModel: 'gemini',
       aiProvider: null,
       aiModelName: null,
+      aiInference: null,
     });
   });
 
@@ -89,6 +90,7 @@ describe('getDeepHealth probe logic', () => {
       aiModel: 'unknown',
       aiProvider: null,
       aiModelName: null,
+      aiInference: null,
     });
     expect(result.status).toBe('degraded');
   });
@@ -120,6 +122,7 @@ describe('getDeepHealth probe logic', () => {
       aiModel: 'unknown',
       aiProvider: null,
       aiModelName: null,
+      aiInference: null,
     });
   });
 
@@ -135,6 +138,7 @@ describe('getDeepHealth probe logic', () => {
       aiModel: 'unknown',
       aiProvider: null,
       aiModelName: null,
+      aiInference: null,
     });
     expect(result.status).toBe('down');
   });
@@ -192,6 +196,7 @@ describe('getDeepHealth default probes + cache', () => {
       aiModel: 'unknown',
       aiProvider: null,
       aiModelName: null,
+      aiInference: null,
     });
   });
 
@@ -225,6 +230,7 @@ describe('AI service vs AI model distinction', () => {
       aiModel: 'gemini',
       aiProvider: 'gemini',
       aiModelName: 'gemini-test',
+      aiInference: null,
     });
     expect(result.status).toBe('ok');
   });
@@ -259,6 +265,7 @@ describe('AI service vs AI model distinction', () => {
       aiModel: 'unknown',
       aiProvider: null,
       aiModelName: null,
+      aiInference: null,
     });
     expect(result.status).toBe('degraded');
   });
@@ -306,6 +313,7 @@ describe('AI service vs AI model distinction', () => {
         aiModel: 'gemini',
         aiProvider: 'gemini',
         aiModelName: 'gemini-2.5-flash',
+        aiInference: null,
       });
     } finally {
       env.AI_SERVICE_KEY = originalKey;
@@ -318,6 +326,93 @@ describe('AI service vs AI model distinction', () => {
     expect(result.checks.aiModel).toBe('fallback');
     expect(result.checks.aiProvider).toBe('groq');
     expect(result.checks.aiModelName).toBe('llama-test');
+    expect(result.status).toBe('ok');
+  });
+
+
+  it('exposes actual inference health and the last successful AI response', async () => {
+    const lastSuccess = Math.floor(Date.parse('2026-12-27T08:00:00.000Z') / 1000);
+    mockAi({
+      llm: {
+        provider: 'gemini',
+        available: true,
+        fallback_active: false,
+        model: 'gemini-test',
+        gemini_health: {
+          configured: true,
+          connectivity: 'ok',
+          generation_verified: true,
+          last_attempt_at: lastSuccess,
+          last_success_at: lastSuccess,
+          last_failure_at: null,
+          last_error_kind: null,
+          consecutive_failures: 0,
+        },
+      },
+    });
+    const result = await getDeepHealth();
+    expect(result.status).toBe('ok');
+    expect(result.checks.aiInference).toEqual({
+      connectivity: 'ok',
+      generationVerified: true,
+      lastSuccessAt: '2026-12-27T08:00:00.000Z',
+      lastFailureAt: null,
+      lastErrorKind: null,
+      consecutiveFailures: 0,
+    });
+  });
+
+  it('a failed last inference attempt is degraded, not ok, even when configured', async () => {
+    const lastSuccess = Math.floor(Date.parse('2026-12-26T08:00:00.000Z') / 1000);
+    const lastFailure = Math.floor(Date.parse('2026-12-27T08:00:00.000Z') / 1000);
+    mockAi({
+      llm: {
+        provider: 'gemini',
+        available: true,
+        fallback_active: false,
+        model: 'gemini-test',
+        gemini_health: {
+          configured: true,
+          connectivity: 'failed',
+          generation_verified: true,
+          last_attempt_at: lastFailure,
+          last_success_at: lastSuccess,
+          last_failure_at: lastFailure,
+          last_error_kind: 'quota_exceeded',
+          consecutive_failures: 3,
+        },
+      },
+    });
+    const result = await getDeepHealth();
+    expect(result.checks.aiModel).toBe('gemini');
+    expect(result.checks.aiInference?.connectivity).toBe('failed');
+    expect(result.checks.aiInference?.lastSuccessAt).toBe('2026-12-26T08:00:00.000Z');
+    expect(result.checks.aiInference?.lastErrorKind).toBe('quota_exceeded');
+    expect(result.status).toBe('degraded');
+  });
+
+  it('no inference attempt yet is reported unknown and does not degrade alone', async () => {
+    mockAi({
+      llm: {
+        provider: 'gemini',
+        available: true,
+        fallback_active: false,
+        model: 'gemini-test',
+        gemini_health: {
+          configured: true,
+          connectivity: 'unknown',
+          generation_verified: false,
+          last_attempt_at: null,
+          last_success_at: null,
+          last_failure_at: null,
+          last_error_kind: null,
+          consecutive_failures: 0,
+        },
+      },
+    });
+    const result = await getDeepHealth();
+    expect(result.checks.aiInference?.connectivity).toBe('unknown');
+    expect(result.checks.aiInference?.lastSuccessAt).toBeNull();
     expect(result.status).toBe('ok');
   });
 

@@ -104,7 +104,24 @@ export interface SemanticSearchResponse {
   query: string;
   count: number;
   note?: string;
-  items: Array<Recipe & { searchScore?: number; searchReason?: string }>;
+  /** Relaxation keys the server applied (echo of the request, safety keys removed). */
+  appliedRelax?: string[];
+  /** Relaxation keys the server refused, with plain-English reasons. */
+  ignoredRelax?: Array<{ key: string; reason: string }>;
+  items: Array<
+    Recipe & {
+      searchScore?: number;
+      searchReason?: string;
+      /**
+       * Backend relaxation metadata: preferences this recipe misses.
+       * Non-empty means it is an alternative, not an exact match
+       * (see lib/searchClassification). Absent on a plain search.
+       */
+      relaxed?: Array<{ key: string; label: string; degree?: number }>;
+      /** Plain-English labels for what this recipe still satisfies. */
+      kept?: string[];
+    }
+  >;
 }
 
 /**
