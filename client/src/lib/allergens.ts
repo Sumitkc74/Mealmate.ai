@@ -152,25 +152,85 @@ const NON_WHEAT_FLOUR_QUALIFIERS = [
 // anchovies, nutella is hazelnut and milk, hummus is made with
 // tahini). Substitution screening must catch these. Mirrors:
 // server/src/utils/allergens.ts and `_COMPOUND_ALLERGEN_WORDS`
-// in ai-service/app/_text.py — keep all three in sync.
+// in ai-service/app/_text.py — keep all three in sync, including
+// the derivative/alternative names (ghee, whey, albumin, seitan,
+// tahini, groundnut, prawn, ...) in the map below.
 const COMPOUND_ALLERGEN_WORDS: Record<string, string[]> = {
-  milk: ['buttermilk', 'nutella', 'custard'],
-  egg: ['eggnog', 'aioli', 'hollandaise', 'bearnaise', 'custard', 'brioche'],
-  cheese: [
-    'cheesecake', 'pecorino', 'gruyere', 'gouda', 'halloumi',
-    'mascarpone', 'burrata', 'provolone', 'edam',
+  // Derivatives whose name hides the allergen (lactose/whey/casein/
+  // ghee are milk; albumin/mayonnaise/meringue are egg; seitan/
+  // semolina are gluten; tahini is sesame) and alternative names
+  // (groundnut = peanut, prawn = shrimp, shoyu = soy sauce).
+  milk: ['buttermilk', 'nutella', 'custard', 'lactose', 'whey', 'casein', 'caseinate', 'ghee'],
+  dairy: [
+    'buttermilk',
+    'nutella',
+    'custard',
+    'lactose',
+    'whey',
+    'casein',
+    'caseinate',
+    'ghee',
+    'pecorino',
+    'gruyere',
+    'gouda',
+    'halloumi',
+    'mascarpone',
+    'burrata',
+    'provolone',
+    'edam',
+    'cheesecake',
   ],
-  butter: ['croissant', 'brioche', 'hollandaise', 'bearnaise'],
+  egg: [
+    'eggnog',
+    'aioli',
+    'hollandaise',
+    'bearnaise',
+    'custard',
+    'brioche',
+    'mayonnaise',
+    'mayo',
+    'albumin',
+    'ovalbumin',
+    'meringue',
+    'lysozyme',
+  ],
+  cheese: [
+    'cheesecake',
+    'pecorino',
+    'gruyere',
+    'gouda',
+    'halloumi',
+    'mascarpone',
+    'burrata',
+    'provolone',
+    'edam',
+  ],
+  butter: ['croissant', 'brioche', 'hollandaise', 'bearnaise', 'ghee'],
   flour: ['brioche', 'croissant'],
-  wheat: ['brioche', 'croissant'],
-  bread: ['breadcrumb'],
+  wheat: [
+    'brioche',
+    'croissant',
+    'semolina',
+    'durum',
+    'spelt',
+    'farro',
+    'kamut',
+    'bulgur',
+    'couscous',
+    'seitan',
+  ],
+  gluten: ['seitan', 'semolina', 'bulgur', 'couscous', 'malt', 'spelt', 'farro', 'kamut', 'durum'],
+  bread: ['breadcrumb', 'breadcrumbs'],
   anchovy: ['worcestershire'],
   fish: ['worcestershire'],
   hazelnut: ['nutella'],
   almond: ['marzipan', 'frangipane'],
-  sesame: ['hummus'],
+  peanut: ['groundnut'],
+  shrimp: ['prawn'],
+  casein: ['caseinate'],
+  sesame: ['hummus', 'tahini'],
   tahini: ['hummus'],
-  soy: ['shoyu'],
+  soy: ['shoyu', 'tofu', 'tempeh', 'edamame', 'miso', 'tamari'],
 };
 
 // "<group>-free <head>" labels: "gluten-free flour" is not wheat
@@ -197,6 +257,7 @@ const FREE_QUALIFIER_SUPPRESSES: Record<string, readonly string[]> = {
   ],
   milk: ['milk', 'cheese', 'butter', 'cream', 'yogurt', 'yoghurt'],
   egg: ['egg', 'mayonnaise', 'mayo', 'meringue', 'egg yolk', 'egg white'],
+  eggs: ['egg', 'mayonnaise', 'mayo', 'meringue', 'egg yolk', 'egg white'],
   soy: [
     'soy', 'tofu', 'tempeh', 'edamame', 'miso', 'tamari',
     'soy sauce', 'soy milk', 'soy lecithin',
@@ -268,6 +329,11 @@ function stripQualified(
   return stripped;
 }
 
+/** Remove an exact safe-compound phrase ("butter bean", "cream of tartar"). */
+function stripPhrase(normalisedIngredient: string, phrase: string): string {
+  return normalisedIngredient.split(` ${phrase} `).join(' ');
+}
+
 /** True when the ingredient name contains the allergen term as a whole word or phrase. */
 export function ingredientMatchesTerm(ingredientName: string, term: string): boolean {
   let normalisedIngredient = normaliseForMatch(ingredientName);
@@ -276,7 +342,8 @@ export function ingredientMatchesTerm(ingredientName: string, term: string): boo
   // Qualified heads that are not the allergen food: a bare 'milk'
   // never matches a plant milk, 'butter' never matches peanut
   // butter, 'flour' never matches almond flour. Other terms
-  // (e.g. 'soy', 'soy milk', 'peanut') match as before.
+  // (e.g. 'soy', 'soy milk', 'peanut') match as before. Mirrors
+  // server/src/utils/allergens.ts and ai-service/app/_text.py.
   if (bareTerm === 'milk') {
     normalisedIngredient = stripPlantMilks(normalisedIngredient);
   } else if (bareTerm === 'butter') {
@@ -285,6 +352,12 @@ export function ingredientMatchesTerm(ingredientName: string, term: string): boo
       NON_DAIRY_BUTTER_QUALIFIERS,
       'butter'
     );
+    // "sunflower seed butter": the seed sits between qualifier and
+    // head. "butter beans" are lima beans, not dairy.
+    for (const qualifier of NON_DAIRY_BUTTER_QUALIFIERS) {
+      normalisedIngredient = stripPhrase(normalisedIngredient, `${qualifier} seed butter`);
+    }
+    normalisedIngredient = stripPhrase(normalisedIngredient, 'butter bean');
   } else if (bareTerm === 'flour') {
     normalisedIngredient = stripQualified(
       normalisedIngredient,
@@ -292,12 +365,18 @@ export function ingredientMatchesTerm(ingredientName: string, term: string): boo
       'flour'
     );
   } else if (bareTerm === 'cream') {
-    // "coconut cream" is not dairy cream (dairy-free/vegan checks).
-    normalisedIngredient = stripQualified(
-      normalisedIngredient,
-      PLANT_MILK_QUALIFIERS,
-      'cream'
-    );
+    // "coconut cream" is not dairy cream (dairy-free/vegan checks);
+    // "cream of tartar" is a leavening acid, also not dairy.
+    normalisedIngredient = stripQualified(normalisedIngredient, PLANT_MILK_QUALIFIERS, 'cream');
+    normalisedIngredient = stripPhrase(normalisedIngredient, 'cream of tartar');
+  } else if (bareTerm === 'yogurt' || bareTerm === 'yoghurt') {
+    // "coconut yogurt" / "soy yogurt" are plant yogurts, not dairy
+    // (a soy allergy still catches soy yogurt via the soy term).
+    normalisedIngredient = stripQualified(normalisedIngredient, PLANT_MILK_QUALIFIERS, bareTerm);
+  } else if (bareTerm === 'cheese') {
+    // "vegan cheese" / "plant based cheese" contain no dairy cheese.
+    normalisedIngredient = stripQualified(normalisedIngredient, ['vegan'], 'cheese');
+    normalisedIngredient = stripPhrase(normalisedIngredient, 'plant based cheese');
   }
   const tokens = normalisedIngredient.trim().split(' ').filter(Boolean);
   const termTokens = bareTerm.split(' ').filter(Boolean);

@@ -26,43 +26,95 @@
  */
 export const ALLERGEN_HIERARCHY: Record<string, readonly string[]> = {
   dairy: [
-    'milk', 'butter', 'cheese', 'yogurt', 'cream', 'sour cream',
-    'heavy cream', 'buttermilk', 'ghee', 'casein', 'whey', 'ricotta',
-    'parmesan', 'mozzarella', 'cheddar', 'brie', 'feta', 'yoghurt', 'paneer',
+    'milk',
+    'butter',
+    'cheese',
+    'yogurt',
+    'cream',
+    'sour cream',
+    'heavy cream',
+    'buttermilk',
+    'ghee',
+    'casein',
+    'whey',
+    'ricotta',
+    'parmesan',
+    'mozzarella',
+    'cheddar',
+    'brie',
+    'feta',
+    'yoghurt',
+    'paneer',
   ],
   gluten: [
-    'wheat', 'flour', 'all-purpose flour', 'bread', 'pasta', 'barley',
-    'rye', 'couscous', 'bulgur', 'soy sauce', 'seitan', 'semolina',
+    'wheat',
+    'flour',
+    'all-purpose flour',
+    'bread',
+    'pasta',
+    'barley',
+    'rye',
+    'couscous',
+    'bulgur',
+    'soy sauce',
+    'seitan',
+    'semolina',
   ],
   wheat: [
-    'wheat', 'flour', 'all-purpose flour', 'bread', 'pasta', 'barley',
-    'rye', 'couscous', 'bulgur', 'soy sauce', 'seitan', 'semolina',
+    'wheat',
+    'flour',
+    'all-purpose flour',
+    'bread',
+    'pasta',
+    'barley',
+    'rye',
+    'couscous',
+    'bulgur',
+    'soy sauce',
+    'seitan',
+    'semolina',
   ],
-  soy: [
-    'soy sauce', 'tofu', 'tempeh', 'edamame', 'miso', 'soy milk',
-    'tamari', 'soy lecithin',
-  ],
+  soy: ['soy sauce', 'tofu', 'tempeh', 'edamame', 'miso', 'soy milk', 'tamari', 'soy lecithin'],
   nuts: [
-    'almond', 'walnut', 'cashew', 'pecan', 'pistachio', 'macadamia',
-    'peanut', 'peanut butter', 'hazelnut',
+    'almond',
+    'walnut',
+    'cashew',
+    'pecan',
+    'pistachio',
+    'macadamia',
+    'peanut',
+    'peanut butter',
+    'hazelnut',
   ],
   'tree-nuts': [
-    'almond', 'walnut', 'cashew', 'pecan', 'pistachio', 'hazelnut',
-    'macadamia', 'brazil nut', 'pine nut', 'chestnut',
+    'almond',
+    'walnut',
+    'cashew',
+    'pecan',
+    'pistachio',
+    'hazelnut',
+    'macadamia',
+    'brazil nut',
+    'pine nut',
+    'chestnut',
   ],
   peanuts: ['peanut', 'peanut butter', 'peanut oil'],
   eggs: ['egg', 'egg yolk', 'egg white', 'mayonnaise', 'mayo', 'meringue'],
-  fish: [
-    'salmon', 'tuna', 'cod', 'anchovy', 'fish sauce', 'tilapia', 'trout',
-  ],
+  fish: ['salmon', 'tuna', 'cod', 'anchovy', 'fish sauce', 'tilapia', 'trout'],
   shellfish: [
-    'shrimp', 'prawn', 'crab', 'lobster', 'clam', 'mussel', 'oyster', 'scallop',
-    'squid', 'calamari',
+    'shrimp',
+    'prawn',
+    'crab',
+    'lobster',
+    'clam',
+    'mussel',
+    'oyster',
+    'scallop',
+    'squid',
+    'calamari',
   ],
   sesame: ['sesame', 'tahini', 'sesame oil', 'sesame seed'],
-  alliums: [
-    'garlic', 'onion', 'shallot', 'leek', 'chive', 'scallion', 'spring onion',
-  ],
+  alliums: ['garlic', 'onion', 'shallot', 'leek', 'chive', 'scallion', 'spring onion'],
 };
 
 /**
@@ -118,9 +170,21 @@ export function expandAllergies(allergies: string[]): Set<string> {
  * Do not change the 12-group hierarchy.
  */
 export const PLANT_MILK_QUALIFIERS: readonly string[] = [
-  'almond', 'cashew', 'coconut', 'flax', 'hazelnut', 'hemp',
-  'macadamia', 'oat', 'pea', 'pecan', 'pistachio', 'rice',
-  'soy', 'sunflower', 'walnut',
+  'almond',
+  'cashew',
+  'coconut',
+  'flax',
+  'hazelnut',
+  'hemp',
+  'macadamia',
+  'oat',
+  'pea',
+  'pecan',
+  'pistachio',
+  'rice',
+  'soy',
+  'sunflower',
+  'walnut',
 ];
 
 /**
@@ -163,12 +227,29 @@ function normaliseForMatch(text: string): string {
 }
 
 const NON_DAIRY_BUTTER_QUALIFIERS = [
-  'peanut', 'almond', 'cashew', 'hazelnut', 'cocoa', 'shea',
-  'sunflower', 'apple',
+  'peanut',
+  'almond',
+  'cashew',
+  'hazelnut',
+  'cocoa',
+  'shea',
+  'sunflower',
+  'apple',
 ];
 const NON_WHEAT_FLOUR_QUALIFIERS = [
-  'almond', 'rice', 'coconut', 'oat', 'chickpea', 'corn', 'tapioca',
-  'cassava', 'buckwheat', 'quinoa', 'sorghum', 'potato', 'soy',
+  'almond',
+  'rice',
+  'coconut',
+  'oat',
+  'chickpea',
+  'corn',
+  'tapioca',
+  'cassava',
+  'buckwheat',
+  'quinoa',
+  'sorghum',
+  'potato',
+  'soy',
 ];
 // Compound foods that genuinely contain the allergen inside a longer
 // word (buttermilk is dairy; eggplant is not egg), plus named foods
@@ -178,23 +259,81 @@ const NON_WHEAT_FLOUR_QUALIFIERS = [
 // tahini). Substitution screening must catch these. Mirror:
 // `_COMPOUND_ALLERGEN_WORDS` in ai-service/app/_text.py.
 const COMPOUND_ALLERGEN_WORDS: Record<string, string[]> = {
-  milk: ['buttermilk', 'nutella', 'custard'],
-  egg: ['eggnog', 'aioli', 'hollandaise', 'bearnaise', 'custard', 'brioche'],
-  cheese: [
-    'cheesecake', 'pecorino', 'gruyere', 'gouda', 'halloumi',
-    'mascarpone', 'burrata', 'provolone', 'edam',
+  // Derivatives whose name hides the allergen (lactose/whey/casein/
+  // ghee are milk; albumin/mayonnaise/meringue are egg; seitan/
+  // semolina are gluten; tahini is sesame) and alternative names
+  // (groundnut = peanut, prawn = shrimp, shoyu = soy sauce).
+  milk: ['buttermilk', 'nutella', 'custard', 'lactose', 'whey', 'casein', 'caseinate', 'ghee'],
+  dairy: [
+    'buttermilk',
+    'nutella',
+    'custard',
+    'lactose',
+    'whey',
+    'casein',
+    'caseinate',
+    'ghee',
+    'pecorino',
+    'gruyere',
+    'gouda',
+    'halloumi',
+    'mascarpone',
+    'burrata',
+    'provolone',
+    'edam',
+    'cheesecake',
   ],
-  butter: ['croissant', 'brioche', 'hollandaise', 'bearnaise'],
+  egg: [
+    'eggnog',
+    'aioli',
+    'hollandaise',
+    'bearnaise',
+    'custard',
+    'brioche',
+    'mayonnaise',
+    'mayo',
+    'albumin',
+    'ovalbumin',
+    'meringue',
+    'lysozyme',
+  ],
+  cheese: [
+    'cheesecake',
+    'pecorino',
+    'gruyere',
+    'gouda',
+    'halloumi',
+    'mascarpone',
+    'burrata',
+    'provolone',
+    'edam',
+  ],
+  butter: ['croissant', 'brioche', 'hollandaise', 'bearnaise', 'ghee'],
   flour: ['brioche', 'croissant'],
-  wheat: ['brioche', 'croissant'],
-  bread: ['breadcrumb'],
+  wheat: [
+    'brioche',
+    'croissant',
+    'semolina',
+    'durum',
+    'spelt',
+    'farro',
+    'kamut',
+    'bulgur',
+    'couscous',
+    'seitan',
+  ],
+  gluten: ['seitan', 'semolina', 'bulgur', 'couscous', 'malt', 'spelt', 'farro', 'kamut', 'durum'],
+  bread: ['breadcrumb', 'breadcrumbs'],
   anchovy: ['worcestershire'],
   fish: ['worcestershire'],
   hazelnut: ['nutella'],
   almond: ['marzipan', 'frangipane'],
-  sesame: ['hummus'],
+  peanut: ['groundnut'],
+  shrimp: ['prawn'],
+  casein: ['caseinate'],
+  sesame: ['hummus', 'tahini'],
   tahini: ['hummus'],
-  soy: ['shoyu'],
+  soy: ['shoyu', 'tofu', 'tempeh', 'edamame', 'miso', 'tamari'],
 };
 
 // "<group>-free <head>" labels: "gluten-free flour" is not wheat
@@ -206,30 +345,81 @@ const COMPOUND_ALLERGEN_WORDS: Record<string, string[]> = {
 // `_FREE_QUALIFIER_SUPPRESSES` in ai-service/app/_text.py.
 const FREE_QUALIFIER_SUPPRESSES: Record<string, readonly string[]> = {
   gluten: [
-    'flour', 'bread', 'pasta', 'couscous', 'bulgur', 'semolina',
-    'barley', 'rye', 'seitan', 'wheat', 'all purpose flour',
+    'flour',
+    'bread',
+    'pasta',
+    'couscous',
+    'bulgur',
+    'semolina',
+    'barley',
+    'rye',
+    'seitan',
+    'wheat',
+    'all purpose flour',
   ],
   wheat: [
-    'flour', 'bread', 'pasta', 'couscous', 'bulgur', 'semolina',
-    'barley', 'rye', 'seitan', 'gluten', 'all purpose flour',
+    'flour',
+    'bread',
+    'pasta',
+    'couscous',
+    'bulgur',
+    'semolina',
+    'barley',
+    'rye',
+    'seitan',
+    'gluten',
+    'all purpose flour',
   ],
   dairy: [
-    'milk', 'butter', 'cheese', 'cream', 'yogurt', 'yoghurt',
-    'buttermilk', 'ghee', 'casein', 'whey', 'ricotta', 'parmesan',
-    'mozzarella', 'cheddar', 'brie', 'feta', 'paneer',
-    'sour cream', 'heavy cream',
+    'milk',
+    'butter',
+    'cheese',
+    'cream',
+    'yogurt',
+    'yoghurt',
+    'buttermilk',
+    'ghee',
+    'casein',
+    'whey',
+    'ricotta',
+    'parmesan',
+    'mozzarella',
+    'cheddar',
+    'brie',
+    'feta',
+    'paneer',
+    'sour cream',
+    'heavy cream',
   ],
   milk: ['milk', 'cheese', 'butter', 'cream', 'yogurt', 'yoghurt'],
   egg: ['egg', 'mayonnaise', 'mayo', 'meringue', 'egg yolk', 'egg white'],
+  eggs: ['egg', 'mayonnaise', 'mayo', 'meringue', 'egg yolk', 'egg white'],
   soy: [
-    'soy', 'tofu', 'tempeh', 'edamame', 'miso', 'tamari',
-    'soy sauce', 'soy milk', 'soy lecithin',
+    'soy',
+    'tofu',
+    'tempeh',
+    'edamame',
+    'miso',
+    'tamari',
+    'soy sauce',
+    'soy milk',
+    'soy lecithin',
   ],
   sesame: ['sesame', 'tahini', 'sesame oil', 'sesame seed'],
   nut: [
-    'almond', 'walnut', 'cashew', 'pecan', 'pistachio', 'hazelnut',
-    'macadamia', 'brazil nut', 'pine nut', 'chestnut', 'peanut',
-    'peanut butter', 'nut',
+    'almond',
+    'walnut',
+    'cashew',
+    'pecan',
+    'pistachio',
+    'hazelnut',
+    'macadamia',
+    'brazil nut',
+    'pine nut',
+    'chestnut',
+    'peanut',
+    'peanut butter',
+    'nut',
   ],
   peanut: ['peanut', 'peanut butter', 'peanut oil'],
   sugar: ['sugar'],
@@ -239,8 +429,16 @@ const FREE_QUALIFIER_SUPPRESSES: Record<string, readonly string[]> = {
 // "without egg", "avoid adding milk", "free from soy", "replace the
 // butter with oil"). One filler verb may sit between negator and term.
 const NEGATORS = new Set([
-  'no', 'not', 'never', 'without', 'avoid', 'omit', 'skip',
-  'replace', 'swap', 'substitute',
+  'no',
+  'not',
+  'never',
+  'without',
+  'avoid',
+  'omit',
+  'skip',
+  'replace',
+  'swap',
+  'substitute',
 ]);
 const NEGATOR_FILLERS = new Set(['add', 'adding', 'use', 'using', 'any', 'the']);
 
@@ -292,6 +490,11 @@ function stripQualified(
   return stripped;
 }
 
+/** Remove an exact safe-compound phrase ("butter bean", "cream of tartar"). */
+function stripPhrase(normalisedIngredient: string, phrase: string): string {
+  return normalisedIngredient.split(` ${phrase} `).join(' ');
+}
+
 /** True when the ingredient name contains the allergen term as a whole word or phrase. */
 export function ingredientMatchesTerm(ingredientName: string, term: string): boolean {
   let normalisedIngredient = normaliseForMatch(ingredientName);
@@ -309,6 +512,12 @@ export function ingredientMatchesTerm(ingredientName: string, term: string): boo
       NON_DAIRY_BUTTER_QUALIFIERS,
       'butter'
     );
+    // "sunflower seed butter": the seed sits between qualifier and
+    // head. "butter beans" are lima beans, not dairy.
+    for (const qualifier of NON_DAIRY_BUTTER_QUALIFIERS) {
+      normalisedIngredient = stripPhrase(normalisedIngredient, `${qualifier} seed butter`);
+    }
+    normalisedIngredient = stripPhrase(normalisedIngredient, 'butter bean');
   } else if (bareTerm === 'flour') {
     normalisedIngredient = stripQualified(
       normalisedIngredient,
@@ -316,12 +525,18 @@ export function ingredientMatchesTerm(ingredientName: string, term: string): boo
       'flour'
     );
   } else if (bareTerm === 'cream') {
-    // "coconut cream" is not dairy cream (dairy-free/vegan checks).
-    normalisedIngredient = stripQualified(
-      normalisedIngredient,
-      PLANT_MILK_QUALIFIERS,
-      'cream'
-    );
+    // "coconut cream" is not dairy cream (dairy-free/vegan checks);
+    // "cream of tartar" is a leavening acid, also not dairy.
+    normalisedIngredient = stripQualified(normalisedIngredient, PLANT_MILK_QUALIFIERS, 'cream');
+    normalisedIngredient = stripPhrase(normalisedIngredient, 'cream of tartar');
+  } else if (bareTerm === 'yogurt' || bareTerm === 'yoghurt') {
+    // "coconut yogurt" / "soy yogurt" are plant yogurts, not dairy
+    // (a soy allergy still catches soy yogurt via the soy term).
+    normalisedIngredient = stripQualified(normalisedIngredient, PLANT_MILK_QUALIFIERS, bareTerm);
+  } else if (bareTerm === 'cheese') {
+    // "vegan cheese" / "plant based cheese" contain no dairy cheese.
+    normalisedIngredient = stripQualified(normalisedIngredient, ['vegan'], 'cheese');
+    normalisedIngredient = stripPhrase(normalisedIngredient, 'plant based cheese');
   }
   const tokens = normalisedIngredient.trim().split(' ').filter(Boolean);
   const termTokens = bareTerm.split(' ').filter(Boolean);
@@ -335,9 +550,7 @@ export function ingredientMatchesTerm(ingredientName: string, term: string): boo
     }
   }
   const compounds = COMPOUND_ALLERGEN_WORDS[bareTerm] ?? [];
-  return tokens.some(
-    (tok, i) => compounds.includes(tok) && !occurrenceIsNegated(tokens, i, [tok])
-  );
+  return tokens.some((tok, i) => compounds.includes(tok) && !occurrenceIsNegated(tokens, i, [tok]));
 }
 
 /**

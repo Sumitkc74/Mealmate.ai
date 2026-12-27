@@ -89,6 +89,18 @@ export interface AlternativeOptions {
   /** Fraction (0–1) of ingredients missing/partial in the pantry. */
   pantryMissingFraction?: (recipe: Recipe) => number | null;
   limit?: number;
+  /**
+   * Which non-safety constraints the user allows relaxing, chosen in
+   * the search UI: 'time' (prep/total time limits), 'cuisine', and
+   * 'main-ingredient' (an ingredient named in the search words).
+   * When given, a listed constraint may be relaxed and labelled as
+   * before, and an unlisted one is kept strictly — a recipe that
+   * misses it is not offered at all. When omitted, the previous
+   * behaviour holds: time and cuisine may relax, a named ingredient
+   * never does. Allergies and hard dietary rules are safety rules
+   * and are never relaxable, whatever this list contains.
+   */
+  relaxable?: string[];
 }
 
 const STOPWORDS = new Set([
@@ -434,14 +446,18 @@ export function rankRecipeAlternatives(
     // Essential constraints: never relaxed, whatever the relevance.
     if (findAllergyConflict(names, savedAllergies)) continue;
     if (findDietaryConflict(names, hardPrefs)) continue;
-    // An ingredient named in the search words is mandatory: relax
-    // the time limit (labelled below), never the ingredient itself.
-    if (
-      !hasRequiredIngredients(
-        [...names, ...(recipe.tags ?? [])],
-        intent.requiredIngredients
-      )
-    ) {
+    // An ingredient named in the search words is mandatory unless
+    // the user explicitly allowed relaxing the main ingredient:
+    // by default relax the time limit (labelled below), never the
+    // ingredient itself.
+    const relaxMainIngredient = (options.relaxable ?? []).includes(
+      'main-ingredient'
+    );
+    const missingMainIngredients = intent.requiredIngredients.filter(
+      (group) =>
+        !hasRequiredIngredients([...names, ...(recipe.tags ?? [])], [group])
+    );
+    if (missingMainIngredients.length > 0 && !relaxMainIngredient) {
       continue;
     }
     // Ingredients the search words excluded are never offered back.
@@ -462,9 +478,27 @@ export function rankRecipeAlternatives(
 
     const relaxed: RelaxedConstraint[] = [];
     let violation = 0;
+    // Constraints the user did not allow relaxing are kept strictly:
+    // missing one screens the recipe out instead of labelling it.
+    const relaxGroup = (key: string): string | null =>
+      key === 'cuisine'
+        ? 'cuisine'
+        : key === 'max-total-time' || key === 'max-prep-time'
+          ? 'time'
+          : null;
+    let keptStrictly = false;
     for (const constraint of soft) {
       const degree = constraint.violation(recipe);
       if (degree > 0) {
+        const group = relaxGroup(constraint.key);
+        if (
+          group &&
+          options.relaxable !== undefined &&
+          !options.relaxable.includes(group)
+        ) {
+          keptStrictly = true;
+          break;
+        }
         relaxed.push({
           key: constraint.key,
           label:
@@ -476,8 +510,19 @@ export function rankRecipeAlternatives(
         violation += constraint.penalty * degree;
       }
     }
+    if (keptStrictly) continue;
+    for (const group of missingMainIngredients) {
+      relaxed.push({
+        key: 'main-ingredient',
+        label: `Does not have the main ingredient you named (${group[0]})`,
+        degree: 1,
+      });
+      violation += 30;
+    }
     const kept: string[] = [
-      ...intent.requiredIngredients.map((group) => `Has ${group[0]}`),
+      ...intent.requiredIngredients
+        .filter((group) => !missingMainIngredients.includes(group))
+        .map((group) => `Has ${group[0]}`),
       ...[...new Map(hardPrefs.map((pref) => [pref.toLowerCase(), pref])).values()].map(
         (pref) => `Keeps ${pref}`
       ),

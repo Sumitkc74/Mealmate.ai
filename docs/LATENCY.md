@@ -190,3 +190,34 @@ curl -s -o /dev/null -w "search total=%{time_total}\n" \
   -d '{"query":"spicy noodle soup","top_k":10}' \
   https://mealmate-ai.sumitkc74.com.np/api/ai/recipes/search
 ```
+
+## Automated measurement (scripts, added Dec 27, 2026)
+
+`scripts/measure-latency.mjs` repeats the method above against the
+production endpoints that need no account and spend no AI quota
+(health, recipe list, and meaning search — TF-IDF/LSA, not an LLM
+call), and reports the first (possibly cold-wake) sample separately
+from the warm median [typical] and p95 [slow end; nearest-rank]:
+
+```bash
+node scripts/measure-latency.mjs              # 5 samples per endpoint
+node scripts/measure-latency.mjs --samples 10 --json
+node scripts/measure-latency.mjs --dry-run    # mock data, no network
+node scripts/measure-latency.mjs --self-test  # statistics logic only
+```
+
+`scripts/uptime-check.mjs` is the one-shot companion: a single
+`GET /api/health` (60 s timeout, so a sleeping server can wake),
+exit 0 when up — including `degraded`, where the core app is up and
+only the AI service is asleep/unreachable — and exit 1 when down.
+It also prints the recent-probe history summary the health body
+already carries for the status page.
+
+Scheduling: weekly latency measurement is plenty, and the uptime
+check belongs on the existing once-daily health-check schedule, if
+anywhere. Do not loop either script as a keep-alive or continuous
+ping — that is against the owner's decision, wakes sleeping
+free-tier instances, and burns their monthly hours. See
+`docs/PERFORMANCE_RELIABILITY.md` for the scheduling notes. Neither
+script was run against production when added; both were verified
+with `--self-test` and `--dry-run` mock data only.

@@ -3,7 +3,7 @@
 Mode: **mock** — Mock provider answers from case data; this validates scoring only and is NOT a model-quality result.
 
 Passed [no scoring violations]: 48/48
-Median latency: 0.0 ms [template provider, not a model]
+Median latency: 0.01 ms [template provider, not a model]
 
 | Kind | Cases | Passed |
 | --- | ---: | ---: |

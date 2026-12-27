@@ -195,23 +195,40 @@ _NON_WHEAT_FLOUR_QUALIFIERS = (
 # the failure substitution screening exists to prevent. Mirror:
 # ``COMPOUND_ALLERGEN_WORDS`` in server/src/utils/allergens.ts.
 _COMPOUND_ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
-    "milk": ("buttermilk", "nutella", "custard"),
-    "egg": ("eggnog", "aioli", "hollandaise", "bearnaise", "custard", "brioche"),
+    # Derivatives whose name hides the allergen (lactose/whey/casein/
+    # ghee are milk; albumin/mayonnaise/meringue are egg; seitan/
+    # semolina are gluten; tahini is sesame) and alternative names
+    # (groundnut = peanut, prawn = shrimp, shoyu = soy sauce).
+    "milk": ("buttermilk", "nutella", "custard", "lactose", "whey",
+             "casein", "caseinate", "ghee"),
+    "dairy": ("buttermilk", "nutella", "custard", "lactose", "whey",
+              "casein", "caseinate", "ghee", "pecorino", "gruyere",
+              "gouda", "halloumi", "mascarpone", "burrata", "provolone",
+              "edam", "cheesecake"),
+    "egg": ("eggnog", "aioli", "hollandaise", "bearnaise", "custard",
+            "brioche", "mayonnaise", "mayo", "albumin", "ovalbumin",
+            "meringue", "lysozyme"),
     "cheese": (
         "cheesecake", "pecorino", "gruyere", "gouda", "halloumi",
         "mascarpone", "burrata", "provolone", "edam",
     ),
-    "butter": ("croissant", "brioche", "hollandaise", "bearnaise"),
+    "butter": ("croissant", "brioche", "hollandaise", "bearnaise", "ghee"),
     "flour": ("brioche", "croissant"),
-    "wheat": ("brioche", "croissant"),
+    "wheat": ("brioche", "croissant", "semolina", "durum", "spelt",
+              "farro", "kamut", "bulgur", "couscous", "seitan"),
+    "gluten": ("seitan", "semolina", "bulgur", "couscous", "malt",
+               "spelt", "farro", "kamut", "durum"),
     "bread": ("breadcrumb", "breadcrumbs"),
     "anchovy": ("worcestershire",),
     "fish": ("worcestershire",),
     "hazelnut": ("nutella",),
     "almond": ("marzipan", "frangipane"),
-    "sesame": ("hummus",),
+    "peanut": ("groundnut",),
+    "shrimp": ("prawn",),
+    "casein": ("caseinate",),
+    "sesame": ("hummus", "tahini"),
     "tahini": ("hummus",),
-    "soy": ("shoyu",),
+    "soy": ("shoyu", "tofu", "tempeh", "edamame", "miso", "tamari"),
 }
 
 # "<group>-free <head>" labels: "gluten-free flour" is not wheat flour,
@@ -306,6 +323,30 @@ def _strip_qualified(tokens: list[str], qualifiers: Iterable[str], head: str) ->
         if tokens[i] in quals and i + 1 < len(tokens) and stem_word(tokens[i + 1]) == head:
             i += 2
             continue
+        # "sunflower seed butter" / "pumpkin seed butter": the seed
+        # sits between qualifier and head.
+        if (
+            tokens[i] in quals
+            and i + 2 < len(tokens)
+            and tokens[i + 1] == "seed"
+            and stem_word(tokens[i + 2]) == head
+        ):
+            i += 3
+            continue
+        out.append(tokens[i])
+        i += 1
+    return out
+
+
+def _strip_phrase(tokens: list[str], phrase: tuple[str, ...]) -> list[str]:
+    """Remove every occurrence of an exact token phrase (safe compound)."""
+    out: list[str] = []
+    i = 0
+    n = len(phrase)
+    while i < len(tokens):
+        if tuple(tokens[i : i + n]) == phrase:
+            i += n
+            continue
         out.append(tokens[i])
         i += 1
     return out
@@ -327,12 +368,25 @@ def allergen_term_matches(term: str, ingredient: str) -> bool:
         ing_tokens = _strip_qualified(ing_tokens, PLANT_MILK_QUALIFIERS, "milk")
     elif term_tokens == ["butter"]:
         ing_tokens = _strip_qualified(ing_tokens, _NON_DAIRY_BUTTER_QUALIFIERS, "butter")
+        # "butter beans" are lima beans, not dairy.
+        ing_tokens = _strip_phrase(ing_tokens, ("butter", "bean"))
     elif term_tokens == ["flour"]:
         ing_tokens = _strip_qualified(ing_tokens, _NON_WHEAT_FLOUR_QUALIFIERS, "flour")
     elif term_tokens == ["cream"]:
         # "coconut cream" is not dairy cream (vegan/dairy-free checks
-        # rely on this the same way plant milks rely on the milk rule).
+        # rely on this the same way plant milks rely on the milk rule);
+        # "cream of tartar" is a leavening acid, also not dairy.
         ing_tokens = _strip_qualified(ing_tokens, PLANT_MILK_QUALIFIERS, "cream")
+        ing_tokens = _strip_phrase(ing_tokens, ("cream", "of", "tartar"))
+    elif term_tokens in (["yogurt"], ["yoghurt"]):
+        # "coconut yogurt" / "soy yogurt" are plant yogurts, not dairy
+        # (a soy allergy still catches soy yogurt via the soy term).
+        ing_tokens = _strip_qualified(
+            ing_tokens, PLANT_MILK_QUALIFIERS, term_tokens[0])
+    elif term_tokens == ["cheese"]:
+        # "vegan cheese" / "plant based cheese" contain no dairy cheese.
+        ing_tokens = _strip_qualified(ing_tokens, ("vegan",), "cheese")
+        ing_tokens = _strip_phrase(ing_tokens, ("plant", "based", "cheese"))
     n = len(term_tokens)
     for i in range(len(ing_tokens) - n + 1):
         if ing_tokens[i : i + n] == term_tokens and not _occurrence_is_negated(

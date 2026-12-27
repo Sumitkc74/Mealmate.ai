@@ -22,14 +22,16 @@ describe('AboutPage', () => {
     expect(screen.getAllByText(/GitHub Actions/).length).toBeGreaterThan(0);
     // Measured AI numbers with plain-English explanations and limits.
     expect(screen.getByRole('heading', { name: /how the ai is measured/i })).toBeInTheDocument();
-    expect(screen.getByText(/50 search descriptions, 30 pantry/)).toBeInTheDocument();
-    expect(screen.getAllByText(/Hit@5 1\.00/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/75 search descriptions, 42 pantry/)).toBeInTheDocument();
+    expect(screen.getByText(/Hit@5 0\.9467/)).toBeInTheDocument();
+    expect(screen.getByText(/not comparable with the old ones/)).toBeInTheDocument();
     // RAG fallback run and the measured Gemini run both report this.
     expect(screen.getAllByText(/0 hallucinated dish names/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/Gemini answers \(8 scenarios\)/)).toBeInTheDocument();
     expect(screen.getByText(/Groundedness 1\.0/)).toBeInTheDocument();
-    expect(screen.getByText(/0 of 201 returned recipes/)).toBeInTheDocument();
-    expect(screen.getByText(/Hit@5 0\.93/)).toBeInTheDocument();
+    expect(screen.getByText(/0 of 272/)).toBeInTheDocument();
+    expect(screen.getByText(/0 of 90 vegan\/vegetarian/)).toBeInTheDocument();
+    expect(screen.getByText(/Hit@5 0\.8810/)).toBeInTheDocument();
     expect(screen.getByText(/no latency figure is quoted/)).toBeInTheDocument();
     expect(screen.getByText(/how often a right answer appears in the/)).toBeInTheDocument();
     expect(screen.getByText(/not as live user results/)).toBeInTheDocument();
@@ -108,6 +110,14 @@ describe('AboutPage', () => {
     expect(screen.getByText(/core app keeps working when AI does not/i)).toBeInTheDocument();
     expect(screen.getByText(/no live speed figure/i)).toBeInTheDocument();
     expect(screen.getByText(/no comparable\s+quality score/)).toBeInTheDocument();
+    // Real-photo vision disclaimer (not text descriptions) + eval link.
+    expect(screen.queryByText(/measured on text descriptions rather than/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/precision 0\.9569, recall 0\.7093, F1 0\.8147/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/30 AICook fridge photos from one fridge/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Evaluation' })).toHaveAttribute(
+      'href',
+      '/evaluation'
+    );
     expect(screen.getByRole('link', { name: 'GitHub Actions' })).toHaveAttribute(
       'href',
       'https://github.com/Sumitkc74/Mealmate.ai/actions'

@@ -65,6 +65,32 @@ def precision_at_k(ranked_ids: list[str], expected: set[str], k: int) -> float:
     return hits / k
 
 
+def precision_ceiling_at_k(expected: set[str], k: int) -> float:
+    """Highest precision@k this label set allows: min(k, |relevant|) / k."""
+    if k <= 0:
+        return 0.0
+    return min(k, len(expected)) / k
+
+
+def ceiling_normalized_precision_at_k(
+    ranked_ids: list[str], expected: set[str], k: int
+) -> float:
+    """Precision@k as a share of its label-set ceiling (0..1).
+
+    Raw P@5 is capped below 1 whenever a case has fewer than 5 labeled
+    relevant recipes, which makes tasks/cases with small label sets
+    look worse than they are. Normalizing by the ceiling answers
+    "of the relevant recipes that could have filled the top-k, how
+    many did?" -- 1.0 means the top-k holds every labeled relevant
+    recipe it could hold. Reported alongside raw precision, never
+    instead of it.
+    """
+    ceiling = precision_ceiling_at_k(expected, k)
+    if ceiling <= 0:
+        return 0.0
+    return precision_at_k(ranked_ids, expected, k) / ceiling
+
+
 def recall_at_k(ranked_ids: list[str], expected: set[str], k: int) -> float:
     """Fraction of all relevant recipes found in the top-k."""
     if not expected:
@@ -170,7 +196,12 @@ def _run_cases(
                 "expected_recipe_ids": sorted(expected),
                 "returned_recipe_ids": ranked,
                 "precision_at_5": round(precision_at_k(ranked, expected, 5), 4),
+                "precision_at_5_ceiling": round(precision_ceiling_at_k(expected, 5), 4),
+                "precision_at_5_ceiling_normalized": round(
+                    ceiling_normalized_precision_at_k(ranked, expected, 5), 4),
                 "precision_at_10": round(precision_at_k(ranked, expected, 10), 4),
+                "precision_at_10_ceiling_normalized": round(
+                    ceiling_normalized_precision_at_k(ranked, expected, 10), 4),
                 "recall_at_10": round(recall_at_k(ranked, expected, 10), 4),
                 "reciprocal_rank": round(reciprocal_rank(ranked, expected), 4),
                 "hit_at_5": hit_at_k(ranked, expected, 5),
@@ -185,7 +216,12 @@ def _run_cases(
         "cases": len(per_case),
         "top_k": top_k,
         "precision_at_5": mean("precision_at_5"),
+        "precision_at_5_ceiling": mean("precision_at_5_ceiling"),
+        "precision_at_5_ceiling_normalized": mean(
+            "precision_at_5_ceiling_normalized"),
         "precision_at_10": mean("precision_at_10"),
+        "precision_at_10_ceiling_normalized": mean(
+            "precision_at_10_ceiling_normalized"),
         "recall_at_10": mean("recall_at_10"),
         "mrr": mean("reciprocal_rank"),
         "hit_at_5": mean("hit_at_5"),
@@ -237,9 +273,14 @@ def popularity_rank(corpus: list[dict[str, Any]], top_k: int = 10) -> list[str]:
 
 def _summary(ranked_lists: list[tuple[list[str], set[str]]]) -> dict[str, float]:
     if not ranked_lists:
-        return {"precision_at_5": 0.0, "recall_at_10": 0.0, "mrr": 0.0, "hit_at_5": 0.0}
+        return {"precision_at_5": 0.0, "precision_at_5_ceiling_normalized": 0.0,
+                "recall_at_10": 0.0, "mrr": 0.0, "hit_at_5": 0.0}
     return {
         "precision_at_5": round(statistics.fmean(precision_at_k(r, e, 5) for r, e in ranked_lists), 4),
+        "precision_at_5_ceiling_normalized": round(
+            statistics.fmean(
+                ceiling_normalized_precision_at_k(r, e, 5)
+                for r, e in ranked_lists), 4),
         "recall_at_10": round(statistics.fmean(recall_at_k(r, e, 10) for r, e in ranked_lists), 4),
         "mrr": round(statistics.fmean(reciprocal_rank(r, e) for r, e in ranked_lists), 4),
         "hit_at_5": round(statistics.fmean(hit_at_k(r, e, 5) for r, e in ranked_lists), 4),
@@ -402,7 +443,10 @@ def evaluate(
             "cases": len(take("search_queries")),
             "top_k": 10,
             "precision_at_5": None,
+            "precision_at_5_ceiling": None,
+            "precision_at_5_ceiling_normalized": None,
             "precision_at_10": None,
+            "precision_at_10_ceiling_normalized": None,
             "recall_at_10": None,
             "mrr": None,
             "hit_at_5": None,
@@ -488,13 +532,14 @@ def render_report(results: dict[str, Any]) -> str:
         "",
         "## Results",
         "",
-        "| Task | Cases | P@5 | P@10 | Recall@10 | MRR | Hit@5 | Median ms | p95 ms |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Task | Cases | P@5 | P@5 ceiling-normalized | P@10 | Recall@10 | MRR | Hit@5 | Median ms | p95 ms |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for name in ("search", "recommend", "similar"):
         t = tasks[name]
         lines.append(
             f"| {name} | {t['cases']} | {_fmt(t['precision_at_5'])} | "
+            f"{_fmt(t.get('precision_at_5_ceiling_normalized'))} | "
             f"{_fmt(t['precision_at_10'])} | {_fmt(t['recall_at_10'])} | "
             f"{_fmt(t['mrr'])} | {_fmt(t['hit_at_5'])} | "
             f"{_fmt(t['median_latency_ms'])} | {_fmt(t['p95_latency_ms'])} |"
@@ -510,7 +555,11 @@ def render_report(results: dict[str, Any]) -> str:
         "",
         "P@5 ceilings from label-set sizes (the most any ranker could score): "
         + ", ".join(f"{k} {v:.4f}" for k, v in
-                    (results.get("precision_at_5_ceiling") or {}).items()) + ".",
+                    (results.get("precision_at_5_ceiling") or {}).items()) + ". "
+        "P@5 ceiling-normalized [raw P@5 as a share of that ceiling; 1.0 "
+        "means the top 5 held every labeled relevant recipe it could hold] "
+        "is reported alongside raw P@5 so small label sets do not read as "
+        "ranker error.",
         "",
         "Note: precision@10 for similar is computed over a top-5 list, so its "
         "ceiling is 0.5; hit@5 and precision@5 are the meaningful similar-task "
@@ -520,12 +569,13 @@ def render_report(results: dict[str, Any]) -> str:
     b = results.get("baselines") or {}
     if b:
         lines += ["", "## Baselines (same cases)", "",
-                  "| Ranker | P@5 | Recall@10 | MRR | Hit@5 |", "| --- | ---: | ---: | ---: | ---: |"]
+                  "| Ranker | P@5 | P@5 ceiling-normalized | Recall@10 | MRR | Hit@5 |",
+                  "| --- | ---: | ---: | ---: | ---: | ---: |"]
         for name in ("search_semantic", "search_keyword", "search_popularity_proxy",
                      "recommend_hybrid", "recommend_tfidf", "recommend_keyword",
                      "ambiguous_semantic", "ambiguous_keyword", "fallback_outage_search"):
             m = b[name]
-            lines.append(f"| {name} | {m['precision_at_5']:.4f} | {m['recall_at_10']:.4f} | {m['mrr']:.4f} | {m['hit_at_5']:.4f} |")
+            lines.append(f"| {name} | {m['precision_at_5']:.4f} | {m.get('precision_at_5_ceiling_normalized', 0.0):.4f} | {m['recall_at_10']:.4f} | {m['mrr']:.4f} | {m['hit_at_5']:.4f} |")
         lines += ["",
                   f"Ambiguous queries: {b['ambiguous_cases']} cases (broad intent, broader labels).",
                   "Popularity is a tag-frequency proxy - the corpus has no usage data.",

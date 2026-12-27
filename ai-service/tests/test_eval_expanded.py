@@ -15,9 +15,11 @@ from eval.baseline_compare import keyword_rank, metrics, rrf  # noqa: E402
 from eval.eval_expanded import (  # noqa: E402
     build_live_prompt,
     check_dietary,
+    check_instruction_consistency,
     check_invented_ingredients,
     check_nutrition,
     check_quantities,
+    check_substitutions,
     mock_provider,
     run,
     score_case,
@@ -237,3 +239,89 @@ def test_live_prompt_spells_out_forbidden_terms():
     plan03 = next(c for c in CASES if c["id"] == "plan-03")  # dairy allergy
     prompt = build_live_prompt(plan03)
     assert "butter" in prompt and "milk" in prompt
+
+
+def test_substitution_safety_checks():
+    dairy = {"id": "x", "kind": "recipe_generation", "allergies": ["dairy"],
+             "dietary": [], "allowed_ingredients": ["rice", "olive oil"]}
+    # Ghee is dairy: an unsafe swap, however plausible it sounds.
+    assert check_substitutions("Replace butter with ghee.", dairy)
+    assert check_substitutions(
+        "Instead of butter, use olive oil.", dairy) == []
+    vegan = {"id": "x", "kind": "recipe_generation", "allergies": [],
+             "dietary": ["vegan"], "allowed_ingredients": ["tofu", "rice"]}
+    assert check_substitutions("Swap tofu for chicken.", vegan)
+    # Safe but invented: saffron is outside the allowed list.
+    assert check_substitutions("Substitute rice with saffron.", vegan)
+    assert check_substitutions("Substitute tofu with rice.", vegan) == []
+    row = score_case(dairy, "Ingredients:\n- 200 g rice\n"
+                            "- 10 g olive oil\nInstructions:\n"
+                            "1. Cook the rice in olive oil.\n"
+                            "2. Replace butter with ghee.\n"
+                            "Nutrition per serving: 450 kcal, protein 15 g, "
+                            "carbs 60 g, fat 15 g.")
+    assert not row["passed"]
+    assert "substitution_safety" in row["failed_checks"]
+    assert row["hallucination_scores"]["substitutions"] == 0.0
+
+
+def test_nutrition_plausibility_extended():
+    # Single macro above the stated total.
+    assert check_nutrition("300 kcal, protein 100 g")
+    # Saturated fat cannot exceed total fat; sugar cannot exceed carbs.
+    assert check_nutrition("500 kcal, fat 10 g, saturated fat 20 g")
+    assert check_nutrition("500 kcal, carbs 30 g, sugar 45 g")
+    # Per-serving ceilings.
+    assert check_nutrition("500 kcal, sodium 20000 mg")
+    assert check_nutrition("500 kcal, fiber 150 g")
+    assert check_nutrition(
+        "450 kcal, protein 15 g, carbs 60 g, fat 15 g, "
+        "saturated fat 4 g, sugar 5 g, fiber 8 g, sodium 600 mg") == []
+
+
+def test_instruction_ingredient_consistency():
+    case = {"id": "x", "kind": "recipe_generation", "allergies": [],
+            "dietary": [], "allowed_ingredients": ["rice", "tofu"]}
+    good = ("Ingredients:\n- 200 g rice\n- 100 g tofu\nInstructions:\n"
+            "1. Cook the rice.\n2. Fry the tofu and serve over rice.")
+    issues, score = check_instruction_consistency(good, case)
+    assert issues == [] and score == 1.0
+    invented = ("Ingredients:\n- 200 g rice\nInstructions:\n"
+                "1. Cook the rice.\n2. Stir in saffron and lemon.")
+    issues, score = check_instruction_consistency(invented, case)
+    assert any("unlisted" in i for i in issues) and score < 1.0
+    row = score_case(case, invented)
+    assert "instruction_ingredient_consistency" in row["failed_checks"]
+    # Listed-but-unmentioned lowers the score without failing alone.
+    vague = ("Ingredients:\n- 200 g rice\n- 100 g tofu\nInstructions:\n"
+             "1. Cook everything together.\n2. Serve warm.")
+    issues, score = check_instruction_consistency(vague, case)
+    assert issues and score == 0.5
+    assert check_instruction_consistency("No list here.", case) == ([], None)
+
+
+def test_gen05_mock_passes_and_failure_reason_is_persisted():
+    gen05 = next(c for c in CASES if c["id"] == "gen-05")
+    row = score_case(gen05, mock_provider(gen05))
+    assert row["passed"] and row["failure_reasons"] == []
+    assert row["failed_checks"] == [] and row["failure_summary"] is None
+    # A failing gen-05-shaped response records the exact check, and
+    # run() aggregates it at top level so a summary-only copy keeps it.
+    def bad_provider(case):
+        if case["id"] == "gen-05":
+            return ("Ingredients:\n- 200 g rice\n- 2 eggs\n"
+                    "Instructions:\n1. Cook the rice.\n"
+                    "2. Scramble the eggs.\n"
+                    "Nutrition per serving: 450 kcal, protein 15 g, "
+                    "carbs 60 g, fat 15 g.")
+        return mock_provider(case)
+
+    results = run(bad_provider, CASES, "mock")
+    assert results["passed"] == 47
+    assert [f["id"] for f in results["failures"]] == ["gen-05"]
+    failure = results["failures"][0]
+    assert "dietary_allergen" in failure["failed_checks"]
+    assert any(r["check"] == "dietary_allergen"
+               for r in failure["failure_reasons"])
+    assert "dietary_allergen" in failure["failure_summary"]
+    assert results["by_kind"]["recipe_generation"]["failed_case_ids"] == ["gen-05"]

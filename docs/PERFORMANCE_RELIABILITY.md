@@ -119,3 +119,38 @@ the service is down.
   `ai-service/tests/test_llm_metrics_wiring.py`.
 - Per-account AI rate/cost limiting already exists server-side
   (`server/src/middleware/aiCostLimiter.ts`).
+
+## Latency/uptime automation and scheduling (added Dec 27, 2026)
+
+Two scripts automate the manual measurements in `docs/LATENCY.md`
+without spending AI quota:
+
+- `node scripts/measure-latency.mjs [--samples N] [--json]` —
+  health, recipe list, and meaning search (TF-IDF/LSA, not an LLM
+  call) against production; first sample reported separately as the
+  possible cold wake, warm median/p95 after it. Samples are capped
+  at 20 per endpoint: it is a measurement, not a load test.
+- `node scripts/uptime-check.mjs [--json]` — one `GET /api/health`
+  with a 60 s wake-tolerant timeout; exit 0 for `ok` and for
+  `degraded` (core app up, AI service asleep/unreachable), exit 1
+  only when down/unreachable. It surfaces the persisted
+  recent-probe history/uptime/incident summary already in the
+  health body, so no second history store is needed.
+
+Both support `--dry-run` (mock responses, no network) and
+`--self-test` (statistics/evaluation logic); that is how they were
+verified when added — neither was run against production then.
+
+How to schedule, if at all:
+
+- Latency: weekly at most (for example a Monday-morning cron or a
+  manually dispatched CI job), appending the `--json` output to a
+  dated log so medians can be compared run to run. More often
+  mostly measures free-tier noise and wakes sleeping instances.
+- Uptime: the existing once-daily health check (silent on success,
+  wakes the owner after two failures) plus the status page's
+  persisted probe history remain the alerting path. If this script
+  is scheduled, put it on that same once-daily cadence — never as
+  continuous pinging or a keep-alive, which the owner has ruled
+  out and which burns Render free hours. A single `degraded` result
+  is a sleeping AI service until proven otherwise, not an outage.

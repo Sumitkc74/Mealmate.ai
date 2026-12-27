@@ -32,14 +32,16 @@ import {
 import { applyChatActions } from '../services/chatActions';
 import { publicRecipe } from '../controllers/recipeController';
 import { findAllergyConflict, mergeAllergies } from '../utils/allergens';
-import {
-  findDietaryConflict,
-  hasRequiredIngredients,
-  parseSearchIntent,
-  withinMaxTotalMinutes,
-} from '../utils/dietary';
+import { findDietaryConflict, parseSearchIntent } from '../utils/dietary';
 import { freshPantryNames, pantryMatchFor, type PantryEntryLike } from '../utils/pantryMatch';
 import { keywordRank } from '../utils/semanticFallback';
+import {
+  evaluateSoftConstraints,
+  keptLabels,
+  missesOnlyRelaxed,
+  normalizeRelaxRequest,
+  parseRelaxQuery,
+} from '../utils/searchAlternatives';
 import { isSubstitutionSafe } from '../utils/substitutionSafety';
 import { logger } from '../config/logger';
 import { aiCostLimiter } from '../middleware/aiCostLimiter';
@@ -140,8 +142,7 @@ router.post(
     // Quantity-aware pantry for the shared percent formula; bare
     // ingredient names are unknown-quantity entries (name-only credit,
     // exactly as the card treats a pantry item with no quantity).
-    let pantryItems: PantryEntryLike[] =
-      bodyPantry ?? ings.map((ingredient) => ({ ingredient }));
+    let pantryItems: PantryEntryLike[] = bodyPantry ?? ings.map((ingredient) => ({ ingredient }));
     let prefs = dietary_preferences;
     let allergies: string[] = bodyAllergies ?? [];
 
@@ -179,13 +180,8 @@ router.post(
     // only rank. Screening here covers database, AI-constrained and
     // fallback results alike.
     const dbRecipes = allDbRecipes.filter((r) => {
-      const names = (r.ingredients ?? []).map((i) =>
-        typeof i === 'string' ? i : i.name
-      );
-      return (
-        !findAllergyConflict(names, allergies) &&
-        !findDietaryConflict(names, prefs)
-      );
+      const names = (r.ingredients ?? []).map((i) => (typeof i === 'string' ? i : i.name));
+      return !findAllergyConflict(names, allergies) && !findDietaryConflict(names, prefs);
     });
 
     // ─── Scope: Database ───
@@ -237,7 +233,13 @@ router.post(
 
     // If completely empty (no pantry items, no dietary preferences, no liked recipes),
     // deliver popular starter recipes from MongoDB rather than failing with 400.
-    if (ings.length === 0 && pantryItems.length === 0 && !hasPrefs && !hasLikes && strategy !== 'collab') {
+    if (
+      ings.length === 0 &&
+      pantryItems.length === 0 &&
+      !hasPrefs &&
+      !hasLikes &&
+      strategy !== 'collab'
+    ) {
       if (dbRecipes.length > 0) {
         const starters = starterResults(dbRecipes, top_k);
         res.json({
@@ -310,13 +312,8 @@ router.post(
       // stored ingredients (title/matched for unhydrated results).
       const screenedResults = result.results.filter((r) => {
         const item = hydrated.get(r.recipe_id);
-        const names = item
-          ? item.ingredientNames
-          : [r.title, ...(r.matched_ingredients ?? [])];
-        return (
-          !findAllergyConflict(names, allergies) &&
-          !findDietaryConflict(names, prefs)
-        );
+        const names = item ? item.ingredientNames : [r.title, ...(r.matched_ingredients ?? [])];
+        return !findAllergyConflict(names, allergies) && !findDietaryConflict(names, prefs);
       });
       const filtered = hasDbRecipes
         ? screenedResults.filter((r) => hydrated.has(r.recipe_id))
@@ -335,8 +332,7 @@ router.post(
         return {
           ...r,
           relevance_score: r.relevance_score ?? r.score,
-          availability_score:
-            pantryItems.length > 0 && match ? match.percent / 100 : null,
+          availability_score: pantryItems.length > 0 && match ? match.percent / 100 : null,
           _id: item?._id,
           imageUrl: item?.imageUrl,
           prepTime: item?.prepTime,
@@ -374,11 +370,13 @@ router.post(
         });
         return;
       }
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
-
 
 /**
  * Minimal shape of a lean Recipe document used for pantry ranking.
@@ -627,8 +625,7 @@ router.post(
 
     try {
       // Over-fetch when screening so filtering conflicts can still fill top_k.
-      const fetchK =
-        allergies.length > 0 || prefs.length > 0 ? Math.min(top_k * 3, 20) : top_k;
+      const fetchK = allergies.length > 0 || prefs.length > 0 ? Math.min(top_k * 3, 20) : top_k;
       const result = await getSimilarRecipes(slug, fetchK, strategy as RecommendStrategy, {
         allergies,
         dietary_preferences: prefs,
@@ -639,13 +636,8 @@ router.post(
       // title/matched ingredients (all the signal available for them).
       const screened = result.results.filter((r) => {
         const item = hydrated.get(r.recipe_id);
-        const names = item
-          ? item.ingredientNames
-          : [r.title, ...(r.matched_ingredients ?? [])];
-        return (
-          !findAllergyConflict(names, allergies) &&
-          !findDietaryConflict(names, prefs)
-        );
+        const names = item ? item.ingredientNames : [r.title, ...(r.matched_ingredients ?? [])];
+        return !findAllergyConflict(names, allergies) && !findDietaryConflict(names, prefs);
       });
       // Attach Mongo _id and rich metadata when the recipe exists in Mongo.
       const enriched = screened.slice(0, top_k).map((r) => {
@@ -670,7 +662,10 @@ router.post(
         res.json({ count: 0, results: [] });
         return;
       }
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -686,6 +681,22 @@ const semanticSearchSchema = z.object({
   // and their profile allergies are used.
   allergies: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   dietary_preferences: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  // Soft preferences. Each screens results out unless its key is in
+  // `relax`, in which case misses are offered as labelled
+  // alternatives (exact matches first). `max_total_minutes` combines
+  // with a time cap named in the query by taking the smaller.
+  cuisine: z.string().trim().min(1).max(60).optional(),
+  difficulty: z.enum(['easy', 'medium', 'hard']).optional(),
+  tag: z.string().trim().min(1).max(60).optional(),
+  max_total_minutes: z.number().int().min(1).max(1440).optional(),
+  // Which non-safety preferences may relax. Client contract values:
+  // 'time', 'cuisine', 'main-ingredient' (sent both here and as
+  // ?relax=time,cuisine / ?relax=none); 'difficulty'/'tag' also
+  // accepted. Allergies and dietary rules are NEVER relaxable:
+  // asking for them is reported in `ignoredRelax` and they stay
+  // fully enforced, so this accepts free strings instead of
+  // rejecting the whole search.
+  relax: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 
 type SearchableRecipe = {
@@ -694,6 +705,7 @@ type SearchableRecipe = {
   title: string;
   description?: string;
   cuisine?: string;
+  difficulty?: string;
   tags?: string[];
   ingredients?: Array<string | { name: string }>;
   prepTime?: number;
@@ -718,6 +730,11 @@ router.post(
       top_k,
       allergies: bodyAllergies,
       dietary_preferences: bodyPrefs,
+      cuisine,
+      difficulty,
+      tag,
+      max_total_minutes,
+      relax,
     } = req.body as z.infer<typeof semanticSearchSchema>;
     const allergies = await resolveAllergies(req, bodyAllergies);
     const savedPrefs = await resolveDietaryPreferences(req, bodyPrefs);
@@ -727,24 +744,56 @@ router.post(
     // anything over 30 minutes total, before any ranking, and an
     // ingredient named in the query ("chicken dinner in under 20
     // minutes") is mandatory — a quick salmon/tofu dinner is not a
-    // match, so an empty result here lets the client offer chicken
-    // alternatives with the time limit relaxed and labelled.
+    // match. The one exception is a non-safety preference the caller
+    // explicitly put in `relax` (time/cuisine/main-ingredient/...):
+    // those misses become labelled alternatives, exact matches
+    // first. Allergies and dietary rules are never relaxable, even
+    // when `relax` asks for them (see utils/searchAlternatives);
+    // refused keys come back in `ignoredRelax` instead of failing
+    // the search. The client sends relax both as ?relax=time,cuisine
+    // (or ?relax=none) and in the body; when the query form is
+    // present it wins, so ?relax=none cannot be overridden by a
+    // stale body list.
     const intent = parseSearchIntent(query);
     const prefs = [...savedPrefs, ...intent.dietaryPreferences];
+    const queryRelax = parseRelaxQuery(req.query.relax);
+    const relaxRequested = queryRelax !== undefined || relax !== undefined;
+    const { applied: appliedRelax, ignored: ignoredRelax } = normalizeRelaxRequest(
+      queryRelax ?? relax
+    );
+    const softConstraints = {
+      maxTotalMinutes:
+        max_total_minutes != null && intent.maxTotalMinutes != null
+          ? Math.min(max_total_minutes, intent.maxTotalMinutes)
+          : (max_total_minutes ?? intent.maxTotalMinutes),
+      cuisine,
+      difficulty,
+      tag,
+      requiredIngredients: intent.requiredIngredients,
+    };
+    const kept = keptLabels({
+      allergies,
+      dietaryPreferences: prefs,
+      requiredIngredients: intent.requiredIngredients,
+    });
 
-    const visible = (await Recipe.find({ ...RECIPE_VISIBLE_FILTER }).lean()) as unknown as SearchableRecipe[];
+    const visible = (await Recipe.find({
+      ...RECIPE_VISIBLE_FILTER,
+    }).lean()) as unknown as SearchableRecipe[];
     // Screened once, before either ranking path, so the keyword
     // fallback honours allergies, hard diets and query intent
     // exactly like the meaning search does. Title is a screening
     // name too ("Chicken ..." cannot slip past on generic
-    // ingredients).
+    // ingredients). Safety screening is unconditional; a soft
+    // preference only screens when its key was not allowed to relax.
     const screened = visible.filter((r) => {
       const names = [r.title, ...ingredientNames(r)];
       return (
         !findAllergyConflict(names, allergies) &&
         !findDietaryConflict(names, prefs) &&
-        hasRequiredIngredients([...names, ...(r.tags ?? [])], intent.requiredIngredients) &&
-        withinMaxTotalMinutes(r, intent.maxTotalMinutes)
+        // Named main ingredient screens here too, unless the caller
+        // explicitly relaxed 'main-ingredient'.
+        missesOnlyRelaxed(evaluateSoftConstraints(r, softConstraints), appliedRelax)
       );
     });
     const byKey = new Map<string, SearchableRecipe>();
@@ -752,16 +801,44 @@ router.post(
       if (recipe.slug) byKey.set(recipe.slug, recipe);
       byKey.set(String(recipe._id), recipe);
     }
-    const toItem = (recipe: SearchableRecipe, score: number, reason: string) => ({
-      ...publicRecipe(recipe as Record<string, unknown>, isAdmin),
-      searchScore: score,
-      searchReason: reason,
-    });
+    const toItem = (recipe: SearchableRecipe, score: number, reason: string) => {
+      const evaluation = evaluateSoftConstraints(recipe, softConstraints);
+      return {
+        ...publicRecipe(recipe as Record<string, unknown>, isAdmin),
+        searchScore: score,
+        searchReason: reason,
+        // Kept/relaxed labelling only when the caller asked about
+        // relaxation, so the plain search payload is unchanged.
+        ...(relaxRequested
+          ? {
+              relaxed: evaluation.relaxed,
+              // "Has chicken" is only kept when this recipe has it.
+              kept: evaluation.relaxed.some((entry) => entry.key === 'main-ingredient')
+                ? kept.filter((label) => !label.startsWith('Has '))
+                : kept,
+              violation: evaluation.violation,
+            }
+          : {}),
+        _violation: evaluation.violation,
+      };
+    };
+    // Exact matches first, then the least-relaxed alternatives;
+    // relevance breaks ties. Without relaxation every violation is
+    // 0 and the ranking order is preserved.
+    const finish = <T extends { _violation: number; searchScore: number }>(items: T[]) =>
+      items
+        .sort((a, b) => a._violation - b._violation || b.searchScore - a.searchScore)
+        .slice(0, top_k)
+        .map(({ _violation, ...item }) => item);
+    const relaxReport = relaxRequested ? { appliedRelax, ignoredRelax } : {};
+    // Over-fetch when alternatives are allowed, so exact matches
+    // ranked below relaxed ones by relevance can still surface first.
+    const fetchK = appliedRelax.length > 0 ? Math.min(top_k * 3, 50) : top_k;
 
     try {
       const result = await searchRecipesByMeaning({
         query,
-        top_k,
+        top_k: fetchK,
         allergies,
         dietary_preferences: prefs,
         recipes: screened.map((r) => ({
@@ -774,30 +851,47 @@ router.post(
           cook_time: r.cookTime,
         })),
       });
-      const items = result.results
-        .map((hit) => {
-          const recipe = byKey.get(hit.recipe_id);
-          return recipe ? toItem(recipe, hit.score, hit.reason) : null;
-        })
-        .filter((item): item is NonNullable<typeof item> => item !== null);
-      res.json({ success: true, mode: 'meaning', query, count: items.length, items });
+      const items = finish(
+        result.results
+          .map((hit) => {
+            const recipe = byKey.get(hit.recipe_id);
+            return recipe ? toItem(recipe, hit.score, hit.reason) : null;
+          })
+          .filter((item): item is NonNullable<typeof item> => item !== null)
+      );
+      res.json({
+        success: true,
+        mode: 'meaning',
+        query,
+        count: items.length,
+        items,
+        ...relaxReport,
+      });
     } catch {
-      const items = keywordRank(screened, query, top_k, {
-        allergies,
-        dietaryPreferences: prefs,
-        maxTotalMinutes: intent.maxTotalMinutes,
-      }).map(({ recipe, score }) =>
-        toItem(
-          recipe,
-          score,
-          [
-            'Matches your words',
-            ...intent.requiredIngredients.map((group) => `has ${group[0]}`),
-            ...(intent.maxTotalMinutes != null
-              ? [`fits your ${intent.maxTotalMinutes}-minute limit`]
-              : []),
-          ].join('; ')
-        )
+      const items = finish(
+        keywordRank(screened, query, fetchK, {
+          allergies,
+          dietaryPreferences: prefs,
+          maxTotalMinutes: softConstraints.maxTotalMinutes,
+          relaxTime: appliedRelax.includes('time'),
+          relaxMainIngredient: appliedRelax.includes('main-ingredient'),
+        }).map(({ recipe, score }) => {
+          const evaluation = evaluateSoftConstraints(recipe, softConstraints);
+          const timeRelaxed = evaluation.relaxed.some((entry) => entry.key === 'time');
+          const mainRelaxed = evaluation.relaxed.some((entry) => entry.key === 'main-ingredient');
+          return toItem(
+            recipe,
+            score,
+            [
+              'Matches your words',
+              ...(mainRelaxed ? [] : intent.requiredIngredients.map((group) => `has ${group[0]}`)),
+              ...(softConstraints.maxTotalMinutes != null && !timeRelaxed
+                ? [`fits your ${softConstraints.maxTotalMinutes}-minute limit`]
+                : []),
+              ...evaluation.relaxed.map((entry) => entry.label),
+            ].join('; ')
+          );
+        })
       );
       res.json({
         success: true,
@@ -805,12 +899,12 @@ router.post(
         query,
         count: items.length,
         items,
+        ...relaxReport,
         note: 'Meaning search is unavailable right now, so these are keyword matches.',
       });
     }
   })
 );
-
 const planWeekSchema = z.object({
   ingredients: z.array(z.string().trim()).optional(),
   dietary_preferences: z.array(z.string().trim()).optional(),
@@ -876,11 +970,9 @@ router.post(
       // Enforce opt-ins here too, whatever the AI service returned:
       // no snacks/drinks unless asked, no full meals as snacks, and
       // drinks land in dinner (there is no drinks box).
-      const mealTags = (m: { tags?: string[] }) =>
-        (m.tags ?? []).map((t) => t.toLowerCase());
+      const mealTags = (m: { tags?: string[] }) => (m.tags ?? []).map((t) => t.toLowerCase());
       const isDrinkMeal = (m: { slot: string; tags?: string[] }) =>
-        ['drink', 'drinks'].includes(String(m.slot).toLowerCase()) ||
-        mealTags(m).includes('drink');
+        ['drink', 'drinks'].includes(String(m.slot).toLowerCase()) || mealTags(m).includes('drink');
       const isSnackMeal = (m: { slot: string; tags?: string[] }) =>
         ['snack', 'snacks'].includes(String(m.slot).toLowerCase()) ||
         mealTags(m).some((t) => ['snack', 'snacks'].includes(t));
@@ -900,7 +992,11 @@ router.post(
               !(isSnackMeal(m) && isHeavySnack(m))
           )
           .map((m) =>
-            isDrinkMeal(m) ? { ...m, slot: 'dinner' } : isSnackMeal(m) ? { ...m, slot: 'snacks' } : m
+            isDrinkMeal(m)
+              ? { ...m, slot: 'dinner' }
+              : isSnackMeal(m)
+                ? { ...m, slot: 'snacks' }
+                : m
           );
         // The AI corpus may have no drink/snack recipes; when opted
         // in, add a placeholder so library substitution fills it
@@ -930,7 +1026,7 @@ router.post(
         if (!item) return false;
         return Boolean(
           findAllergyConflict(item.ingredientNames, allergies) ||
-            findDietaryConflict(item.ingredientNames, prefs)
+          findDietaryConflict(item.ingredientNames, prefs)
         );
       };
       const needsSubstitution = plan.days.some((d) =>
@@ -944,15 +1040,14 @@ router.post(
         calories?: number;
       }> = [];
       if (needsSubstitution) {
-        const library = await Recipe.find({ ...RECIPE_VISIBLE_FILTER }).select('_id slug title tags ingredients nutrition').lean();
+        const library = await Recipe.find({ ...RECIPE_VISIBLE_FILTER })
+          .select('_id slug title tags ingredients nutrition')
+          .lean();
         const prefSet = new Set(prefs.map((p) => p.toLowerCase().trim()));
         pool = library
           .filter((r) => {
             const names = [r.title, ...(r.ingredients ?? []).map((i) => i.name)];
-            return (
-              !findAllergyConflict(names, allergies) &&
-              !findDietaryConflict(names, prefs)
-            );
+            return !findAllergyConflict(names, allergies) && !findDietaryConflict(names, prefs);
           })
           .map((r) => ({
             _id: String(r._id),
@@ -1041,7 +1136,10 @@ router.post(
       });
       res.json({ ...plan, days: enrichedDays });
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1068,7 +1166,10 @@ export async function findRecipeReferences(
   for (const r of recipes) {
     const title = (r.title ?? '').trim();
     if (title.length < 4) continue;
-    const needle = ` ${title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+    const needle = ` ${title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()} `;
     const at = haystack.indexOf(needle);
     if (at >= 0) found.push({ id: String(r._id), slug: r.slug, title, at });
   }
@@ -1149,7 +1250,10 @@ router.post(
       const recipe_references = await findRecipeReferences(result.reply ?? '');
       res.json({ ...result, applied_actions: appliedActions, recipe_references });
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1261,7 +1365,9 @@ router.post(
       stream.on('error', (err) => {
         logger.error({ err }, 'Streaming chat error');
         if (!res.writableEnded) {
-          res.write(`data: ${JSON.stringify({ type: 'error', message: 'The assistant stopped before finishing. Please try again.' })}\n\n`);
+          res.write(
+            `data: ${JSON.stringify({ type: 'error', message: 'The assistant stopped before finishing. Please try again.' })}\n\n`
+          );
           res.end();
         }
       });
@@ -1294,7 +1400,10 @@ router.post(
       const result = await parsePantryText(text);
       res.json(result);
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1336,7 +1445,10 @@ router.post(
       const result = await parsePantryImage({ image_base64, hint });
       res.json(result);
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1358,7 +1470,10 @@ router.get(
     } catch (err) {
       const status = (err as { response?: { status?: number } }).response?.status;
       if (status === 404) throw AppError.notFound('We could not find that recipe.');
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1407,7 +1522,10 @@ router.post(
       const result = await computeRecipeFootprints(req.body.recipes);
       res.json(result);
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1431,7 +1549,10 @@ router.post(
       const result = await recordInteractions(recipe_ids);
       res.json(result);
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1481,7 +1602,10 @@ router.post(
       });
       res.json(result);
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1511,7 +1635,10 @@ router.post(
       const result = await ragQuery({ question, top_k, allergies });
       res.json(result);
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1568,7 +1695,10 @@ router.get(
       );
       res.json({ ...result, substitutions });
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1587,7 +1717,10 @@ router.get(
       const result = await getKnowledgePairings(ingredient);
       res.json(result);
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1625,15 +1758,15 @@ router.post(
     const allergies = await resolveAllergies(req, body.allergies);
     // Same for hard dietary rules: the agent's substitution tool must
     // screen against the profile's rules, not only what the client sent.
-    const dietary_preferences = await resolveDietaryPreferences(
-      req,
-      body.dietary_preferences
-    );
+    const dietary_preferences = await resolveDietaryPreferences(req, body.dietary_preferences);
     try {
       const result = await agentChat({ ...body, allergies, dietary_preferences });
       res.json(result);
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );
@@ -1654,7 +1787,10 @@ router.get(
       const result = await listExperiments();
       res.json(result);
     } catch {
-      throw new AppError('That AI feature is unavailable right now. Please try again in a moment.', 503);
+      throw new AppError(
+        'That AI feature is unavailable right now. Please try again in a moment.',
+        503
+      );
     }
   })
 );

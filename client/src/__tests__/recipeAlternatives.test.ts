@@ -376,4 +376,74 @@ describe('rankRecipeAlternatives mandatory ingredient + hard rules', () => {
     expect(ranked.map((r) => r.recipe.id)).toEqual(['plain-chicken']);
     expect(ranked[0]!.kept).toContain('Avoids your saved allergies');
   });
+
+  it('keeps cuisine and time strictly when the user did not allow relaxing them', () => {
+    const recipes = [
+      recipe('thai', {
+        title: 'Mushroom Rice Soup', cuisine: 'Thai',
+        ingredients: [{ name: 'mushroom' }, { name: 'rice' }],
+      }),
+      recipe('slow-italian', {
+        title: 'Mushroom Rice Bake', cuisine: 'Italian',
+        prepTime: 20, cookTime: 40,
+        ingredients: [{ name: 'mushroom' }, { name: 'rice' }],
+      }),
+    ];
+    const options = { query: 'mushroom rice', cuisine: 'Italian', maxTotalMinutes: 30 };
+    // Only time may relax: the Thai recipe is not offered at all.
+    expect(
+      rankRecipeAlternatives(recipes, { ...options, relaxable: ['time'] }).map(
+        (r) => r.recipe.id
+      )
+    ).toEqual(['slow-italian']);
+    // Only cuisine may relax: the slow recipe is not offered.
+    expect(
+      rankRecipeAlternatives(recipes, { ...options, relaxable: ['cuisine'] }).map(
+        (r) => r.recipe.id
+      )
+    ).toEqual(['thai']);
+    // Relax nothing: neither is offered.
+    expect(rankRecipeAlternatives(recipes, { ...options, relaxable: [] })).toEqual([]);
+  });
+
+  it('relaxes a named main ingredient only when the user allowed it, and labels it', () => {
+    const recipes = [
+      recipe('salmon', {
+        title: 'Salmon Dinner', ingredients: [{ name: 'salmon' }],
+      }),
+    ];
+    // Default and time/cuisine-only: chicken was named, so no salmon.
+    expect(rankRecipeAlternatives(recipes, { query: 'chicken dinner' })).toEqual([]);
+    expect(
+      rankRecipeAlternatives(recipes, {
+        query: 'chicken dinner',
+        relaxable: ['time', 'cuisine'],
+      })
+    ).toEqual([]);
+    const ranked = rankRecipeAlternatives(recipes, {
+      query: 'chicken dinner',
+      relaxable: ['time', 'cuisine', 'main-ingredient'],
+    });
+    expect(ranked.map((r) => r.recipe.id)).toEqual(['salmon']);
+    expect(ranked[0]!.relaxed.map((r) => r.label)).toEqual([
+      'Does not have the main ingredient you named (chicken)',
+    ]);
+    expect(ranked[0]!.kept).not.toContain('Has chicken');
+  });
+
+  it('never relaxes allergies even when every relax option is allowed', () => {
+    const ranked = rankRecipeAlternatives(
+      [
+        recipe('peanut', {
+          title: 'Peanut Rice', ingredients: [{ name: 'peanut' }, { name: 'rice' }],
+        }),
+      ],
+      {
+        query: 'chicken rice',
+        savedAllergies: ['peanuts'],
+        relaxable: ['time', 'cuisine', 'main-ingredient'],
+      }
+    );
+    expect(ranked).toEqual([]);
+  });
 });

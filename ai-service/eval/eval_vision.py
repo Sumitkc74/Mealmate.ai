@@ -32,8 +32,12 @@ DEFAULT IS MOCK: the mock provider returns the ground-truth labels,
 validating loading/sampling/scoring only -- NOT a model result.
 Live needs ``--live --confirm-quota`` + ``GEMINI_API_KEY``, is paced
 5 s between calls (12/min, under the 15/min free-tier cap),
-checkpointed per image, and capped at 30 calls by default
-(hard cap 60).
+checkpointed per image, and capped at 30 calls by default.
+``--limit N`` (alias ``--sample N``) raises the sample up to a hard
+cap of 120 calls, and ``--stratified`` draws it proportionally from
+label-count strata (1-2 / 3-5 / 6+ labelled items, seed 42) so
+sparse and dense photos are both represented; the sampling method
+and strata counts are recorded in the results.
 
 Run from ai-service:
 ``python eval/eval_vision.py``                       (mock)
@@ -65,7 +69,12 @@ if str(ROOT) not in sys.path:
 HERE = Path(__file__).resolve().parent
 REPORTS = HERE / "reports"
 DEFAULT_DATASET = HERE / "datasets" / "aicook"
-HARD_CAP = 60
+# Default live run stays 30 calls; --limit/--sample may raise it to
+# the hard cap for a larger (optionally stratified) sample. The cap
+# is a quota guard, not a quality claim: 120 calls at 5 s pacing is
+# ~10 minutes and must still be an explicit owner decision.
+HARD_CAP = 120
+DEFAULT_SAMPLE = 30
 AICOOK_WORKSPACE = "karel-cornelis-q2qqg"
 AICOOK_PROJECT = "aicook-lcv4d"
 AICOOK_VERSION = 1  # v1 = 516 original photos, no augmentation
@@ -197,6 +206,98 @@ def sample_cases(cases: list[dict[str, Any]], n: int = 30,
     if len(cases) <= n:
         return list(cases)
     return sorted(random.Random(seed).sample(cases, n), key=lambda c: c["id"])
+
+
+def label_count_stratum(case: dict[str, Any]) -> str:
+    """Stratum by labelled-item count: sparse / medium / dense photos.
+
+    Recall on a 2-item photo and a 12-item photo are different
+    difficulties; a plain random sample can over-represent whichever
+    density dominates the dataset, so larger runs can stratify.
+    """
+    n = len(case.get("expected_items", []))
+    if n <= 2:
+        return "1-2 labels"
+    if n <= 5:
+        return "3-5 labels"
+    return "6+ labels"
+
+
+def stratified_sample_cases(cases: list[dict[str, Any]], n: int = 30,
+                            seed: int = 42) -> list[dict[str, Any]]:
+    """Deterministic proportional stratified sample by label count.
+
+    Each stratum contributes in proportion to its share of the
+    dataset (largest-remainder allocation, at least one per non-empty
+    stratum when n allows), sampled with a per-stratum seeded RNG so
+    the same dataset + n + seed always picks the same images.
+    """
+    if n <= 0:
+        return []
+    if len(cases) <= n:
+        return sorted(cases, key=lambda c: c["id"])
+    strata: dict[str, list[dict[str, Any]]] = {}
+    for case in cases:
+        strata.setdefault(label_count_stratum(case), []).append(case)
+    total = len(cases)
+    quotas: dict[str, float] = {
+        name: n * len(group) / total for name, group in strata.items()}
+    allocation = {name: min(len(strata[name]), int(q))
+                  for name, q in quotas.items()}
+    # Largest-remainder top-up until n is reached (respecting sizes).
+    remainder_order = sorted(
+        strata, key=lambda name: quotas[name] - int(quotas[name]),
+        reverse=True)
+    while sum(allocation.values()) < n:
+        progressed = False
+        for name in remainder_order:
+            if sum(allocation.values()) >= n:
+                break
+            if allocation[name] < len(strata[name]):
+                allocation[name] += 1
+                progressed = True
+        if not progressed:  # pragma: no cover - n <= total guard above
+            break
+    picked: list[dict[str, Any]] = []
+    for name in sorted(strata):
+        group = sorted(strata[name], key=lambda c: c["id"])
+        rng = random.Random(f"{seed}:{name}")
+        picked.extend(rng.sample(group, allocation[name]))
+    return sorted(picked, key=lambda c: c["id"])
+
+
+def resolve_sample_size(sample: int | None, limit: int | None) -> int:
+    """Effective sample size: --limit wins over --sample, capped.
+
+    Both default to 30 live calls; either may raise the run up to
+    HARD_CAP. Values above the cap are clamped, never honoured.
+    """
+    requested = limit if limit is not None else (
+        sample if sample is not None else DEFAULT_SAMPLE)
+    return max(0, min(requested, HARD_CAP))
+
+
+def sampling_summary(cases_all: list[dict[str, Any]],
+                     sampled: list[dict[str, Any]],
+                     stratified: bool) -> dict[str, Any]:
+    """Provenance for the report: how the sample was drawn."""
+    def strata_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for row in rows:
+            key = label_count_stratum(row)
+            counts[key] = counts.get(key, 0) + 1
+        return dict(sorted(counts.items()))
+
+    return {
+        "method": ("stratified by label count (1-2 / 3-5 / 6+ labels), "
+                   "proportional, seed 42" if stratified else
+                   "uniform random, seed 42"),
+        "dataset_images": len(cases_all),
+        "sampled_images": len(sampled),
+        "hard_cap": HARD_CAP,
+        "dataset_strata": strata_counts(cases_all),
+        "sample_strata": strata_counts(sampled),
+    }
 
 
 # --- download (owner key required) ----------------------------------------
@@ -338,7 +439,8 @@ def run(provider: Callable[[dict[str, Any]], list[str]],
         checkpoint_path: Path | None = None,
         quota_retry_seconds: float = 35.0,
         sleep: Callable[[float], None] = time.sleep,
-        progress: bool = False) -> dict[str, Any]:
+        progress: bool = False,
+        sampling: dict[str, Any] | None = None) -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     latencies: list[float] = []
     if checkpoint_path and checkpoint_path.exists():
@@ -394,6 +496,9 @@ def run(provider: Callable[[dict[str, Any]], list[str]],
                  "(same logic as POST /pantry/vision)."),
         "dataset": "AICook v1 (516 real fridge photos, 30 classes, MIT)",
         "sample_seed": 42,
+        "sampling": sampling or {
+            "method": "uniform random, seed 42",
+            "sampled_images": len(cases), "hard_cap": HARD_CAP},
         "resumed_cases": resumed,
         "median_latency_ms": (round(statistics.median(latencies), 2)
                               if latencies else 0.0),
@@ -410,7 +515,16 @@ def main() -> int:
                          "(needs ROBOFLOW_API_KEY, free account)")
     ap.add_argument("--live", action="store_true")
     ap.add_argument("--confirm-quota", action="store_true")
-    ap.add_argument("--sample", type=int, default=30)
+    ap.add_argument("--sample", type=int, default=None,
+                    help=f"images to score (default {DEFAULT_SAMPLE}, "
+                         f"hard cap {HARD_CAP})")
+    ap.add_argument("--limit", type=int, default=None,
+                    help="alias for --sample; wins when both are given "
+                         f"(hard cap {HARD_CAP})")
+    ap.add_argument("--stratified", action="store_true",
+                    help="stratify the sample by labelled-item count "
+                         "(1-2 / 3-5 / 6+ labels, proportional, seed 42) "
+                         "instead of uniform random")
     ap.add_argument("--delay-seconds", type=float, default=None)
     ap.add_argument("--fresh", action="store_true")
     args = ap.parse_args()
@@ -431,10 +545,13 @@ def main() -> int:
               "Download first: set ROBOFLOW_API_KEY (free Roboflow "
               "account) and run with --download-aicook. No calls made.")
         return 2
-    n = max(0, min(args.sample, HARD_CAP))
-    cases = sample_cases(cases_all, n)
+    n = resolve_sample_size(args.sample, args.limit)
+    cases = (stratified_sample_cases(cases_all, n) if args.stratified
+             else sample_cases(cases_all, n))
+    sampling = sampling_summary(cases_all, cases, args.stratified)
     print(f"Dataset: {len(cases_all)} labelled images; "
-          f"sample: {len(cases)} (seed 42).")
+          f"sample: {len(cases)} ({sampling['method']}; "
+          f"strata {sampling['sample_strata']}).")
 
     if args.live:
         if not args.confirm_quota:
@@ -448,10 +565,11 @@ def main() -> int:
             checkpoint.unlink()
         delay = 5.0 if args.delay_seconds is None else max(0.0, args.delay_seconds)
         results = run(live_provider, cases, "live", delay_seconds=delay,
-                      checkpoint_path=checkpoint, progress=True)
+                      checkpoint_path=checkpoint, progress=True,
+                      sampling=sampling)
         stem = "vision_eval_live"
     else:
-        results = run(mock_provider, cases, "mock")
+        results = run(mock_provider, cases, "mock", sampling=sampling)
         stem = "vision_eval"
     REPORTS.mkdir(parents=True, exist_ok=True)
     (REPORTS / f"{stem}_results.json").write_text(
@@ -461,7 +579,8 @@ def main() -> int:
         "# Pantry-vision evaluation (real fridge photos)", "",
         f"Mode: **{results['mode']}** — {results['note']}", "",
         f"Dataset: {results['dataset']}; sample {agg.get('images', 0)} "
-        "images (seed 42).", "",
+        f"images ({results['sampling']['method']}; sample strata "
+        f"{results['sampling'].get('sample_strata', {})}).", "",
         f"- Micro precision (strict) {agg['micro_strict']['precision']} "
         "[share of all named items that are labelled], recall "
         f"{agg['micro_strict']['recall']} [share of labelled items "

@@ -17,6 +17,8 @@ import json
 import logging
 import os
 import re
+import threading
+import time
 from typing import Any, Iterator
 
 from .cache import get_cache, make_key
@@ -59,6 +61,100 @@ def _record(operation: str, outcome: str, prompt_chars: int, output_chars: int =
     """
     record_llm_call(operation, outcome)
     record_llm_tokens(operation, prompt_chars=prompt_chars, output_chars=output_chars)
+    # Health state tracks real Gemini attempts only: a fallback
+    # provider's success must not mark Gemini generation-verified.
+    if outcome == "ok":
+        note_generation_result(True, operation=operation)
+    elif outcome.split(":", 1)[0] in (
+        "quota_exceeded", "model_not_found", "api_error",
+        "empty_response", "bad_shape", "configure_failed",
+    ):
+        note_generation_result(False, operation=operation,
+                               error_kind=outcome.split(":", 1)[0])
+
+
+# --- Gemini health state -------------------------------------------------
+# Three separate facts, because "configured" was being read as
+# "working": (1) configured = an API key is present; (2) connectivity
+# = what the last real Gemini attempt in this process did (unknown
+# until one happens); (3) generation_verified = at least one real
+# Gemini generation has succeeded in this process. Reading the state
+# never makes a network/quota call -- health checks must stay free.
+_health_lock = threading.Lock()
+_health_state: dict[str, Any] = {
+    "last_attempt_at": None,
+    "last_success_at": None,
+    "last_failure_at": None,
+    "last_operation": None,
+    "last_error_kind": None,
+    "generation_verified": False,
+    "consecutive_failures": 0,
+}
+
+
+def note_generation_result(success: bool, *, operation: str,
+                           error_kind: str | None = None) -> None:
+    """Record the outcome of a real Gemini call (never a cache hit)."""
+    now = time.time()
+    with _health_lock:
+        _health_state["last_attempt_at"] = now
+        _health_state["last_operation"] = operation
+        if success:
+            _health_state["last_success_at"] = now
+            _health_state["generation_verified"] = True
+            _health_state["last_error_kind"] = None
+            _health_state["consecutive_failures"] = 0
+        else:
+            _health_state["last_failure_at"] = now
+            _health_state["last_error_kind"] = error_kind or "api_error"
+            _health_state["consecutive_failures"] += 1
+
+
+def reset_health_state() -> None:
+    """Forget recorded attempts (tests / process restart equivalent)."""
+    with _health_lock:
+        _health_state.update({
+            "last_attempt_at": None, "last_success_at": None,
+            "last_failure_at": None, "last_operation": None,
+            "last_error_kind": None, "generation_verified": False,
+            "consecutive_failures": 0,
+        })
+
+
+def health_state() -> dict[str, Any]:
+    """Configured / connectivity / generation-verified, quota-free.
+
+    ``connectivity`` is ``"unknown"`` when no Gemini call has been
+    attempted in this process, ``"ok"`` when the last attempt
+    succeeded, and ``"failed"`` when it failed (``last_error_kind``
+    says how: quota_exceeded, model_not_found, api_error,
+    empty_response, ...). Timestamps are epoch seconds or null.
+    This function reads only the environment and in-process state;
+    it never calls the provider.
+    """
+    with _health_lock:
+        state = dict(_health_state)
+    configured = is_gemini_available()
+    if state["last_attempt_at"] is None:
+        connectivity = "unknown"
+    elif (state["last_success_at"] is not None
+          and (state["last_failure_at"] is None
+               or state["last_success_at"] >= state["last_failure_at"])):
+        connectivity = "ok"
+    else:
+        connectivity = "failed"
+    return {
+        "configured": configured,
+        "model": _model_name() if configured else None,
+        "connectivity": connectivity,
+        "generation_verified": bool(state["generation_verified"]),
+        "last_attempt_at": state["last_attempt_at"],
+        "last_success_at": state["last_success_at"],
+        "last_failure_at": state["last_failure_at"],
+        "last_operation": state["last_operation"],
+        "last_error_kind": state["last_error_kind"],
+        "consecutive_failures": state["consecutive_failures"],
+    }
 
 
 class GeminiQuotaError(RuntimeError):

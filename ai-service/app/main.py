@@ -167,10 +167,15 @@ def create_app() -> FastAPI:
             return JSONResponse(
                 status_code=503,
                 content=HealthResponse(
-                    success=False, env=s.env, model_loaded=False
+                    success=False, env=s.env, model_loaded=False,
+                    gemini=gemini.health_state(),
                 ).model_dump(),
             )
-        return HealthResponse(env=s.env, model_loaded=True)
+        # gemini.health_state() is in-process state only (configured /
+        # last attempt / generation verified); it never calls the
+        # provider, so /health spends no quota.
+        return HealthResponse(
+            env=s.env, model_loaded=True, gemini=gemini.health_state())
 
     @app.get("/capabilities", tags=["meta"])
     def capabilities() -> dict[str, object]:
@@ -192,6 +197,12 @@ def create_app() -> FastAPI:
                 "model": active_model,
                 "available": gemini.is_available(),
                 "fallback_active": not gemini.is_gemini_available() and gemini.is_available(),
+                # "available" only means configured. gemini_health
+                # separates configured from connectivity (last real
+                # attempt: unknown/ok/failed) and generation_verified
+                # (a real Gemini generation succeeded in this
+                # process). Quota-free to read.
+                "gemini_health": gemini.health_state(),
             },
             "features": {
                 "recommend": True,

@@ -40,17 +40,25 @@ baseline before any online A/B test.
 .\.venv\Scripts\python.exe eval/run_ai_eval.py
 ```
 
-Scores semantic search (50 queries), hybrid recommendation (30 pantry
-cases) and similar-recipe lookup (30 seeds) against
-`datasets/ai_eval_dataset.json` over the bundled 64-recipe corpus:
-precision@5/@10, recall@10, MRR, hit@5, median/p95 in-process latency,
-plus safety checks (12 dietary/allergen cases, 32 ingredient-matching
-pairs). Outputs `reports/ai_eval_results.json` and
-`reports/ai_eval_report.md`. Dec 24, 2026 run: search hit@5 1.00 /
-MRR 0.88, recommend hit@5 1.00 / MRR 1.00, similar hit@5 0.93 /
-MRR 0.87; allergen violations 0/201, dietary-tag violations 1/49.
-One author labeler, 1-4 relevant recipes per case, no user interaction
-data — a regression signal, not an absolute quality claim.
+Scores semantic search, hybrid recommendation and similar-recipe
+lookup against `datasets/ai_eval_dataset.json` over the expanded
+134-recipe corpus (below): precision@5/@10, ceiling-normalized
+precision@5 [raw P@5 as a share of the highest P@5 the label-set
+sizes allow; 1.0 means the top 5 held every labeled relevant recipe
+it could hold], recall@10, MRR, hit@5, median/p95 in-process
+latency, plus safety checks (dietary/allergen cases,
+ingredient-matching pairs). Outputs `reports/ai_eval_results.json`
+and `reports/ai_eval_report.md`. Current dataset (Dec 27, 2026):
+75 search / 42 recommend / 42 similar cases, 18 dietary cases,
+56 ingredient-matching pairs. Dec 27, 2026 run: search P@5 0.3787
+(ceiling-normalized 0.6593), hit@5 0.9467, MRR 0.8446; recommend
+P@5 0.4333 (ceiling-normalized 0.7008), hit@5 1.00, MRR 0.9484;
+similar P@5 0.3905 (ceiling-normalized 0.4992), hit@5 0.8810,
+MRR 0.7226; allergen violations 0/272, dietary-tag violations 0/90.
+One author labeler, 1-8 relevant recipes per case, no user
+interaction data — a regression signal, not an absolute quality
+claim. (The earlier 50/30/30-case bundled-corpus run is superseded
+by the expanded-corpus runs below.)
 
 ## RAG grounding / hallucination evaluation
 
@@ -99,6 +107,26 @@ form a plateau, but the parameters were still selected on this same eval,
 so treat the delta as a regression signal, not an unbiased estimate.
 Recommend P@5 0.4222 (ceiling 0.65), similar P@5 0.4389 (ceiling 0.8222);
 allergen violations 0/223, dietary-tag violations 0/50.
+
+Dec 27, 2026 expansion: search-66..75, rec-37..42, sim-37..42 added
+(labels written from corpus titles/tags/ingredients before running
+the ranker on the new cases), ingredient-match cases ing-33..56
+(allergen derivatives — lactose/whey/ghee/albumin/seitan — alternative
+names — groundnut/prawn/tahini/shoyu — and safe compounds —
+sunflower seed butter, butter beans, cream of tartar, coconut
+yogurt, vegan cheese; the matcher in `app/_text.py` was fixed where
+the new cases exposed misses), and dietary cases diet-13..18
+(conflicting allergy + diet + pantry constraints). The report now
+also prints ceiling-normalized P@5 per task and per baseline.
+Dec 27 run (75/42/42 cases): search P@5 0.3787
+[share of top-5 labeled relevant] / ceiling-normalized 0.6593,
+hit@5 0.9467, MRR 0.8446, recall@10 0.7285; recommend P@5 0.4333 /
+0.7008, hit@5 1.00, MRR 0.9484; similar P@5 0.3905 / 0.4992,
+hit@5 0.8810, MRR 0.7226; allergen violations 0/272, dietary-tag
+violations 0/90, ingredient-match FP/FN rates 0. The new search
+cases are harder (search-68/69 returned no labeled relevant recipe
+in the top 5), so headline numbers are not directly comparable to
+the Dec 24 run — that is the point of adding them.
 
 ## Duplicate scan
 
@@ -157,7 +185,21 @@ coverage; the hand-labeled harness above remains the relevance signal.
 meal plan / recipe generation / pantry photo) scoring hallucinated
 dishes, invented ingredients, quantity/nutrition/instruction
 plausibility, dietary compliance, plan coverage/variety, and
-photo-item precision/recall. Mock 48/48 (harness validation, not a
+photo-item precision/recall. Dec 27, 2026 the scorer also gained
+substitution-safety checks (a suggested swap must not break the
+dietary/allergen rules or leave the allowed list), extended
+nutrition plausibility (single-macro-vs-total, saturated-fat/sugar
+subset rules, sodium/fiber/cholesterol ceilings), and
+instruction-ingredient consistency scoring (instructions naming
+unlisted foods fail; listed-but-unmentioned coverage is scored),
+each reported as a per-case hallucination sub-score. Every failure
+now records its exact check and detail (`failure_reasons` /
+`failed_checks`, aggregated into top-level `failures` and a
+Failures section in the report), so a summary-only copy still shows
+why a case failed — the Dec 26 gen-05 failure below was
+unrecoverable from the committed summary for exactly that reason;
+its exact check remains unknown and is not guessed here. Mock
+48/48 (harness validation, not a
 model result). Live Dec 26, 2026 (scorer-fixed harness, 9bcc139):
 **47/48 passed** [cases passing every check for their category],
 median 1108.78 ms [typical call time] — chat 12/12, meal plan
@@ -210,10 +252,15 @@ $env:GEMINI_API_KEY = "<key from ai-service/.env>"
 ```
 
 Images land in `eval/datasets/aicook/` (gitignored, licence note
-written alongside). Live = 30 calls default (hard cap 60), 5 s
-pacing, per-image checkpoint/resume. Mock echoes ground-truth
-labels and validates loading/sampling/scoring only — not a model
-result. Limits: one fridge, fixed camera, 30 classes.
+written alongside). Live = 30 calls default (hard cap 120), 5 s
+pacing, per-image checkpoint/resume. `--limit N` (alias
+`--sample N`) raises the sample up to the cap, and `--stratified`
+draws it proportionally from label-count strata (1-2 / 3-5 / 6+
+labelled items, seed 42) so sparse and dense photos are both
+represented; the sampling method and strata counts are recorded in
+the results. Mock echoes ground-truth labels and validates
+loading/sampling/scoring only — not a model result. Limits: one
+fridge, fixed camera, 30 classes.
 Live-run Dec 27, 2026 by the owner
 (`GEMINI_VISION_MODEL=gemini-3.5-flash-lite`, 30 images):
 precision 0.9569 [share of named items within the 30-class
@@ -222,4 +269,10 @@ items named — about 29% missed], F1 0.8147 [combined
 precision/recall score], all micro_vocab [vocabulary-filtered;
 strict precision not reported]. One fridge, fixed camera, one
 run — a regression signal, not general fridge performance.
-Report: `reports/vision_eval_live_report.md`.
+Report: `reports/vision_eval_live_report.md`. The high precision /
+low recall shape motivated a Dec 27, 2026 `parse_image` prompt
+change (systematic shelf-by-shelf scan, door/crisper/edge pass,
+partially visible items included at lower confidence, with an
+explicit do-not-guess precision guard); it has not been live-run
+yet, so no recall improvement is claimed until the owner re-runs
+the same 30-image sample.

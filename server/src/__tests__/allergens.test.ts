@@ -30,19 +30,17 @@ describe('expandAllergies', () => {
 
 describe('findAllergyConflict', () => {
   it('reports the ingredient and the saved group allergy for a member ingredient', () => {
-    const conflict = findAllergyConflict(
-      ['flour', 'milk', 'egg', 'butter', 'sugar'],
-      ['dairy']
-    );
+    const conflict = findAllergyConflict(['flour', 'milk', 'egg', 'butter', 'sugar'], ['dairy']);
     expect(conflict).not.toBeNull();
     expect(conflict?.ingredient).toBe('milk');
     expect(conflict?.allergy).toBe('dairy');
   });
 
   it('catches a saved member allergy directly', () => {
-    expect(
-      findAllergyConflict(['flour', 'milk'], ['milk'])
-    ).toEqual({ ingredient: 'milk', allergy: 'milk' });
+    expect(findAllergyConflict(['flour', 'milk'], ['milk'])).toEqual({
+      ingredient: 'milk',
+      allergy: 'milk',
+    });
   });
 
   it('returns null when nothing conflicts', () => {
@@ -81,9 +79,10 @@ describe('findAllergyConflict', () => {
   });
 
   it('still blocks a recipe with plant milk AND real milk for a dairy allergy', () => {
-    expect(
-      findAllergyConflict(['coconut milk', 'milk', 'rice'], ['dairy'])
-    ).toEqual({ ingredient: 'milk', allergy: 'dairy' });
+    expect(findAllergyConflict(['coconut milk', 'milk', 'rice'], ['dairy'])).toEqual({
+      ingredient: 'milk',
+      allergy: 'dairy',
+    });
   });
 
   it('still blocks soy milk for a soy allergy, but not for a dairy allergy', () => {
@@ -137,4 +136,58 @@ describe('built-in allergen presets', () => {
       expect(findAllergyConflict(['rice', 'tomato'], [preset])).toBeNull();
     });
   }
+});
+
+describe('ai-service _text.py mirror: derivatives and alternative names', () => {
+  // Synced Dec 27, 2026 with _COMPOUND_ALLERGEN_WORDS in
+  // ai-service/app/_text.py. The client mirror
+  // (client/src/lib/allergens.ts) needs the same sync.
+  it.each([
+    ['milk', 'ghee'],
+    ['milk', 'whey protein'],
+    ['dairy', 'ghee'],
+    ['dairy', 'whey'],
+    ['dairy', 'caseinate'],
+    ['butter', 'ghee'],
+    ['eggs', 'albumin'],
+    ['egg', 'ovalbumin'],
+    ['eggs', 'mayonnaise'],
+    ['gluten', 'seitan'],
+    ['wheat', 'seitan'],
+    ['sesame', 'tahini'],
+    ['peanuts', 'groundnut oil'],
+    ['peanut', 'groundnut'],
+    ['shrimp', 'prawns'],
+    ['shellfish', 'prawn'],
+    ['soy', 'shoyu'],
+  ])('%s allergy blocks %s', (allergy, ingredient) => {
+    expect(findAllergyConflict([ingredient, 'rice'], [allergy])).not.toBeNull();
+  });
+});
+
+describe('ai-service _text.py mirror: safe compounds are not dairy', () => {
+  it.each([
+    'sunflower seed butter',
+    'butter beans',
+    'cream of tartar',
+    'coconut yogurt',
+    'soy yogurt',
+    'vegan cheese',
+    'plant based cheese',
+    'plant-based cheese',
+  ])('dairy allergy allows %s', (ingredient) => {
+    expect(findAllergyConflict([ingredient, 'rice'], ['dairy'])).toBeNull();
+  });
+
+  it('safe compound plus the real allergen still blocks', () => {
+    expect(findAllergyConflict(['butter beans', 'butter'], ['dairy'])).not.toBeNull();
+    expect(findAllergyConflict(['coconut yogurt', 'yogurt'], ['dairy'])).not.toBeNull();
+    expect(findAllergyConflict(['vegan cheese', 'cheese'], ['dairy'])).not.toBeNull();
+    expect(findAllergyConflict(['cream of tartar', 'cream'], ['dairy'])).not.toBeNull();
+    expect(findAllergyConflict(['sunflower seed butter', 'butter'], ['dairy'])).not.toBeNull();
+  });
+
+  it('soy yogurt still blocks a soy allergy', () => {
+    expect(findAllergyConflict(['soy yogurt'], ['soy'])).not.toBeNull();
+  });
 });

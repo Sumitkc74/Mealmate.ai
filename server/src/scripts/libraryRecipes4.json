@@ -1,0 +1,513 @@
+[
+  {
+    "cookTime": 0,
+    "cuisine": "italian",
+    "description": "Sliced ripe tomatoes and fresh mozzarella layered with basil, olive oil and a little balsamic vinegar. No cooking, ready in minutes.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "Rainer Zenz",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Caprese-1.jpg",
+      "title": "Caprese-1.jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/Caprese-1.jpg/960px-Caprese-1.jpg",
+    "ingredients": [
+      {
+        "name": "ripe tomatoes, sliced",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh mozzarella, sliced",
+        "quantity": 250,
+        "unit": "g"
+      },
+      {
+        "name": "fresh basil leaves",
+        "quantity": 20,
+        "unit": "pcs"
+      },
+      {
+        "name": "extra virgin olive oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "balsamic vinegar",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "flaky sea salt",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper, freshly ground",
+        "quantity": 0.25,
+        "unit": "tsp"
+      },
+      {
+        "name": "lemon zest",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Slice the tomatoes and mozzarella into rounds about 5 mm thick.",
+      "Arrange them on a platter in overlapping alternating rows.",
+      "Tuck the basil leaves between the slices.",
+      "Drizzle with the olive oil and balsamic vinegar.",
+      "Season with flaky salt, black pepper and lemon zest, and serve at once."
+    ],
+    "nutrition": {
+      "calories": 210,
+      "carbs": 6,
+      "fat": 16,
+      "fiber": 2,
+      "protein": 11,
+      "sodium": 320,
+      "sugar": 4
+    },
+    "prepTime": 10,
+    "servings": 4,
+    "slug": "italian-caprese-salad",
+    "tags": [
+      "vegetarian",
+      "gluten-free",
+      "salad",
+      "no-cook",
+      "quick",
+      "starter"
+    ],
+    "title": "Italian Caprese Salad"
+  },
+  {
+    "cookTime": 0,
+    "cuisine": "greek",
+    "description": "Chunky tomatoes, cucumber, red onion and Kalamata olives under a slab of feta with oregano and olive oil, the way horiatiki is served in Greece.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "Armineaghayan",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Greek_Salad_from_Thessaloniki.jpg",
+      "title": "Greek Salad from Thessaloniki.jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Greek_Salad_from_Thessaloniki.jpg/960px-Greek_Salad_from_Thessaloniki.jpg",
+    "ingredients": [
+      {
+        "name": "ripe tomatoes, cut into wedges",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "cucumber, thickly sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "red onion, thinly sliced",
+        "quantity": 0.5,
+        "unit": "pcs"
+      },
+      {
+        "name": "green bell pepper, sliced",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "Kalamata olives",
+        "quantity": 80,
+        "unit": "g"
+      },
+      {
+        "name": "feta cheese, in one slab",
+        "quantity": 150,
+        "unit": "g"
+      },
+      {
+        "name": "extra virgin olive oil",
+        "quantity": 3,
+        "unit": "tbsp"
+      },
+      {
+        "name": "dried oregano",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "red wine vinegar",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Put the tomatoes, cucumber, onion and bell pepper in a wide shallow bowl.",
+      "Scatter the olives over the vegetables.",
+      "Lay the slab of feta on top without crumbling it.",
+      "Drizzle with the olive oil and red wine vinegar.",
+      "Sprinkle with oregano and salt, and serve unmixed so everyone breaks into the feta at the table."
+    ],
+    "nutrition": {
+      "calories": 240,
+      "carbs": 10,
+      "fat": 20,
+      "fiber": 3,
+      "protein": 6,
+      "sodium": 780,
+      "sugar": 6
+    },
+    "prepTime": 12,
+    "servings": 4,
+    "slug": "greek-village-salad",
+    "tags": [
+      "vegetarian",
+      "gluten-free",
+      "salad",
+      "no-cook",
+      "quick",
+      "mediterranean"
+    ],
+    "title": "Greek Village Salad"
+  },
+  {
+    "cookTime": 3,
+    "cuisine": "american",
+    "description": "Smashed avocado with lemon and chili flakes on toasted sourdough, finished with sesame seeds. A five-minute breakfast.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "Jami430",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Avocado_toast_with_sesame_seeds.jpg",
+      "title": "Avocado toast with sesame seeds.jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6c/Avocado_toast_with_sesame_seeds.jpg/960px-Avocado_toast_with_sesame_seeds.jpg",
+    "ingredients": [
+      {
+        "name": "sourdough bread, thickly sliced",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "ripe avocado",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "sesame seeds",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "chili flakes",
+        "quantity": 0.25,
+        "unit": "tsp"
+      },
+      {
+        "name": "extra virgin olive oil",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "flaky sea salt",
+        "quantity": 0.25,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper, freshly ground",
+        "quantity": 0.25,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Toast the sourdough slices until crisp and golden, about 3 minutes.",
+      "Halve the avocado, remove the stone and scoop the flesh into a bowl.",
+      "Mash roughly with a fork, keeping some chunks, and stir in the lemon juice, salt and pepper.",
+      "Pile the avocado onto the toast and drizzle with olive oil.",
+      "Scatter with sesame seeds and chili flakes, and eat straight away."
+    ],
+    "nutrition": {
+      "calories": 320,
+      "carbs": 30,
+      "fat": 20,
+      "fiber": 9,
+      "protein": 7,
+      "sodium": 420,
+      "sugar": 3
+    },
+    "prepTime": 5,
+    "servings": 2,
+    "slug": "avocado-toast-with-sesame-seeds",
+    "tags": [
+      "vegan",
+      "breakfast",
+      "quick",
+      "snack"
+    ],
+    "title": "Avocado Toast with Sesame Seeds"
+  },
+  {
+    "cookTime": 4,
+    "cuisine": "italian",
+    "description": "Garlic-rubbed grilled bread topped with chopped tomatoes, basil and olive oil. Make the topping while the bread toasts.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "Abi Porter",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tomato_and_basil_bruschetta_(4925749658).jpg",
+      "title": "Tomato and basil bruschetta (4925749658).jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/Tomato_and_basil_bruschetta_%284925749658%29.jpg/960px-Tomato_and_basil_bruschetta_%284925749658%29.jpg",
+    "ingredients": [
+      {
+        "name": "rustic bread, thickly sliced",
+        "quantity": 4,
+        "unit": "pcs"
+      },
+      {
+        "name": "ripe tomatoes, finely chopped",
+        "quantity": 3,
+        "unit": "pcs"
+      },
+      {
+        "name": "fresh basil leaves, torn",
+        "quantity": 12,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic clove, halved",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "extra virgin olive oil",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "balsamic vinegar",
+        "quantity": 1,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "black pepper, freshly ground",
+        "quantity": 0.25,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Stir the tomatoes, basil, olive oil, balsamic vinegar, salt and pepper together and leave to stand.",
+      "Grill or toast the bread slices until crisp at the edges, about 4 minutes.",
+      "Rub the cut side of the garlic over the hot toast.",
+      "Spoon the tomato mixture, with its juices, over each slice.",
+      "Serve immediately, before the bread softens."
+    ],
+    "nutrition": {
+      "calories": 180,
+      "carbs": 24,
+      "fat": 7,
+      "fiber": 3,
+      "protein": 5,
+      "sodium": 380,
+      "sugar": 5
+    },
+    "prepTime": 8,
+    "servings": 4,
+    "slug": "italian-tomato-basil-bruschetta",
+    "tags": [
+      "vegan",
+      "starter",
+      "quick",
+      "snack",
+      "mediterranean"
+    ],
+    "title": "Italian Tomato Basil Bruschetta"
+  },
+  {
+    "cookTime": 0,
+    "cuisine": "american",
+    "description": "Banana blended with oat milk, rolled oats, peanut butter and cinnamon for a thick, filling breakfast drink in five minutes.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "Ourlibrary",
+      "license": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Banana_Smoothie.jpg",
+      "title": "Banana Smoothie.jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Banana_Smoothie.jpg/500px-Banana_Smoothie.jpg",
+    "ingredients": [
+      {
+        "name": "ripe bananas",
+        "quantity": 2,
+        "unit": "pcs"
+      },
+      {
+        "name": "oat milk",
+        "quantity": 300,
+        "unit": "ml"
+      },
+      {
+        "name": "rolled oats",
+        "quantity": 40,
+        "unit": "g"
+      },
+      {
+        "name": "peanut butter",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "ground cinnamon",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "vanilla extract",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "ice cubes",
+        "quantity": 6,
+        "unit": "pcs"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 1,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Peel the bananas and break them into the blender jug.",
+      "Add the oat milk, oats, peanut butter, cinnamon, vanilla and lemon juice.",
+      "Blend for 1 minute until completely smooth.",
+      "Add the ice cubes and blend again until thick and cold.",
+      "Pour into two glasses and drink straight away."
+    ],
+    "nutrition": {
+      "calories": 290,
+      "carbs": 48,
+      "fat": 8,
+      "fiber": 6,
+      "protein": 7,
+      "sodium": 90,
+      "sugar": 24
+    },
+    "prepTime": 5,
+    "servings": 2,
+    "slug": "banana-oat-smoothie",
+    "tags": [
+      "vegan",
+      "dairy-free",
+      "drink",
+      "breakfast",
+      "quick",
+      "no-cook"
+    ],
+    "title": "Banana Oat Smoothie"
+  },
+  {
+    "cookTime": 0,
+    "cuisine": "turkish",
+    "description": "Cool yogurt with grated cucumber, garlic, dill and olive oil, served as a dip or a light chilled soup. No cooking at all.",
+    "difficulty": "easy",
+    "imageCredit": {
+      "creator": "Noumenon",
+      "license": "Public domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cacik.jpg",
+      "title": "Cacik.jpg"
+    },
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/Cacik.jpg/960px-Cacik.jpg",
+    "ingredients": [
+      {
+        "name": "plain yogurt",
+        "quantity": 500,
+        "unit": "g"
+      },
+      {
+        "name": "cucumber, grated",
+        "quantity": 1,
+        "unit": "pcs"
+      },
+      {
+        "name": "garlic, finely grated",
+        "quantity": 1,
+        "unit": "cloves"
+      },
+      {
+        "name": "fresh dill, chopped",
+        "quantity": 2,
+        "unit": "tbsp"
+      },
+      {
+        "name": "extra virgin olive oil",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "lemon juice",
+        "quantity": 1,
+        "unit": "tbsp"
+      },
+      {
+        "name": "dried mint",
+        "quantity": 0.5,
+        "unit": "tsp"
+      },
+      {
+        "name": "salt",
+        "quantity": 0.5,
+        "unit": "tsp"
+      }
+    ],
+    "instructions": [
+      "Grate the cucumber, sprinkle with a pinch of the salt and squeeze out as much liquid as you can.",
+      "Whisk the yogurt in a bowl until smooth, loosening with a splash of cold water if you want it soup-like.",
+      "Stir in the cucumber, garlic, dill, lemon juice, dried mint and remaining salt.",
+      "Taste and adjust the salt and lemon.",
+      "Drizzle with olive oil and a little extra dill, and serve chilled."
+    ],
+    "nutrition": {
+      "calories": 120,
+      "carbs": 9,
+      "fat": 6,
+      "fiber": 1,
+      "protein": 6,
+      "sodium": 340,
+      "sugar": 7
+    },
+    "prepTime": 10,
+    "servings": 4,
+    "slug": "turkish-cacik",
+    "tags": [
+      "vegetarian",
+      "gluten-free",
+      "no-cook",
+      "quick",
+      "side",
+      "mediterranean"
+    ],
+    "title": "Turkish Cacik"
+  }
+]

@@ -61,6 +61,10 @@ export function AppLayout() {
             About
           </Link>
           <span className="text-line-strong">·</span>
+          <Link to="/evaluation" className="inline-flex min-h-[44px] items-center px-2 py-2 hover:text-ink hover:underline">
+            Evaluation
+          </Link>
+          <span className="text-line-strong">·</span>
           <Link to="/status" className="inline-flex min-h-[44px] items-center px-2 py-2 hover:text-ink hover:underline">
             Service status
           </Link>

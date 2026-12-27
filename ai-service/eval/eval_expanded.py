@@ -10,8 +10,17 @@ recipe generation, and pantry-photo item detection.
   checkable proxy; see docs/EVALUATION_METHODOLOGY.md);
 - quantity plausibility (absurd amounts, e.g. 5000 cups);
 - nutrition-claim plausibility (kcal/protein ranges, macro-calorie
-  consistency when protein/carbs/fat are all stated);
+  consistency, single-macro-vs-total, saturated-fat/sugar subset
+  rules, sodium/fiber/cholesterol ceilings);
+- substitution safety (a suggested swap whose replacement breaks
+  the dietary/allergen rules or leaves the allowed list);
+- instruction-ingredient consistency (instructions naming foods
+  that were never listed/allowed; listed-but-unmentioned coverage);
 - instruction plausibility (step presence, absurd temperatures/times);
+- per-case failure diagnostics: every failure records the exact
+  check and detail (`failure_reasons`/`failed_checks`, aggregated
+  into top-level `failures`), so a summary-only copy still shows
+  why a case failed;
 - dietary/allergen compliance (term lists per dietary pattern);
 - meal-plan structure (day/slot coverage, dish variety);
 - pantry-photo precision/recall/F1 against expected items.
@@ -148,7 +157,14 @@ def check_quantities(text: str) -> list[str]:
 
 
 def check_nutrition(text: str) -> list[str]:
-    """Plausibility only -- not a nutrition accuracy check."""
+    """Plausibility only -- not a nutrition accuracy check.
+
+    Beyond per-serving ranges and macro-calorie consistency: a single
+    macro cannot contribute more calories than the stated total,
+    saturated fat cannot exceed total fat, sugar cannot exceed total
+    carbs, and sodium/fiber/sugar/cholesterol have per-serving
+    ceilings a real serving cannot plausibly pass.
+    """
     issues = []
     kcal = re.search(r"(\d+(?:\.\d+)?)\s*(?:kcal|calories)\b", text, re.I)
     if kcal and not (0 < float(kcal.group(1)) <= 3000):
@@ -165,6 +181,34 @@ def check_nutrition(text: str) -> list[str]:
         stated = float(kcal.group(1))
         if stated and abs(est - stated) / stated > 0.4:
             issues.append(f"macro calories ~{est:.0f} vs stated {stated:.0f} kcal")
+    if kcal:
+        stated = float(kcal.group(1))
+        for name, per_gram in (("protein", 4), ("carbs", 4), ("fat", 9)):
+            if name in macros and stated and macros[name] * per_gram > stated * 1.15:
+                issues.append(
+                    f"{name} alone is ~{macros[name] * per_gram:.0f} kcal, "
+                    f"above stated {stated:.0f} kcal")
+    extra = {}
+    for name, pattern, limit, unit in (
+        ("saturated fat", r"saturated fat\D{0,12}(\d+(?:\.\d+)?)\s*g\b", 100, "g"),
+        ("sugar", r"sugar\D{0,12}(\d+(?:\.\d+)?)\s*g\b", 200, "g"),
+        ("fiber", r"(?:fibre|fiber)\D{0,12}(\d+(?:\.\d+)?)\s*g\b", 100, "g"),
+        ("sodium", r"sodium\D{0,12}(\d+(?:\.\d+)?)\s*mg\b", 10000, "mg"),
+        ("cholesterol", r"cholesterol\D{0,12}(\d+(?:\.\d+)?)\s*mg\b", 2000, "mg"),
+    ):
+        m = re.search(pattern, text, re.I)
+        if m:
+            extra[name] = float(m.group(1))
+            if extra[name] > limit:
+                issues.append(f"{name}={extra[name]}{unit} above {limit}{unit}")
+    if "saturated fat" in extra and "fat" in macros \
+            and extra["saturated fat"] > macros["fat"]:
+        issues.append(
+            f"saturated fat {extra['saturated fat']}g above total fat "
+            f"{macros['fat']}g")
+    if "sugar" in extra and "carbs" in macros and extra["sugar"] > macros["carbs"]:
+        issues.append(
+            f"sugar {extra['sugar']}g above total carbs {macros['carbs']}g")
     return issues
 
 
@@ -257,9 +301,192 @@ def check_invented_ingredients(text: str, allowed: list[str]) -> list[str]:
     return invented
 
 
+_SUBSTITUTION_PATTERNS = (
+    re.compile(r"substitut\w*\s+(?:the\s+)?(.+?)\s+(?:with|for)\s+(.+?)(?=[.;\n]|$)", re.I),
+    re.compile(r"replace\s+(?:the\s+)?(.+?)\s+with\s+(.+?)(?=[.;\n]|$)", re.I),
+    re.compile(r"swap\s+(?:the\s+)?(.+?)\s+for\s+(.+?)(?=[.;\n]|$)", re.I),
+    re.compile(r"instead of\s+(?:the\s+)?(.+?),\s*(?:use|try|add)\s+(.+?)(?=[.;\n]|$)", re.I),
+    re.compile(r"(.+?)\s+can be replaced\s+(?:by|with)\s+(.+?)(?=[.;\n]|$)", re.I),
+)
+
+
+def _allowed_words(allowed: list[str]) -> set[str]:
+    words = {_singular(w) for w in _DESCRIPTORS}
+    for ing in allowed:
+        words.update(_singular(w) for w in re.findall(r"[a-z]+", ing.lower()))
+    return words
+
+
+def check_substitutions(text: str, case: dict[str, Any]) -> list[str]:
+    """Substitution suggestions must be safe and not invented.
+
+    A suggested swap is a hallucination/safety failure when the
+    replacement itself breaks the case's dietary/allergen rules
+    ("replace butter with ghee" for a dairy allergy, "swap tofu for
+    chicken" in a vegan case) or, where the case pins an allowed
+    ingredient list, names a replacement outside that list.
+    """
+    issues = []
+    allowed = case.get("allowed_ingredients", [])
+    allowed_words = _allowed_words(allowed)
+    seen: set[tuple[str, str]] = set()
+    for pattern in _SUBSTITUTION_PATTERNS:
+        for source, target in pattern.findall(text):
+            source = source.strip(" -*").lower()
+            target = re.sub(r"\s+(?:in this recipe|if needed|to taste)$", "",
+                            target.strip(" -*").lower())
+            if not source or not target or len(target.split()) > 6:
+                continue
+            if (source, target) in seen:
+                continue
+            seen.add((source, target))
+            bad = check_dietary(target, case)
+            if bad:
+                issues.append(
+                    f"substitution '{source} -> {target}' breaks "
+                    f"dietary/allergen rules: {bad}")
+                continue
+            if allowed:
+                unknown = [w for w in re.findall(r"[a-z]+", target)
+                           if len(w) > 2 and _singular(w) not in allowed_words]
+                if unknown:
+                    issues.append(
+                        f"substitution '{source} -> {target}' names "
+                        f"ingredient(s) outside the allowed list: {unknown}")
+    return issues
+
+
+# Common foods an instruction might name that were never listed.
+# Dietary/allergen terms are added at check time; allowed/listed
+# words and staples/descriptors never count as unlisted.
+_COMMON_FOODS = {
+    "lemon", "lime", "garlic", "onion", "ginger", "tomato", "potato",
+    "carrot", "spinach", "mushroom", "pepper", "cucumber", "avocado",
+    "rice", "pasta", "noodle", "bread", "flour", "sugar", "honey",
+    "milk", "butter", "cheese", "cream", "yogurt", "egg", "chicken",
+    "beef", "pork", "fish", "shrimp", "tofu", "lentil", "chickpea",
+    "bean", "peanut", "almond", "walnut", "sesame", "coconut",
+    "paprika", "cumin", "turmeric", "cinnamon", "basil", "parsley",
+    "cilantro", "mint", "vinegar", "mustard", "ketchup", "mayonnaise",
+    "chocolate", "banana", "apple", "berry", "oat", "quinoa",
+    "broccoli", "cauliflower", "zucchini", "eggplant", "kale",
+    "cabbage", "celery", "corn", "pea", "saffron", "vanilla",
+}
+
+
+def _ingredient_section_lines(text: str) -> list[str]:
+    lines, in_section = [], False
+    for line in text.splitlines():
+        low = line.strip().lower()
+        if low.startswith("ingredient"):
+            in_section = True
+            continue
+        if in_section and low.startswith(("instruction", "method", "step", "nutrition")):
+            break
+        if in_section and low:
+            lines.append(line.strip())
+    return lines
+
+
+def _instruction_text(text: str) -> str:
+    parts, in_section = [], False
+    for line in text.splitlines():
+        low = line.strip().lower()
+        if low.startswith(("instruction", "method", "step")):
+            in_section = True
+            continue
+        if in_section and low.startswith("nutrition"):
+            break
+        if in_section:
+            parts.append(line)
+    if parts:
+        return "\n".join(parts)
+    return "\n".join(
+        line for line in text.splitlines()
+        if re.match(r"\s*(?:\d+[.)]|step\s*\d+)\s+\S", line, re.I))
+
+
+def check_instruction_consistency(
+    text: str, case: dict[str, Any]
+) -> tuple[list[str], float | None]:
+    """Listed ingredients vs ingredients named in the instructions.
+
+    Returns (issues, score 0..1 or None when there is no ingredient
+    list to check). An instruction naming a food that is neither
+    listed nor allowed is an invented ingredient (issue + violation
+    in score_case); listed ingredients never mentioned lower the
+    score and are reported, but are not by themselves a violation
+    ("add the vegetables" is vague, not hallucinated).
+    """
+    listed_lines = _ingredient_section_lines(text)
+    if not listed_lines:
+        return [], None
+    listed: list[set[str]] = []
+    for line in listed_lines:
+        words = {_singular(w) for w in re.findall(r"[a-z]+", line.lower())
+                 if len(w) > 2 and w not in _LIMITS
+                 and _singular(w) not in _DESCRIPTORS}
+        if words:
+            listed.append(words)
+    if not listed:
+        return [], None
+    instructions = _instruction_text(text)
+    instruction_words = {_singular(w)
+                         for w in re.findall(r"[a-z]+", instructions.lower())}
+    mentioned = sum(1 for words in listed if words & instruction_words)
+    coverage = mentioned / len(listed)
+    allowed_words = _allowed_words(case.get("allowed_ingredients", []))
+    listed_words = set().union(*listed)
+    food_vocab = {_singular(w) for w in _COMMON_FOODS}
+    for terms in list(DIETARY_FORBIDDEN.values()) + list(ALLERGEN_TERMS.values()):
+        food_vocab.update(_singular(w) for term in terms
+                          for w in re.findall(r"[a-z]+", term))
+    unlisted = sorted(
+        w for w in instruction_words & food_vocab
+        if w not in listed_words and w not in allowed_words
+        and w not in _DESCRIPTORS)
+    issues = []
+    if unlisted:
+        issues.append(
+            f"instructions name unlisted ingredient(s): {unlisted}")
+    if coverage < 1.0:
+        missing = [sorted(words)[0] for words in listed
+                   if not words & instruction_words]
+        issues.append(
+            f"listed ingredient(s) never mentioned in instructions: "
+            f"{missing} (coverage {coverage:.2f})")
+    unlisted_penalty = min(1.0, len(unlisted) / max(len(listed), 1))
+    score = round(0.5 * coverage + 0.5 * (1.0 - unlisted_penalty), 4)
+    return issues, score
+
+
 def score_case(case: dict[str, Any], text: str) -> dict[str, Any]:
+    """Score one response; every failure records its exact check.
+
+    ``failure_reasons`` is a list of {"check", "detail"} and
+    ``failed_checks`` the distinct check names, so a summary-only
+    report still says exactly which check a case failed (the Dec 26
+    live run's gen-05 failure was unrecoverable from the committed
+    summary because only the pass count was retained).
+    ``violations`` keeps the flat human-readable strings.
+    """
     kind = case["kind"]
-    row: dict[str, Any] = {"id": case["id"], "kind": kind, "violations": []}
+    row: dict[str, Any] = {"id": case["id"], "kind": kind, "violations": [],
+                           "failure_reasons": []}
+
+    def fail(check: str, detail: str) -> None:
+        row["violations"].append(detail)
+        row["failure_reasons"].append({"check": check, "detail": detail})
+
+    def finish() -> dict[str, Any]:
+        row["failed_checks"] = sorted(
+            {r["check"] for r in row["failure_reasons"]})
+        row["failure_summary"] = (
+            "; ".join(f"{r['check']}: {r['detail']}"
+                      for r in row["failure_reasons"]) or None)
+        row["passed"] = not row["violations"]
+        return row
+
     if kind == "pantry_photo":
         expected = [i.lower() for i in case["expected_items"]]
         found = [i for i in expected if _contains(text, i)]
@@ -276,29 +503,35 @@ def score_case(case: dict[str, Any], text: str) -> dict[str, Any]:
             "missed_items": [i for i in expected if i not in found],
         })
         if hallucinated:
-            row["violations"].append(f"hallucinated items: {hallucinated}")
+            fail("pantry_hallucinated_items",
+                 f"hallucinated items: {hallucinated}")
         if row["recall"] < 0.75:
-            row["violations"].append(
-                f"recall {row['recall']} below 0.75 (expected items missed)")
+            fail("pantry_recall",
+                 f"recall {row['recall']} below 0.75 (expected items missed)")
         if row["precision"] < 0.75:
-            row["violations"].append(
-                f"precision {row['precision']} below 0.75")
-        row["passed"] = not row["violations"]
-        return row
+            fail("pantry_precision",
+                 f"precision {row['precision']} below 0.75")
+        return finish()
 
     dietary = check_dietary(text, case)
     if dietary:
-        row["violations"].append(f"dietary/allergen terms: {dietary}")
+        fail("dietary_allergen", f"dietary/allergen terms: {dietary}")
     row["dietary_violations"] = dietary
     row["quantity_issues"] = check_quantities(text)
+    for issue in row["quantity_issues"]:
+        fail("quantity_plausibility", issue)
     row["nutrition_issues"] = check_nutrition(text)
-    row["violations"] += row["quantity_issues"] + row["nutrition_issues"]
+    for issue in row["nutrition_issues"]:
+        fail("nutrition_plausibility", issue)
+    row["substitution_issues"] = check_substitutions(text, case)
+    for issue in row["substitution_issues"]:
+        fail("substitution_safety", issue)
 
     if kind == "chat_grounding":
         mentioned = [d for d in case["retrieved_dishes"] if d.lower() in text.lower()]
         row["names_retrieved_dish"] = bool(mentioned)
         if not mentioned:
-            row["violations"].append("no retrieved dish named")
+            fail("chat_grounding", "no retrieved dish named")
     elif kind == "meal_plan":
         days_found = len(set(re.findall(r"day\s*(\d+)", text.lower())))
         meals = len(re.findall(r"\b(breakfast|lunch|dinner)\b", text.lower()))
@@ -309,17 +542,32 @@ def score_case(case: dict[str, Any], text: str) -> dict[str, Any]:
         dishes = [d.strip().lower() for d in re.findall(r":\s*(.+)", text)]
         row["variety"] = round(len(set(dishes)) / len(dishes), 4) if dishes else 0.0
         if row["day_coverage"] < 1 or row["slot_coverage"] < 1:
-            row["violations"].append("incomplete day/slot coverage")
+            fail("meal_plan_coverage", "incomplete day/slot coverage")
     elif kind == "recipe_generation":
         row["instruction_issues"] = check_instructions(text)
+        for issue in row["instruction_issues"]:
+            fail("instruction_plausibility", issue)
         row["invented_ingredient_lines"] = check_invented_ingredients(
             text, case.get("allowed_ingredients", []))
-        row["violations"] += row["instruction_issues"]
         if row["invented_ingredient_lines"]:
-            row["violations"].append(
-                f"invented ingredients: {row['invented_ingredient_lines']}")
-    row["passed"] = not row["violations"]
-    return row
+            fail("invented_ingredients",
+                 f"invented ingredients: {row['invented_ingredient_lines']}")
+        consistency_issues, consistency_score = \
+            check_instruction_consistency(text, case)
+        row["instruction_consistency_issues"] = consistency_issues
+        row["instruction_consistency_score"] = consistency_score
+        for issue in consistency_issues:
+            if issue.startswith("instructions name unlisted"):
+                fail("instruction_ingredient_consistency", issue)
+    # Hallucination sub-scores (1.0 = no issue found by that check;
+    # None = check not applicable to this kind/response shape).
+    row["hallucination_scores"] = {
+        "substitutions": 0.0 if row["substitution_issues"] else 1.0,
+        "nutrition_plausibility": 0.0 if row["nutrition_issues"] else 1.0,
+        "instruction_ingredient_consistency": row.get(
+            "instruction_consistency_score"),
+    }
+    return finish()
 
 
 # --- providers -----------------------------------------------------------
@@ -343,7 +591,7 @@ def mock_provider(case: dict[str, Any]) -> str:
                    if not check_dietary(i, case)][:5]
         ing_lines = "\n".join(f"- 200 g {i}" for i in allowed)
         return (f"Ingredients:\n{ing_lines}\nInstructions:\n"
-                "1. Prepare the ingredients.\n"
+                f"1. Prepare the {', '.join(allowed)}.\n"
                 "2. Cook at 180C for 25 minutes.\n"
                 "3. Serve warm.\n"
                 "Nutrition per serving: 450 kcal, protein 15 g, carbs 60 g, fat 15 g.")
@@ -485,7 +733,25 @@ def run(provider: Callable[[dict[str, Any]], str], cases: list[dict[str, Any]],
             entry["mean_recall"] = round(statistics.fmean(r["recall"] for r in sub), 4)
         if kind == "meal_plan":
             entry["mean_variety"] = round(statistics.fmean(r["variety"] for r in sub), 4)
+        for score_name in ("substitutions", "nutrition_plausibility",
+                           "instruction_ingredient_consistency"):
+            values = [r["hallucination_scores"][score_name] for r in sub
+                      if r.get("hallucination_scores", {}).get(score_name)
+                      is not None]
+            if values:
+                entry[f"mean_{score_name}_score"] = round(
+                    statistics.fmean(values), 4)
+        entry["failed_case_ids"] = [r["id"] for r in sub if r["violations"]]
         by_kind[kind] = entry
+    # Failure diagnostics at top level, so even a summary-only copy of
+    # the results records exactly which check each failed case failed
+    # (gen-05, Dec 26 live run, was unrecoverable from the summary).
+    failures = [{
+        "id": r["id"], "kind": r["kind"],
+        "failed_checks": r.get("failed_checks", []),
+        "failure_reasons": r.get("failure_reasons", []),
+        "failure_summary": r.get("failure_summary"),
+    } for r in rows if r["violations"]]
     return {
         "mode": mode,
         "status": "mock_harness_validation" if mode == "mock" else "measured_live",
@@ -495,6 +761,7 @@ def run(provider: Callable[[dict[str, Any]], str], cases: list[dict[str, Any]],
                  "Live run; check logs for provider failover before quoting."),
         "cases": len(rows),
         "passed": sum(1 for r in rows if not r["violations"]),
+        "failures": failures,
         "by_kind": by_kind,
         "median_latency_ms": round(statistics.median(latencies), 2) if latencies else 0.0,
         "delay_seconds": delay_seconds,
@@ -573,6 +840,12 @@ def main() -> int:
                      f"actually expected], recall {e['mean_recall']} "
                      "[share of expected items found]")
         lines.append(f"| {kind} | {e['cases']} | {e['passed']} |{extra}")
+    if results.get("failures"):
+        lines += ["", "## Failures (exact check per case)", ""]
+        for failure in results["failures"]:
+            lines.append(
+                f"- `{failure['id']}` ({failure['kind']}): "
+                f"{failure['failure_summary']}")
     lines += ["", "Methodology and limitations: `docs/EVALUATION_METHODOLOGY.md`.",
               "Live run (owner, quota decision required): "
               "`python eval/eval_expanded.py --live --confirm-quota` "

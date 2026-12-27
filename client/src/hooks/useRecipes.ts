@@ -116,10 +116,15 @@ export function useSemanticSearch(
   query: string,
   allergies: string[],
   enabled: boolean,
-  dietaryPreferences: string[] = []
+  dietaryPreferences: string[] = [],
+  // Non-safety constraints the user allows relaxing if nothing
+  // matches exactly ('time', 'cuisine', 'main-ingredient'). Sent as
+  // the `relax` query parameter and in the body; allergies and
+  // dietary rules are safety rules and are never in this list.
+  relax: string[] = []
 ) {
   return useQuery({
-    queryKey: ['recipes', 'meaning-search', query, allergies, dietaryPreferences],
+    queryKey: ['recipes', 'meaning-search', query, allergies, dietaryPreferences, relax],
     enabled: enabled && query.trim().length > 0,
     // No keepPreviousData: the previous query's results must never
     // show under a new description. The abort signal cancels the
@@ -133,8 +138,9 @@ export function useSemanticSearch(
           top_k: 48,
           allergies,
           dietary_preferences: dietaryPreferences,
+          relax,
         },
-        { signal }
+        { signal, params: { relax: relax.length > 0 ? relax.join(',') : 'none' } }
       );
       return { ...data, items: data.items.map(normalize) };
     },

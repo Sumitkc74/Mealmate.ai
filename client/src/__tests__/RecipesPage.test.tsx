@@ -579,6 +579,9 @@ describe('RecipesPage full-library filtering', () => {
     expect(await screen.findByText(/no recipes match that description/i)).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: /closest alternatives/i })).toBeInTheDocument();
     expect(screen.getByText('Mushroom Risotto')).toBeInTheDocument();
+    // Nothing was relaxed, so it is a partial match, not an alternative.
+    expect(screen.getByRole('heading', { name: 'Partial matches' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Alternatives' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /search these words exactly/i })).toBeInTheDocument();
   });
 
@@ -614,5 +617,76 @@ describe('RecipesPage full-library filtering', () => {
       )
     ).toBeInTheDocument();
     expect(screen.getByText(/allergies and dietary rules still apply and are never relaxed/i)).toBeInTheDocument();
+    // A filter was relaxed, so it sits under Alternatives.
+    expect(screen.getByRole('heading', { name: 'Alternatives' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Partial matches' })).not.toBeInTheDocument();
+  });
+
+  it('lets the user choose which constraints may relax, and sends the choice', async () => {
+    mockedGet.mockResolvedValue({
+      data: { success: true, page: 1, limit: 12, total: 0, pages: 1, items: [] },
+    });
+    mockedPost.mockImplementation((url: string) =>
+      url === '/ai/recipes/search'
+        ? Promise.resolve({
+            data: {
+              success: true, mode: 'meaning', query: 'soup', count: 1,
+              items: [makeRecipe('s', { title: 'Tomato Soup' })],
+            },
+          })
+        : Promise.resolve({ data: { success: true, count: 0, results: [] } })
+    );
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /search by meaning/i }));
+    // Defaults: time and cuisine may relax, the named main ingredient may not.
+    expect(screen.getByLabelText(/cooking time limit/i)).toBeChecked();
+    expect(screen.getByLabelText(/^cuisine$/i)).toBeChecked();
+    expect(screen.getByLabelText(/main ingredient i named/i)).not.toBeChecked();
+    expect(
+      screen.getByText(/allergies and dietary rules are safety rules — they are never relaxed/i)
+    ).toBeInTheDocument();
+    await user.click(screen.getByLabelText(/^cuisine$/i));
+    await user.type(screen.getByLabelText(/search recipes/i), 'soup');
+    expect(await screen.findByText('Tomato Soup')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Exact matches' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith(
+        '/ai/recipes/search',
+        expect.objectContaining({ query: 'soup', relax: ['time'] }),
+        expect.objectContaining({ params: { relax: 'time' } })
+      )
+    );
+  });
+
+  it('does not offer an alternative that relaxes a constraint the user kept', async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        success: true, page: 1, limit: 12, total: 1, pages: 1,
+        items: [
+          makeRecipe('a', {
+            title: 'Mushroom Rice Soup',
+            cuisine: 'Thai',
+            ingredients: [{ name: 'mushroom' }, { name: 'rice' }],
+          }),
+        ],
+      },
+    });
+    mockedPost.mockImplementation((url: string) =>
+      url === '/ai/recipes/search'
+        ? Promise.resolve({ data: { success: true, mode: 'meaning', query: 'mushroom rice', count: 0, items: [] } })
+        : Promise.resolve({ data: { success: true, count: 0, results: [] } })
+    );
+    // Cuisine filter picked, and only time may relax.
+    renderPage('/recipes?cuisine=Italian&relax=time');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /search by meaning/i }));
+    expect(screen.getByLabelText(/^cuisine$/i)).not.toBeChecked();
+    await user.type(screen.getByLabelText(/search recipes/i), 'mushroom rice');
+    expect(await screen.findByText(/no recipes match that description/i)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText('Mushroom Rice Soup')).not.toBeInTheDocument()
+    );
+    expect(screen.queryByRole('heading', { name: /closest alternatives/i })).not.toBeInTheDocument();
   });
 });

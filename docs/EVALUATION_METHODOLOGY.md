@@ -1,6 +1,6 @@
 # MealMate AI evaluation methodology and limitations
 
-Last updated Dec 26, 2026. This page is the honest index of what has
+Last updated Dec 27, 2026. This page is the honest index of what has
 actually been measured, what is only prepared, and what each number
 does and does not mean. Per-harness detail lives in
 `ai-service/eval/README.md` and the reports under
@@ -21,15 +21,33 @@ does and does not mean. Per-harness detail lives in
 
 ## What has been measured (offline, no LLM)
 
-- **Labeled retrieval** (`eval/run_ai_eval.py`, 65 search / 36
-  recommend / 36 similar hand-labeled cases, 134-recipe expanded
-  corpus): search hit@5 0.9692 [a labeled-relevant result in the top
-  5], MRR 0.8313 [mean reciprocal rank of the first relevant
-  result]; allergen violations 0/223, dietary-tag violations 0/50.
+- **Labeled retrieval** (`eval/run_ai_eval.py`, 75 search / 42
+  recommend / 42 similar hand-labeled cases, 134-recipe expanded
+  corpus — bundled 64 + 70 library seed recipes): search P@5 0.3787
+  [share of the top 5 labeled relevant], P@5 ceiling-normalized
+  0.6593 [raw P@5 as a share of the highest P@5 the label-set sizes
+  allow; 1.0 means the top 5 held every labeled relevant recipe it
+  could hold], hit@5 0.9467 [a labeled-relevant result in the top
+  5], MRR 0.8446 [mean reciprocal rank of the first relevant
+  result]; recommend P@5 0.4333, ceiling-normalized 0.7008, hit@5
+  1.0000, MRR 0.9484; similar P@5 0.3905, ceiling-normalized
+  0.4992, hit@5 0.8810, MRR 0.7226. Ceiling-normalized P@5 is
+  reported alongside raw P@5 because small label sets cap raw P@5
+  well below 1.0 (ceilings: search 0.6453, recommend 0.6524,
+  similar 0.8190), so raw precision alone would read label-set size
+  as ranker error. Allergen violations 0/272 across 18 dietary
+  cases, dietary-tag violations 0/90, ingredient-matching
+  false-positive/false-negative rates 0.0000 over 56 labeled pairs.
+  These cases are harder than the earlier 50/30/30 run over the
+  64-recipe corpus, so the numbers are not comparable with that run.
   One author labeler; ranking parameters were selected on this same
   eval, so deltas are regression signals, not unbiased estimates.
+  Full table, baselines and per-case detail:
+  `ai-service/eval/reports/ai_eval_report.md`.
 - **Keyword vs semantic vs hybrid baseline**
-  (`eval/baseline_compare.py`, same 65 queries/corpus, Dec 25, 2026):
+  (`eval/baseline_compare.py`, earlier 65-query set over the same
+  134-recipe corpus, Dec 25, 2026 — a tuning-set comparison, not
+  the current 75-case labeled run above):
   keyword P@5 0.3692 / hit@5 0.9385 / MRR 0.816; semantic P@5
   0.3846 / hit@5 0.9692 / MRR 0.8313; hybrid (reciprocal-rank
   fusion) P@5 0.3908 [share of top-5 labeled relevant] / hit@5
@@ -132,6 +150,47 @@ does and does not mean. Per-harness detail lives in
   --confirm-quota` with `GEMINI_API_KEY` in the environment.
   Pantry-photo cases are synthetic text descriptions, not images;
   real-photo vision is measured separately (AICook section above).
+
+## Hallucination checks
+
+- Groundedness harnesses (`eval/eval_rag.py`, `eval/eval_gemini.py`)
+  check hallucinated dish names [dishes named in a reply that
+  retrieval never supplied] and unsafe (allergen) recommendations;
+  the expanded harness (`eval/eval_expanded.py`) adds invented
+  ingredient lines [ingredients outside a strict allowed list],
+  instruction–ingredient consistency [steps naming ingredients that
+  were never listed], substitution safety, and nutrition/quantity/
+  temperature plausibility, reported as hallucination sub-scores
+  (1.0 = no issue found by that check, null = check not applicable).
+  These are proxies: invented quantities or nutrition claims in
+  prose are only plausibility-checked, not verified against a
+  source, and a clean run does not prove the model never invents.
+
+## Gemini health states (what "configured" does not mean)
+
+- Health reporting separates three facts (`app/gemini.py`
+  `health_state()`): configured [an API key is present],
+  connectivity [what the last real Gemini attempt in this process
+  did: `unknown` until one happens, then `ok` or `failed` with
+  `last_error_kind` such as quota_exceeded or model_not_found], and
+  generation_verified [at least one real Gemini generation has
+  succeeded in this process]. Reading the state never makes a
+  network/quota call. So "configured" alone is never evidence the
+  model works, and an eval or demo claim should cite a real
+  generation result, not the health flag.
+
+## Vision harness sampling (stratified option)
+
+- `eval/eval_vision.py` scores pantry-photo item detection on a
+  deterministic sample (seed 42; 30 images by default, hard cap 120
+  calls). `--stratified` draws the sample proportionally from
+  label-count strata (1–2 / 3–5 / 6+ labelled items, seed 42) so
+  sparse and dense photos are both represented; the sampling method
+  and strata counts are recorded in the results. The Dec 27, 2026
+  AICook run above used the plain 30-image sample, not the
+  stratified draw, so its numbers describe that sample only. Mock
+  mode echoes ground-truth labels and validates
+  loading/sampling/scoring only — not a model result.
 
 ## Limitations that apply to everything above
 

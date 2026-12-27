@@ -70,6 +70,7 @@ const GroceryDetailPage = lazy(() => import('@/pages/GroceryDetailPage').then((m
 const NutritionPage = lazy(() => import('@/pages/NutritionPage').then((m) => ({ default: m.NutritionPage })));
 const AttributionsPage = lazy(() => import('@/pages/AttributionsPage').then((m) => ({ default: m.AttributionsPage })));
 const AboutPage = lazy(() => import('@/pages/AboutPage').then((m) => ({ default: m.AboutPage })));
+const EvaluationPage = lazy(() => import('@/pages/EvaluationPage').then((m) => ({ default: m.EvaluationPage })));
 const ProfilePrivacyPage = lazy(() => import('@/pages/ProfilePrivacyPage').then((m) => ({ default: m.ProfilePrivacyPage })));
 const HealthPage = lazy(() => import('@/pages/HealthPage').then((m) => ({ default: m.HealthPage })));
 
@@ -105,6 +106,7 @@ export default function App() {
           <Route path="terms" element={<TermsPage />} />
           <Route path="attributions" element={<AttributionsPage />} />
           <Route path="about" element={<AboutPage />} />
+          <Route path="evaluation" element={<EvaluationPage />} />
           <Route path="status" element={<HealthPage />} />
 
           {/* Browsing is public: guests can view the recipe library, recipe

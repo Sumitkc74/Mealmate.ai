@@ -1,7 +1,7 @@
 /**
  * Seed the shared recipe library with the curated recipes in
- * `libraryRecipes.json`, `libraryRecipes2.json` and
- * `libraryRecipes3.json` (full records:
+ * `libraryRecipes.json`, `libraryRecipes2.json`,
+ * `libraryRecipes3.json` and `libraryRecipes4.json` (full records:
  * ingredients with quantities, instructions, nutrition and a
  * Wikimedia Commons photo with credit). Pass `--file <name>` to
  * seed only one of them.
@@ -35,6 +35,13 @@
  * no exact or same-dish duplicates, and validation below rejects
  * both, plus double-encoded (mojibake) text, so a future batch
  * cannot quietly reintroduce either problem.
+ *
+ * `libraryRecipes4.json` (+6 genuinely quick recipes, total time
+ * 15 minutes or less — the first three files had none — with
+ * Wikimedia Commons photos whose file pages were checked for
+ * creator and licence, Dec 27, 2026) is NOT live yet: seeding is
+ * insert-only and the owner applies it deliberately, so nothing
+ * here adds these to the live library by itself.
  */
 import 'dotenv/config';
 import { existsSync, readFileSync } from 'node:fs';
@@ -48,6 +55,7 @@ export const LIBRARY_RECIPE_FILES = [
   'libraryRecipes.json',
   'libraryRecipes2.json',
   'libraryRecipes3.json',
+  'libraryRecipes4.json',
 ] as const;
 
 // Beside this file under tsx (src/scripts); tsc does not copy JSON into
@@ -176,7 +184,7 @@ function dietaryCheckName(name: string): string {
 
 /**
  * Per-serving nutrition plausibility: reference ranges wide enough
- * for any real dish (the current 70 seed recipes span 210–780 kcal,
+ * for any real dish (the first 70 seed recipes span 210–780 kcal,
  * sodium 40–1420 mg) but tight enough to catch a misplaced decimal
  * or a per-recipe total entered as per-serving. The Atwater check
  * (4/4/9 kcal per gram of protein/carbs/fat) allows rounding and

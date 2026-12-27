@@ -28,6 +28,42 @@ from .schemas import ParsedPantryItem
 _ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 _MAX_BYTES = 6 * 1024 * 1024  # 6 MB to fit Gemini inline limits
 
+# Recall-oriented scan with a precision guard. The Dec 27, 2026 AICook
+# live run measured precision 0.9569 / recall 0.7093 (vocabulary-
+# filtered micro): the model rarely names items that are not there,
+# but misses ~29% of labelled items, so the prompt now forces a
+# systematic shelf-by-shelf pass and explicit attention to partially
+# visible items, while keeping "do not guess" rules so recall is not
+# bought with invented items.
+VISION_SYSTEM_PROMPT = (
+    "You are MealMate's vision pantry assistant. Identify every food item "
+    "visible in the user's photo.\n"
+    "Scan systematically so nothing is missed: work shelf by shelf from "
+    "top to bottom, and within each shelf from left to right; then scan "
+    "the door compartments, drawers/crispers, and any countertop area. "
+    "On each shelf, check the front row and the items behind it, and the "
+    "edges and corners of the photo. Before answering, do a second pass "
+    "over each shelf looking only for items you have not listed yet, "
+    "especially small items (eggs, limes, jars, packets) and items "
+    "partly hidden behind or between larger ones.\n"
+    "Include partially visible items when enough is visible to identify "
+    "them specifically (a recognisable shape, colour pattern, or readable "
+    "label fragment); give those a lower confidence. Precision guard: "
+    "only name an item you can actually identify in the photo. Do not "
+    "guess an item from packaging colour or shape alone when several "
+    "foods could match, do not list items that are merely likely to be "
+    "in a fridge, and omit anything you cannot identify specifically "
+    "rather than naming a generic guess. If a label is unreadable, name "
+    "the visible food itself only when the food is recognisable.\n"
+    "For each item, output a JSON object with: ingredient (lowercase "
+    "common name), quantity (string like '2' or '0.5' or null), unit "
+    "(string like 'lb', 'g', 'cup', 'item' or null), and confidence "
+    "(0-1). Only give a quantity when the count or amount is visible; "
+    "otherwise use null. Group multiple of the same item into one entry. "
+    "Ignore non-food items, packaging branding and background clutter. "
+    "Respond with a JSON array (not wrapped in an object)."
+)
+
 
 def _decode(image_b64: str) -> tuple[bytes, str] | None:
     """Return ``(raw_bytes, mime)`` from a base64 string, or ``None`` on bad input."""
@@ -71,18 +107,11 @@ def _call_gemini_vision_uncached(
         genai.configure(api_key=__import__("os").environ["GEMINI_API_KEY"])
     except Exception:  # pragma: no cover - defensive
         record_llm_call("vision_pantry", "configure_failed")
+        gemini.note_generation_result(
+            False, operation="vision_pantry", error_kind="configure_failed")
         return None
 
-    system = (
-        "You are MealMate's vision pantry assistant. Identify every food item "
-        "visible in the user's photo. For each item, output a JSON object with: "
-        "ingredient (lowercase common name), quantity (string like '2' or '0.5' or null), "
-        "unit (string like 'lb', 'g', 'cup', 'item' or null), and confidence (0-1). "
-        "Group multiple of the same item into one entry. Ignore non-food items, "
-        "packaging branding and background clutter. Respond with a JSON array "
-        "(not wrapped in an object). When unsure, lower the confidence rather "
-        "than omitting the item."
-    )
+    system = VISION_SYSTEM_PROMPT
     user_prompt: list[Any] = [
         {"mime_type": mime, "data": data},
         system,
@@ -105,6 +134,8 @@ def _call_gemini_vision_uncached(
         )
     except Exception:
         record_llm_call("vision_pantry", "api_error")
+        gemini.note_generation_result(
+            False, operation="vision_pantry", error_kind="api_error")
         record_llm_tokens("vision_pantry", prompt_chars=prompt_chars)
         return None
 
@@ -114,6 +145,8 @@ def _call_gemini_vision_uncached(
             text = resp.candidates[0].content.parts[0].text  # type: ignore[index]
         except Exception:
             record_llm_call("vision_pantry", "empty_response")
+            gemini.note_generation_result(
+                False, operation="vision_pantry", error_kind="empty_response")
             record_llm_tokens("vision_pantry", prompt_chars=prompt_chars)
             return None
 
@@ -126,11 +159,14 @@ def _call_gemini_vision_uncached(
                 break
     if not isinstance(data_obj, list):
         record_llm_call("vision_pantry", "bad_shape")
+        gemini.note_generation_result(
+            False, operation="vision_pantry", error_kind="bad_shape")
         record_llm_tokens(
             "vision_pantry", prompt_chars=prompt_chars, output_chars=len(text or "")
         )
         return None
     record_llm_call("vision_pantry", "ok")
+    gemini.note_generation_result(True, operation="vision_pantry")
     record_llm_tokens(
         "vision_pantry", prompt_chars=prompt_chars, output_chars=len(text or "")
     )

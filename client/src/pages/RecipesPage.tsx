@@ -98,6 +98,29 @@ export function RecipesPage() {
   const cookableOnly = searchParams.get('cookable') === '1';
   const setCookableOnly = (v: boolean | ((on: boolean) => boolean)) =>
     updateParam('cookable', (typeof v === 'function' ? v(cookableOnly) : v) ? '1' : null);
+  // Which non-safety constraints may relax if a meaning search finds
+  // no exact match. In the URL like every other filter (`relax`
+  // absent = the default, time and cuisine; `relax=none` = relax
+  // nothing). Allergies and dietary rules are safety rules and are
+  // never offered here.
+  const RELAX_OPTIONS = [
+    { value: 'time', label: 'Cooking time limit' },
+    { value: 'cuisine', label: 'Cuisine' },
+    { value: 'main-ingredient', label: 'Main ingredient I named' },
+  ] as const;
+  const relaxParam = searchParams.get('relax');
+  const relaxable =
+    relaxParam === null
+      ? ['time', 'cuisine']
+      : RELAX_OPTIONS.map((o) => o.value).filter((v) =>
+          relaxParam.split(',').includes(v)
+        );
+  const toggleRelaxable = (value: string, allowed: boolean) => {
+    const next = RELAX_OPTIONS.map((o) => o.value).filter((v) =>
+      v === value ? allowed : relaxable.includes(v)
+    );
+    updateParam('relax', next.length > 0 ? next.join(',') : 'none');
+  };
   const allergenFreeOnly = searchParams.get('allergenFree') === '1';
   const setAllergenFreeOnly = (v: boolean | ((on: boolean) => boolean)) =>
     updateParam('allergenFree', (typeof v === 'function' ? v(allergenFreeOnly) : v) ? '1' : null);
@@ -147,7 +170,7 @@ export function RecipesPage() {
 
   const paged = useRecipes(params, !clientFiltered);
   const fullLibrary = useAllRecipes(serverParams, clientFiltered && !meaningActive);
-  const meaningSearch = useSemanticSearch(debouncedSearch, savedAllergies, meaningActive, savedDietary);
+  const meaningSearch = useSemanticSearch(debouncedSearch, savedAllergies, meaningActive, savedDietary, relaxable);
   // A meaning result only counts for the exact words now in the box:
   // while typing (before the debounce) or while the new search runs,
   // the previous description's results are cleared, never shown
@@ -285,9 +308,11 @@ export function RecipesPage() {
   // No meaning matches: offer the closest recipes instead of a dead
   // end. Loaded only once that search has settled empty. Saved
   // allergies and hard dietary rules (saved, selected, or named in
-  // the search words) are never relaxed; other filters are
-  // preferences that rank a recipe lower and are labelled per recipe
-  // in plain English (see lib/recipeAlternatives).
+  // the search words) are never relaxed; time, cuisine and a named
+  // main ingredient relax only if the user ticked them above, and
+  // other filters are preferences that rank a recipe lower and are
+  // labelled per recipe in plain English (see
+  // lib/recipeAlternatives).
   const meaningEmpty =
     meaningActive &&
     Boolean(meaningDataCurrent) &&
@@ -318,6 +343,7 @@ export function RecipesPage() {
           return match ? 1 - match.percent / 100 : null;
         },
         limit: 6,
+        relaxable,
       }
     );
   }, [
@@ -338,6 +364,8 @@ export function RecipesPage() {
     favoriteIds,
     cookableOnly,
     pantry,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    relaxable.join(','),
   ]);
 
   // Cuisine/tag options come from the full library: the filtered load
@@ -560,10 +588,39 @@ export function RecipesPage() {
           </div>
         </div>
         {searchByMeaning && (
-          <p className="mt-3 text-xs text-ink-mute">
-            Describe the dish in your own words. We match the meaning, not
-            just exact words.
-          </p>
+          <>
+            <p className="mt-3 text-xs text-ink-mute">
+              Describe the dish in your own words. We match the meaning, not
+              just exact words.
+            </p>
+            <fieldset className="mt-3 space-y-2">
+              <legend className="text-xs font-medium text-ink-soft">
+                If nothing matches exactly, MealMate may relax:
+              </legend>
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:gap-x-5">
+                {RELAX_OPTIONS.map((option) => (
+                  <label
+                    key={option.value}
+                    className="flex min-h-[36px] cursor-pointer items-center gap-2.5 py-1 text-sm text-ink"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={relaxable.includes(option.value)}
+                      onChange={(e) =>
+                        toggleRelaxable(option.value, e.target.checked)
+                      }
+                      className="h-4 w-4 shrink-0 rounded border-line-strong text-brand-600 focus:ring-brand-500"
+                    />
+                    <span>{option.label}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-ink-mute">
+                Allergies and dietary rules are safety rules — they are
+                never relaxed.
+              </p>
+            </fieldset>
+          </>
         )}
         {meaningDataCurrent?.mode === 'keyword-fallback' && (
           <p className="mt-3 text-xs text-ink-mute" role="status">
@@ -772,7 +829,18 @@ export function RecipesPage() {
       ) : data && visibleLibraryRecipes.length > 0 ? (
         <>
           <div ref={listTopRef} className="scroll-mt-24" />
-          <h2 className="sr-only">Recipe library</h2>
+          {debouncedSearch ? (
+            <div>
+              <h2 className="text-lg font-semibold text-ink">Exact matches</h2>
+              <p className="mt-1 text-sm text-ink-soft">
+                {meaningActive
+                  ? 'These match every filter you picked, ranked by how well they fit your description.'
+                  : 'These match your search and every filter you picked.'}
+              </p>
+            </div>
+          ) : (
+            <h2 className="sr-only">Recipe library</h2>
+          )}
           {pagination}
           <div
             className={cn(
@@ -843,43 +911,76 @@ export function RecipesPage() {
       )}
 
       {meaningEmpty && meaningAlternatives.length > 0 && (
-        <section aria-label="Closest alternatives" className="space-y-3">
+        <section aria-label="Closest alternatives" className="space-y-5">
           <div>
             <h2 className="text-lg font-semibold text-ink">
               Closest alternatives
             </h2>
             <p className="mt-1 text-sm text-ink-soft">
               Nothing matched that description closely, so here are the
-              nearest recipes. Ingredients you named, your saved
-              allergies and dietary rules still apply and are never
-              relaxed — only things like the time limit are. If a
-              recipe below relaxes another filter you picked, it says
-              so under the recipe.
+              nearest recipes. Partial matches keep every filter you
+              picked; alternatives relax one, and say so under the
+              recipe. Your saved allergies and dietary rules still
+              apply and are never relaxed — only the things you ticked
+              above, like the time limit, are.
             </p>
           </div>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {meaningAlternatives.map(({ recipe, relaxed, kept }) => (
-              <div key={recipe.id} className="space-y-2.5">
-                <RecipeCard recipe={recipe} pantry={pantry} />
-                {(kept.length > 0 || relaxed.length > 0) && (
-                  <p className="text-xs text-ink-soft">
-                    {kept.length > 0 && (
-                      <>
-                        <span className="font-semibold">Kept:</span>{' '}
-                        {kept.join('; ')}.{' '}
-                      </>
-                    )}
-                    {relaxed.length > 0 && (
-                      <>
-                        <span className="font-semibold">Relaxed:</span>{' '}
-                        {relaxed.map((r) => r.label).join('; ')}.
-                      </>
-                    )}
+          {(
+            [
+              {
+                title: 'Partial matches',
+                description:
+                  'Close to your description and they keep every filter you picked — they just were not an exact match.',
+                items: meaningAlternatives.filter(
+                  (a) => a.relaxed.length === 0
+                ),
+              },
+              {
+                title: 'Alternatives',
+                description:
+                  'Close to your description, but a filter you allowed relaxing was relaxed. Each recipe says what was kept and what was relaxed.',
+                items: meaningAlternatives.filter(
+                  (a) => a.relaxed.length > 0
+                ),
+              },
+            ] as const
+          )
+            .filter((group) => group.items.length > 0)
+            .map((group) => (
+              <div key={group.title} className="space-y-3">
+                <div>
+                  <h3 className="text-base font-semibold text-ink">
+                    {group.title}
+                  </h3>
+                  <p className="mt-1 text-sm text-ink-soft">
+                    {group.description}
                   </p>
-                )}
+                </div>
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {group.items.map(({ recipe, relaxed, kept }) => (
+                    <div key={recipe.id} className="space-y-2.5">
+                      <RecipeCard recipe={recipe} pantry={pantry} />
+                      {(kept.length > 0 || relaxed.length > 0) && (
+                        <p className="text-xs text-ink-soft">
+                          {kept.length > 0 && (
+                            <>
+                              <span className="font-semibold">Kept:</span>{' '}
+                              {kept.join('; ')}.{' '}
+                            </>
+                          )}
+                          {relaxed.length > 0 && (
+                            <>
+                              <span className="font-semibold">Relaxed:</span>{' '}
+                              {relaxed.map((r) => r.label).join('; ')}.
+                            </>
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
-          </div>
         </section>
       )}
       {meaningEmpty && alternativesLibrary.isLoading && (

@@ -47,20 +47,21 @@ const decisions = [
   },
 ];
 
-// Measured Dec 24, 2026 by ai-service/eval/run_ai_eval.py over the
-// labeled dataset (50 search / 30 recommend / 30 similar cases,
-// 64-recipe corpus), ai-service/eval/eval_rag.py (8 scenarios, no
+// Measured by ai-service/eval/run_ai_eval.py over the labeled
+// dataset (75 search / 42 recommend / 42 similar cases, 134-recipe
+// corpus; harder cases than the earlier run, so not comparable
+// with the old numbers), ai-service/eval/eval_rag.py (8 scenarios, no
 // LLM key configured, so the local fallback suggestion text was
 // measured) and ai-service/eval/eval_gemini.py (8 scenarios measured
 // with Gemini by the project owner locally). Update only from a real run.
 const measured = [
   {
-    title: 'Search by meaning (50 descriptions)',
-    line: 'Hit@5 1.00 (a right answer in the top five for all 50 descriptions), MRR 0.88, precision@5 0.38, recall@10 0.87.',
+    title: 'Search by meaning (75 descriptions)',
+    line: 'Hit@5 0.9467 (a right answer in the top five for about 95 of every 100 descriptions), MRR 0.8446 (mean reciprocal rank — how high the first right answer sat; 1.00 means first every time), precision@5 0.3787 (about 38 of every 100 shown recipes were labelled right), ceiling-normalized precision@5 0.6593 (raw precision@5 as a share of the highest score the labelled answers allow), recall@10 0.7285 (about 73 of every 100 labelled right answers were found in the first ten).',
   },
   {
-    title: 'Recommendations from your pantry (30 cases)',
-    line: 'Hit@5 1.00 (a right answer in the top five for all 30 pantry cases), MRR 1.00, precision@5 0.39, recall@10 0.90.',
+    title: 'Recommendations from your pantry (42 cases)',
+    line: 'Hit@5 1.00 (a right answer in the top five for all 42 pantry cases), MRR 0.9484 (mean reciprocal rank — the first right answer was almost always first), precision@5 0.4333 (about 43 of every 100 shown recipes were labelled right), ceiling-normalized precision@5 0.7008 (raw precision@5 as a share of the highest score the labelled answers allow), recall@10 0.7878 (about 79 of every 100 labelled right answers were found in the first ten).',
   },
   {
     title: 'Human rating check (233 results, 1 rater)',
@@ -68,11 +69,11 @@ const measured = [
   },
   {
     title: 'Gemini answers (8 scenarios)',
-    line: 'Groundedness 1.0 (every dish Gemini named was one retrieval had supplied), 0 hallucinated dish names, a retrieved dish named in 8 of 8 scenarios, and 0 unsafe allergen recommendations (Dec 24, 2026). A Dec 26 expanded live run (48 synthetic, author-written cases) passed 47 of 48 (cases passing every check for their category), median 1109 ms (typical call time): chat grounding 12 of 12, meal plans 12 of 12, pantry lists 12 of 12 with precision/recall 1.0 (every listed item expected / every expected item found; text descriptions, not real photos, so not a vision score), recipe generation 11 of 12 (only gen-05 failed; strict all-or-nothing ingredient list, not a safety rate). Earlier runs scored 33 of 48 due to scorer bugs, so the rise is mainly a measurement fix, not a proven model improvement. Real-photo vision (Dec 27, 2026, 30 AICook fridge photos, MIT licence): precision 0.96 (named items within the 30 labelled classes that were actually labelled), recall 0.71 (labelled items named, so about 29% were missed), F1 0.81 (combined precision/recall score). One fridge, fixed camera, one run, so a regression signal only.',
+    line: 'Groundedness 1.0 (every dish Gemini named was one retrieval had supplied), 0 hallucinated dish names, a retrieved dish named in 8 of 8 scenarios, and 0 unsafe allergen recommendations (Dec 24, 2026). A Dec 26 expanded live run (48 synthetic, author-written cases) passed 47 of 48 (cases passing every check for their category), median 1109 ms (typical call time): chat grounding 12 of 12, meal plans 12 of 12, pantry lists 12 of 12 with precision/recall 1.0 (every listed item expected / every expected item found; text descriptions, not real photos, so not a vision score), recipe generation 11 of 12 (only gen-05 failed; strict all-or-nothing ingredient list, not a safety rate). Earlier runs scored 33 of 48 due to scorer bugs, so the rise is mainly a measurement fix, not a proven model improvement. Real-photo vision (Dec 27, 2026, 30 AICook fridge photos, MIT licence): precision 0.9569 (named items within the 30 labelled classes that were actually labelled), recall 0.7093 (labelled items named, so about 29% were missed), F1 0.8147 (combined precision/recall score). One fridge, fixed camera, one run, so a regression signal only.',
   },
   {
-    title: 'Similar recipes (30 seeds)',
-    line: 'Hit@5 0.93 (a right answer in the top five for 28 of 30 seed recipes), MRR 0.87, precision@5 0.42, recall@10 0.72.',
+    title: 'Similar recipes (42 seeds)',
+    line: 'Hit@5 0.8810 (a right answer in the top five for 37 of 42 seed recipes), MRR 0.7226 (mean reciprocal rank — the first right answer usually sat near the top), precision@5 0.3905 (about 39 of every 100 shown recipes were labelled right), ceiling-normalized precision@5 0.4992 (raw precision@5 as a share of the highest score the labelled answers allow).',
   },
 ];
 
@@ -329,11 +330,14 @@ export function AboutPage() {
         </h2>
         <p className="text-sm text-ink-soft leading-relaxed">
           The search, recommendation, and similar-recipe features are scored
-          against a labeled test set (50 search descriptions, 30 pantry
-          cases, and 30 similar-recipe cases over the 64-recipe test
+          against a labeled test set (75 search descriptions, 42 pantry
+          cases, and 42 similar-recipe cases over the 134-recipe test
           collection), and the check reruns in continuous integration (CI)
-          on every push. The numbers below are from the Dec 24, 2026
-          measured run of that test set, published in full with the code.
+          on every push. The numbers below are from the latest measured
+          run of that test set, published in full with the code. The new
+          cases are harder and the collection is larger than the earlier
+          run, so these numbers are not comparable with the old ones — a
+          lower number here does not mean the ranking got worse.
         </p>
         <div className="grid md:grid-cols-3 gap-4">
           {measured.map((item) => (
@@ -352,8 +356,10 @@ export function AboutPage() {
           reciprocal rank (MRR) rewards putting the first right answer
           higher (1.00 means it was first every time); precision@5 is the
           share of the first five slots that were labeled right, and it
-          looks low partly because each case labels only 1–4 right answers,
-          so other sensible recipes count against it; recall@10 is the
+          looks low partly because each case labels only a few right
+          answers, so other sensible recipes count against it — the
+          ceiling-normalized precision@5 next to it is raw precision@5 as
+          a share of the highest score those labels allow; recall@10 is the
           share of all labeled right answers found in the first ten.
           Call latency is recorded in the published report, but it varies
           by machine, excludes network and sign-in time, and is not a
@@ -361,10 +367,11 @@ export function AboutPage() {
           here.
         </p>
         <p className="text-sm text-ink-soft leading-relaxed">
-          Safety and grounding, measured the same day: across 12 dietary
-          test cases, 0 of 201 returned recipes contained a requested
-          allergen (a hard filter), while 1 of 49 vegan/vegetarian tag
-          checks returned a recipe without the requested tag. In 8
+          Safety in the same run: across 18 dietary test cases, 0 of 272
+          returned recipes contained a requested allergen (a hard
+          filter, so 0 is expected), and 0 of 90 vegan/vegetarian tag
+          checks returned a recipe without the requested tag. Grounding,
+          measured separately: In 8
           retrieval scenarios (including vegan and vegetarian requests),
           every retrieved recipe shared a pantry ingredient, no retrieved
           recipe contained a scenario allergen, and the suggestion named
@@ -381,18 +388,30 @@ export function AboutPage() {
           quantities in prose are not measured yet.
         </p>
         <p className="text-sm text-ink-soft leading-relaxed">
-          Limits, plainly: the test collection is small (64 recipes) and
+          Limits, plainly: the test collection is small (134 recipes) and
           cleaner than the live library, one person labeled the right
           answers, and no real user clicks or cooking outcomes are
           involved. Treat these as a regression check (a way to spot if a
           change makes things worse), not as live user results. The
           labeled test also covers only search, recommendations, and
           similar recipes: the Gemini checks above are small synthetic
-          runs, recipe checks have no comparable quality score, pantry
-          photo scanning was measured on text descriptions rather than
-          real photos, and AI answers can be wrong. Sustainability
+          runs, recipe checks have no comparable quality score, and AI
+          answers can be wrong. Pantry photo scanning was measured on
+          real photos — 30 AICook fridge photos from one fridge
+          (precision 0.9569, recall 0.7093, F1 0.8147, Dec 27, 2026) —
+          so it is a small one-fridge check, not proof for other
+          kitchens, lighting, or cameras, and about 29% of labelled
+          items were missed. Sustainability
           figures are rough published-average estimates, and nutrition
           values are estimates, not medical advice.
+        </p>
+        <p className="text-sm text-ink-soft leading-relaxed">
+          All of these numbers together, with what each one means, are
+          on the{' '}
+          <Link to="/evaluation" className="text-brand-700 underline font-medium">
+            Evaluation
+          </Link>{' '}
+          page.
         </p>
       </section>
 

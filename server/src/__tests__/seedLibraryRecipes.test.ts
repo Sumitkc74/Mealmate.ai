@@ -123,11 +123,11 @@ describe('second library recipe seed file (libraryRecipes2.json)', () => {
     expect(new Set(second.map((r) => r.title.toLowerCase())).size).toBe(30);
   });
 
-  it('loads all files together as 70 unique recipes', () => {
+  it('loads all files together as 76 unique recipes', () => {
     const all = loadAllLibraryRecipes();
-    expect(all).toHaveLength(70);
-    expect(new Set(all.map((r) => r.slug)).size).toBe(70);
-    expect(new Set(all.map((r) => r.title.toLowerCase())).size).toBe(70);
+    expect(all).toHaveLength(76);
+    expect(new Set(all.map((r) => r.slug)).size).toBe(76);
+    expect(new Set(all.map((r) => r.title.toLowerCase())).size).toBe(76);
   });
 });
 
@@ -235,7 +235,7 @@ describe('seed duplicate-dish and encoding guards', () => {
       ])
     ).toHaveLength(1);
     // And the bundled seed files pass both guards as they stand.
-    expect(loadAllLibraryRecipes()).toHaveLength(70);
+    expect(loadAllLibraryRecipes()).toHaveLength(76);
   });
 });
 
@@ -319,5 +319,65 @@ describe('seed dietary-tag and nutrition plausibility guards', () => {
         { ...first, nutrition: { ...first!.nutrition, fiber: 50, carbs: 10 } },
       ])
     ).toThrow(/fiber\/sugar/);
+  });
+});
+
+describe('fourth library recipe seed file (libraryRecipes4.json, quick recipes)', () => {
+  const earlier = [
+    ...loadLibraryRecipes(),
+    ...loadLibraryRecipeFile('libraryRecipes2.json'),
+    ...loadLibraryRecipeFile('libraryRecipes3.json'),
+  ];
+  const fourth = loadLibraryRecipeFile('libraryRecipes4.json');
+
+  it('contains 6 complete recipes, each ready in 15 minutes or less', () => {
+    expect(fourth).toHaveLength(6);
+    // The first three files had no recipe at or under 15 minutes.
+    expect(earlier.every((r) => r.prepTime + r.cookTime > 15)).toBe(true);
+    for (const recipe of fourth) {
+      expect(recipe.prepTime + recipe.cookTime).toBeLessThanOrEqual(15);
+      expect(recipe.description).toBeTruthy();
+      expect(recipe.ingredients.length).toBeGreaterThanOrEqual(8);
+      expect(recipe.instructions.length).toBeGreaterThanOrEqual(5);
+      expect(recipe.tags.length).toBeGreaterThanOrEqual(3);
+      expect(recipe.tags).toContain('quick');
+      expect(recipe.servings).toBeGreaterThanOrEqual(2);
+      for (const field of [
+        'calories',
+        'protein',
+        'carbs',
+        'fat',
+        'fiber',
+        'sugar',
+        'sodium',
+      ] as const) {
+        expect(recipe.nutrition?.[field]).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it('gives every recipe a Wikimedia Commons photo with a complete credit', () => {
+    for (const recipe of fourth) {
+      const url = new URL(recipe.imageUrl);
+      expect(url.protocol).toBe('https:');
+      expect(url.hostname).toBe('upload.wikimedia.org');
+      expect(recipe.imageCredit.title).toBeTruthy();
+      expect(recipe.imageCredit.creator).toBeTruthy();
+      expect(recipe.imageCredit.license).toBeTruthy();
+      expect(recipe.imageCredit.licenseUrl).toMatch(/^https:\/\//);
+      expect(recipe.imageCredit.sourceUrl).toMatch(
+        /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/
+      );
+    }
+    expect(new Set(fourth.map((r) => r.imageUrl)).size).toBe(6);
+  });
+
+  it('does not overlap the earlier files by slug or title', () => {
+    const earlierSlugs = new Set(earlier.map((r) => r.slug));
+    const earlierTitles = new Set(earlier.map((r) => r.title.toLowerCase()));
+    for (const recipe of fourth) {
+      expect(earlierSlugs.has(recipe.slug)).toBe(false);
+      expect(earlierTitles.has(recipe.title.toLowerCase())).toBe(false);
+    }
   });
 });

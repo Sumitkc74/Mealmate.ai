@@ -122,3 +122,64 @@ def test_human_eval_sheet_rows_are_blank():
     assert rows
     assert all(r["human_relevant_0_1"] == "" for r in rows)
     assert all(1 <= r["rank"] <= 5 for r in rows)
+
+
+def test_ceiling_normalized_precision():
+    # 2 labeled relevant, both in top 5: raw P@5 is capped at 0.4,
+    # ceiling-normalized is 1.0 (top 5 held all it could hold).
+    ranked = ["a", "x", "b", "y", "z"]
+    expected = {"a", "b"}
+    assert run_ai_eval.precision_at_k(ranked, expected, 5) == pytest.approx(0.4)
+    assert run_ai_eval.precision_ceiling_at_k(expected, 5) == pytest.approx(0.4)
+    assert run_ai_eval.ceiling_normalized_precision_at_k(
+        ranked, expected, 5) == pytest.approx(1.0)
+    # Half the attainable relevant recipes found -> 0.5.
+    assert run_ai_eval.ceiling_normalized_precision_at_k(
+        ["a", "x", "y", "z", "w"], expected, 5) == pytest.approx(0.5)
+    # >= k labels: ceiling is 1.0, normalized equals raw.
+    many = {f"r{i}" for i in range(8)}
+    assert run_ai_eval.ceiling_normalized_precision_at_k(
+        ["r0", "r1", "x", "y", "z"], many, 5) == pytest.approx(0.4)
+    assert run_ai_eval.ceiling_normalized_precision_at_k([], set(), 5) == 0.0
+
+
+def test_expanded_dataset_counts_and_allergen_cases():
+    dataset = run_ai_eval.load_dataset()
+    assert len(dataset["search_queries"]) == 75
+    assert len(dataset["recommendation_cases"]) == 42
+    assert len(dataset["similar_cases"]) == 42
+    assert len(dataset["ingredient_match_cases"]) == 56
+    assert len(dataset["dietary_cases"]) == 18
+    ids = {c["id"] for c in dataset["search_queries"]}
+    assert {"search-66", "search-75"} <= ids
+
+
+def test_dietary_and_allergen_safety_full_dataset():
+    # Regression: dietary-tag violations were 1/49 in an early run and
+    # 0/50 in the expanded-corpus report; the full safety sweep
+    # (including conflicting-constraint cases diet-13..18) must keep
+    # allergen violations at zero and dietary-tag violations at zero.
+    from app.recommender import RecommenderService
+
+    service = RecommenderService(data_path=run_ai_eval.CORPUS_PATH)
+    service.load()
+    safety = run_ai_eval.evaluate_safety(service, run_ai_eval.load_dataset())
+    assert safety["ingredient_failures"] == []
+    assert safety["allergen_violations"] == 0
+    assert safety["dietary_tag_violations"] == 0
+
+
+def test_eval_readme_matches_report_dietary_counts():
+    # The stale "dietary-tag violations 1/49" line must not return:
+    # README and the generated report agree on the current counts.
+    import re
+    from pathlib import Path
+
+    eval_dir = Path(__file__).resolve().parent.parent / "eval"
+    readme = (eval_dir / "README.md").read_text(encoding="utf-8")
+    report = (eval_dir / "reports" / "ai_eval_report.md").read_text(
+        encoding="utf-8")
+    assert "1/49" not in readme
+    m = re.search(r"Dietary tag violations[^:]*: (\d+)/(\d+)", report)
+    assert m, "report must state dietary tag violations as n/N"
+    assert f"dietary-tag violations {m.group(1)}/{m.group(2)}" in readme

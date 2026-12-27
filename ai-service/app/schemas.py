@@ -15,6 +15,11 @@ class HealthResponse(BaseModel):
     version: str = "0.3.0"
     env: str
     model_loaded: bool
+    # Gemini configured/connectivity/generation-verified state
+    # (app.gemini.health_state). Reading it makes no provider call,
+    # so health checks never spend quota. Empty only if a caller
+    # constructs the response without it.
+    gemini: dict[str, Any] = Field(default_factory=dict)
 
 
 class RecommendRecipeInput(BaseModel):

@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { allergyConflictMessage, expandAllergies, findAllergyConflict } from '@/lib/allergens';
+import {
+  allergyConflictMessage,
+  expandAllergies,
+  findAllergyConflict,
+  ingredientMatchesTerm,
+} from '@/lib/allergens';
 import { ALLERGEN_PRESETS } from '@/components/pantry/allergenPresets';
 
 describe('expandAllergies', () => {
@@ -166,5 +171,46 @@ describe('false ingredient matches (whole-word allergens)', () => {
     expect(findAllergyConflict(['buttermilk'], ['dairy'])).not.toBeNull();
     expect(findAllergyConflict(['egg white'], ['eggs'])).not.toBeNull();
     expect(findAllergyConflict(['peanut butter'], ['peanuts'])).not.toBeNull();
+  });
+});
+
+describe('derivative and alternative names (server/ai-service sync)', () => {
+  it('catches derivatives whose name hides the allergen', () => {
+    // ghee/whey/lactose/casein are milk; albumin/meringue are egg;
+    // seitan/semolina are gluten; tahini is sesame.
+    expect(ingredientMatchesTerm('ghee', 'milk')).toBe(true);
+    expect(ingredientMatchesTerm('whey protein', 'dairy')).toBe(true);
+    expect(ingredientMatchesTerm('lactose', 'milk')).toBe(true);
+    expect(ingredientMatchesTerm('sodium caseinate', 'casein')).toBe(true);
+    expect(ingredientMatchesTerm('albumin', 'egg')).toBe(true);
+    expect(ingredientMatchesTerm('meringue', 'egg')).toBe(true);
+    expect(ingredientMatchesTerm('seitan', 'gluten')).toBe(true);
+    expect(ingredientMatchesTerm('semolina', 'wheat')).toBe(true);
+    expect(ingredientMatchesTerm('tahini', 'sesame')).toBe(true);
+    expect(findAllergyConflict(['ghee'], ['dairy'])?.allergy).toBe('dairy');
+    expect(findAllergyConflict(['seitan'], ['gluten'])?.allergy).toBe('gluten');
+  });
+
+  it('catches alternative names: groundnut, prawn, shoyu', () => {
+    expect(ingredientMatchesTerm('groundnut oil', 'peanut')).toBe(true);
+    expect(ingredientMatchesTerm('prawns', 'shrimp')).toBe(true);
+    expect(ingredientMatchesTerm('shoyu', 'soy')).toBe(true);
+    expect(findAllergyConflict(['prawn'], ['shellfish'])?.allergy).toBe('shellfish');
+  });
+
+  it('safe compounds are not the allergen food', () => {
+    expect(ingredientMatchesTerm('sunflower seed butter', 'butter')).toBe(false);
+    expect(ingredientMatchesTerm('butter beans', 'butter')).toBe(false);
+    expect(ingredientMatchesTerm('cream of tartar', 'cream')).toBe(false);
+    expect(ingredientMatchesTerm('coconut yogurt', 'yogurt')).toBe(false);
+    expect(ingredientMatchesTerm('vegan cheese', 'cheese')).toBe(false);
+    expect(ingredientMatchesTerm('plant based cheese', 'cheese')).toBe(false);
+    expect(findAllergyConflict(['sunflower seed butter'], ['dairy'])).toBeNull();
+    expect(findAllergyConflict(['butter beans'], ['dairy'])).toBeNull();
+    expect(findAllergyConflict(['coconut yogurt'], ['dairy'])).toBeNull();
+    expect(findAllergyConflict(['vegan cheese'], ['dairy'])).toBeNull();
+    // Real foods beside a safe compound still match.
+    expect(ingredientMatchesTerm('butter beans and butter', 'butter')).toBe(true);
+    expect(ingredientMatchesTerm('coconut yogurt and yogurt', 'yogurt')).toBe(true);
   });
 });

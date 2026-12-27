@@ -50,9 +50,29 @@ export const SEARCH_SYNONYMS: Record<string, string[]> = {
 };
 
 const STOPWORDS = new Set([
-  'a', 'an', 'the', 'and', 'or', 'with', 'for', 'me', 'please',
-  'something', 'anything', 'recipe', 'recipes', 'dish', 'dishes',
-  'food', 'meal', 'meals', 'idea', 'ideas', 'i', 'want', 'make',
+  'a',
+  'an',
+  'the',
+  'and',
+  'or',
+  'with',
+  'for',
+  'me',
+  'please',
+  'something',
+  'anything',
+  'recipe',
+  'recipes',
+  'dish',
+  'dishes',
+  'food',
+  'meal',
+  'meals',
+  'idea',
+  'ideas',
+  'i',
+  'want',
+  'make',
 ]);
 
 export interface SearchableRecipeLike {
@@ -70,6 +90,20 @@ export interface KeywordRankConstraints {
   allergies?: string[];
   dietaryPreferences?: string[];
   maxTotalMinutes?: number | null;
+  /**
+   * Caller explicitly allowed the time preference to relax (search
+   * alternatives): the query's own "quick / under N minutes" cap then
+   * stops screening, so slower matches can be offered labelled.
+   * Allergies, dietary rules and named ingredients are unaffected —
+   * they are never relaxable.
+   */
+  relaxTime?: boolean;
+  /**
+   * Caller explicitly allowed the named main ingredient to relax
+   * (`relax: ['main-ingredient']`): recipes without it may be
+   * offered labelled. Allergies and dietary rules still screen.
+   */
+  relaxMainIngredient?: boolean;
 }
 
 interface QueryConcept {
@@ -112,8 +146,9 @@ export function keywordRank<T extends SearchableRecipeLike>(
   // "Chicken ..." title cannot slip past on generic ingredients.
   const intent = parseSearchIntent(query);
   const prefs = [...(constraints.dietaryPreferences ?? []), ...intent.dietaryPreferences];
-  const maxTotal =
-    constraints.maxTotalMinutes != null && intent.maxTotalMinutes != null
+  const maxTotal = constraints.relaxTime
+    ? null
+    : constraints.maxTotalMinutes != null && intent.maxTotalMinutes != null
       ? Math.min(constraints.maxTotalMinutes, intent.maxTotalMinutes)
       : (constraints.maxTotalMinutes ?? intent.maxTotalMinutes);
   recipes = recipes.filter((recipe) => {
@@ -125,11 +160,10 @@ export function keywordRank<T extends SearchableRecipeLike>(
       !findAllergyConflict(names, constraints.allergies ?? []) &&
       !findDietaryConflict(names, prefs) &&
       // An ingredient named in the query ("chicken dinner") is
-      // mandatory, exactly as in meaning search and alternatives.
-      hasRequiredIngredients(
-        [...names, ...(recipe.tags ?? [])],
-        intent.requiredIngredients
-      ) &&
+      // mandatory unless the caller explicitly relaxed the main
+      // ingredient, exactly as in meaning search and alternatives.
+      (constraints.relaxMainIngredient ||
+        hasRequiredIngredients([...names, ...(recipe.tags ?? [])], intent.requiredIngredients)) &&
       withinMaxTotalMinutes(recipe, maxTotal)
     );
   });
@@ -147,9 +181,7 @@ export function keywordRank<T extends SearchableRecipeLike>(
       [
         new Set(
           stemmedTokens(
-            (recipe.ingredients ?? [])
-              .map((i) => (typeof i === 'string' ? i : i.name))
-              .join(' ')
+            (recipe.ingredients ?? []).map((i) => (typeof i === 'string' ? i : i.name)).join(' ')
           )
         ),
         FIELD_WEIGHTS.ingredients,
