@@ -112,21 +112,32 @@ SEARCH_MIN_SCORE: float = 0.07
 
 # Similar-recipe (strategy="tfidf", the product default) structured
 # boosts on top of the TF-IDF cosine. doc_text double-weights
-# ingredients and mentions tags/cuisine once, so curated dish-type
-# tags and cuisine are diluted by shared staples (onion/garlic/oil).
-# Adding tag-set Jaccard and a same-cuisine boost re-weights those
-# curated fields without changing the index. Selected Dec 27, 2026
-# on the 32 dev similar cases only (eval/freeze_heldout.py split;
-# neighbouring weights form a plateau, both dev halves gain):
-# dev P@5 [share of top-5 labeled relevant] 0.3750 -> 0.4437,
-# hit@5 0.8438 -> 0.9688, MRR [mean reciprocal rank of first
-# relevant, top 10] 0.7600 -> 0.8240. Held-out 10 cases, reported
-# once after choosing: P@5 0.4400 -> 0.4000 and hit@5 1.0 -> 0.9
-# (down), MRR 0.6567 -> 0.7417 and recall@10 0.6525 -> 0.6975 (up)
-# -- a small-sample wash on precision, not a proven held-out gain.
-# All 42 cases: P@5 0.3905 -> 0.4333, hit@5 0.8810 -> 0.9524.
-SIMILAR_TAG_JACCARD_WEIGHT: float = 0.10
+# ingredients and mentions title/tags/cuisine once, so curated
+# dish-type signals are diluted by shared staples (onion/garlic/oil).
+# Adding tag-set Jaccard, title-token Jaccard and a same-cuisine
+# boost re-weights those curated fields without changing the index.
+# First selected Dec 27, 2026 on the 32 dev similar cases only
+# (eval/freeze_heldout.py split; neighbouring weights form a
+# plateau, both dev halves gain): tag 0.10 / cuisine 0.05 took dev
+# P@5 [share of top-5 labeled relevant] 0.3750 -> 0.4437, hit@5
+# 0.8438 -> 0.9688. Held-out 10 cases, reported once after
+# choosing: P@5 0.4400 -> 0.4000 and hit@5 1.0 -> 0.9 (down), MRR
+# 0.6567 -> 0.7417 and recall@10 0.6525 -> 0.6975 (up) -- a
+# small-sample wash on precision, not a proven held-out gain.
+# Re-tuned Dec 27, 2026, again on dev only (grid over tag/cuisine/
+# ingredient/title weights; ingredient Jaccard did not help, title
+# tokens did): tag 0.15 / cuisine 0.05 / title 0.20 is the plateau
+# centre, not the grid peak (tag 0.20 scored dev P@5 0.4688 but
+# tag 0.25 fell to 0.4375). Dev: P@5 0.4437 -> 0.4625, hit@5
+# 0.9688 -> 1.0000, MRR [mean reciprocal rank of first relevant,
+# top 10] 0.8240 -> 0.8172, recall@10 0.6501 -> 0.6725; both dev
+# halves gain on P@5 (0.4500 -> 0.4625 and 0.4375 -> 0.4625).
+# Held-out for this change is reported once in
+# ai-service/eval/README.md after choosing; it was not iterated
+# against.
+SIMILAR_TAG_JACCARD_WEIGHT: float = 0.15
 SIMILAR_CUISINE_MATCH_BOOST: float = 0.05
+SIMILAR_TITLE_JACCARD_WEIGHT: float = 0.20
 
 
 # Plant-based milks are NOT dairy milk: a saved "dairy" (or "milk")
@@ -712,6 +723,7 @@ class RecommenderService:
                 # document by double-weighted ingredients.
                 target_recipe = self._recipes[target_idx]
                 target_tags = {_normalize(t) for t in target_recipe.tags}
+                target_title_tokens = set(stemmed_tokens(target_recipe.title))
                 target_cuisine = (
                     _normalize(target_recipe.cuisine) if target_recipe.cuisine else ""
                 )
@@ -722,6 +734,12 @@ class RecommenderService:
                     if union:
                         boosts[i] += SIMILAR_TAG_JACCARD_WEIGHT * (
                             len(target_tags & tags) / len(union)
+                        )
+                    title_tokens = set(stemmed_tokens(recipe.title))
+                    title_union = target_title_tokens | title_tokens
+                    if title_union:
+                        boosts[i] += SIMILAR_TITLE_JACCARD_WEIGHT * (
+                            len(target_title_tokens & title_tokens) / len(title_union)
                         )
                     if target_cuisine and recipe.cuisine and (
                         _normalize(recipe.cuisine) == target_cuisine

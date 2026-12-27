@@ -11,7 +11,7 @@ against code/reports/live health, not accepted on assertion.
 |---|---|---|
 | Relaxed results labelled exact | Was true; fixed in the 19-point batch | `searchClassification.ts` + regression tests: no "Exact matches" heading when every result was relaxed |
 | Semantic search only +2.4pp P@5 over keyword | True, and not statistically distinguishable | `baseline_compare_report.md`: semantic−keyword P@5 +0.0187, 95% CI [−0.0267, 0.0667], p=0.45. Hybrid RRF−keyword is significant (+0.04, p=0.0078; MRR +0.0919, p=0.0011) — the defensible claim is hybrid, not semantic alone |
-| Similar-recipe ceiling-normalized P@5 49.92% | Outdated | Current run 0.5591 [share of the maximum the label sizes allow], Hit@5 0.9524, 42 cases (`ai_eval_report.md`). Still the weakest retrieval task |
+| Similar-recipe ceiling-normalized P@5 49.92% | Outdated | Current run 0.5814 [share of the maximum the label sizes allow], Hit@5 0.9762, 42 cases (`ai_eval_report.md`). Still the weakest retrieval task |
 | Vision misses ~29% of labelled ingredients | True | 120-image AICook: recall 0.7102 [share of labelled items named], precision 0.9517. One fridge, fixed camera — generalization unproven |
 | Author-generated labels, no independent evaluators | True, blocked | Single-rater disclosed everywhere; needs people, cannot be fixed in code |
 | Intermittent AI unavailability | True | Live health Dec 27, 2026: uptime ok 96% [share of samples fully working], core 100%, 4 AI-unavailable incidents in the sample window; free-tier spin-down. Mitigations in place: wake-on-load, bounded retries, keyword fallback, honest degraded status. Real fix is paid always-on hosting — owner's cost decision |

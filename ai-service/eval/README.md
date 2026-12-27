@@ -316,18 +316,27 @@ the freeze (Dec 24 search weights) saw all cases, so held-out is
 not pristine for them.
 
 Similar ranking (`RecommenderService.similar`, tfidf strategy) now
-adds tag-set Jaccard x0.10 + same-cuisine 0.05 to the TF-IDF cosine
-(curated tags/cuisine were diluted by double-weighted ingredients).
-Weights selected on the 32 dev cases only: dev P@5 [share of top-5
-labeled relevant] 0.3750 -> 0.4437, hit@5 0.8438 -> 0.9688, MRR
-[mean reciprocal rank of first relevant, top 10] 0.7600 -> 0.8240,
-both dev halves gaining, neighbouring weights a plateau. Held-out
-10, reported once: P@5 0.4400 -> 0.4000 and hit@5 1.0 -> 0.9
-(down), MRR 0.6567 -> 0.7417, recall@10 0.6525 -> 0.6975 (up) --
-a small-sample wash on precision, not a proven held-out gain.
-All 42 cases (`run_ai_eval.py`): P@5 0.3905 -> 0.4333
-(ceiling-normalized 0.4992 -> 0.5591), hit@5 0.8810 -> 0.9524,
-MRR (top 5) 0.7226 -> 0.8004. Search/recommend unchanged.
+adds tag-set Jaccard x0.15 + title-token Jaccard x0.20 + same-cuisine
+0.05 to the TF-IDF cosine (curated tags/title/cuisine were diluted
+by double-weighted ingredients). First weights (tag x0.10 + cuisine
+0.05) were selected Dec 27, 2026 on the 32 dev cases only: dev P@5
+[share of top-5 labeled relevant] 0.3750 -> 0.4437, hit@5 0.8438 ->
+0.9688; held-out 10, reported once: P@5 0.4400 -> 0.4000 (down),
+MRR 0.6567 -> 0.7417 (up) -- a small-sample wash. Re-tuned the same
+day, again dev only (grid over tag/cuisine/ingredient/title;
+ingredient Jaccard did not help): tag 0.15 / cuisine 0.05 / title
+0.20, the plateau centre rather than the grid peak. Dev P@5
+0.4437 -> 0.4625, hit@5 0.9688 -> 1.0000, MRR [mean reciprocal
+rank of first relevant, top 10] 0.8240 -> 0.8172, recall@10
+0.6501 -> 0.6725, both dev halves gaining on P@5. Held-out 10,
+reported once after choosing, not iterated against: P@5 0.4000 ->
+0.4200, hit@5 0.9000 unchanged, MRR 0.7417 -> 0.8000, recall@10
+0.6975 -> 0.7108 -- directionally better, but 0.02 P@5 is one
+extra labeled-relevant recipe in a top 5 across 10 cases, so this
+is not proof of a held-out gain. All 42 cases (`run_ai_eval.py`):
+P@5 0.3905 -> 0.4524 (ceiling-normalized 0.4992 -> 0.5814), hit@5
+0.8810 -> 0.9762, MRR (top 5) 0.7226 -> 0.8091.
+Search/recommend unchanged.
 
 ## Baseline statistics (Dec 27, 2026)
 

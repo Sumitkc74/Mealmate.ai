@@ -20,8 +20,8 @@
       "recall_at_10": 0.7285,
       "mrr": 0.8446,
       "hit_at_5": 0.9467,
-      "median_latency_ms": 10.394,
-      "p95_latency_ms": 211.591,
+      "median_latency_ms": 9.369,
+      "p95_latency_ms": 175.483,
       "per_case": [
         {
           "id": "search-01",
@@ -2024,8 +2024,8 @@
       "recall_at_10": 0.7878,
       "mrr": 0.9484,
       "hit_at_5": 1.0,
-      "median_latency_ms": 616.755,
-      "p95_latency_ms": 686.752,
+      "median_latency_ms": 563.618,
+      "p95_latency_ms": 620.786,
       "per_case": [
         {
           "id": "rec-01",
@@ -3222,16 +3222,16 @@
       "status": "measured",
       "cases": 42,
       "top_k": 5,
-      "precision_at_5": 0.4333,
+      "precision_at_5": 0.4524,
       "precision_at_5_ceiling": 0.819,
-      "precision_at_5_ceiling_normalized": 0.5591,
-      "precision_at_10": 0.2167,
-      "precision_at_10_ceiling_normalized": 0.536,
-      "recall_at_10": 0.536,
-      "mrr": 0.8004,
-      "hit_at_5": 0.9524,
-      "median_latency_ms": 2.396,
-      "p95_latency_ms": 2.642,
+      "precision_at_5_ceiling_normalized": 0.5814,
+      "precision_at_10": 0.2262,
+      "precision_at_10_ceiling_normalized": 0.5566,
+      "recall_at_10": 0.5566,
+      "mrr": 0.8091,
+      "hit_at_5": 0.9762,
+      "median_latency_ms": 3.225,
+      "p95_latency_ms": 3.451,
       "per_case": [
         {
           "id": "sim-01",
@@ -3247,14 +3247,14 @@
             "margherita-pizza",
             "caprese-salad",
             "gnocchi-sage",
-            "veggie-lasagna"
+            "tomato-soup"
           ],
-          "precision_at_5": 0.8,
+          "precision_at_5": 0.6,
           "precision_at_5_ceiling": 1.0,
-          "precision_at_5_ceiling_normalized": 0.8,
-          "precision_at_10": 0.4,
-          "precision_at_10_ceiling_normalized": 0.8,
-          "recall_at_10": 0.8,
+          "precision_at_5_ceiling_normalized": 0.6,
+          "precision_at_10": 0.3,
+          "precision_at_10_ceiling_normalized": 0.6,
+          "recall_at_10": 0.6,
           "reciprocal_rank": 1.0,
           "hit_at_5": 1.0
         },
@@ -3272,7 +3272,7 @@
             "egg-fried-rice",
             "thai-green-curry",
             "korean-bibimbap",
-            "salmon-bowl"
+            "butter-chicken"
           ],
           "precision_at_5": 0.6,
           "precision_at_5_ceiling": 1.0,
@@ -3296,7 +3296,7 @@
             "quinoa-bowl",
             "caprese-salad",
             "greek-spanakopita",
-            "ceviche",
+            "cobb-salad",
             "greek-gigantes-plaki"
           ],
           "precision_at_5": 0.6,
@@ -3319,8 +3319,8 @@
           "returned_recipe_ids": [
             "huevos-rancheros",
             "fish-tacos",
+            "beef-bourguignon",
             "veggie-chili",
-            "cobb-salad",
             "stuffed-peppers"
           ],
           "precision_at_5": 0.6,
@@ -3344,8 +3344,8 @@
           "returned_recipe_ids": [
             "miso-soup",
             "salmon-bowl",
-            "egg-fried-rice",
             "chicken-stir-fry",
+            "egg-fried-rice",
             "sushi-bowl"
           ],
           "precision_at_5": 0.2,
@@ -3395,15 +3395,15 @@
             "sushi-bowl",
             "ramen",
             "chicken-stir-fry",
-            "egg-fried-rice",
+            "salmon-en-papillote",
             "tofu-stir-fry"
           ],
-          "precision_at_5": 0.2,
+          "precision_at_5": 0.4,
           "precision_at_5_ceiling": 1.0,
-          "precision_at_5_ceiling_normalized": 0.2,
-          "precision_at_10": 0.1,
-          "precision_at_10_ceiling_normalized": 0.2,
-          "recall_at_10": 0.2,
+          "precision_at_5_ceiling_normalized": 0.4,
+          "precision_at_10": 0.2,
+          "precision_at_10_ceiling_normalized": 0.4,
+          "recall_at_10": 0.4,
           "reciprocal_rank": 1.0,
           "hit_at_5": 1.0
         },
@@ -3421,15 +3421,15 @@
             "dal-tadka",
             "butter-chicken",
             "indian-chana-masala",
-            "veggie-chili",
-            "ratatouille"
+            "thai-green-curry",
+            "veggie-chili"
           ],
-          "precision_at_5": 0.6,
+          "precision_at_5": 0.8,
           "precision_at_5_ceiling": 1.0,
-          "precision_at_5_ceiling_normalized": 0.6,
-          "precision_at_10": 0.3,
-          "precision_at_10_ceiling_normalized": 0.5,
-          "recall_at_10": 0.5,
+          "precision_at_5_ceiling_normalized": 0.8,
+          "precision_at_10": 0.4,
+          "precision_at_10_ceiling_normalized": 0.6667,
+          "recall_at_10": 0.6667,
           "reciprocal_rank": 1.0,
           "hit_at_5": 1.0
         },
@@ -3445,16 +3445,16 @@
           "returned_recipe_ids": [
             "cobb-salad",
             "shakshuka",
-            "mushroom-risotto",
             "spinach-feta-quiche",
-            "stuffed-peppers"
+            "mushroom-risotto",
+            "huevos-rancheros"
           ],
-          "precision_at_5": 0.4,
+          "precision_at_5": 0.6,
           "precision_at_5_ceiling": 1.0,
-          "precision_at_5_ceiling_normalized": 0.4,
-          "precision_at_10": 0.2,
-          "precision_at_10_ceiling_normalized": 0.4,
-          "recall_at_10": 0.4,
+          "precision_at_5_ceiling_normalized": 0.6,
+          "precision_at_10": 0.3,
+          "precision_at_10_ceiling_normalized": 0.6,
+          "recall_at_10": 0.6,
           "reciprocal_rank": 0.5,
           "hit_at_5": 1.0
         },
@@ -3473,16 +3473,16 @@
             "bbq-chicken-wrap",
             "egg-salad-sandwich",
             "banana-bread",
-            "stuffed-peppers"
+            "polish-potato-cheese-pierogi"
           ],
-          "precision_at_5": 0.0,
+          "precision_at_5": 0.2,
           "precision_at_5_ceiling": 1.0,
-          "precision_at_5_ceiling_normalized": 0.0,
-          "precision_at_10": 0.0,
-          "precision_at_10_ceiling_normalized": 0.0,
-          "recall_at_10": 0.0,
-          "reciprocal_rank": 0.0,
-          "hit_at_5": 0.0
+          "precision_at_5_ceiling_normalized": 0.2,
+          "precision_at_10": 0.1,
+          "precision_at_10_ceiling_normalized": 0.1667,
+          "recall_at_10": 0.1667,
+          "reciprocal_rank": 0.2,
+          "hit_at_5": 1.0
         },
         {
           "id": "sim-11",
@@ -3517,8 +3517,8 @@
           ],
           "returned_recipe_ids": [
             "chicken-stir-fry",
-            "roasted-veg",
             "salmon-bowl",
+            "roasted-veg",
             "egg-fried-rice",
             "korean-bibimbap"
           ],
@@ -3547,8 +3547,8 @@
             "tomato-soup",
             "minestrone",
             "chicken-noodle-soup",
-            "mushroom-risotto",
-            "lentil-soup"
+            "lentil-soup",
+            "mushroom-risotto"
           ],
           "precision_at_5": 0.8,
           "precision_at_5_ceiling": 1.0,
@@ -3572,14 +3572,14 @@
             "falafel-wrap",
             "tabbouleh",
             "butter-chicken",
-            "levantine-falafel-with-pita"
+            "beef-tacos"
           ],
-          "precision_at_5": 0.6,
+          "precision_at_5": 0.4,
           "precision_at_5_ceiling": 0.8,
-          "precision_at_5_ceiling_normalized": 0.75,
-          "precision_at_10": 0.3,
-          "precision_at_10_ceiling_normalized": 0.75,
-          "recall_at_10": 0.75,
+          "precision_at_5_ceiling_normalized": 0.5,
+          "precision_at_10": 0.2,
+          "precision_at_10_ceiling_normalized": 0.5,
+          "recall_at_10": 0.5,
           "reciprocal_rank": 0.5,
           "hit_at_5": 1.0
         },
@@ -3593,8 +3593,8 @@
             "egg-salad-sandwich",
             "bbq-chicken-wrap",
             "mac-and-cheese",
-            "cobb-salad",
-            "sushi-bowl"
+            "sushi-bowl",
+            "cobb-salad"
           ],
           "precision_at_5": 0.4,
           "precision_at_5_ceiling": 0.4,
@@ -3639,15 +3639,15 @@
             "fish-tacos",
             "huevos-rancheros",
             "sushi-bowl",
-            "greek-salad",
-            "cobb-salad"
+            "shrimp-scampi",
+            "greek-salad"
           ],
-          "precision_at_5": 0.2,
+          "precision_at_5": 0.4,
           "precision_at_5_ceiling": 0.6,
-          "precision_at_5_ceiling_normalized": 0.3333,
-          "precision_at_10": 0.1,
-          "precision_at_10_ceiling_normalized": 0.3333,
-          "recall_at_10": 0.3333,
+          "precision_at_5_ceiling_normalized": 0.6667,
+          "precision_at_10": 0.2,
+          "precision_at_10_ceiling_normalized": 0.6667,
+          "recall_at_10": 0.6667,
           "reciprocal_rank": 1.0,
           "hit_at_5": 1.0
         },
@@ -3661,9 +3661,9 @@
           "returned_recipe_ids": [
             "pancakes",
             "french-toast",
+            "chocolate-oatmeal",
             "egg-salad-sandwich",
-            "mac-and-cheese",
-            "chocolate-oatmeal"
+            "mac-and-cheese"
           ],
           "precision_at_5": 0.6,
           "precision_at_5_ceiling": 0.6,
@@ -3684,8 +3684,8 @@
             "egg-fried-rice",
             "korean-bibimbap",
             "chicken-stir-fry",
-            "ramen",
-            "tofu-stir-fry"
+            "tofu-stir-fry",
+            "ramen"
           ],
           "precision_at_5": 0.4,
           "precision_at_5_ceiling": 0.4,
@@ -3711,14 +3711,14 @@
             "roasted-veg",
             "falafel-wrap",
             "avocado-toast",
-            "cobb-salad"
+            "tabbouleh"
           ],
-          "precision_at_5": 0.4,
+          "precision_at_5": 0.6,
           "precision_at_5_ceiling": 1.0,
-          "precision_at_5_ceiling_normalized": 0.4,
-          "precision_at_10": 0.2,
-          "precision_at_10_ceiling_normalized": 0.3333,
-          "recall_at_10": 0.3333,
+          "precision_at_5_ceiling_normalized": 0.6,
+          "precision_at_10": 0.3,
+          "precision_at_10_ceiling_normalized": 0.5,
+          "recall_at_10": 0.5,
           "reciprocal_rank": 1.0,
           "hit_at_5": 1.0
         },
@@ -3737,14 +3737,14 @@
             "falafel-wrap",
             "tabbouleh",
             "butter-chicken",
-            "levantine-falafel-with-pita"
+            "beef-tacos"
           ],
-          "precision_at_5": 0.8,
+          "precision_at_5": 0.6,
           "precision_at_5_ceiling": 1.0,
-          "precision_at_5_ceiling_normalized": 0.8,
-          "precision_at_10": 0.4,
-          "precision_at_10_ceiling_normalized": 0.6667,
-          "recall_at_10": 0.6667,
+          "precision_at_5_ceiling_normalized": 0.6,
+          "precision_at_10": 0.3,
+          "precision_at_10_ceiling_normalized": 0.5,
+          "recall_at_10": 0.5,
           "reciprocal_rank": 1.0,
           "hit_at_5": 1.0
         },
@@ -3760,8 +3760,8 @@
             "shrimp-scampi",
             "minestrone",
             "gnocchi-sage",
-            "tomato-pasta",
-            "veggie-lasagna"
+            "margherita-pizza",
+            "tomato-pasta"
           ],
           "precision_at_5": 0.4,
           "precision_at_5_ceiling": 0.8,
@@ -3782,11 +3782,11 @@
             "thai-green-curry"
           ],
           "returned_recipe_ids": [
+            "chicken-stir-fry",
             "indian-chana-masala",
             "chickpea-curry",
             "dal-tadka",
-            "chicken-stir-fry",
-            "beef-bourguignon"
+            "senegalese-chicken-yassa"
           ],
           "precision_at_5": 0.6,
           "precision_at_5_ceiling": 1.0,
@@ -3794,7 +3794,7 @@
           "precision_at_10": 0.3,
           "precision_at_10_ceiling_normalized": 0.6,
           "recall_at_10": 0.6,
-          "reciprocal_rank": 1.0,
+          "reciprocal_rank": 0.5,
           "hit_at_5": 1.0
         },
         {
@@ -3810,9 +3810,9 @@
           "returned_recipe_ids": [
             "falafel-wrap",
             "quinoa-bowl",
+            "lebanese-tabbouleh",
             "lamb-kebab",
-            "shakshuka",
-            "lebanese-tabbouleh"
+            "shakshuka"
           ],
           "precision_at_5": 0.6,
           "precision_at_5_ceiling": 1.0,
@@ -3833,8 +3833,8 @@
             "egg-salad-sandwich",
             "bbq-chicken-wrap",
             "mac-and-cheese",
-            "cobb-salad",
-            "sushi-bowl"
+            "sushi-bowl",
+            "cobb-salad"
           ],
           "precision_at_5": 0.4,
           "precision_at_5_ceiling": 0.4,
@@ -3860,8 +3860,8 @@
             "tomato-soup",
             "minestrone",
             "chicken-noodle-soup",
-            "mushroom-risotto",
-            "lentil-soup"
+            "lentil-soup",
+            "mushroom-risotto"
           ],
           "precision_at_5": 0.6,
           "precision_at_5_ceiling": 1.0,
@@ -3884,10 +3884,10 @@
           ],
           "returned_recipe_ids": [
             "ratatouille",
-            "tomato-soup",
-            "shakshuka",
             "cobb-salad",
-            "bbq-chicken-wrap"
+            "shakshuka",
+            "bbq-chicken-wrap",
+            "chicken-noodle-soup"
           ],
           "precision_at_5": 0.2,
           "precision_at_5_ceiling": 1.0,
@@ -3907,10 +3907,10 @@
           ],
           "returned_recipe_ids": [
             "shrimp-scampi",
+            "salmon-bowl",
             "beef-bourguignon",
             "ratatouille",
-            "mushroom-risotto",
-            "salmon-bowl"
+            "mushroom-risotto"
           ],
           "precision_at_5": 0.4,
           "precision_at_5_ceiling": 0.6,
@@ -3980,11 +3980,11 @@
             "trinidadian-doubles"
           ],
           "returned_recipe_ids": [
-            "nepali-chicken-momos",
             "nepali-aloo-tama",
+            "nepali-chicken-momos",
             "egyptian-koshari",
             "moroccan-vegetable-tagine",
-            "israeli-shakshuka"
+            "georgian-lobio"
           ],
           "precision_at_5": 0.2,
           "precision_at_5_ceiling": 0.8,
@@ -4005,8 +4005,8 @@
           "returned_recipe_ids": [
             "russian-potato-vareniki",
             "swedish-meatballs",
-            "ukrainian-vegetarian-borscht",
             "german-kasespatzle",
+            "ukrainian-vegetarian-borscht",
             "georgian-cheese-khachapuri"
           ],
           "precision_at_5": 0.6,
@@ -4029,17 +4029,17 @@
           "returned_recipe_ids": [
             "lebanese-mujadara",
             "egyptian-ful-medames",
-            "turkish-imam-bayildi",
             "tabbouleh",
-            "spanish-tortilla-espanola"
+            "turkish-imam-bayildi",
+            "burmese-tea-leaf-salad"
           ],
-          "precision_at_5": 0.2,
+          "precision_at_5": 0.4,
           "precision_at_5_ceiling": 0.8,
-          "precision_at_5_ceiling_normalized": 0.25,
-          "precision_at_10": 0.1,
-          "precision_at_10_ceiling_normalized": 0.25,
-          "recall_at_10": 0.25,
-          "reciprocal_rank": 0.25,
+          "precision_at_5_ceiling_normalized": 0.5,
+          "precision_at_10": 0.2,
+          "precision_at_10_ceiling_normalized": 0.5,
+          "recall_at_10": 0.5,
+          "reciprocal_rank": 0.3333,
           "hit_at_5": 1.0
         },
         {
@@ -4052,9 +4052,9 @@
           "returned_recipe_ids": [
             "pad-thai",
             "indonesian-gado-gado",
-            "malaysian-curry-laksa",
             "korean-japchae",
-            "chinese-mapo-tofu"
+            "malaysian-curry-laksa",
+            "thai-green-curry"
           ],
           "precision_at_5": 0.4,
           "precision_at_5_ceiling": 0.6,
@@ -4076,16 +4076,16 @@
           "returned_recipe_ids": [
             "portuguese-caldo-verde-vegetarian",
             "french-ratatouille",
+            "shakshuka",
             "spanish-tortilla-espanola",
-            "chilean-porotos-granados",
-            "indian-chana-masala"
+            "chilean-porotos-granados"
           ],
-          "precision_at_5": 0.2,
+          "precision_at_5": 0.4,
           "precision_at_5_ceiling": 0.8,
-          "precision_at_5_ceiling_normalized": 0.25,
-          "precision_at_10": 0.1,
-          "precision_at_10_ceiling_normalized": 0.25,
-          "recall_at_10": 0.25,
+          "precision_at_5_ceiling_normalized": 0.5,
+          "precision_at_10": 0.2,
+          "precision_at_10_ceiling_normalized": 0.5,
+          "recall_at_10": 0.5,
           "reciprocal_rank": 0.3333,
           "hit_at_5": 1.0
         },
@@ -4098,19 +4098,19 @@
             "turkish-imam-bayildi"
           ],
           "returned_recipe_ids": [
-            "moroccan-vegetable-tagine",
             "ratatouille",
+            "moroccan-vegetable-tagine",
             "israeli-shakshuka",
-            "italian-eggplant-parmigiana",
-            "chilean-porotos-granados"
+            "chilean-porotos-granados",
+            "ghanaian-red-red"
           ],
-          "precision_at_5": 0.4,
+          "precision_at_5": 0.2,
           "precision_at_5_ceiling": 0.8,
-          "precision_at_5_ceiling_normalized": 0.5,
-          "precision_at_10": 0.2,
-          "precision_at_10_ceiling_normalized": 0.5,
-          "recall_at_10": 0.5,
-          "reciprocal_rank": 0.5,
+          "precision_at_5_ceiling_normalized": 0.25,
+          "precision_at_10": 0.1,
+          "precision_at_10_ceiling_normalized": 0.25,
+          "recall_at_10": 0.25,
+          "reciprocal_rank": 1.0,
           "hit_at_5": 1.0
         },
         {
@@ -4123,8 +4123,8 @@
           ],
           "returned_recipe_ids": [
             "lebanese-tabbouleh",
-            "japanese-okonomiyaki",
             "indonesian-gado-gado",
+            "japanese-okonomiyaki",
             "thai-mango-sticky-rice",
             "turkish-imam-bayildi"
           ],
@@ -4148,8 +4148,8 @@
           "returned_recipe_ids": [
             "nepali-aloo-tama",
             "ghanaian-red-red",
-            "indian-chana-masala",
             "chilean-porotos-granados",
+            "indian-chana-masala",
             "greek-gigantes-plaki"
           ],
           "precision_at_5": 0.4,
@@ -4172,8 +4172,8 @@
           "returned_recipe_ids": [
             "thai-green-curry",
             "filipino-laing",
+            "jamaican-rice-and-peas",
             "singapore-hainanese-chicken-rice",
-            "burmese-tea-leaf-salad",
             "mexican-horchata"
           ],
           "precision_at_5": 0.2,
@@ -4195,10 +4195,10 @@
           ],
           "returned_recipe_ids": [
             "japanese-okonomiyaki",
-            "korean-japchae",
             "levantine-falafel-with-pita",
             "trinidadian-doubles",
-            "ratatouille"
+            "moroccan-vegetable-tagine",
+            "roasted-veg"
           ],
           "precision_at_5": 0.2,
           "precision_at_5_ceiling": 0.8,
@@ -4206,7 +4206,7 @@
           "precision_at_10": 0.1,
           "precision_at_10_ceiling_normalized": 0.25,
           "recall_at_10": 0.25,
-          "reciprocal_rank": 0.25,
+          "reciprocal_rank": 0.3333,
           "hit_at_5": 1.0
         },
         {
@@ -4221,8 +4221,8 @@
             "uzbek-beef-plov",
             "finnish-salmon-soup",
             "turkish-imam-bayildi",
-            "cuban-ropa-vieja",
-            "moroccan-vegetable-tagine"
+            "argentine-beef-empanadas",
+            "cuban-ropa-vieja"
           ],
           "precision_at_5": 0.4,
           "precision_at_5_ceiling": 0.8,
@@ -4245,8 +4245,8 @@
             "levantine-falafel-with-pita",
             "lebanese-tabbouleh",
             "indian-chana-masala",
-            "nepali-chicken-momos",
-            "egyptian-koshari"
+            "egyptian-koshari",
+            "nepali-chicken-momos"
           ],
           "precision_at_5": 0.0,
           "precision_at_5_ceiling": 0.8,

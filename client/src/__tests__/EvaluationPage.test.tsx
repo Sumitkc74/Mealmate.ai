@@ -25,7 +25,7 @@ describe('EvaluationPage', () => {
     expect(screen.getByText(/Recommendations from your pantry \(42 cases\)/)).toBeInTheDocument();
     expect(screen.getAllByText(/precision@5 0\.4333/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Similar recipes \(42 seeds\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Hit@5 0\.9524/)).toBeInTheDocument();
+    expect(screen.getByText(/Hit@5 0\.9762/)).toBeInTheDocument();
     expect(screen.getAllByText(/not comparable with the old ones/).length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText(/Allergen violations 0 of 272/)).toBeInTheDocument();
     expect(screen.getByText(/dietary-tag violations 0 of 90/)).toBeInTheDocument();

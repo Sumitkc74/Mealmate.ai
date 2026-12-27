@@ -30,9 +30,9 @@ does and does not mean. Per-harness detail lives in
   could hold], hit@5 0.9467 [a labeled-relevant result in the top
   5], MRR 0.8446 [mean reciprocal rank of the first relevant
   result]; recommend P@5 0.4333, ceiling-normalized 0.7008, hit@5
-  1.0000, MRR 0.9484; similar P@5 0.4333, ceiling-normalized
-  0.5591, hit@5 0.9524, MRR 0.8004 (after the Dec 27
-  similar-ranking change below; before it P@5 0.3905,
+  1.0000, MRR 0.9484; similar P@5 0.4524, ceiling-normalized
+  0.5814, hit@5 0.9762, MRR 0.8091 (after the Dec 27
+  similar-ranking changes below; before them P@5 0.3905,
   ceiling-normalized 0.4992, hit@5 0.8810, MRR 0.7226).
   Ceiling-normalized P@5 is
   reported alongside raw P@5 because small label sets cap raw P@5

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from app._text import Recipe
 from app.main import app
 from app.recommender import RecommenderService
 
@@ -45,3 +46,18 @@ def test_similar_top_k_respected():
     s.load()
     out = s.similar("greek-salad", top_k=2)
     assert len(out) == 2
+
+
+def test_similar_title_overlap_boosts_same_dish_type():
+    # Same ingredients/tags/cuisine; only the title differs. The
+    # title-token Jaccard boost (tuned on dev similar cases) must
+    # rank the same-dish-type title first.
+    base = dict(ingredients=["rice", "beans", "onion"], tags=["dinner"], cuisine="mexican")
+    s = RecommenderService()
+    s.fit([
+        Recipe(recipe_id="seed", title="Bean Rice Bowl", **base),
+        Recipe(recipe_id="same-dish", title="Spicy Bean Rice Bowl", **base),
+        Recipe(recipe_id="other-dish", title="Hearty Evening Plate", **base),
+    ])
+    out = s.similar("seed", top_k=2)
+    assert [r.recipe_id for r in out] == ["same-dish", "other-dish"]

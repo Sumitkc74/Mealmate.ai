@@ -362,7 +362,7 @@ On the bundled seed corpus the lexical signal saturates Recall, so TF-IDF and th
 |---|---:|---:|---:|---:|---:|---:|
 | Semantic search | 75 | 0.3787 | 0.6593 | 0.7285 | 0.8446 | 0.9467 |
 | Recommend (hybrid) | 42 | 0.4333 | 0.7008 | 0.7878 | 0.9484 | 1.0000 |
-| Similar (TF-IDF) | 42 | 0.3905 | 0.4992 | 0.4745 | 0.7226 | 0.8810 |
+| Similar (TF-IDF) | 42 | 0.4524 | 0.5814 | 0.5566 | 0.8091 | 0.9762 |
 
 How to read these: Hit@5 (how often a labeled right answer appears in the first five results) is the headline reliability number; MRR (mean reciprocal rank, rewarding a higher first right answer; 1.00 = first every time); Precision@5 (share of the first five slots labeled right — held down because each case labels only a few right answers); Precision@5 ceiling-normalized (raw precision@5 as a share of the highest score those labels allow; 1.00 would mean the top five held every labeled right answer they could hold); Recall@10 (share of all labeled right answers found in the first ten; for similar, computed over a top-5 list). Safety in the same run: allergen violations 0/272 returned results across the 18 dietary cases (hard filter, expected 0), dietary-tag violations 0/90, and ingredient-matching false-positive/false-negative rates 0.0000 over 56 labeled pairs. Limitations: small, clean 134-recipe corpus (absolute numbers do not transfer to production), one author labeler, and no real user interaction data — treat the numbers as a regression signal between changes, not an absolute quality claim. Full methodology, per-case detail, and limitations are in `ai-service/eval/reports/ai_eval_report.md`; CI reruns the evaluation on every push and uploads the reports.
 
