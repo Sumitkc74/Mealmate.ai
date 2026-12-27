@@ -103,24 +103,27 @@ does and does not mean. Per-harness detail lives in
 
 ## Real-photo vision live run (Dec 27, 2026, AICook)
 
-- Owner ran `eval/eval_vision.py --live --confirm-quota` locally
-  (`GEMINI_VISION_MODEL=gemini-3.5-flash-lite`) on the deterministic
-  30-image sample (seed 42) of AICook v1 — 516 real fridge photos,
+- Owner ran `eval/eval_vision.py --live --confirm-quota --limit 120
+  --stratified` locally (`GEMINI_VISION_MODEL=gemini-3.5-flash-lite`)
+  on a 120-image stratified sample (seed 42; strata all '6+ labels',
+  so every sampled photo was dense) of AICook v1 — 516 real fridge photos,
   30 ingredient classes, MIT licence (Karel Cornelis, Roboflow
   Universe `karel-cornelis-q2qqg/aicook-lcv4d`; images not
   committed), through the same `app.vision.parse_image` logic as
   `POST /pantry/vision`. Report:
   `ai-service/eval/reports/vision_eval_live_report.md`.
-- Precision 0.9569 [share of named items within the 30-class
-  vocabulary that were actually labelled], recall 0.7093 [share of
-  labelled items named — about 29% missed], F1 0.8147 [combined
+- Precision 0.9517 [share of named items within the 30-class
+  vocabulary that were actually labelled], recall 0.7102 [share of
+  labelled items named — about 29% missed], F1 0.8134 [combined
   precision/recall score], all micro_vocab [named items filtered
   to the 30 labelled classes, so correctly named items outside
   that vocabulary do not count against precision; strict
   precision was not reported for this run].
-- Limits: one fridge, fixed camera, 30 classes, 30 images, one
+- Limits: one fridge, fixed camera, 30 classes, 120 images, one
   run, per-image rows on the owner's machine only — a regression
-  signal, not general fridge performance. This replaces the
+  signal, not general fridge performance. An earlier 30-image run
+  scored 0.9569/0.7093/0.8147, so the larger sample confirms the
+  estimate rather than showing improvement. This replaces the
   earlier "true image-input evaluation still needs real photos"
   caveat for the expanded harness's synthetic pantry cases.
 
@@ -187,8 +190,9 @@ does and does not mean. Per-harness detail lives in
   label-count strata (1–2 / 3–5 / 6+ labelled items, seed 42) so
   sparse and dense photos are both represented; the sampling method
   and strata counts are recorded in the results. The Dec 27, 2026
-  AICook run above used the plain 30-image sample, not the
-  stratified draw, so its numbers describe that sample only. Mock
+  AICook run above used the 120-image stratified draw, but every
+  sampled photo fell in the '6+ labels' stratum, so its numbers
+  describe dense photos only. Mock
   mode echoes ground-truth labels and validates
   loading/sampling/scoring only — not a model result.
 

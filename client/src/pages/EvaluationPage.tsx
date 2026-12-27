@@ -26,8 +26,8 @@ const sections = [
     line: '47 of 48 passed (cases passing every check for their category in the Dec 26, 2026 expanded live run of 48 synthetic, author-written cases), median 1109 ms (typical call time; half of calls were faster). Chat grounding 12 of 12, meal plans 12 of 12, pantry lists from text descriptions 12 of 12, recipe generation 11 of 12. Earlier runs scored 33 of 48 due to scorer bugs, so the rise is mainly a measurement fix, not a proven model improvement.',
   },
   {
-    title: 'Pantry photo scanning on real photos (30 images, one fridge)',
-    line: 'Precision 0.9569 (named items within the 30 labelled classes that were actually labelled), recall 0.7093 (labelled items that were named, so about 29 of every 100 labelled items were missed), F1 0.8147 (one combined precision-and-recall score; 1 would be perfect). Measured Dec 27, 2026 on 30 AICook fridge photos (MIT licence) from one fridge with a fixed camera, in one run — a regression signal only, not proof for other kitchens, lighting, or cameras.',
+    title: 'Pantry photo scanning on real photos (120 images, one fridge)',
+    line: 'Precision 0.9517 (named items within the 30 labelled classes that were actually labelled), recall 0.7102 (labelled items that were named, so about 29 of every 100 labelled items were missed), F1 0.8134 (one combined precision-and-recall score; 1 would be perfect). Measured Dec 27, 2026 on a 120-image stratified sample of AICook fridge photos (MIT licence; every sampled photo had 6+ labelled items) from one fridge with a fixed camera, in one run — a regression signal only, not proof for other kitchens, lighting, or cameras.',
   },
   {
     title: 'Human rating check (233 results, 1 rater)',
@@ -43,7 +43,7 @@ const limits = [
   'The labelled test sets (75 search, 42 recommendation and 42 similar cases over a 134-recipe corpus) are still small and cleaner than the live library, and one person labelled the right answers. The new cases are harder than the earlier run, so these numbers are not comparable with the old ones.',
   'No real user clicks or cooking outcomes are involved; these are regression checks (a way to spot if a change makes things worse), not live user results.',
   'The expanded Gemini cases are synthetic and author-written, and the human rating has a single rater.',
-  'Pantry photo scanning was measured on 30 real photos from one fridge, so other kitchens may score worse — recall 0.7093 means items are missed.',
+  'Pantry photo scanning was measured on 120 real photos from one fridge, so other kitchens may score worse — recall 0.7102 means items are missed.',
   'Recipe checks have no comparable quality score yet, and AI answers can still be wrong. Nutrition and sustainability figures are estimates, not medical advice.',
 ];
 

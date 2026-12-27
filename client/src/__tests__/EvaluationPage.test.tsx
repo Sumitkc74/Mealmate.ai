@@ -31,9 +31,9 @@ describe('EvaluationPage', () => {
     expect(screen.getByText(/dietary-tag violations 0 of 90/)).toBeInTheDocument();
     // Expanded Gemini run and real-photo vision.
     expect(screen.getByText(/47 of 48 passed/)).toBeInTheDocument();
-    expect(screen.getByText(/Precision 0\.9569/)).toBeInTheDocument();
-    expect(screen.getAllByText(/recall 0\.7093/).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/F1 0\.8147/)).toBeInTheDocument();
+    expect(screen.getByText(/Precision 0\.9517/)).toBeInTheDocument();
+    expect(screen.getAllByText(/recall 0\.7102/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/F1 0\.8134/)).toBeInTheDocument();
     expect(screen.getAllByText(/one fridge/).length).toBeGreaterThanOrEqual(2);
     // Human eval: single rater, not independent validation.
     expect(screen.getByText(/Agreement 0\.820/)).toBeInTheDocument();

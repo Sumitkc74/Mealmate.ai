@@ -4,9 +4,14 @@
   "date": "2026-12-27",
   "model": "gemini-3.5-flash-lite",
   "dataset": "AICook v1 (MIT, Karel Cornelis, Roboflow Universe karel-cornelis-q2qqg/aicook-lcv4d)",
-  "images": 30,
-  "sample": "deterministic seed 42",
+  "images": 120,
+  "sample": "stratified by label count, seed 42; strata {'6+ labels': 120}",
   "micro_vocab": {
+    "precision": 0.9517,
+    "recall": 0.7102,
+    "f1": 0.8134
+  },
+  "previous_30_image_run": {
     "precision": 0.9569,
     "recall": 0.7093,
     "f1": 0.8147

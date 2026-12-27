@@ -69,7 +69,7 @@ const measured = [
   },
   {
     title: 'Gemini answers (8 scenarios)',
-    line: 'Groundedness 1.0 (every dish Gemini named was one retrieval had supplied), 0 hallucinated dish names, a retrieved dish named in 8 of 8 scenarios, and 0 unsafe allergen recommendations (Dec 24, 2026). A Dec 26 expanded live run (48 synthetic, author-written cases) passed 47 of 48 (cases passing every check for their category), median 1109 ms (typical call time): chat grounding 12 of 12, meal plans 12 of 12, pantry lists 12 of 12 with precision/recall 1.0 (every listed item expected / every expected item found; text descriptions, not real photos, so not a vision score), recipe generation 11 of 12 (only gen-05 failed; strict all-or-nothing ingredient list, not a safety rate). Earlier runs scored 33 of 48 due to scorer bugs, so the rise is mainly a measurement fix, not a proven model improvement. Real-photo vision (Dec 27, 2026, 30 AICook fridge photos, MIT licence): precision 0.9569 (named items within the 30 labelled classes that were actually labelled), recall 0.7093 (labelled items named, so about 29% were missed), F1 0.8147 (combined precision/recall score). One fridge, fixed camera, one run, so a regression signal only.',
+    line: 'Groundedness 1.0 (every dish Gemini named was one retrieval had supplied), 0 hallucinated dish names, a retrieved dish named in 8 of 8 scenarios, and 0 unsafe allergen recommendations (Dec 24, 2026). A Dec 26 expanded live run (48 synthetic, author-written cases) passed 47 of 48 (cases passing every check for their category), median 1109 ms (typical call time): chat grounding 12 of 12, meal plans 12 of 12, pantry lists 12 of 12 with precision/recall 1.0 (every listed item expected / every expected item found; text descriptions, not real photos, so not a vision score), recipe generation 11 of 12 (only gen-05 failed; strict all-or-nothing ingredient list, not a safety rate). Earlier runs scored 33 of 48 due to scorer bugs, so the rise is mainly a measurement fix, not a proven model improvement. Real-photo vision (Dec 27, 2026, 120 AICook fridge photos, stratified sample, MIT licence): precision 0.9517 (named items within the 30 labelled classes that were actually labelled), recall 0.7102 (labelled items named, so about 29% were missed), F1 0.8134 (combined precision/recall score). One fridge, fixed camera, one run, so a regression signal only.',
   },
   {
     title: 'Similar recipes (42 seeds)',
@@ -397,9 +397,9 @@ export function AboutPage() {
           similar recipes: the Gemini checks above are small synthetic
           runs, recipe checks have no comparable quality score, and AI
           answers can be wrong. Pantry photo scanning was measured on
-          real photos — 30 AICook fridge photos from one fridge
-          (precision 0.9569, recall 0.7093, F1 0.8147, Dec 27, 2026) —
-          so it is a small one-fridge check, not proof for other
+          real photos — 120 AICook fridge photos from one fridge
+          (precision 0.9517, recall 0.7102, F1 0.8134, Dec 27, 2026) —
+          so it is a one-fridge check, not proof for other
           kitchens, lighting, or cameras, and about 29% of labelled
           items were missed. Sustainability
           figures are rough published-average estimates, and nutrition
