@@ -158,19 +158,21 @@ meal plan / recipe generation / pantry photo) scoring hallucinated
 dishes, invented ingredients, quantity/nutrition/instruction
 plausibility, dietary compliance, plan coverage/variety, and
 photo-item precision/recall. Mock 48/48 (harness validation, not a
-model result). Live Dec 26, 2026 (fixed harness): **33/48 passed**
-[cases passing every check for their category], median 806.8 ms
-[typical call time] — chat 12/12, meal plan 7/12, pantry 12/12
-precision/recall 1.0 [every listed item expected / every expected
-item found; synthetic text, not images], recipe generation 2/12
-[strict all-or-nothing 20-ingredient list]. Per-case rows showed
-the recipe failures were scorer normalization (allowed ingredient +
-descriptor/plural/staple, e.g. "lentils, rinsed", "Water as
-needed"), not invention; scorer now strips descriptors/units and
-folds plurals, safe compounds (peanut butter, plant milks) no
-longer flag as dairy, and the live prompt spells out forbidden
-terms. Re-run required before quoting a new score. Previous fixed-harness run also 33/48 (meal 6/12, recipe 3/12) — no overall gain after prompt strengthening. An earlier same-day
-24/48 run was harness-flawed and is superseded — see
+model result). Live Dec 26, 2026 (scorer-fixed harness, 9bcc139):
+**47/48 passed** [cases passing every check for their category],
+median 1108.78 ms [typical call time] — chat 12/12, meal plan
+12/12, pantry 12/12 precision/recall 1.0 [every listed item
+expected / every expected item found; synthetic text, not images,
+so not a vision score], recipe generation 11/12 [strict
+all-or-nothing 20-ingredient list, not a safety rate; only gen-05
+failed]. Earlier same-day runs passed 33/48 twice because the
+scorer flagged allowed ingredients with descriptors/plurals/staples
+("lentils, rinsed", "Water as needed") and safe compounds (peanut
+butter, plant milks), and the meal-plan prompt gave only a bare
+dietary label; scorer normalization + spelled-out forbidden terms
+fixed that, so the rise is mainly a measurement fix, not a proven
+model improvement. An earlier same-day 24/48 run was
+harness-flawed and is superseded — see
 `reports/expanded_eval_live_report.md`. Live runs pace 5 s between calls
 (12/min, under the 15/min free-tier cap; `--delay-seconds` to
 change), checkpoint after every case

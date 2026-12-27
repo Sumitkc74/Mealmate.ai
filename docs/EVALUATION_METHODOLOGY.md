@@ -47,45 +47,41 @@ does and does not mean. Per-harness detail lives in
   independent reviewers; that limit is disclosed wherever the
   numbers appear.
 
-## Expanded harness live run (Dec 26, 2026, fixed harness)
+## Expanded harness live run (Dec 26, 2026, scorer-fixed harness)
 
-- Owner ran `eval/eval_expanded.py --live --confirm-quota` (48 cases,
-  5 s pacing): **33/48 passed** [cases passing every check for their
-  category], median latency 806.8 ms [typical call time]. Chat
-  grounding 12/12; meal plan 7/12 [complete day/slot coverage, no
-  term violations]; pantry photo 12/12, precision/recall 1.0 [every
+- Owner ran `eval/eval_expanded.py --live --confirm-quota --fresh`
+  on 9bcc139 (48 synthetic, author-written cases, 5 s pacing):
+  **47/48 passed** [cases passing every check for their category],
+  median latency 1108.78 ms [typical call time]. Chat grounding
+  12/12; meal plan 12/12 [complete day/slot coverage, no term
+  violations]; pantry photo 12/12, precision/recall 1.0 [every
   listed item expected / every expected item found] on synthetic
-  text descriptions, not images; recipe generation 2/12
-  [all-or-nothing against a strict 20-ingredient allowed list — one
-  unknown ingredient word fails the case, so this is not a safety
-  rate; per-case failure split unavailable, raw rows local].
-- This re-run followed prompt/validation strengthening
-  (ac016f4); the previous fixed-harness run also passed 33/48
-  (meal plan 6/12, recipe generation 3/12, median 895.66 ms), so
-  there was no overall gain — one category up, one down, within
-  single-run noise.
-- Per-case rows from that run (owner-supplied Dec 26, 2026) showed
-  the recipe-generation failures were scorer normalization, not
-  invention: every flagged line was an allowed ingredient plus a
-  prep descriptor/unit/plural or a staple ("1 cup lentils, rinsed",
-  "200g tomatoes, chopped", "Water as needed", "Salt and pepper to
-  taste"), with no dietary/quantity/nutrition/instruction
-  violations. The scorer now strips descriptors/units, folds
-  plurals, and treats water/salt/pepper/oil as staples; re-scoring
-  those exact lines passes them, while genuinely unlisted
-  ingredients (lemon, cucumber, paprika) still flag. Meal-plan
-  failures were butter/milk terms in vegan/dairy-allergy cases:
-  the prompt only gave a bare dietary label, and the scorer flagged
-  safe compounds (peanut butter, plant milks, vegan cheese). The
-  live prompt now spells out every forbidden term, and the scorer
-  no longer flags safe compounds (genuine dairy, peanut butter for
-  a peanut allergy, and soy milk for a soy allergy still flag).
-  The published 33/48 stands as measured; a live re-run with the
-  fixed scorer/prompt is required before quoting a new score.
-- An earlier same-day run printed 24/48 and is **invalid, superseded**:
-  prompts omitted the required format/allowed list and pantry
-  prompts had no description while empty answers passed. Detail:
-  `ai-service/eval/reports/expanded_eval_live_report.md`.
+  text descriptions, not images, so not a vision score; recipe
+  generation 11/12 [all-or-nothing against a strict 20-ingredient
+  allowed list, so not a safety rate] — only gen-05 failed, exact
+  failing check in the owner's local per-case rows.
+- Earlier same-day runs passed 33/48 twice (meal plan 6/12 then
+  7/12, recipe generation 3/12 then 2/12). Per-case rows showed
+  those failures were mostly measurement bugs, not model output:
+  the scorer flagged allowed ingredients plus prep
+  descriptors/units/plurals or staples ("1 cup lentils, rinsed",
+  "Water as needed") and safe compounds (peanut butter, plant
+  milks, vegan cheese), and the meal-plan prompt gave only a bare
+  dietary label ("Dietary: vegan") instead of spelling out
+  forbidden terms. The scorer now normalizes descriptors/plurals
+  and safe compounds (genuine dairy, peanut butter for a peanut
+  allergy, and soy milk for a soy allergy still flag), and the
+  live prompt spells out every forbidden term. So 33/48 → 47/48
+  mainly reflects fixing the measurement, not a proven model
+  improvement; do not quote it as one.
+- An earlier same-day run printed 24/48 and is **invalid,
+  superseded**: prompts omitted the required format/allowed list
+  and pantry prompts had no description while empty answers
+  passed. Detail: `ai-service/eval/reports/expanded_eval_live_report.md`.
+- Limits: 48 synthetic cases, one run, temperature 0, one model
+  (`gemini-3.5-flash-lite`) — a regression signal, not a quality
+  or safety rate. Meal-plan scoring checks structure/coverage and
+  term violations, not whether meals are good.
 
 ## Expanded harness detail
 

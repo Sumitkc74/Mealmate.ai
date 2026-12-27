@@ -1,11 +1,12 @@
 {
   "mode": "live",
-  "status": "measured_live_fixed_harness",
+  "status": "measured_live_scorer_fixed_harness",
   "run_date": "2026-12-26",
-  "note": "Re-run after prompt/validation strengthening (ac016f4): also 33/48, no overall gain vs previous fixed-harness run (meal 6/12, recipe 3/12, median 895.66ms). Pantry synthetic text, not images. Recipe strict 20-ingredient list; raw rows local.",
+  "commit": "9bcc139",
+  "note": "47/48 after scorer normalization (descriptors/plurals/staples, safe compounds) and spelled-out forbidden terms in meal-plan prompt. Earlier same-day 33/48 runs were mostly measurement bugs, so rise is not a proven model improvement. 48 synthetic author-written cases, one run, temperature 0. Pantry synthetic text, not images, not a vision score. Recipe strict 20-ingredient all-or-nothing list, not a safety rate; only gen-05 failed, exact check in owner local rows.",
   "cases": 48,
-  "passed": 33,
-  "median_latency_ms": 806.8,
+  "passed": 47,
+  "median_latency_ms": 1108.78,
   "by_kind": {
     "chat_grounding": {
       "cases": 12,
@@ -13,7 +14,7 @@
     },
     "meal_plan": {
       "cases": 12,
-      "passed": 7
+      "passed": 12
     },
     "pantry_photo": {
       "cases": 12,
@@ -24,7 +25,10 @@
     },
     "recipe_generation": {
       "cases": 12,
-      "passed": 2
+      "passed": 11,
+      "failed_case_ids": [
+        "gen-05"
+      ]
     }
   }
 }
