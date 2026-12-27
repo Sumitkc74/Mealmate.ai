@@ -118,3 +118,21 @@ def test_baseline_rankers_pure_functions():
     assert rrf([["a", "b"], ["b", "a"]])[0] in {"a", "b"}
     m = metrics(["a", "b"], {"a"})
     assert m["hit_at_5"] == 1.0 and m["mrr"] == 1.0
+
+
+def test_pantry_photo_empty_answer_fails():
+    # Regression (Dec 26 live run): precision/recall 0.0 passed because
+    # pass meant only "no hallucinated items".
+    case = {"id": "x", "kind": "pantry_photo",
+            "expected_items": ["milk", "egg", "spinach", "tomato"]}
+    row = score_case(case, "I cannot see a photo. Please upload one.")
+    assert row["recall"] == 0.0
+    assert not row["passed"]
+    assert score_case(case, "- milk\n- egg\n- spinach\n- tomato")["passed"]
+
+
+def test_dietary_negations_are_not_violations():
+    case = {"dietary": ["vegan"], "allergies": ["peanut"],
+            "allowed_ingredients": ["rice", "tofu"]}
+    assert check_dietary("A vegan bowl with no peanuts and no chicken.", case) == []
+    assert "chicken" in check_dietary("Add chicken.", case)

@@ -68,7 +68,7 @@ const measured = [
   },
   {
     title: 'Gemini answers (8 scenarios)',
-    line: 'Groundedness 1.0 (every dish Gemini named was one retrieval had supplied), 0 hallucinated dish names, a retrieved dish named in 8 of 8 scenarios, and 0 unsafe allergen recommendations. Measured Dec 24, 2026 with 8 capped calls; a small regression check, not a quality guarantee.',
+    line: 'Groundedness 1.0 (every dish Gemini named was one retrieval had supplied), 0 hallucinated dish names, a retrieved dish named in 8 of 8 scenarios, and 0 unsafe allergen recommendations (Dec 24, 2026). A Dec 26 expanded live run added chat grounding 12 of 12; its meal-plan, recipe and pantry-photo categories were invalidated by test-harness bugs, so no score is claimed for them until a fixed re-run.',
   },
   {
     title: 'Similar recipes (30 seeds)',

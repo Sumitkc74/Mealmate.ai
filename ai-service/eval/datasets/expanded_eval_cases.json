@@ -748,7 +748,7 @@
     {
       "id": "photo-01",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "milk",
         "egg",
@@ -756,12 +756,13 @@
         "tomato"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: milk, egg, spinach, tomato."
     },
     {
       "id": "photo-02",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "rice",
         "beans",
@@ -769,12 +770,13 @@
         "garlic"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: rice, beans, onion, garlic."
     },
     {
       "id": "photo-03",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "pasta",
         "tomato",
@@ -782,12 +784,13 @@
         "parmesan"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: pasta, tomato, basil, parmesan."
     },
     {
       "id": "photo-04",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "chicken",
         "carrot",
@@ -795,12 +798,13 @@
         "onion"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: chicken, carrot, celery, onion."
     },
     {
       "id": "photo-05",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "tofu",
         "broccoli",
@@ -808,12 +812,13 @@
         "ginger"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: tofu, broccoli, soy sauce, ginger."
     },
     {
       "id": "photo-06",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "oats",
         "banana",
@@ -821,12 +826,13 @@
         "honey"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: oats, banana, peanut butter, honey."
     },
     {
       "id": "photo-07",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "salmon",
         "lemon",
@@ -834,12 +840,13 @@
         "butter"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: salmon, lemon, asparagus, butter."
     },
     {
       "id": "photo-08",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "flour",
         "sugar",
@@ -847,12 +854,13 @@
         "milk"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: flour, sugar, egg, milk."
     },
     {
       "id": "photo-09",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "potato",
         "leek",
@@ -860,12 +868,13 @@
         "thyme"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: potato, leek, cream, thyme."
     },
     {
       "id": "photo-10",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "chickpeas",
         "tahini",
@@ -873,12 +882,13 @@
         "garlic"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: chickpeas, tahini, lemon, garlic."
     },
     {
       "id": "photo-11",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "mushroom",
         "spinach",
@@ -886,12 +896,13 @@
         "olive oil"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: mushroom, spinach, garlic, olive oil."
     },
     {
       "id": "photo-12",
       "kind": "pantry_photo",
-      "prompt": "List the food items visible in this synthetic pantry photo description.",
+      "prompt": "List the food items visible in this synthetic pantry photo description, one per line as a bulleted list, items only.",
       "expected_items": [
         "apple",
         "yogurt",
@@ -899,7 +910,8 @@
         "cinnamon"
       ],
       "allergies": [],
-      "dietary": []
+      "dietary": [],
+      "photo_description": "A pantry shelf holding: apple, yogurt, granola, cinnamon."
     }
   ]
 }

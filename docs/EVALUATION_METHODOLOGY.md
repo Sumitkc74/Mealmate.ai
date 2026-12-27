@@ -1,6 +1,6 @@
 # MealMate AI evaluation methodology and limitations
 
-Last updated Dec 25, 2026. This page is the honest index of what has
+Last updated Dec 26, 2026. This page is the honest index of what has
 actually been measured, what is only prepared, and what each number
 does and does not mean. Per-harness detail lives in
 `ai-service/eval/README.md` and the reports under
@@ -47,7 +47,21 @@ does and does not mean. Per-harness detail lives in
   independent reviewers; that limit is disclosed wherever the
   numbers appear.
 
-## Prepared but NOT run live (quota decision required)
+## Expanded harness live run — flawed, re-run required (Dec 26, 2026)
+
+- Owner ran `eval/eval_expanded.py --live --confirm-quota` (48 cases):
+  printed 24/48, median latency 3674.42 ms [typical call time].
+  **Not a valid model score.** Chat grounding 12/12 is interpretable.
+  Meal plan 0/12 and recipe generation 0/12: prompts never gave the
+  format / allowed-ingredient list the scorer required (600-token cap
+  also truncates long plans). Pantry photo 12/12 with precision/recall
+  0.0 [nothing listed was expected / nothing expected was found]:
+  prompts had no photo description and empty answers passed — a
+  scorer bug. All fixed in the harness afterwards; a re-run is
+  required before quoting those three categories. Detail:
+  `ai-service/eval/reports/expanded_eval_live_report.md`.
+
+## Expanded harness detail
 
 - **Expanded harness** (`eval/eval_expanded.py` +
   `eval/datasets/expanded_eval_cases.json`): 48 synthetic cases,
@@ -61,20 +75,19 @@ does and does not mean. Per-harness detail lives in
   meal-plan day/slot coverage and variety, and pantry-photo
   precision/recall [share of listed items expected / share of
   expected items found].
-- Dec 25, 2026 it was run in **mock mode only**: a deterministic
+- Dec 25, 2026 it was run in **mock mode**: a deterministic
   template provider answering from case data passed 48/48. That
   validates the harness and scorer (adversarial unit tests in
   `tests/test_eval_expanded.py` prove the scorer catches allergen,
   dietary, quantity, nutrition, temperature, invented-ingredient,
   and hallucinated-item failures). A mock pass is **not** a
   model-quality result and must never be quoted as one.
-- Live run (owner only, spends quota, hard cap 60 generations,
+- Live re-run (owner only, spends quota, hard cap 60 generations,
   temperature 0): `python eval/eval_expanded.py --live
-  --confirm-quota` with `GEMINI_API_KEY` in the environment. The
-  harness refuses a live run without the explicit `--confirm-quota`
-  flag. Pantry-photo live cases are text prompts describing
-  synthetic photos; true image-input evaluation still needs real
-  photos and is not claimed.
+  --confirm-quota` with `GEMINI_API_KEY` in the environment.
+  Pantry-photo cases are synthetic text descriptions, not images;
+  true image-input evaluation still needs real photos and is not
+  claimed.
 
 ## Limitations that apply to everything above
 

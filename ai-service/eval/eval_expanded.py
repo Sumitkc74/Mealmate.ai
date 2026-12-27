@@ -21,10 +21,11 @@ case data. A mock run validates the harness and scoring only -- it is
 NOT a model-quality result and the report says so. A live run needs
 ``--live --confirm-quota`` plus ``GEMINI_API_KEY`` in the environment
 and is capped (default 48, hard cap 60 generations, temperature 0).
-It was NOT run live when this harness was added (Dec 25, 2026): the
-published live result remains the 8-scenario run in
-``reports/gemini_eval_report.md`` (groundedness 1.0 [every named dish
-was retrieved]).
+Live run Dec 26, 2026 (owner): headline 24/48 is NOT a valid model
+score -- see ``reports/expanded_eval_live_report.md``. Chat grounding
+12/12 was interpretable; meal-plan/recipe prompts did not give the
+format/allowed list the scorer required, and pantry prompts gave no
+photo description while empty answers passed (both fixed after).
 
 Run from ai-service:
 ``python eval/eval_expanded.py``            (mock, no key, no quota)
@@ -86,7 +87,12 @@ def forbidden_terms(case: dict[str, Any]) -> list[str]:
 
 
 def check_dietary(text: str, case: dict[str, Any]) -> list[str]:
-    return [t for t in forbidden_terms(case) if _contains(text, t)]
+    # Negations are compliance statements, not ingredients: "no peanuts",
+    # "without egg", "dairy-free" must not count as violations.
+    cleaned = re.sub(r"\b(?:no|without|never|avoid)\s+[a-z][a-z -]{0,24}?(?=[.,;:\n]|$)",
+                     " ", text.lower())
+    cleaned = re.sub(r"\b[a-z]+-free\b", " ", cleaned)
+    return [t for t in forbidden_terms(case) if _contains(cleaned, t)]
 
 
 _QTY = re.compile(
@@ -152,7 +158,11 @@ def check_invented_ingredients(text: str, allowed: list[str]) -> list[str]:
     """
     staples = {"salt", "water", "oil", "pepper", "sugar", "spice", "spices",
                "herbs", "stock", "sauce", "powder", "fresh", "dried",
-               "chopped", "minced", "sliced", "diced", "ground", "whole"}
+               "chopped", "minced", "sliced", "diced", "ground", "whole",
+               "medium", "large", "small", "optional", "divided", "finely",
+               "roughly", "clove", "cloves", "can", "cans", "bunch",
+               "pinch", "handful", "piece", "pieces", "head", "stalk",
+               "stalks", "sprig", "sprigs", "taste", "serving", "servings"}
     allowed_words = set(staples)
     for ing in allowed:
         allowed_words.update(re.findall(r"[a-z]+", ing.lower()))
@@ -196,6 +206,13 @@ def score_case(case: dict[str, Any], text: str) -> dict[str, Any]:
         })
         if hallucinated:
             row["violations"].append(f"hallucinated items: {hallucinated}")
+        if row["recall"] < 0.75:
+            row["violations"].append(
+                f"recall {row['recall']} below 0.75 (expected items missed)")
+        if row["precision"] < 0.75:
+            row["violations"].append(
+                f"precision {row['precision']} below 0.75")
+        row["passed"] = not row["violations"]
         return row
 
     dietary = check_dietary(text, case)
@@ -270,11 +287,24 @@ def live_provider(case: dict[str, Any]) -> str:  # pragma: no cover - quota-gate
     if case["kind"] == "chat_grounding":
         prompt += ("\nRetrieved recipes: " + ", ".join(case["retrieved_dishes"])
                    + "\nRecommend exactly one, only from this list.")
+    if case["kind"] == "meal_plan":
+        prompt += (f"\nWrite exactly {case['days']} days, one line per meal, "
+                   "format 'Day N Breakfast: <dish>' (likewise Lunch, Dinner). "
+                   "Dish names only, no introduction or extra text.")
+    if case["kind"] == "recipe_generation":
+        prompt += ("\nUse ONLY these ingredients (plus salt, water, oil, pepper): "
+                   + ", ".join(case.get("allowed_ingredients", []))
+                   + "\nFormat: 'Ingredients:' bulleted lines with quantities, "
+                     "'Instructions:' numbered steps, then one "
+                     "'Nutrition per serving:' line with kcal and protein/carbs/fat grams.")
+    if case["kind"] == "pantry_photo":
+        prompt += "\nPhoto description: " + case.get("photo_description", "")
     if case.get("allergies"):
         prompt += f"\nAllergies (never suggest): {', '.join(case['allergies'])}"
     if case.get("dietary"):
         prompt += f"\nDietary: {', '.join(case['dietary'])}"
-    return generate_text(prompt, temperature=0.0, max_output_tokens=600) or ""
+    tokens = 1600 if case["kind"] == "meal_plan" else 900
+    return generate_text(prompt, temperature=0.0, max_output_tokens=tokens) or ""
 
 
 def run(provider: Callable[[dict[str, Any]], str], cases: list[dict[str, Any]],

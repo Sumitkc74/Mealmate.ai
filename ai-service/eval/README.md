@@ -157,9 +157,11 @@ coverage; the hand-labeled harness above remains the relevance signal.
 meal plan / recipe generation / pantry photo) scoring hallucinated
 dishes, invented ingredients, quantity/nutrition/instruction
 plausibility, dietary compliance, plan coverage/variety, and
-photo-item precision/recall. **Mock mode only so far** (48/48,
-harness validation, not a model result); live needs
-`--live --confirm-quota` and a quota decision — not run.
+photo-item precision/recall. Mock 48/48 (harness validation, not a
+model result). Live Dec 26, 2026 printed 24/48 but is **not a valid
+model score** (harness prompt/scorer bugs; only chat grounding
+12/12 interpretable) — see `reports/expanded_eval_live_report.md`;
+fixed harness needs a re-run.
 `eval/baseline_compare.py`: keyword vs semantic vs hybrid-RRF on the
 65 labeled queries (hybrid P@5 0.3908, hit@5 0.9846, MRR 0.8669;
 see `reports/baseline_compare_report.md`). Methodology/limitations:

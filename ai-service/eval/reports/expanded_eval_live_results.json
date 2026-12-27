@@ -1,0 +1,15 @@
+{
+  "mode": "live",
+  "status": "measured_live_harness_flawed",
+  "run_date": "2026-12-26",
+  "note": "Headline 24/48 is NOT a valid model score: meal_plan/recipe_generation prompts omitted format/allowed list the scorer required; pantry_photo prompts had no photo description and empty answers passed. Only chat_grounding 12/12 is interpretable. See expanded_eval_live_report.md.",
+  "cases": 48,
+  "passed_as_printed": 24,
+  "median_latency_ms": 3674.42,
+  "by_kind": {
+    "chat_grounding": {"cases": 12, "passed": 12, "interpretable": true},
+    "meal_plan": {"cases": 12, "passed": 0, "interpretable": false},
+    "pantry_photo": {"cases": 12, "passed": 12, "mean_precision": 0.0, "mean_recall": 0.0, "interpretable": false},
+    "recipe_generation": {"cases": 12, "passed": 0, "interpretable": false}
+  }
+}
