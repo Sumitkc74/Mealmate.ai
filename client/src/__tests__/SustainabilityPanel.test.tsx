@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SustainabilityPanel } from '@/components/planner/SustainabilityPanel';
+import { SustainabilityPanel, formatCo2Kg, roundedDailyCo2 } from '@/components/planner/SustainabilityPanel';
 import {
   SUSTAINABILITY_CURRENCY_STORAGE_KEY,
   loadSustainabilityHistory,
@@ -195,3 +195,19 @@ describe('SustainabilityPanel', () => {
   });
 });
 
+describe('sustainability rounding and loading', () => {
+  beforeEach(() => localStorage.clear());
+  it('rounds 7.65 up consistently and daily values sum to total', () => {
+    expect(formatCo2Kg(7.65)).toBe('7.7');
+    const daily = roundedDailyCo2(
+      [{ co2_kg: 3.85 }, { co2_kg: 3.8 }],
+      7.65
+    );
+    expect(daily.reduce((a, b) => a + b, 0)).toBeCloseTo(7.7);
+  });
+  it('shows loading, not empty, while plan loads', () => {
+    render(<SustainabilityPanel summary={null} mealsPlanned={0} isLoading />);
+    expect(screen.getByText(/loading your plan/i)).toBeInTheDocument();
+    expect(screen.queryByText(/nothing planned yet/i)).not.toBeInTheDocument();
+  });
+});

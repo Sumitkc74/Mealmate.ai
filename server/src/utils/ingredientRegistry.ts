@@ -16,6 +16,7 @@ export function stemWord(word: string): string {
   const w = word.toLowerCase();
   if (STEM_EXCEPTIONS.has(w) || w.length <= 2) return w;
   if (w === 'leaves') return 'leaf';
+  if (w === 'chilies' || w === 'chillies' || w === 'chilli') return 'chili';
   if (w.endsWith('ies') && w.length > 4) return `${w.slice(0, -3)}y`;
   if (w.endsWith('oes')) return w.slice(0, -2);
   if (/(?:ses|xes|zes|ches|shes)$/.test(w)) return w.slice(0, -2);

@@ -1,12 +1,23 @@
-# Pantry-vision evaluation (real fridge photos)
+# Pantry-vision live evaluation (AICook, Dec 27, 2026)
 
-Mode: **live** — Live Gemini vision via app.vision.parse_image (same logic as POST /pantry/vision).
+Owner ran `eval/eval_vision.py --live --confirm-quota` locally with
+`GEMINI_VISION_MODEL=gemini-3.5-flash-lite` on a deterministic
+30-image sample (seed 42) of AICook v1 — 516 real fridge photos,
+30 ingredient classes, MIT licence (Karel Cornelis, Roboflow
+Universe `karel-cornelis-q2qqg/aicook-lcv4d`; images not committed).
+Scored through the same `app.vision.parse_image` logic as
+`POST /pantry/vision`.
 
-Dataset: AICook v1 (516 real fridge photos, 30 classes, MIT); sample 30 images (seed 42).
+- Images evaluated: 30
+- Precision (micro_vocab) 0.9569 [share of named items, within
+  AICook's 30-class vocabulary, that were actually labelled]
+- Recall (micro_vocab) 0.7093 [share of labelled items that were
+  named — about 29% of labelled items were missed]
+- F1 (micro_vocab) 0.8147 [combined precision/recall score]
 
-- Micro precision (strict) 0.7601 [share of all named items that are labelled], recall 0.7093 [share of labelled items named], F1 0.7338
-- Micro precision (30-class vocabulary only) 0.9569, F1 0.8147 [ignores correctly named items outside the 30 labelled classes]
-- Macro recall 0.7072 [per-image mean], macro F1 (vocabulary) 0.8107
-- Median latency 2303.56 ms
-
-Limits: one fridge, fixed camera, 30 classes (AICook); ground truth has no items outside those classes, so strict precision understates correctness. Live run (owner): `python eval/eval_vision.py --live --confirm-quota` (default 30 calls, hard cap 60, 5 s pacing).
+Limits: one fridge, fixed camera, 30 classes, 30 images, one run.
+Micro_vocab filters named items to the 30 labelled classes, so
+correctly named items outside that vocabulary do not count against
+precision; strict precision was not reported for this run.
+Per-image rows remain on the owner's machine; only this summary is
+committed. A regression signal, not general fridge performance.

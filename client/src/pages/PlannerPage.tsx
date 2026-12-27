@@ -1744,7 +1744,7 @@ export function PlannerPage() {
           summary={sustainability.data?.summary}
           days={sustainability.data?.days}
           mealsPlanned={filledCount}
-          isLoading={sustainability.isLoading || sustainability.isFetching}
+          isLoading={loadingPlans || loadingPlan || sustainability.isLoading || sustainability.isFetching}
           isError={sustainability.isError}
           onRetry={() => void sustainability.refetch()}
           // History is keyed by the displayed rolling range, not the

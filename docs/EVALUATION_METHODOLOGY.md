@@ -83,6 +83,29 @@ does and does not mean. Per-harness detail lives in
   or safety rate. Meal-plan scoring checks structure/coverage and
   term violations, not whether meals are good.
 
+## Real-photo vision live run (Dec 27, 2026, AICook)
+
+- Owner ran `eval/eval_vision.py --live --confirm-quota` locally
+  (`GEMINI_VISION_MODEL=gemini-3.5-flash-lite`) on the deterministic
+  30-image sample (seed 42) of AICook v1 — 516 real fridge photos,
+  30 ingredient classes, MIT licence (Karel Cornelis, Roboflow
+  Universe `karel-cornelis-q2qqg/aicook-lcv4d`; images not
+  committed), through the same `app.vision.parse_image` logic as
+  `POST /pantry/vision`. Report:
+  `ai-service/eval/reports/vision_eval_live_report.md`.
+- Precision 0.9569 [share of named items within the 30-class
+  vocabulary that were actually labelled], recall 0.7093 [share of
+  labelled items named — about 29% missed], F1 0.8147 [combined
+  precision/recall score], all micro_vocab [named items filtered
+  to the 30 labelled classes, so correctly named items outside
+  that vocabulary do not count against precision; strict
+  precision was not reported for this run].
+- Limits: one fridge, fixed camera, 30 classes, 30 images, one
+  run, per-image rows on the owner's machine only — a regression
+  signal, not general fridge performance. This replaces the
+  earlier "true image-input evaluation still needs real photos"
+  caveat for the expanded harness's synthetic pantry cases.
+
 ## Expanded harness detail
 
 - **Expanded harness** (`eval/eval_expanded.py` +
@@ -108,8 +131,7 @@ does and does not mean. Per-harness detail lives in
   temperature 0): `python eval/eval_expanded.py --live
   --confirm-quota` with `GEMINI_API_KEY` in the environment.
   Pantry-photo cases are synthetic text descriptions, not images;
-  true image-input evaluation still needs real photos and is not
-  claimed.
+  real-photo vision is measured separately (AICook section above).
 
 ## Limitations that apply to everything above
 

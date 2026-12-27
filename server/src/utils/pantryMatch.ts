@@ -56,6 +56,7 @@ const SINGULAR_EXCEPTIONS = new Set([
 function singularize(word: string): string {
   if (word === 'leaves') return 'leaf';
   if (SINGULAR_EXCEPTIONS.has(word) || word.length <= 2) return word;
+  if (word === 'chilies' || word === 'chillies' || word === 'chilli') return 'chili';
   if (word.endsWith('ies') && word.length > 3) return `${word.slice(0, -3)}y`;
   if (word.endsWith('oes')) return word.slice(0, -2);
   if (/(?:ses|xes|zes|ches|shes)$/.test(word)) return word.slice(0, -2);

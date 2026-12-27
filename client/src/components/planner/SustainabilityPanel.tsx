@@ -35,6 +35,34 @@ interface Props {
   weekStartIso?: string;
 }
 
+/** Half-up 1-decimal kg, so 7.65 shows 7.7 everywhere (not float 7.6). */
+export function formatCo2Kg(value: number): string {
+  return (Math.round((value + 1e-9) * 10) / 10).toFixed(1);
+}
+
+/**
+ * Daily values rounded to 1 decimal that sum to the rounded total
+ * (largest-remainder), so the breakdown never reads 7.6 under a 7.7 total.
+ */
+export function roundedDailyCo2(
+  days: { co2_kg: number }[],
+  total: number
+): number[] {
+  const target = Math.round((total + 1e-9) * 10);
+  const floors = days.map((d) => Math.floor(d.co2_kg * 10 + 1e-9));
+  let remainder = target - floors.reduce((a, b) => a + b, 0);
+  const order = days
+    .map((d, i) => ({ i, frac: d.co2_kg * 10 - floors[i]! }))
+    .sort((a, b) => b.frac - a.frac);
+  const out = [...floors];
+  for (const { i } of order) {
+    if (remainder <= 0) break;
+    out[i]! += 1;
+    remainder -= 1;
+  }
+  return out.map((v) => v / 10);
+}
+
 function ecoColor(score: number): string {
   if (score >= 0.75) return 'text-emerald-700 bg-emerald-50 ring-emerald-200';
   if (score >= 0.5) return 'text-amber-700 bg-amber-50 ring-amber-200';
@@ -96,6 +124,7 @@ export function SustainabilityPanel({
   const rateNote = exchangeRateNote(currency, exchangeRates);
   const shownHistory = history.slice(-SUSTAINABILITY_HISTORY_SHOWN_WEEKS);
   const maxCo2 = Math.max(...shownHistory.map((s) => s.co2), 0);
+  const dailyCo2 = days && summary ? roundedDailyCo2(days, summary.co2_kg) : [];
 
   return (
     <section className="min-w-0 rounded-lg border border-line bg-card p-5">
@@ -146,10 +175,10 @@ export function SustainabilityPanel({
       {!summary ? (
         <div className="mt-3">
           <p className="text-sm text-text-muted">
-            {mealsPlanned === 0
-              ? 'Nothing planned yet. Add meals to see the estimated climate impact.'
-              : isLoading
-                ? 'Working out the estimated climate impact…'
+            {isLoading
+              ? 'Loading your plan…'
+              : mealsPlanned === 0
+                ? 'Nothing planned yet. Add meals to see the estimated climate impact.'
                 : 'Climate impact is not available right now. Your plan is saved either way.'}
           </p>
           {mealsPlanned > 0 && !isLoading && isError && onRetry && (
@@ -167,7 +196,7 @@ export function SustainabilityPanel({
           <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
             <Metric
               label="CO₂ climate impact"
-              value={`${summary.co2_kg.toFixed(1)} kg`}
+              value={`${formatCo2Kg(summary.co2_kg)} kg`}
               subtitle="for the meals shown"
             />
             <Metric
@@ -267,11 +296,11 @@ export function SustainabilityPanel({
             <div className="mt-5">
               <h3 className="text-sm font-medium text-text">Daily breakdown</h3>
               <ul className="mt-2 divide-y divide-line text-sm">
-                {days.map((d) => (
+                {days.map((d, dayIndex) => (
                   <li key={d.day} className="flex items-center justify-between gap-3 py-2.5">
                     <span className="capitalize text-text">{d.day}</span>
                     <span className="text-xs font-mono text-text-muted">
-                      {d.co2_kg.toFixed(1)} kg CO₂ ·{' '}
+                      {formatCo2Kg(dailyCo2[dayIndex] ?? d.co2_kg)} kg CO₂ ·{' '}
                       {formatSustainabilityCost(d.cost_usd, currency, exchangeRates.ratesFromUsd)}
                     </span>
                   </li>
@@ -311,7 +340,7 @@ export function SustainabilityPanel({
                   />
                 </span>
                 <span className="shrink-0 text-xs font-mono text-text-muted">
-                  {s.co2.toFixed(1)} kg CO₂ ·{' '}
+                  {formatCo2Kg(s.co2)} kg CO₂ ·{' '}
                   {formatSustainabilityCost(s.costUSD, currency, exchangeRates.ratesFromUsd)} · {s.meals}{' '}
                   {s.meals === 1 ? 'meal' : 'meals'}
                 </span>

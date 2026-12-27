@@ -45,13 +45,16 @@ export function todayIsoLocal(date: Date = new Date()): string {
   return toIsoDate(new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())));
 }
 
-/** "Apr 26 – May 2, 2026" */
+/** "Apr 26 – May 2, 2026"; across New Year both years show. */
 export function formatWeekRange(weekStart: Date): string {
   const end = addDays(weekStart, 6);
   const fmt = (d: Date) =>
     d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const year = end.getUTCFullYear();
-  return `${fmt(weekStart)} – ${fmt(end)}, ${year}`;
+  const startYear = weekStart.getUTCFullYear();
+  const endYear = end.getUTCFullYear();
+  return startYear === endYear
+    ? `${fmt(weekStart)} – ${fmt(end)}, ${endYear}`
+    : `${fmt(weekStart)}, ${startYear} – ${fmt(end)}, ${endYear}`;
 }
 
 export function isSameWeek(a: Date, b: Date): boolean {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { startOfWeekMondayUTC, toIsoDate, todayIsoLocal } from '@/lib/week';
+import { formatWeekRange, startOfWeekMondayUTC, toIsoDate, todayIsoLocal } from '@/lib/week';
 import { extractMealsFromPlan, generateIcsString } from '@/lib/calendarExport';
 import type { MealPlan } from '@/types';
 
@@ -61,5 +61,18 @@ describe('calendar export dates', () => {
       .replace(/[-:]/g, '')
       .split('.')[0];
     expect(ics).toContain(`DTSTART:${expected}Z`);
+  });
+});
+
+describe('formatWeekRange', () => {
+  it('shows both years across New Year', () => {
+    expect(formatWeekRange(new Date(Date.UTC(2026, 11, 27)))).toBe(
+      'Dec 27, 2026 – Jan 2, 2027'
+    );
+  });
+  it('shows one year within a year', () => {
+    expect(formatWeekRange(new Date(Date.UTC(2026, 3, 26)))).toBe(
+      'Apr 26 – May 2, 2026'
+    );
   });
 });

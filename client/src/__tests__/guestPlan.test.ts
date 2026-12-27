@@ -453,3 +453,23 @@ describe('count-unit aliases and fraction parsing (server parity)', () => {
     expect(aggregateGuestGrocery(planFor(200), pantry)[0]?.inPantry).toBe(false);
   });
 });
+
+describe('grocery water and chili polish', () => {
+  it('excludes plain water, keeps coconut water, names chilies chili', () => {
+    const recipe = makeRecipe({
+      title: 'Curry',
+      ingredients: [
+        { name: 'warm water', quantity: 500, unit: 'ml' },
+        { name: 'Coconut water', quantity: 200, unit: 'ml' },
+        { name: 'green chilies', quantity: 2, unit: 'pcs' },
+      ],
+    });
+    const plan = emptyGuestPlan('2026-11-23');
+    plan.days.find((d) => d.day === 'Monday')!.lunch = [recipe];
+    const names = aggregateGuestGrocery(plan, []).map((i) => i.ingredient);
+    expect(names).not.toContain('warm water');
+    expect(names).toContain('coconut water');
+    expect(names).toContain('green chili');
+    expect(names).not.toContain('green chily');
+  });
+});

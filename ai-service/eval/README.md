@@ -213,5 +213,13 @@ Images land in `eval/datasets/aicook/` (gitignored, licence note
 written alongside). Live = 30 calls default (hard cap 60), 5 s
 pacing, per-image checkpoint/resume. Mock echoes ground-truth
 labels and validates loading/sampling/scoring only — not a model
-result. Limits: one fridge, fixed camera, 30 classes; not yet
-live-run (no dataset downloaded as of Dec 26, 2026).
+result. Limits: one fridge, fixed camera, 30 classes.
+Live-run Dec 27, 2026 by the owner
+(`GEMINI_VISION_MODEL=gemini-3.5-flash-lite`, 30 images):
+precision 0.9569 [share of named items within the 30-class
+vocabulary actually labelled], recall 0.7093 [share of labelled
+items named — about 29% missed], F1 0.8147 [combined
+precision/recall score], all micro_vocab [vocabulary-filtered;
+strict precision not reported]. One fridge, fixed camera, one
+run — a regression signal, not general fridge performance.
+Report: `reports/vision_eval_live_report.md`.

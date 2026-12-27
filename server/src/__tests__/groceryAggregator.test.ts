@@ -595,3 +595,22 @@ describe('partial pantry quantities', () => {
     ]);
   });
 });
+
+describe('grocery water and chili polish', () => {
+  it('excludes plain water, keeps coconut water, names chilies chili', () => {
+    const out = aggregateGroceryItems([{
+      title: 'Curry',
+      ingredients: [
+        { name: 'Water', quantity: 1, unit: 'l' },
+        { name: 'hot water', quantity: 200, unit: 'ml' },
+        { name: 'Coconut water', quantity: 200, unit: 'ml' },
+        { name: 'red chillies', quantity: 3, unit: 'pcs' },
+      ],
+    }]);
+    const names = out.map((i) => i.ingredient);
+    expect(names).not.toContain('water');
+    expect(names).not.toContain('hot water');
+    expect(names).toContain('coconut water');
+    expect(names).toContain('red chili');
+  });
+});
