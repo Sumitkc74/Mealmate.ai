@@ -98,3 +98,21 @@ def test_mock_patching_is_restored():
     before = (rv.gemini.is_available, rv.gemini.generate_json)
     asyncio.run(evaluate(CASES[:3], "mock"))
     assert (rv.gemini.is_available, rv.gemini.generate_json) == before
+
+
+def test_mock_report_write_preserves_recorded_live_run(tmp_path):
+    # Full-set mock re-run must not erase the owner's live summary.
+    from eval.eval_gemini_verifier import _write_report
+    (tmp_path / "gemini_verifier_eval_results.json").write_text(
+        json.dumps({"live_run": {"cases_evaluated": 14}}))
+    (tmp_path / "gemini_verifier_eval_report.md").write_text(
+        "# old\n\n## Live run (Dec 27, 2026, owner)\n\n14 of 60.\n")
+    results = asyncio.run(evaluate(CASES, "mock"))
+    assert results["cases_evaluated"] == 60  # full set, not the subset
+    _write_report(results, total_cases=len(CASES), reports=tmp_path)
+    saved = json.loads(
+        (tmp_path / "gemini_verifier_eval_results.json").read_text())
+    assert saved["live_run"] == {"cases_evaluated": 14}
+    report = (tmp_path / "gemini_verifier_eval_report.md").read_text()
+    assert "## Live run (Dec 27, 2026, owner)" in report
+    assert "--max-calls 60" in report  # full-set live command

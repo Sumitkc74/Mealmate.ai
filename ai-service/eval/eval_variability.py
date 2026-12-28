@@ -225,9 +225,67 @@ def run_variability(provider_factory: Callable[[int], Callable[[dict[str, Any]],
     }
 
 
-def _write_report(results: dict[str, Any], total_cases: int) -> None:
-    REPORTS.mkdir(parents=True, exist_ok=True)
-    (REPORTS / "variability_eval_results.json").write_text(
+def _prior_live_record(reports: Path) -> tuple[Any, str]:
+    """Recorded live-run summary (JSON object + report section).
+
+    A mock re-run must not erase the owner's recorded live result;
+    a fresh live run replaces it with its own summary.
+    """
+    live_run, section = None, ""
+    try:
+        prior = json.loads(
+            (reports / "variability_eval_results.json").read_text(
+                encoding="utf-8"))
+        live_run = prior.get("live_run")
+    except (OSError, ValueError):
+        pass
+    try:
+        text = (reports / "variability_eval_report.md").read_text(
+            encoding="utf-8")
+        if "## Live run" in text:
+            section = text[text.index("## Live run"):].rstrip()
+    except OSError:
+        pass
+    return live_run, section
+
+
+def _write_report(results: dict[str, Any], total_cases: int,
+                  reports: Path = REPORTS) -> None:
+    reports.mkdir(parents=True, exist_ok=True)
+    prior_live, prior_section = _prior_live_record(reports)
+    if results["mode"] == "live":
+        results["live_run"] = {
+            "mode": "live",
+            "status": results["status"],
+            "repeats_completed": results["repeats_completed"],
+            "repeats_requested": results["repeats_requested"],
+            "cases_per_repeat": results["cases_per_repeat"],
+            "cases_total": total_cases,
+            "calls_made": results["calls_made"],
+            "pass_rate_mean": results["pass_rate_mean"],
+            "pass_rate_stdev": results["pass_rate_stdev"],
+            "flipping_cases": len(results["flipping_cases"]),
+            "note": ("Owner local live run at temperature 0; "
+                     "author-labelled cases, stability signal only. "
+                     "Per-case rows owner-local."),
+        }
+        prior_section = (
+            "## Live run\n\n"
+            f"status {results['status']}, "
+            f"{results['repeats_completed']} of "
+            f"{results['repeats_requested']} repeats, "
+            f"{results['cases_per_repeat']} cases per repeat "
+            f"({results['calls_made']} calls). Pass-rate mean "
+            f"{results['pass_rate_mean']} [average share of cases "
+            "passing per repeat], sample stdev "
+            f"{results['pass_rate_stdev']} [spread across repeats], "
+            f"flipping cases {len(results['flipping_cases'])} "
+            "[cases passing some repeats and failing others]. "
+            "Temperature 0, author-labelled cases, so a stability "
+            "signal, not a general pass rate.")
+    elif prior_live is not None:
+        results["live_run"] = prior_live
+    (reports / "variability_eval_results.json").write_text(
         json.dumps(results, indent=2) + "\n", encoding="utf-8")
     lines = [
         "# Repeated-run variability (expanded AI evaluation)", "",
@@ -282,8 +340,15 @@ def _write_report(results: dict[str, Any], total_cases: int) -> None:
               "(owner, quota decision required, key in environment only): "
               "`python eval/eval_variability.py --live --confirm-quota` "
               f"(default {DEFAULT_REPEATS} repeats x {DEFAULT_LIVE_CASES} "
-              f"cases = {DEFAULT_MAX_CALLS} calls, hard cap {HARD_CAP})."]
-    (REPORTS / "variability_eval_report.md").write_text(
+              f"cases = {DEFAULT_MAX_CALLS} calls, hard cap {HARD_CAP}). "
+              f"Full-dataset live run within the hard cap: "
+              f"`--repeats 2 --cases {total_cases} "
+              f"--max-calls {HARD_CAP}` (2 x {total_cases} = "
+              f"{2 * total_cases} calls; every case covered, spread "
+              "from 2 repeats only)."]
+    if prior_section:
+        lines += ["", prior_section]
+    (reports / "variability_eval_report.md").write_text(
         "\n".join(lines) + "\n", encoding="utf-8")
 
 

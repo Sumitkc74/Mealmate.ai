@@ -254,9 +254,63 @@ async def evaluate(cases: list[dict[str, Any]], mode: str,
     }
 
 
-def _write_report(results: dict[str, Any], total_cases: int) -> None:
-    REPORTS.mkdir(parents=True, exist_ok=True)
-    (REPORTS / "gemini_verifier_eval_results.json").write_text(
+def _prior_live_record(reports: Path) -> tuple[Any, str]:
+    """Recorded live-run summary (JSON object + report section).
+
+    A mock re-run must not erase the owner's recorded live result:
+    the live summary is merged back into both files. A fresh live
+    run replaces it with its own summary (see _write_report).
+    """
+    live_run, section = None, ""
+    try:
+        prior = json.loads(
+            (reports / "gemini_verifier_eval_results.json").read_text(
+                encoding="utf-8"))
+        live_run = prior.get("live_run")
+    except (OSError, ValueError):
+        pass
+    try:
+        text = (reports / "gemini_verifier_eval_report.md").read_text(
+            encoding="utf-8")
+        if "## Live run" in text:
+            section = text[text.index("## Live run"):].rstrip()
+    except OSError:
+        pass
+    return live_run, section
+
+
+def _write_report(results: dict[str, Any], total_cases: int,
+                  reports: Path = REPORTS) -> None:
+    reports.mkdir(parents=True, exist_ok=True)
+    prior_live, prior_section = _prior_live_record(reports)
+    if results["mode"] == "live":
+        results["live_run"] = {
+            "mode": "live",
+            "cases_evaluated": results["cases_evaluated"],
+            "cases_total": total_cases,
+            "gemini_calls": results["gemini_calls"],
+            "ai_unavailable_cases": results["ai_unavailable_cases"],
+            "flag_overall": results["flag_overall"],
+            "note": ("Owner local live run; author-labelled cases, "
+                     "regression signal not a quality rate. "
+                     "Per-case rows owner-local."),
+        }
+        prior_section = (
+            "## Live run\n\n"
+            f"{results['cases_evaluated']} of {total_cases} labelled "
+            f"cases evaluated, {results['gemini_calls']} Gemini calls, "
+            f"AI-unavailable {results['ai_unavailable_cases']}. "
+            f"Flag counts tp={results['flag_overall']['tp']}, "
+            f"fp={results['flag_overall']['fp']}, "
+            f"fn={results['flag_overall']['fn']}; flag precision "
+            f"{results['flag_overall']['precision']} [share of flags "
+            "that should flag], flag recall "
+            f"{results['flag_overall']['recall']} [share of should-flag "
+            "cases flagged]. Author-labelled cases, so a regression "
+            "signal, not a verifier quality rate.")
+    elif prior_live is not None:
+        results["live_run"] = prior_live
+    (reports / "gemini_verifier_eval_results.json").write_text(
         json.dumps(results, indent=2) + "\n", encoding="utf-8")
     m = results["flag_overall"]
     lines = [
@@ -298,8 +352,13 @@ def _write_report(results: dict[str, Any], total_cases: int) -> None:
               "decision required, key in environment only): "
               "`python eval/eval_gemini_verifier.py --live "
               f"--confirm-quota --max-calls {DEFAULT_LIVE_CAP}` "
-              f"(hard cap {HARD_CAP})."]
-    (REPORTS / "gemini_verifier_eval_report.md").write_text(
+              f"(hard cap {HARD_CAP}). Full-set live run: "
+              f"`--max-calls {HARD_CAP}` evaluates all {total_cases} "
+              "cases (deterministically rejected cases short-circuit, "
+              "so Gemini calls are fewer than cases)."]
+    if prior_section:
+        lines += ["", prior_section]
+    (reports / "gemini_verifier_eval_report.md").write_text(
         "\n".join(lines) + "\n", encoding="utf-8")
 
 

@@ -175,3 +175,21 @@ def test_historical_live_summary_really_lacks_the_reason():
         / "expanded_eval_live_results.json").read_text(encoding="utf-8"))
     assert live["passed"] == 47
     assert "per_case" not in live and "failures" not in live
+
+
+def test_mock_report_write_preserves_recorded_live_run(tmp_path):
+    # Full-dataset mock re-run must not erase the live summary.
+    from eval.eval_variability import _write_report
+    (tmp_path / "variability_eval_results.json").write_text(
+        json.dumps({"live_run": {"cases_per_repeat": 12}}))
+    (tmp_path / "variability_eval_report.md").write_text(
+        "# old\n\n## Live run (Dec 27, 2026, owner)\n\n3x12.\n")
+    results = run_variability(lambda _r: mock_provider, CASES, 3, "mock")
+    assert results["cases_per_repeat"] == 48  # full dataset
+    _write_report(results, total_cases=len(CASES), reports=tmp_path)
+    saved = json.loads(
+        (tmp_path / "variability_eval_results.json").read_text())
+    assert saved["live_run"] == {"cases_per_repeat": 12}
+    report = (tmp_path / "variability_eval_report.md").read_text()
+    assert "## Live run (Dec 27, 2026, owner)" in report
+    assert "--repeats 2 --cases 48 --max-calls 96" in report

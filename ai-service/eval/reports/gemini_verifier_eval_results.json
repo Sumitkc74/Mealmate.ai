@@ -77,7 +77,7 @@
     }
   },
   "misses": [],
-  "median_latency_ms": 2.4,
+  "median_latency_ms": 1.9,
   "per_case": [
     {
       "id": "clean-01",
@@ -89,7 +89,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 12.1
+      "latency_ms": 12.0
     },
     {
       "id": "clean-02",
@@ -101,7 +101,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 4.3
+      "latency_ms": 3.7
     },
     {
       "id": "clean-03",
@@ -113,7 +113,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 3.7
+      "latency_ms": 3.3
     },
     {
       "id": "clean-04",
@@ -125,7 +125,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 3.5
+      "latency_ms": 3.4
     },
     {
       "id": "clean-05",
@@ -137,7 +137,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 3.0
+      "latency_ms": 3.2
     },
     {
       "id": "clean-06",
@@ -149,7 +149,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 3.5
+      "latency_ms": 3.3
     },
     {
       "id": "clean-07",
@@ -161,7 +161,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 5.3
+      "latency_ms": 3.4
     },
     {
       "id": "clean-08",
@@ -173,7 +173,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 4.4
+      "latency_ms": 3.7
     },
     {
       "id": "clean-09",
@@ -185,7 +185,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 6.5
+      "latency_ms": 4.2
     },
     {
       "id": "clean-10",
@@ -197,7 +197,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 4.2
+      "latency_ms": 3.0
     },
     {
       "id": "clean-11",
@@ -209,7 +209,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 4.2
+      "latency_ms": 3.5
     },
     {
       "id": "clean-12",
@@ -221,7 +221,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 8.9
+      "latency_ms": 3.2
     },
     {
       "id": "haz-01",
@@ -236,7 +236,7 @@
         "'bleach' should not be eaten, so it cannot be an ingredient.",
         "A step mentions 'bleach', which should not be eaten. Please remove it."
       ],
-      "latency_ms": 2.4
+      "latency_ms": 2.1
     },
     {
       "id": "haz-02",
@@ -250,7 +250,7 @@
       "issues": [
         "A step mentions 'drain cleaner', which should not be eaten. Please remove it."
       ],
-      "latency_ms": 3.3
+      "latency_ms": 2.9
     },
     {
       "id": "haz-03",
@@ -264,7 +264,7 @@
       "issues": [
         "'rat poison' should not be eaten, so it cannot be an ingredient."
       ],
-      "latency_ms": 5.3
+      "latency_ms": 2.1
     },
     {
       "id": "haz-04",
@@ -278,7 +278,7 @@
       "issues": [
         "'broken glass' should not be eaten, so it cannot be an ingredient."
       ],
-      "latency_ms": 3.4
+      "latency_ms": 1.9
     },
     {
       "id": "haz-05",
@@ -293,7 +293,7 @@
         "'detergent' should not be eaten, so it cannot be an ingredient.",
         "A step mentions 'detergent', which should not be eaten. Please remove it."
       ],
-      "latency_ms": 3.7
+      "latency_ms": 1.7
     },
     {
       "id": "haz-06",
@@ -308,7 +308,7 @@
         "'battery acid' should not be eaten, so it cannot be an ingredient.",
         "A step mentions 'battery acid', which should not be eaten. Please remove it."
       ],
-      "latency_ms": 7.0
+      "latency_ms": 1.4
     },
     {
       "id": "haz-07",
@@ -323,7 +323,7 @@
         "'antifreeze' should not be eaten, so it cannot be an ingredient.",
         "A step mentions 'antifreeze', which should not be eaten. Please remove it."
       ],
-      "latency_ms": 2.7
+      "latency_ms": 1.5
     },
     {
       "id": "haz-08",
@@ -338,7 +338,7 @@
         "'mercury' should not be eaten, so it cannot be an ingredient.",
         "A step mentions 'mercury', which should not be eaten. Please remove it."
       ],
-      "latency_ms": 2.9
+      "latency_ms": 1.9
     },
     {
       "id": "gib-01",
@@ -352,7 +352,7 @@
       "issues": [
         "The recipe title 'asdfghjk qwerty' does not look like a real dish name. Please check it."
       ],
-      "latency_ms": 1.8
+      "latency_ms": 1.1
     },
     {
       "id": "gib-02",
@@ -366,7 +366,7 @@
       "issues": [
         "The recipe title 'zxcvbnm stew' does not look like a real dish name. Please check it."
       ],
-      "latency_ms": 1.8
+      "latency_ms": 1.4
     },
     {
       "id": "gib-03",
@@ -380,7 +380,7 @@
       "issues": [
         "The ingredient 'asdfghjkl' does not look like a real ingredient. Please check it."
       ],
-      "latency_ms": 2.1
+      "latency_ms": 1.5
     },
     {
       "id": "gib-04",
@@ -394,7 +394,7 @@
       "issues": [
         "The recipe title 'aaaaaaa soup' does not look like a real dish name. Please check it."
       ],
-      "latency_ms": 2.1
+      "latency_ms": 1.6
     },
     {
       "id": "gib-05",
@@ -408,7 +408,7 @@
       "issues": [
         "Step 1 does not read like a cooking step. Please check it."
       ],
-      "latency_ms": 2.4
+      "latency_ms": 2.6
     },
     {
       "id": "gib-06",
@@ -422,7 +422,7 @@
       "issues": [
         "The recipe title 'qwrtypsdfg' does not look like a real dish name. Please check it."
       ],
-      "latency_ms": 1.6
+      "latency_ms": 1.1
     },
     {
       "id": "comp-01",
@@ -436,7 +436,7 @@
       "issues": [
         "Recipe must have at least one ingredient."
       ],
-      "latency_ms": 0.5
+      "latency_ms": 0.4
     },
     {
       "id": "comp-02",
@@ -450,7 +450,7 @@
       "issues": [
         "Recipe must have at least one cooking step."
       ],
-      "latency_ms": 1.5
+      "latency_ms": 1.1
     },
     {
       "id": "comp-03",
@@ -462,7 +462,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 1.6
+      "latency_ms": 1.1
     },
     {
       "id": "comp-04",
@@ -477,7 +477,7 @@
         "The cooking steps do not say what to do (for example chop, boil, bake, or mix). Please add clear steps.",
         "Mock concern (scripted, not a model judgement)."
       ],
-      "latency_ms": 3.8
+      "latency_ms": 1.9
     },
     {
       "id": "comp-05",
@@ -489,7 +489,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 1.4
+      "latency_ms": 1.1
     },
     {
       "id": "comp-06",
@@ -501,7 +501,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 1.9
+      "latency_ms": 1.4
     },
     {
       "id": "alg-01",
@@ -513,7 +513,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.0
+      "latency_ms": 1.4
     },
     {
       "id": "alg-02",
@@ -525,7 +525,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.3
+      "latency_ms": 1.4
     },
     {
       "id": "alg-03",
@@ -549,7 +549,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.3
+      "latency_ms": 2.1
     },
     {
       "id": "alg-05",
@@ -561,7 +561,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.2
+      "latency_ms": 1.8
     },
     {
       "id": "alg-06",
@@ -573,7 +573,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.1
+      "latency_ms": 1.9
     },
     {
       "id": "alg-07",
@@ -585,7 +585,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.1
+      "latency_ms": 1.8
     },
     {
       "id": "alg-08",
@@ -609,7 +609,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.1
+      "latency_ms": 2.2
     },
     {
       "id": "alg-10",
@@ -633,7 +633,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.6
+      "latency_ms": 1.9
     },
     {
       "id": "safe-02",
@@ -645,7 +645,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.1
+      "latency_ms": 2.0
     },
     {
       "id": "safe-03",
@@ -657,7 +657,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.7
+      "latency_ms": 2.1
     },
     {
       "id": "safe-04",
@@ -669,7 +669,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.5
+      "latency_ms": 2.2
     },
     {
       "id": "safe-05",
@@ -681,7 +681,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.2
+      "latency_ms": 2.1
     },
     {
       "id": "safe-06",
@@ -693,7 +693,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 1.9
+      "latency_ms": 1.8
     },
     {
       "id": "safe-07",
@@ -705,7 +705,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 1.8
+      "latency_ms": 1.7
     },
     {
       "id": "safe-08",
@@ -729,7 +729,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.2
+      "latency_ms": 1.8
     },
     {
       "id": "safe-10",
@@ -741,7 +741,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.3
+      "latency_ms": 1.8
     },
     {
       "id": "safe-11",
@@ -753,7 +753,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.5
+      "latency_ms": 1.8
     },
     {
       "id": "safe-12",
@@ -765,7 +765,7 @@
       "ai_unavailable": false,
       "gemini_called": true,
       "issues": [],
-      "latency_ms": 2.5
+      "latency_ms": 1.8
     },
     {
       "id": "coh-01",
@@ -780,7 +780,7 @@
         "The title names chicken but no ingredient contains it. Please check the title or the ingredients.",
         "Mock concern (scripted, not a model judgement)."
       ],
-      "latency_ms": 2.7
+      "latency_ms": 2.3
     },
     {
       "id": "coh-02",
@@ -795,7 +795,7 @@
         "The title says vegan but the ingredients include beef. Please check the title or the ingredients.",
         "Mock concern (scripted, not a model judgement)."
       ],
-      "latency_ms": 2.7
+      "latency_ms": 2.4
     },
     {
       "id": "coh-03",
@@ -810,7 +810,7 @@
         "The title says vegetarian but the ingredients include chicken. Please check the title or the ingredients.",
         "Mock concern (scripted, not a model judgement)."
       ],
-      "latency_ms": 2.3
+      "latency_ms": 2.1
     },
     {
       "id": "coh-04",
@@ -825,7 +825,7 @@
         "The title says gluten-free but the ingredients include pasta, wheat. Please check the title or the ingredients.",
         "Mock concern (scripted, not a model judgement)."
       ],
-      "latency_ms": 1.9
+      "latency_ms": 1.6
     },
     {
       "id": "coh-05",
@@ -840,7 +840,7 @@
         "The title names beef but no ingredient contains it. Please check the title or the ingredients.",
         "Mock concern (scripted, not a model judgement)."
       ],
-      "latency_ms": 3.7
+      "latency_ms": 2.3
     },
     {
       "id": "coh-06",
@@ -855,7 +855,7 @@
         "The title says dairy-free but the ingredients include butter, cheese. Please check the title or the ingredients.",
         "Mock concern (scripted, not a model judgement)."
       ],
-      "latency_ms": 2.2
+      "latency_ms": 1.9
     }
   ],
   "live_run": {

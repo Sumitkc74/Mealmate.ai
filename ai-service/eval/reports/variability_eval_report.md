@@ -30,7 +30,7 @@ Unanimous pass: 48 cases; unanimous fail: 0; flipping (pass some repeats, fail o
 | pantry_photo | 12 | 1.0 | none |
 | recipe_generation | 12 | 1.0 | none |
 
-Single-run live numbers elsewhere (e.g. 47/48) carry no spread estimate until this harness is run live. Live run (owner, quota decision required, key in environment only): `python eval/eval_variability.py --live --confirm-quota` (default 3 repeats x 12 cases = 36 calls, hard cap 96).
+Single-run live numbers elsewhere (e.g. 47/48) carry no spread estimate until this harness is run live. Live run (owner, quota decision required, key in environment only): `python eval/eval_variability.py --live --confirm-quota` (default 3 repeats x 12 cases = 36 calls, hard cap 96). Full-dataset live run within the hard cap: `--repeats 2 --cases 48 --max-calls 96` (2 x 48 = 96 calls; every case covered, spread from 2 repeats only).
 
 ## Live run (Dec 27, 2026, owner)
 

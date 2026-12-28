@@ -8,7 +8,7 @@ AI-unavailable (capped at needs_review): 0 cases.
 Verdicts: {'verified': 37, 'needs_review': 7, 'rejected': 16}
 Flag precision [share of flags that should flag]: 1.0
 Flag recall [share of should-flag cases flagged]: 1.0
-Median latency: 2.4 ms
+Median latency: 1.9 ms
 
 | Category | Cases | Flag precision | Flag recall | TP/FP/FN |
 | --- | ---: | ---: | ---: | --- |
@@ -24,7 +24,7 @@ Median latency: 2.4 ms
 
 - none
 
-Author-labelled cases; the deterministic-only result is in `reports/verifier_eval_report.md`. Live run (owner, quota decision required, key in environment only): `python eval/eval_gemini_verifier.py --live --confirm-quota --max-calls 14` (hard cap 60).
+Author-labelled cases; the deterministic-only result is in `reports/verifier_eval_report.md`. Live run (owner, quota decision required, key in environment only): `python eval/eval_gemini_verifier.py --live --confirm-quota --max-calls 14` (hard cap 60). Full-set live run: `--max-calls 60` evaluates all 60 cases (deterministically rejected cases short-circuit, so Gemini calls are fewer than cases).
 
 ## Live run (Dec 27, 2026, owner)
 
