@@ -34,14 +34,18 @@ Single-run live numbers elsewhere (e.g. 47/48) carry no spread estimate until th
 
 ## Live run (Dec 27, 2026, owner)
 
-Owner ran `--live --confirm-quota` locally on 2837563 (key from
-local `ai-service/.env`, cleared after): status measured_live,
-3 of 3 repeats, 12 cases per repeat (36 calls). Pass-rate mean
-0.9167 [average share of cases passing per repeat; i.e. 11 of 12
-each repeat], sample stdev 0.0 [spread across repeats -- none
+Owner ran `--live --confirm-quota --repeats 2 --cases 48
+--max-calls 96` locally on 0c08411 (key from local
+`ai-service/.env`, cleared after): status measured_live, 2 of 2
+repeats, 48 cases per repeat (96 calls), 43/48 passing each
+repeat. Pass-rate mean 0.8958 [average share of cases passing
+per repeat], sample stdev 0.0 [spread across repeats -- none
 observed], flipping cases 0 [no case passed some repeats and
-failed others]. Temperature 0, 12-case subset, so this shows
-stability on that subset, not a general pass rate; the failing
-case is not named in the committed summary. Per-case rows remain
+failed others]. Unanimous fails: plan-04, plan-10, gen-03,
+gen-05, gen-09. Failed-check frequency across repeats:
+invented_ingredients 6, dietary_allergen 4. Temperature 0,
+author-labelled cases, spread from only 2 repeats, so a
+stability signal, not a general pass rate. This supersedes the
+earlier 3x12 subset (mean 0.9167). Per-case rows remain
 owner-local. The mock result above remains the
 harness-validation record.

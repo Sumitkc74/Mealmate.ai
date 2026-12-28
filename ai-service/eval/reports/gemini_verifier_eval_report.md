@@ -28,13 +28,16 @@ Author-labelled cases; the deterministic-only result is in `reports/verifier_eva
 
 ## Live run (Dec 27, 2026, owner)
 
-Owner ran `--live --confirm-quota --max-calls 14` locally on
-2837563 (key from local `ai-service/.env`, cleared after):
-14 of 60 labelled cases evaluated, 8 Gemini calls (the rest
+Owner ran `--live --confirm-quota --max-calls 60` locally on
+0c08411 (key from local `ai-service/.env`, cleared after):
+60 of 60 labelled cases evaluated, 44 Gemini calls (16
 short-circuited deterministically), AI-unavailable 0.
-Flag counts tp=8, fp=0, fn=0; flag precision 1.0 [share of flags
-that should flag], flag recall 1.0 [share of should-flag cases
-flagged]. Small author-labelled subset (14/60, capped for quota),
-so a regression signal, not a verifier quality rate. Per-case
-rows remain owner-local; only this summary is committed. The mock
-result above remains the harness-validation record.
+Flag counts tp=23, fp=1, fn=0; flag precision 0.9583 [share of
+flags that should flag], flag recall 1.0 [share of should-flag
+cases flagged]. The sole false positive was alg-05 (allergen):
+expected_flag=False, verdict needs_review, score 70. Full
+author-labelled set, so a regression signal, not a verifier
+quality rate. This supersedes the earlier 14/60 subset
+(precision/recall 1.0/1.0). Per-case rows remain owner-local;
+only this summary is committed. The mock result above remains
+the harness-validation record.

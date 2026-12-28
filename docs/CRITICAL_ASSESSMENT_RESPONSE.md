@@ -54,8 +54,10 @@ prompt measured fresh Dec 27, 2026, worse (recall 0.6834 vs
 improvement; (9) authenticated E2E
 expanded server-side (cookie session, ownership), browser signed-in
 journey still mocked/guest. Done since: (10) Gemini verifier live
-Dec 27, 2026 — 14/60, tp=8 fp=0 fn=0, precision/recall 1.0/1.0;
-(11) variability live — 3x12, mean 0.9167, stdev 0.0, flipping 0;
+Dec 27, 2026 — full 60/60, 44 calls, tp=23 fp=1 (alg-05) fn=0,
+precision 0.9583 / recall 1.0; (11) variability live — 2x48
+(96 calls), 43/48 each, mean 0.8958, stdev 0.0, flipping 0,
+unanimous fails plan-04, plan-10, gen-03, gen-05, gen-09;
 (12) gen-05 resolved — scorer flagged "* 100g tofu, crumbled"
 (tofu allowed, descriptor gap), fixed + regression test.
 

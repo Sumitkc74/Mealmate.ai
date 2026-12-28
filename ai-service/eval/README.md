@@ -414,25 +414,24 @@ subtler coherence remains the Gemini pass's job. Report:
 
 `eval/eval_gemini_verifier.py` (Gemini pass separately): mock
 60/60 harness validation, then live Dec 27, 2026 (owner,
-`--live --confirm-quota --max-calls 14`, on 2837563): 14/60 cases,
-8 Gemini calls, tp=8 fp=0 fn=0, flag precision/recall 1.0/1.0
-[share of flags that should flag / share of should-flag cases
-flagged], AI-unavailable 0. Author-labelled subset, regression
-signal only. Full-set live expansion prepared Dec 27, 2026 (mock
-60/60 re-validated, recorded live summary now preserved across
-mock re-runs): owner runs `--live --confirm-quota --max-calls 60`
-— all 60 cases, ~44 Gemini calls expected (16 deterministically
-rejected cases short-circuit), 5 s pacing. Report:
+`--live --confirm-quota --max-calls 60`, on 0c08411): full
+60/60 cases, 44 Gemini calls (16 deterministically rejected
+cases short-circuit), tp=23 fp=1 fn=0, flag precision 0.9583
+[share of flags that should flag] / recall 1.0 [share of
+should-flag cases flagged], AI-unavailable 0. Sole false
+positive alg-05 (allergen, needs_review, score 70).
+Author-labelled, regression signal only; supersedes the
+earlier 14/60 subset (1.0/1.0). Report:
 `reports/gemini_verifier_eval_report.md`.
 `eval/eval_variability.py`: mock 3x48 harness validation, then
-live Dec 27, 2026 (owner, `--live --confirm-quota`): 3 repeats x
-12 cases (36 calls), pass-rate mean 0.9167 [average share passing
-per repeat, 11/12 each], stdev 0.0 [spread across repeats],
-flipping 0 [no case changed outcome between repeats].
-Temperature 0 subset, stability signal only. Full-dataset live
-expansion prepared Dec 27, 2026 (mock 3x48 re-validated, recorded
-live summary preserved across mock re-runs): owner runs
-`--live --confirm-quota --repeats 2 --cases 48 --max-calls 96`
-— every case covered within the 96 hard cap (3x48=144 would
-exceed it), spread from 2 repeats only, 5 s pacing. Report:
+live Dec 27, 2026 (owner, `--live --confirm-quota --repeats 2
+--cases 48 --max-calls 96`, on 0c08411): 2 repeats x 48 cases
+(96 calls), 43/48 passing each repeat, pass-rate mean 0.8958
+[average share passing per repeat], stdev 0.0 [spread across
+repeats], flipping 0 [no case changed outcome between repeats].
+Unanimous fails plan-04, plan-10, gen-03, gen-05, gen-09;
+failed-check frequency invented_ingredients 6,
+dietary_allergen 4. Temperature 0, author-labelled, spread from
+2 repeats only — stability signal only; supersedes the earlier
+3x12 subset (mean 0.9167). Report:
 `reports/variability_eval_report.md`.

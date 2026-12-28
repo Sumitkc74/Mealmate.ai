@@ -119,6 +119,19 @@ does and does not mean. Per-harness detail lives in
   labelled set to 1.0/1.0 (dev and held-out) with all 82 source
   recipes still verifying clean. Author-labelled regression set,
   not independent proof.
+- **Gemini verifier + variability, full live** (Dec 27, 2026,
+  owner, on 0c08411): verifier 60/60 cases, 44 Gemini calls,
+  tp=23 fp=1 fn=0, flag precision 0.9583 [share of flags that
+  should flag] / recall 1.0 [share of should-flag cases
+  flagged]; sole false positive alg-05. Variability 2x48
+  (96 calls), 43/48 each repeat, mean 0.8958 [average share
+  passing per repeat], stdev 0.0 [spread across repeats],
+  flipping 0; unanimous fails plan-04, plan-10, gen-03, gen-05,
+  gen-09 (failed checks: invented_ingredients 6,
+  dietary_allergen 4 across repeats). Author-labelled,
+  temperature 0, spread from 2 repeats — regression/stability
+  signals, not quality rates. Supersedes the 14/60 and 3x12
+  subsets.
 - **Complete live library** (`eval/eval_live_library.py`, 99 recipes,
   programmatic cases, no human labels claimed) and **RAG grounding**
   (`eval/eval_rag.py`, 8 scenarios, local fallback text — not

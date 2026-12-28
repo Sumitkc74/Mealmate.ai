@@ -860,6 +860,35 @@
   ],
   "live_run": {
     "run_date": "2026-12-27",
+    "commit": "0c08411",
+    "mode": "live",
+    "command": "eval_gemini_verifier.py --live --confirm-quota --max-calls 60",
+    "cases_evaluated": 60,
+    "cases_total": 60,
+    "gemini_calls": 44,
+    "ai_unavailable_cases": 0,
+    "flag_overall": {
+      "tp": 23,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.9583,
+      "recall": 1.0
+    },
+    "misses": [
+      {
+        "id": "alg-05",
+        "category": "allergen",
+        "expected_flag": false,
+        "verdict": "needs_review",
+        "score": 70,
+        "gemini_called": true,
+        "ai_unavailable": false
+      }
+    ],
+    "note": "Owner local full-set run; author-labelled, regression signal not a quality rate. Supersedes earlier 14/60 subset. Per-case rows owner-local."
+  },
+  "previous_live_run": {
+    "run_date": "2026-12-27",
     "commit": "2837563",
     "mode": "live",
     "command": "eval_gemini_verifier.py --live --confirm-quota --max-calls 14",
