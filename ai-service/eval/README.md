@@ -293,10 +293,13 @@ explicit do-not-guess precision guard); the owner re-ran the
 with recall essentially unchanged (0.7093, then 0.7102), so no
 recall improvement is claimed. A further prompt revision (category
 checklist pass, similar items kept as separate entries, explicit
-"do not stop at a short list" for dense fridges, precision guard
-unchanged) is in `app/vision.py` but **unverified** — it needs a
-live rerun on the same sample, checking strict + vocabulary
-precision alongside recall, before any improvement is claimed.
+"do not stop at a short list") was then measured fresh on the same
+sample Dec 27, 2026 and was worse on every metric: recall 0.6834
+[share of labelled items named], strict precision 0.6962 [share of
+all named items actually labelled], vocabulary precision 0.9425,
+counts tp=967, fp strict=422 / fp vocab=59, fn=448. It was
+reverted; the shelf-by-shelf prompt above is restored. No recall
+improvement is claimed.
 
 Strict precision [every named item counts] is now reported beside
 vocabulary precision [only the 30 labelled classes count] in the

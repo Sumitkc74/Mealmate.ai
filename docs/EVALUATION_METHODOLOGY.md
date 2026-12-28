@@ -193,6 +193,10 @@ does and does not mean. Per-harness detail lives in
   been correctly named but unlabelled. Strict figures re-scored
   Dec 27, 2026 from the resumed checkpoint of the same run (no new
   Gemini calls): same predictions, not a new model run.
+- A category-checklist prompt revision was measured fresh on the
+  same sample Dec 27, 2026 and was worse: recall 0.6834, strict
+  precision 0.6962, vocabulary precision 0.9425, tp=967/fn=448.
+  Reverted; figures above are the restored prompt's.
 - Limits: one fridge, fixed camera, 30 classes, 120 images, one
   run, per-image rows on the owner's machine only — a regression
   signal, not general fridge performance. An earlier 30-image run

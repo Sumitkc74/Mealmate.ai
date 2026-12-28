@@ -38,5 +38,37 @@
     "recall": 0.7093,
     "f1": 0.8147
   },
-  "note": "Owner-reported summary; per-image rows local only. Strict counts every named item; micro_vocab filters named items to the 30 labelled classes, so correctly named items outside that vocabulary do not count against vocab precision. Strict figures re-scored Dec 27, 2026 from the resumed checkpoint of the same 120-image run (no new Gemini calls), so they describe the same predictions, not a new model run."
+  "note": "Owner-reported summary; per-image rows local only. Strict counts every named item; micro_vocab filters named items to the 30 labelled classes, so correctly named items outside that vocabulary do not count against vocab precision. Strict figures re-scored Dec 27, 2026 from the resumed checkpoint of the same 120-image run (no new Gemini calls), so they describe the same predictions, not a new model run. Fresh category-checklist run Dec 27, 2026 was worse (see reverted_checklist_fresh_run) and reverted.",
+  "reverted_checklist_fresh_run": {
+    "date": "2026-12-27",
+    "command": "eval/eval_vision.py --live --confirm-quota --limit 120 --stratified --fresh",
+    "counts": {
+      "true_positives": 967,
+      "false_positives_strict": 422,
+      "false_positives_vocab": 59,
+      "false_negatives": 448
+    },
+    "micro_strict": {
+      "precision": 0.6962,
+      "recall": 0.6834,
+      "f1": 0.6897
+    },
+    "micro_vocab": {
+      "precision": 0.9425,
+      "recall": 0.6834,
+      "f1": 0.7923
+    },
+    "macro_strict": {
+      "precision": 0.6999,
+      "recall": 0.6858,
+      "f1": 0.6917
+    },
+    "macro_vocab": {
+      "precision": 0.9433,
+      "recall": 0.6858,
+      "f1": 0.7877
+    },
+    "median_latency_ms": 3103.88,
+    "decision": "Worse than restored shelf-by-shelf prompt on every metric; category-checklist revision reverted. Headline figures above are the restored prompt's run."
+  }
 }

@@ -265,10 +265,7 @@ def test_vision_prompt_systematic_scan_with_precision_guard():
     assert "do not guess" in prompt
     assert "merely likely" in prompt
     assert "omit anything you cannot identify" in prompt
-    # Dec 27 recall revision (unverified until a live rerun):
-    # category checklist, no merging similar items, no early stop.
-    assert "category checklist" in prompt
-    assert "not a shopping list" in prompt
-    assert "separate entries" in prompt
-    assert "do not stop at a short list" in prompt
-    assert "readable labels" in prompt
+    # Category-checklist revision measured worse fresh Dec 27, 2026
+    # (recall 0.6834 vs 0.7102) and was reverted.
+    assert "category checklist" not in prompt
+    assert "do not stop at a short list" not in prompt

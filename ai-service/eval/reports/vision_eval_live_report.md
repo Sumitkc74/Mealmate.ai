@@ -1,7 +1,7 @@
 # Pantry-vision live evaluation (AICook, Dec 27, 2026)
 
 Owner ran `eval/eval_vision.py --live --confirm-quota --limit 120
---stratified` locally with `GEMINI_VISION_MODEL=gemini-3.5-flash-lite`
+--stratified` locally (shelf-by-shelf prompt, restored — see below) with `GEMINI_VISION_MODEL=gemini-3.5-flash-lite`
 on a 120-image stratified sample (seed 42; strata {'6+ labels': 120},
 so every sampled photo was dense) of AICook v1 — 516 real fridge
 photos, 30 ingredient classes, MIT licence (Karel Cornelis, Roboflow
@@ -44,3 +44,19 @@ new Gemini calls), so they describe the same predictions, not a
 new model run or an improvement.
 Per-image rows remain on the owner's machine; only this summary is
 committed. A regression signal, not general fridge performance.
+
+## Reverted category-checklist revision (fresh run, Dec 27, 2026)
+
+Owner re-ran the same sample with `--fresh` after adding a category
+checklist / no-merge / do-not-stop prompt revision. It was worse on
+every metric: counts tp=967, fp strict=422 / fp vocab=59, fn=448;
+strict precision 0.6962 [share of all named items actually labelled],
+recall 0.6834 [share of labelled items named], strict F1 0.6897;
+vocabulary precision 0.9425, F1 0.7923 [combined scores]; macro
+strict 0.6999/0.6858/0.6917, macro vocab 0.9433/0.6858/0.7877;
+median latency 3103.88 ms [typical call time]. Versus the restored
+prompt above: recall -0.0268, strict precision -0.0499. The revision
+was reverted Dec 27, 2026; headline figures are the restored
+prompt's. One run each, so this is a regression signal, not proof
+the checklist caused the drop — but there is no measured gain to
+keep it.

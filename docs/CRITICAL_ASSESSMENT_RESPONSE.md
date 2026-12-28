@@ -48,8 +48,10 @@ eval-only, now production `POST /search` (P@5 0.4027 on eval corpus);
 (15) generated metrics `--check` + CI test. Plus Holm correction:
 only hybrid−keyword MRR survives 16 comparisons.
 
-Partial: (5) vision recall/strict precision — prompt changed, no
-measured improvement yet, needs owner re-run; (9) authenticated E2E
+Partial: (5) vision recall/strict precision — category-checklist
+prompt measured fresh Dec 27, 2026, worse (recall 0.6834 vs
+0.7102, strict precision 0.6962 vs 0.7461), reverted; no measured
+improvement; (9) authenticated E2E
 expanded server-side (cookie session, ownership), browser signed-in
 journey still mocked/guest. Done since: (10) Gemini verifier live
 Dec 27, 2026 — 14/60, tp=8 fp=0 fn=0, precision/recall 1.0/1.0;
