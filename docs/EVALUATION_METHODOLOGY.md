@@ -138,8 +138,11 @@ does and does not mean. Per-harness detail lives in
   listed item expected / every expected item found] on synthetic
   text descriptions, not images, so not a vision score; recipe
   generation 11/12 [all-or-nothing against a strict 20-ingredient
-  allowed list, so not a safety rate] — only gen-05 failed, exact
-  failing check in the owner's local per-case rows.
+  allowed list, so not a safety rate] — only gen-05 failed, and
+  its checkpoint row (Dec 27, 2026) showed a scorer bug: it
+  flagged "* 100g tofu, crumbled" though tofu was allowed
+  ("crumbled" was not a known descriptor). Fixed with a
+  regression test; as-run stays 47/48, no new live run.
 - Earlier same-day runs passed 33/48 twice (meal plan 6/12 then
   7/12, recipe generation 3/12 then 2/12). Per-case rows showed
   those failures were mostly measurement bugs, not model output:

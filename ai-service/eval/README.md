@@ -198,9 +198,12 @@ each reported as a per-case hallucination sub-score. Every failure
 now records its exact check and detail (`failure_reasons` /
 `failed_checks`, aggregated into top-level `failures` and a
 Failures section in the report), so a summary-only copy still shows
-why a case failed — the Dec 26 gen-05 failure below was
-unrecoverable from the committed summary for exactly that reason;
-its exact check remains unknown and is not guessed here. Mock
+why a case failed. The Dec 26 gen-05 failure was initially
+unrecoverable from the committed summary; the owner's checkpoint
+(Dec 27, 2026) showed its only violation was the scorer flagging
+"* 100g tofu, crumbled" — tofu was allowed, "crumbled" was not a
+known descriptor. Scorer fixed (bullet/quantity strip + descriptor)
+with the exact line as a regression test; as-run stays 47/48. Mock
 48/48 (harness validation, not a
 model result). Live Dec 26, 2026 (scorer-fixed harness, 9bcc139):
 **47/48 passed** [cases passing every check for their category],
@@ -405,3 +408,18 @@ dev and held-out, with all 82 source recipes still verifying
 clean. Author-labelled regression set, not independent proof;
 subtler coherence remains the Gemini pass's job. Report:
 `reports/verifier_eval_report.md`.
+
+`eval/eval_gemini_verifier.py` (Gemini pass separately): mock
+60/60 harness validation, then live Dec 27, 2026 (owner,
+`--live --confirm-quota --max-calls 14`, on 2837563): 14/60 cases,
+8 Gemini calls, tp=8 fp=0 fn=0, flag precision/recall 1.0/1.0
+[share of flags that should flag / share of should-flag cases
+flagged], AI-unavailable 0. Author-labelled subset, regression
+signal only. Report: `reports/gemini_verifier_eval_report.md`.
+`eval/eval_variability.py`: mock 3x48 harness validation, then
+live Dec 27, 2026 (owner, `--live --confirm-quota`): 3 repeats x
+12 cases (36 calls), pass-rate mean 0.9167 [average share passing
+per repeat, 11/12 each], stdev 0.0 [spread across repeats],
+flipping 0 [no case changed outcome between repeats].
+Temperature 0 subset, stability signal only. Report:
+`reports/variability_eval_report.md`.

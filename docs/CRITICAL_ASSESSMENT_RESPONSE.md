@@ -51,10 +51,11 @@ only hybrid−keyword MRR survives 16 comparisons.
 Partial: (5) vision recall/strict precision — prompt changed, no
 measured improvement yet, needs owner re-run; (9) authenticated E2E
 expanded server-side (cookie session, ownership), browser signed-in
-journey still mocked/guest; (10) Gemini verifier harness separate,
-live run owner-key gated; (11) repeated-eval variability harness,
-live run gated; (12) gen-05 exact failure unrecoverable from Dec 26
-summary, future failures record reasons + raw excerpts.
+journey still mocked/guest. Done since: (10) Gemini verifier live
+Dec 27, 2026 — 14/60, tp=8 fp=0 fn=0, precision/recall 1.0/1.0;
+(11) variability live — 3x12, mean 0.9167, stdev 0.0, flipping 0;
+(12) gen-05 resolved — scorer flagged "* 100g tofu, crumbled"
+(tofu allowed, descriptor gap), fixed + regression test.
 
 Blocked (need people/money/data): (1) AI availability — paid
 always-on hosting decision; (4) multi-kitchen vision photos;

@@ -857,5 +857,23 @@
       ],
       "latency_ms": 2.2
     }
-  ]
+  ],
+  "live_run": {
+    "run_date": "2026-12-27",
+    "commit": "2837563",
+    "mode": "live",
+    "command": "eval_gemini_verifier.py --live --confirm-quota --max-calls 14",
+    "cases_evaluated": 14,
+    "cases_total": 60,
+    "gemini_calls": 8,
+    "ai_unavailable_cases": 0,
+    "flag_overall": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "note": "Owner local run; author-labelled 14/60 subset capped for quota, regression signal not a quality rate. Per-case rows owner-local."
+  }
 }

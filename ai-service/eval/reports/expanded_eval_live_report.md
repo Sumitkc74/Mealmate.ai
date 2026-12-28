@@ -11,7 +11,7 @@ including network; pacing sleep is between calls, not in the timing].
 | chat_grounding | 12/12 | Every case named a retrieved dish with no dietary/allergen term violation. |
 | meal_plan | 12/12 | Every plan produced complete day/slot coverage with no dietary, quantity or nutrition-plausibility violation. |
 | pantry_photo | 12/12, precision 1.0, recall 1.0 | Precision 1.0 [every listed item was expected], recall 1.0 [every expected item was found] — but cases are synthetic text descriptions, not images, so this measures list extraction, not photo recognition. |
-| recipe_generation | 11/12 | 11 recipes passed every check at once; only gen-05 failed. Exact failing check is in the owner's local per-case rows. |
+| recipe_generation | 11/12 | 11 recipes passed every check at once; only gen-05 failed (see resolution below). |
 
 ## Why earlier runs scored 33/48
 
@@ -53,3 +53,16 @@ harness prompt/scorer bugs (prompts omitted the required format and
 allowed list; pantry prompts had no description and empty answers
 passed); that run is superseded and must not be quoted. Only this
 summary is committed; per-case rows remain local.
+
+## gen-05 resolution (Dec 27, 2026)
+
+The owner's checkpoint row showed gen-05's only violation was
+`invented ingredients: ['* 100g tofu, crumbled']`, with no
+dietary, quantity, nutrition or instruction issues. Tofu was on
+the case's allowed list; the scorer flagged the line because
+"crumbled" was not a known prep descriptor -- a scorer bug, not
+an invented ingredient or unsafe recipe. The scorer now strips
+the bullet/quantity prefix and knows "crumbled" (regression test
+with the exact line), so re-scoring that row passes the invented
+check; the as-run result above stays 47/48, and no new live run
+was made for this.

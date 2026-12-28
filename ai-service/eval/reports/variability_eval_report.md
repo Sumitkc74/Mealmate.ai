@@ -31,3 +31,17 @@ Unanimous pass: 48 cases; unanimous fail: 0; flipping (pass some repeats, fail o
 | recipe_generation | 12 | 1.0 | none |
 
 Single-run live numbers elsewhere (e.g. 47/48) carry no spread estimate until this harness is run live. Live run (owner, quota decision required, key in environment only): `python eval/eval_variability.py --live --confirm-quota` (default 3 repeats x 12 cases = 36 calls, hard cap 96).
+
+## Live run (Dec 27, 2026, owner)
+
+Owner ran `--live --confirm-quota` locally on 2837563 (key from
+local `ai-service/.env`, cleared after): status measured_live,
+3 of 3 repeats, 12 cases per repeat (36 calls). Pass-rate mean
+0.9167 [average share of cases passing per repeat; i.e. 11 of 12
+each repeat], sample stdev 0.0 [spread across repeats -- none
+observed], flipping cases 0 [no case passed some repeats and
+failed others]. Temperature 0, 12-case subset, so this shows
+stability on that subset, not a general pass rate; the failing
+case is not named in the committed summary. Per-case rows remain
+owner-local. The mock result above remains the
+harness-validation record.

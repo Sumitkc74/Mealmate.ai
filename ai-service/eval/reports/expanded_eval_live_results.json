@@ -3,7 +3,7 @@
   "status": "measured_live_scorer_fixed_harness",
   "run_date": "2026-12-26",
   "commit": "9bcc139",
-  "note": "47/48 after scorer normalization (descriptors/plurals/staples, safe compounds) and spelled-out forbidden terms in meal-plan prompt. Earlier same-day 33/48 runs were mostly measurement bugs, so rise is not a proven model improvement. 48 synthetic author-written cases, one run, temperature 0. Pantry synthetic text, not images, not a vision score. Recipe strict 20-ingredient all-or-nothing list, not a safety rate; only gen-05 failed, exact check in owner local rows.",
+  "note": "47/48 after scorer normalization (descriptors/plurals/staples, safe compounds) and spelled-out forbidden terms in meal-plan prompt. Earlier same-day 33/48 runs were mostly measurement bugs, so rise is not a proven model improvement. 48 synthetic author-written cases, one run, temperature 0. Pantry synthetic text, not images, not a vision score. Recipe strict 20-ingredient all-or-nothing list, not a safety rate; only gen-05 failed: scorer flagged '* 100g tofu, crumbled' (tofu allowed, 'crumbled' unknown descriptor) -- scorer bug fixed Dec 27, 2026; as-run 47/48 unchanged, no new live run.",
   "cases": 48,
   "passed": 47,
   "median_latency_ms": 1108.78,
@@ -30,5 +30,11 @@
         "gen-05"
       ]
     }
+  },
+  "gen05_resolution": {
+    "date": "2026-12-27",
+    "violation": "invented ingredients: ['* 100g tofu, crumbled']",
+    "cause": "scorer descriptor gap, tofu was allowed",
+    "fix": "strip bullet/quantity prefix, add crumbled + prep descriptors, regression test"
   }
 }

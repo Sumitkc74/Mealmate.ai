@@ -192,6 +192,8 @@ LIVE_GEN_LINES = [
     "* 100g tofu, cubed", "* 1 thumb ginger, grated",
     "* Salt and pepper to taste",
     "* 400g chickpeas, rinsed and drained", "* 50g carrot, grated",
+    # gen-05, Dec 26 live run: sole failure of the 47/48 run.
+    "* 100g tofu, crumbled",
 ]
 
 

@@ -402,5 +402,20 @@
     [],
     [],
     []
-  ]
+  ],
+  "live_run": {
+    "run_date": "2026-12-27",
+    "commit": "2837563",
+    "mode": "live",
+    "status": "measured_live",
+    "command": "eval_variability.py --live --confirm-quota",
+    "repeats_completed": 3,
+    "repeats_requested": 3,
+    "cases_per_repeat": 12,
+    "calls_made": 36,
+    "pass_rate_mean": 0.9167,
+    "pass_rate_stdev": 0.0,
+    "flipping_cases": 0,
+    "note": "Owner local run at temperature 0; 11/12 each repeat implied by mean/stdev. Failing case not named in committed summary; per-case rows owner-local."
+  }
 }

@@ -25,3 +25,16 @@ Median latency: 2.4 ms
 - none
 
 Author-labelled cases; the deterministic-only result is in `reports/verifier_eval_report.md`. Live run (owner, quota decision required, key in environment only): `python eval/eval_gemini_verifier.py --live --confirm-quota --max-calls 14` (hard cap 60).
+
+## Live run (Dec 27, 2026, owner)
+
+Owner ran `--live --confirm-quota --max-calls 14` locally on
+2837563 (key from local `ai-service/.env`, cleared after):
+14 of 60 labelled cases evaluated, 8 Gemini calls (the rest
+short-circuited deterministically), AI-unavailable 0.
+Flag counts tp=8, fp=0, fn=0; flag precision 1.0 [share of flags
+that should flag], flag recall 1.0 [share of should-flag cases
+flagged]. Small author-labelled subset (14/60, capped for quota),
+so a regression signal, not a verifier quality rate. Per-case
+rows remain owner-local; only this summary is committed. The mock
+result above remains the harness-validation record.

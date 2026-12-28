@@ -649,6 +649,8 @@ _DESCRIPTORS = {
     "grated", "shredded", "cubed", "julienned", "rinsed", "drained",
     "peeled", "crushed", "torn", "halved", "quartered", "beaten",
     "melted", "softened", "soaked", "boiled", "roasted", "toasted",
+    "crumbled", "mashed", "pureed", "blended", "strained", "squeezed",
+    "zested", "marinated", "whisked", "folded", "sprinkled", "scored",
     "blanched", "trimmed", "seeded", "cored", "pitted", "deveined",
     "boneless", "skinless", "lean", "ripe", "raw", "uncooked", "cooked",
     "canned", "dry", "warm", "cold", "hot", "room", "temperature",
@@ -689,7 +691,14 @@ def check_invented_ingredients(text: str, allowed: list[str]) -> list[str]:
             in_section = False
         if not (in_section or (low.startswith(("-", "*")) and _QTY.search(low))):
             continue
-        words = [w for w in re.findall(r"[a-z]+", low)
+        # Strip list bullet/numbering and leading quantity+unit
+        # ("* 100g tofu, crumbled" -> "tofu, crumbled"; gen-05,
+        # Dec 26 live run, flagged only on the descriptor).
+        body = re.sub(r"^[\s\-*\u2022]*(?:\d+[.)]\s*)?", "", low)
+        body = re.sub(
+            r"^(?:\d+(?:\.\d+)?\s*(?:g|kg|mg|ml|l|oz|lb|lbs|cup|cups|"
+            r"tbsp|tsp|tablespoons?|teaspoons?)?\s+)", "", body)
+        words = [w for w in re.findall(r"[a-z]+", body)
                  if w not in _LIMITS and len(w) > 2]
         unknown = [w for w in words if _singular(w) not in allowed_words]
         if unknown:
@@ -862,8 +871,10 @@ def score_case(case: dict[str, Any], text: str) -> dict[str, Any]:
     ``failure_reasons`` is a list of {"check", "detail"} and
     ``failed_checks`` the distinct check names, so a summary-only
     report still says exactly which check a case failed (the Dec 26
-    live run's gen-05 failure was unrecoverable from the committed
-    summary because only the pass count was retained).
+    live run's gen-05 failure was initially unrecoverable from the
+    committed summary; the owner's checkpoint later showed it was
+    this scorer flagging "* 100g tofu, crumbled" -- tofu was
+    allowed, "crumbled" was not a known descriptor).
     ``violations`` keeps the flat human-readable strings.
     """
     kind = case["kind"]
@@ -1158,7 +1169,7 @@ def run(provider: Callable[[dict[str, Any]], str], cases: list[dict[str, Any]],
         by_kind[kind] = entry
     # Failure diagnostics at top level, so even a summary-only copy of
     # the results records exactly which check each failed case failed
-    # (gen-05, Dec 26 live run, was unrecoverable from the summary).
+    # (gen-05, Dec 26 live run, was initially unrecoverable).
     failures = [{
         "id": r["id"], "kind": r["kind"],
         "failed_checks": r.get("failed_checks", []),
