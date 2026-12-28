@@ -99,6 +99,20 @@ describe('SustainabilityPanel', () => {
     expect(history[1]?.savedAt).toBeTruthy();
   });
 
+  it('history shows the same rounded value as the summary (no double rounding)', () => {
+    render(
+      <SustainabilityPanel
+        summary={{ co2_kg: 7.649, cost_usd: 9.104, eco_score: 0.7, meals: 1 }}
+        mealsPlanned={1}
+        weekStartIso="2026-12-21"
+      />
+    );
+    // Summary and history both 7.6, never history 7.7 from 7.65.
+    expect(screen.getAllByText(/7\.6 kg/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/7\.7 kg/)).not.toBeInTheDocument();
+    expect(loadSustainabilityHistory()[0]?.co2).toBe(7.649);
+  });
+
   it('updates the current week snapshot when values change', () => {
     const { rerender } = render(
       <SustainabilityPanel

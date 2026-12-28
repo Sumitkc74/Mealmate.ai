@@ -4,6 +4,7 @@ import { useDrop } from 'react-dnd';
 import type { DayName, Recipe, Slot } from '@/types';
 import { DRAG_TYPE_RECIPE, type RecipeDragItem } from './dnd';
 import { cn } from '@/lib/cn';
+import { recipeTotalMinutes } from '@/lib/recipeFilters';
 import {
   MAX_ITEMS_PER_SLOT,
   MAX_PORTIONS,
@@ -137,7 +138,7 @@ export function MealSlot({
                       {title}
                     </p>
                     <p className="text-[10px] text-ink-soft">
-                      {(recipe.prepTime ?? 0) + (recipe.cookTime ?? 0)} min
+                      {recipeTotalMinutes(recipe)} min
                     </p>
                   </Link>
                 ) : (

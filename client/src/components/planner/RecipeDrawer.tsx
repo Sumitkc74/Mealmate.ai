@@ -13,7 +13,7 @@ export function RecipeDrawer() {
   const [kind, setKind] = useState<'all' | 'meals' | 'snacks' | 'drinks'>('all');
   const [selected, setSelected] = useState<Recipe | null>(null);
   const debounced = useDebounce(search, 300);
-  const { data, isLoading } = useRecipes({ q: debounced || undefined, limit: 50, page: 1 });
+  const { data, isLoading, isFetching } = useRecipes({ q: debounced || undefined, limit: 50, page: 1 });
 
   // Guest recipes (saved in this browser) are merged above the library,
   // filtered by the same search.
@@ -42,6 +42,7 @@ export function RecipeDrawer() {
   const shownGuests = byKind(matchingGuests);
   const shownItems = byKind(data?.items ?? []);
   const hasAny = shownGuests.length > 0 || shownItems.length > 0;
+  const searching = isFetching || search.trim() !== debounced.trim();
 
   return (
     <aside className="flex h-full min-h-0 w-full flex-col rounded-2xl border border-line bg-card p-4 shadow-soft lg:absolute lg:inset-0">
@@ -84,13 +85,17 @@ export function RecipeDrawer() {
         ))}
       </div>
 
+      <p aria-live="polite" className="mt-2 min-h-[1rem] text-xs text-ink-mute">
+        {searching && !isLoading ? 'Searching…' : ''}
+      </p>
       <div
         data-testid="recipe-library-list"
-        className="mt-3.5 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1.5"
+        aria-busy={searching}
+        className={`mt-1.5 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1.5 ${searching && !isLoading ? 'opacity-60' : ''}`}
       >
         {isLoading ? (
           Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)
-        ) : !hasAny ? (
+        ) : !hasAny && !searching ? (
           <p className="rounded-xl bg-canvas p-4 text-center text-xs text-ink-soft">
             No recipes match your search.
           </p>

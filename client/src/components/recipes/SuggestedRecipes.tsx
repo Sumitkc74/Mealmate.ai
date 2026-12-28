@@ -8,6 +8,7 @@ import { extractErrorMessage } from '@/lib/api';
 import { freshPantryNames } from '@/lib/pantryItems';
 import { findAllergyConflict } from '@/lib/allergens';
 import { findDietaryConflict } from '@/lib/dietary';
+import { recipeTotalMinutes } from '@/lib/recipeFilters';
 const AddRecipeModal = lazy(() =>
   import('./AddRecipeModal').then((m) => ({ default: m.AddRecipeModal }))
 );
@@ -387,7 +388,7 @@ export function SuggestedRecipes({ onGenerateNew, className = '' }: Props = {}) 
             <div>
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleResults.map((r) => {
-                  const totalTime = (r.prepTime ?? 0) + (r.cookTime ?? 0);
+                  const totalTime = recipeTotalMinutes(r);
                   const linkTarget = r._id ? `/recipes/${r._id}` : `/recipes?q=${encodeURIComponent(r.title)}`;
                   const matched = r.matched_ingredients ?? [];
                   const missing = r.missing_ingredients ?? [];

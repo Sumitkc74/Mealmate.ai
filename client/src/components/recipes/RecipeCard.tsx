@@ -26,6 +26,7 @@ import {
 import { DAYS_OF_WEEK, addDays, toIsoDate } from '@/lib/week';
 import { useAuthStore } from '@/stores/authStore';
 import { isGuestId, useGuestStore } from '@/stores/guestStore';
+import { recipeTotalMinutes } from '@/lib/recipeFilters';
 import {
   useCreateMealPlan,
   useMealPlans,
@@ -61,7 +62,7 @@ const difficultyColors: Record<string, string> = {
 };
 
 export function RecipeCard({ recipe, className, priority, pantry }: RecipeCardProps) {
-  const total = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
+  const total = recipeTotalMinutes(recipe);
   const [imageOk, setImageOk] = useState(true);
   const showImage = Boolean(recipe.imageUrl) && imageOk;
   const tags = visibleRecipeTags(recipe);

@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
 import { isSubstitutionSafe } from '@/lib/substitutions';
+import { recipeTotalMinutes } from '@/lib/recipeFilters';
 import ReactMarkdown from 'react-markdown';
 
 import {
@@ -822,9 +823,7 @@ function GuestAiDemo() {
                 ) : (
                   <ul className="mt-2 flex flex-col gap-2">
                     {answer.picks.map((pick) => {
-                      const minutes =
-                        pick.recipe.totalTime ??
-                        (pick.recipe.prepTime ?? 0) + (pick.recipe.cookTime ?? 0);
+                      const minutes = recipeTotalMinutes(pick.recipe);
                       return (
                         <li key={pick.recipe.id}>
                           <Link

@@ -38,6 +38,7 @@ import {
 } from '@/components/recipes/RecipeCard';
 import { pantryMatchFor } from '@/lib/ingredientMatch';
 import { allergyConflictMessage, findAllergyConflict } from '@/lib/allergens';
+import { recipeTotalMinutes } from '@/lib/recipeFilters';
 import { canonicalIngredientName } from '@/lib/ingredientMatch';
 import { categorizeIngredient } from '@/lib/guestPlan';
 import { useAddGroceryItem } from '@/hooks/useGrocery';
@@ -231,7 +232,7 @@ export function RecipeDetailPage() {
   const canEditDirectly = Boolean(isGuestRecipe || isAdmin);
   const canDelete = canEditDirectly;
   const canSuggestEdit = !isGuestRecipe && !isAdmin;
-  const total = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
+  const total = recipeTotalMinutes(recipe);
   const showImage = Boolean(recipe.imageUrl) && imageOk;
   const tags = visibleRecipeTags(recipe);
 

@@ -8,6 +8,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { recipeTotalMinutes } from '@/lib/recipeFilters';
 
 interface RecipePickerModalProps {
   open: boolean;
@@ -20,7 +21,7 @@ export function RecipePickerModal({ open, title, onClose, onPick }: RecipePicker
   const [search, setSearch] = useState('');
   const [genError, setGenError] = useState<string | null>(null);
   const debounced = useDebounce(search, 300);
-  const { data, isLoading } = useRecipes({
+  const { data, isLoading, isFetching } = useRecipes({
     q: debounced || undefined,
     limit: 20,
     page: 1,
@@ -68,8 +69,12 @@ export function RecipePickerModal({ open, title, onClose, onPick }: RecipePicker
   if (!open) return null;
 
   const trimmedSearch = debounced.trim();
+  // keepPreviousData keeps the old list on screen while a new search
+  // loads; say so instead of looking frozen, and never flash
+  // "no results" for a search that has not answered yet.
+  const searching = isFetching || search.trim() !== trimmedSearch;
   const noResults =
-    !isLoading && data !== undefined && data.items.length === 0 && matchingGuests.length === 0;
+    !searching && data !== undefined && data.items.length === 0 && matchingGuests.length === 0;
   const canGenerate = trimmedSearch.length >= 3;
 
   async function handleGenerate() {
@@ -117,7 +122,10 @@ export function RecipePickerModal({ open, title, onClose, onPick }: RecipePicker
           />
         </div>
 
-        <ul className="mt-3.5 flex-1 space-y-2 overflow-y-auto">
+        <p aria-live="polite" className="mt-2 min-h-[1rem] text-xs text-ink-soft">
+          {searching && !isLoading ? 'Searching…' : ''}
+        </p>
+        <ul aria-busy={searching} className={`mt-1.5 flex-1 space-y-2 overflow-y-auto ${searching && !isLoading ? 'opacity-60' : ''}`}>
           {isLoading &&
             Array.from({ length: 5 }).map((_, i) => (
               <li key={i} aria-hidden="true" className="flex items-center justify-between gap-3 p-3">
@@ -138,7 +146,7 @@ export function RecipePickerModal({ open, title, onClose, onPick }: RecipePicker
               >
                 <span className="truncate font-medium text-ink">{r.title}</span>
                 <span className="ml-2 shrink-0 text-xs text-ink-soft">
-                  {(r.prepTime ?? 0) + (r.cookTime ?? 0)} min
+                  {recipeTotalMinutes(r)} min
                 </span>
               </button>
             </li>
@@ -151,7 +159,7 @@ export function RecipePickerModal({ open, title, onClose, onPick }: RecipePicker
               >
                 <span className="truncate font-medium text-ink">{r.title}</span>
                 <span className="ml-2 shrink-0 text-xs text-ink-soft">
-                  {(r.prepTime ?? 0) + (r.cookTime ?? 0)} min
+                  {recipeTotalMinutes(r)} min
                 </span>
               </button>
             </li>

@@ -86,8 +86,11 @@ export function SustainabilityPanel({
     setHistory(
       recordSustainabilitySnapshot({
         week,
-        co2: Math.round(co2 * 100) / 100,
-        costUSD: Math.round(costUsd * 100) / 100,
+        // Store raw values: rounding to 2dp first double-rounds on
+        // display (7.649 -> 7.65 -> "7.7") while the summary shows
+        // the same plan as 7.6, so history disagreed with itself.
+        co2,
+        costUSD: costUsd,
         meals,
         savedAt: new Date().toISOString(),
       })

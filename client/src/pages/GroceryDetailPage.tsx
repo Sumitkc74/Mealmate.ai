@@ -1377,7 +1377,8 @@ export function GroceryDetailPage() {
           {grouped.map(({ category, items }) => {
             if (items.length === 0) return null;
             const meta = CATEGORY_LABELS[category];
-            const categoryChecked = items.filter((i) => i.checked).length;
+            const categoryBuyable = items.filter((i) => !i.inPantry);
+            const categoryChecked = categoryBuyable.filter((i) => i.checked).length;
             const categorySubtotal = priceTotals.byCategory.get(category);
             return (
               <section
@@ -1392,7 +1393,7 @@ export function GroceryDetailPage() {
                     {meta.label}
                   </h2>
                   <span className="text-xs font-medium text-ink-mute">
-                    {categoryChecked}/{items.length}
+                    {categoryChecked}/{categoryBuyable.length}
                     {categorySubtotal &&
                       ` · ${formatGroceryPriceIn(categorySubtotal.subtotal, priceCurrency)}`}
                   </span>
@@ -1421,7 +1422,8 @@ export function GroceryDetailPage() {
         <div className="space-y-6">
           {groupedByRecipe.map(({ title, items }) => {
             if (items.length === 0) return null;
-            const groupChecked = items.filter((i) => i.checked).length;
+            const groupBuyable = items.filter((i) => !i.inPantry);
+            const groupChecked = groupBuyable.filter((i) => i.checked).length;
             return (
               <section
                 key={title}
@@ -1430,7 +1432,7 @@ export function GroceryDetailPage() {
                 <header className="flex items-center justify-between gap-3 border-b border-line bg-canvas-soft px-4 py-3.5">
                   <h2 className="text-sm font-semibold text-ink-soft">{title}</h2>
                   <span className="text-xs font-medium text-ink-mute">
-                    {groupChecked}/{items.length}
+                    {groupChecked}/{groupBuyable.length}
                   </span>
                 </header>
                 <ul>
@@ -1460,7 +1462,7 @@ export function GroceryDetailPage() {
               All Items ({flatSortedItems.length})
             </h2>
             <span className="text-xs font-medium text-ink-mute">
-              {flatSortedItems.filter((i) => i.checked).length}/{flatSortedItems.length} purchased
+              {flatSortedItems.filter((i) => i.checked && !i.inPantry).length}/{flatSortedItems.filter((i) => !i.inPantry).length} purchased
             </span>
           </header>
           <ul>

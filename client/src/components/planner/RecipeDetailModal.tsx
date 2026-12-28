@@ -3,6 +3,7 @@ import type { Recipe } from '@/types';
 import { resolveImageUrl } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { AiGeneratedBadge } from '@/components/recipes/AiGeneratedBadge';
+import { recipeTotalMinutes } from '@/lib/recipeFilters';
 
 interface RecipeDetailModalProps {
   recipe: Recipe | null;
@@ -25,7 +26,7 @@ export function RecipeDetailModal({ recipe, onClose }: RecipeDetailModalProps) {
 
   if (!recipe) return null;
 
-  const total = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
+  const total = recipeTotalMinutes(recipe);
 
   return (
     <div

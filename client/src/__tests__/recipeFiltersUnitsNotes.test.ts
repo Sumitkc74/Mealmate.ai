@@ -7,6 +7,7 @@ import {
   matchesDietary,
   matchesMealType,
   recipeTotalMinutes,
+  MAX_TOTAL_TIME_OPTIONS,
 } from '@/lib/recipeFilters';
 import {
   convertQuantity,
@@ -27,6 +28,17 @@ function recipe(overrides: Record<string, unknown> = {}) {
 }
 
 describe('recipeFilters', () => {
+  it('offers a 20-minute time filter for the quick mains', () => {
+    expect(MAX_TOTAL_TIME_OPTIONS.map((o) => o.value)).toContain(20);
+    const twenty = recipe({ prepTime: 5, cookTime: 15 });
+    expect(matchesClientFilters(twenty, { maxTotalMinutes: 20 })).toBe(true);
+    expect(matchesClientFilters(twenty, { maxTotalMinutes: 15 })).toBe(false);
+  });
+
+  it('total is prep+cook even when a stored total disagrees', () => {
+    expect(recipeTotalMinutes(recipe({ totalTime: 99 }))).toBe(30);
+  });
+
   it('adds prep and cook time', () => {
     expect(recipeTotalMinutes(recipe())).toBe(30);
     expect(recipeTotalMinutes(recipe({ prepTime: 0, cookTime: 0, totalTime: 45 }))).toBe(45);

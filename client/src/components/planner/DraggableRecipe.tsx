@@ -4,6 +4,7 @@ import type { Recipe } from '@/types';
 import { DRAG_TYPE_RECIPE, type RecipeDragItem } from './dnd';
 import { cn } from '@/lib/cn';
 import { recipeLifecycleNotice } from '@/lib/recipeLifecycleNotice';
+import { recipeTotalMinutes } from '@/lib/recipeFilters';
 
 interface DraggableRecipeProps {
   recipe: Recipe;
@@ -20,7 +21,7 @@ export function DraggableRecipe({ recipe, onView }: DraggableRecipeProps) {
   }), [recipe.id, recipe.title]);
   drag(ref);
 
-  const total = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
+  const total = recipeTotalMinutes(recipe);
   return (
     <div
       ref={ref}

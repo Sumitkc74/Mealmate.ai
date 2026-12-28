@@ -27,6 +27,7 @@ export type MealType = (typeof MEAL_TYPES)[number]['value'];
 
 export const MAX_TOTAL_TIME_OPTIONS = [
   { value: 15, label: 'Up to 15 min total' },
+  { value: 20, label: 'Up to 20 min total' },
   { value: 30, label: 'Up to 30 min total' },
   { value: 45, label: 'Up to 45 min total' },
   { value: 60, label: 'Up to 1 hour total' },
@@ -38,7 +39,9 @@ type FilterableRecipe = Pick<
 >;
 
 /** Prep + cook minutes; falls back to a stored total when present. */
-export function recipeTotalMinutes(recipe: FilterableRecipe): number {
+export function recipeTotalMinutes(
+  recipe: Partial<Pick<Recipe, 'prepTime' | 'cookTime' | 'totalTime'>>
+): number {
   const total = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0);
   return total > 0 ? total : (recipe.totalTime ?? 0);
 }
