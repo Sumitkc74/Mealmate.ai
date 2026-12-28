@@ -1,0 +1,31 @@
+{
+  "files": {
+    "ai_eval_dataset.json": {
+      "bytes": 35666,
+      "sha256": "857a849398275d09eb86ce6bc93d384202e031e368a8f80b51aa20f3c9e6594b"
+    },
+    "corpus_expanded.json": {
+      "bytes": 64724,
+      "sha256": "0d8369dbe01b1260ab16bc40ccb8fcb78b0c80a3db6f73c9d897af11ed59b250"
+    },
+    "corpus_live99.json": {
+      "bytes": 57252,
+      "sha256": "b0e1ca825879ec453bdc3b8acadcb3ad4b621aa1b018374513bae55891285fb4"
+    },
+    "expanded_eval_cases.json": {
+      "bytes": 19641,
+      "sha256": "28bc41324259953a9d1cff15abe8253c6147591de212e6ae0f2326f919a2c9f4"
+    },
+    "live99_cases.json": {
+      "bytes": 94260,
+      "sha256": "de3ed08f82d536e2e33cb6dee5d14b9bbae724b77f3faa8d7f97fc02a269ca7d"
+    },
+    "verifier_cases.json": {
+      "bytes": 28898,
+      "sha256": "50acc8cebd136b68fb668610b28ceae87be247852f2c4522f83ee10e79d17805"
+    }
+  },
+  "frozen_on": "2026-12-27",
+  "heldout_split_sha256": "f416f1d21d44c18d18b94116701874c073ea480b3adcce368592544197ebcd24",
+  "rule": "held_out iff int(sha256(f'{section}:{case_id}'), 16) % 4 == 0"
+}

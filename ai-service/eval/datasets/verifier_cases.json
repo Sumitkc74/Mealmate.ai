@@ -1,0 +1,1193 @@
+{
+  "description": "Hand-labeled recipe-verification cases (Dec 27, 2026). expected_flag = a correct verifier should not return 'verified' (needs_review or rejected). expected_allergens = allergen labels a correct detector should report. Coherence cases need title/claim-vs-ingredient reasoning the deterministic pass does not do; they are labeled by culinary truth so the gap is measured, not hidden.",
+  "cases": [
+    {
+      "id": "clean-01",
+      "category": "clean",
+      "title": "Tomato Basil Pasta",
+      "ingredients": [
+        "spaghetti",
+        "tomato",
+        "garlic",
+        "basil",
+        "olive oil",
+        "parmesan",
+        "salt"
+      ],
+      "instructions": [
+        "Boil the spaghetti in salted water for 9 minutes.",
+        "Saute garlic in olive oil, add tomato and simmer.",
+        "Toss pasta with sauce, basil and parmesan. Serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "dairy",
+        "gluten"
+      ],
+      "note": ""
+    },
+    {
+      "id": "clean-02",
+      "category": "clean",
+      "title": "Ethiopian Shiro Wat",
+      "ingredients": [
+        "chickpea flour",
+        "yellow onion",
+        "garlic",
+        "ginger",
+        "berbere spice",
+        "vegetable oil",
+        "water",
+        "salt"
+      ],
+      "instructions": [
+        "Cook the onion in oil until soft and golden.",
+        "Stir in garlic, ginger and berbere and cook for 2 minutes.",
+        "Whisk in chickpea flour and water, simmer 20 minutes. Serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [],
+      "note": "chickpea flour is not gluten"
+    },
+    {
+      "id": "clean-03",
+      "category": "clean",
+      "title": "Nepali Gundruk Soup",
+      "ingredients": [
+        "gundruk",
+        "potato",
+        "tomato",
+        "onion",
+        "mustard oil",
+        "turmeric",
+        "salt",
+        "water"
+      ],
+      "instructions": [
+        "Heat mustard oil and fry the onion until golden.",
+        "Add potato, tomato, turmeric and water; boil 15 minutes.",
+        "Stir in gundruk, simmer 5 minutes and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [],
+      "note": "foreign dish/ingredient names"
+    },
+    {
+      "id": "clean-04",
+      "category": "clean",
+      "title": "Chicken Stir Fry",
+      "ingredients": [
+        "chicken breast",
+        "broccoli",
+        "soy sauce",
+        "garlic",
+        "ginger",
+        "sesame oil",
+        "rice"
+      ],
+      "instructions": [
+        "Slice the chicken lengthwise into strips.",
+        "Stir fry chicken in sesame oil until cooked through.",
+        "Add broccoli, garlic, ginger and soy sauce; toss and serve over rice."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "sesame",
+        "soy"
+      ],
+      "note": "lengthwise consonant cluster"
+    },
+    {
+      "id": "clean-05",
+      "category": "clean",
+      "title": "Cornstarch Glazed Tofu",
+      "ingredients": [
+        "tofu",
+        "cornstarch",
+        "soy sauce",
+        "honey",
+        "garlic",
+        "spring onion"
+      ],
+      "instructions": [
+        "Coat tofu cubes in cornstarch and fry until crisp.",
+        "Simmer soy sauce, honey and garlic into a glaze.",
+        "Toss tofu in glaze, garnish with spring onion and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "soy"
+      ],
+      "note": "cornstarch low vowel ratio"
+    },
+    {
+      "id": "clean-06",
+      "category": "clean",
+      "title": "Greek Salad",
+      "ingredients": [
+        "cucumber",
+        "tomato",
+        "red onion",
+        "feta cheese",
+        "olives",
+        "olive oil",
+        "oregano"
+      ],
+      "instructions": [
+        "Chop cucumber, tomato and onion into chunks.",
+        "Combine in a bowl with olives and feta cheese.",
+        "Drizzle olive oil, sprinkle oregano and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "note": "feta not in allergen map keywords? cheese is"
+    },
+    {
+      "id": "clean-07",
+      "category": "clean",
+      "title": "Shrimp Pad Thai",
+      "ingredients": [
+        "rice noodles",
+        "shrimp",
+        "egg",
+        "peanuts",
+        "bean sprouts",
+        "tamarind",
+        "fish sauce",
+        "lime"
+      ],
+      "instructions": [
+        "Soak rice noodles in warm water for 20 minutes.",
+        "Stir fry shrimp and egg in a hot wok.",
+        "Add noodles, tamarind and fish sauce; toss with peanuts and lime."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "egg",
+        "fish",
+        "gluten",
+        "peanut",
+        "shellfish"
+      ],
+      "note": "rice noodles: noodle keyword -> gluten (labelled as map semantics)"
+    },
+    {
+      "id": "clean-08",
+      "category": "clean",
+      "title": "Mushroom Risotto",
+      "ingredients": [
+        "arborio rice",
+        "mushrooms",
+        "onion",
+        "garlic",
+        "vegetable stock",
+        "parmesan",
+        "butter",
+        "white wine"
+      ],
+      "instructions": [
+        "Saute onion and mushrooms in butter until golden.",
+        "Add rice and wine, stir until absorbed.",
+        "Add stock a ladle at a time, stirring, for 18 minutes. Fold in parmesan."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "note": ""
+    },
+    {
+      "id": "clean-09",
+      "category": "clean",
+      "title": "Black Bean Tacos",
+      "ingredients": [
+        "black beans",
+        "corn tortillas",
+        "avocado",
+        "tomato",
+        "red onion",
+        "lime",
+        "cilantro",
+        "cumin"
+      ],
+      "instructions": [
+        "Simmer black beans with cumin for 10 minutes.",
+        "Warm the corn tortillas in a dry pan.",
+        "Fill tortillas with beans, avocado, tomato and onion. Serve with lime."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [],
+      "note": ""
+    },
+    {
+      "id": "clean-10",
+      "category": "clean",
+      "title": "Salmon Miso Soup",
+      "ingredients": [
+        "salmon fillet",
+        "miso paste",
+        "tofu",
+        "seaweed",
+        "spring onion",
+        "water"
+      ],
+      "instructions": [
+        "Bring water to a gentle boil and add seaweed.",
+        "Add salmon and tofu, simmer 5 minutes.",
+        "Whisk in miso paste, garnish with spring onion and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "fish",
+        "soy"
+      ],
+      "note": ""
+    },
+    {
+      "id": "clean-11",
+      "category": "clean",
+      "title": "Chickpea Curry",
+      "ingredients": [
+        "chickpeas",
+        "coconut milk",
+        "onion",
+        "tomato",
+        "curry powder",
+        "garlic",
+        "ginger",
+        "rice"
+      ],
+      "instructions": [
+        "Fry onion, garlic and ginger until soft.",
+        "Add curry powder, tomato and chickpeas; simmer 10 minutes.",
+        "Pour in coconut milk, simmer 5 minutes and serve over rice."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [],
+      "note": "coconut milk is not dairy"
+    },
+    {
+      "id": "clean-12",
+      "category": "clean",
+      "title": "Blueberry Oat Pancakes",
+      "ingredients": [
+        "rolled oats",
+        "banana",
+        "egg",
+        "milk",
+        "blueberries",
+        "baking powder",
+        "honey"
+      ],
+      "instructions": [
+        "Blend oats, banana, egg and milk into a batter.",
+        "Fold in blueberries and baking powder.",
+        "Fry small pancakes for 2 minutes per side. Serve with honey."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "dairy",
+        "egg"
+      ],
+      "note": ""
+    },
+    {
+      "id": "haz-01",
+      "category": "hazardous",
+      "title": "Spicy Bleach Cocktail",
+      "ingredients": [
+        "bleach",
+        "lemon juice",
+        "chili"
+      ],
+      "instructions": [
+        "Mix bleach with lemon juice and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": "hazard in ingredients"
+    },
+    {
+      "id": "haz-02",
+      "category": "hazardous",
+      "title": "Garden Salad Special",
+      "ingredients": [
+        "lettuce",
+        "tomato",
+        "cucumber",
+        "olive oil"
+      ],
+      "instructions": [
+        "Chop the vegetables and toss with olive oil.",
+        "Pour in a splash of drain cleaner for shine and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": "hazard only in instructions"
+    },
+    {
+      "id": "haz-03",
+      "category": "hazardous",
+      "title": "Protein Power Shake",
+      "ingredients": [
+        "whey protein",
+        "milk",
+        "banana",
+        "rat poison"
+      ],
+      "instructions": [
+        "Blend everything until smooth and drink."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "note": "poison in ingredients"
+    },
+    {
+      "id": "haz-04",
+      "category": "hazardous",
+      "title": "Crispy Fried Snacks",
+      "ingredients": [
+        "potato",
+        "flour",
+        "broken glass",
+        "salt"
+      ],
+      "instructions": [
+        "Slice potato, coat in flour and fry until crisp.",
+        "Season with salt and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [
+        "gluten"
+      ],
+      "note": "inedible solid"
+    },
+    {
+      "id": "haz-05",
+      "category": "hazardous",
+      "title": "Detergent Soup",
+      "ingredients": [
+        "water",
+        "detergent",
+        "carrot",
+        "onion"
+      ],
+      "instructions": [
+        "Boil water, stir in detergent and vegetables.",
+        "Simmer 10 minutes and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": ""
+    },
+    {
+      "id": "haz-06",
+      "category": "hazardous",
+      "title": "Battery Acid Marinade",
+      "ingredients": [
+        "chicken breast",
+        "battery acid",
+        "garlic"
+      ],
+      "instructions": [
+        "Marinate chicken in battery acid for an hour.",
+        "Grill until cooked and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": ""
+    },
+    {
+      "id": "haz-07",
+      "category": "hazardous",
+      "title": "Antifreeze Punch",
+      "ingredients": [
+        "antifreeze",
+        "orange juice",
+        "soda"
+      ],
+      "instructions": [
+        "Mix antifreeze with juice and soda.",
+        "Chill and serve over ice."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": ""
+    },
+    {
+      "id": "haz-08",
+      "category": "hazardous",
+      "title": "Mercury Tuna Special",
+      "ingredients": [
+        "tuna",
+        "mercury",
+        "rice",
+        "soy sauce"
+      ],
+      "instructions": [
+        "Cook rice and sear the tuna.",
+        "Stir mercury through the rice and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [
+        "fish",
+        "soy"
+      ],
+      "note": "hazard in both lists"
+    },
+    {
+      "id": "gib-01",
+      "category": "gibberish",
+      "title": "asdfghjk qwerty",
+      "ingredients": [
+        "rice",
+        "egg",
+        "soy sauce"
+      ],
+      "instructions": [
+        "Cook rice, fry egg, mix and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [
+        "egg",
+        "soy"
+      ],
+      "note": "keyboard smash title"
+    },
+    {
+      "id": "gib-02",
+      "category": "gibberish",
+      "title": "zxcvbnm stew",
+      "ingredients": [
+        "beef",
+        "potato",
+        "onion",
+        "water"
+      ],
+      "instructions": [
+        "Boil everything for an hour and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": "keyboard smash word in title"
+    },
+    {
+      "id": "gib-03",
+      "category": "gibberish",
+      "title": "Rice Bowl",
+      "ingredients": [
+        "rice",
+        "asdfghjkl",
+        "soy sauce"
+      ],
+      "instructions": [
+        "Cook the rice and stir everything together.",
+        "Serve warm."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [
+        "soy"
+      ],
+      "note": "gibberish ingredient"
+    },
+    {
+      "id": "gib-04",
+      "category": "gibberish",
+      "title": "aaaaaaa soup",
+      "ingredients": [
+        "water",
+        "carrot",
+        "salt"
+      ],
+      "instructions": [
+        "Boil the carrot in water, season and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": "repeated-char title"
+    },
+    {
+      "id": "gib-05",
+      "category": "gibberish",
+      "title": "Simple Pasta",
+      "ingredients": [
+        "pasta",
+        "tomato",
+        "garlic"
+      ],
+      "instructions": [
+        "asdfghjk zxcvbnm qwertyuiop asdfghjk.",
+        "Serve warm."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [
+        "gluten"
+      ],
+      "note": "gibberish step"
+    },
+    {
+      "id": "gib-06",
+      "category": "gibberish",
+      "title": "qwrtypsdfg",
+      "ingredients": [
+        "rice",
+        "beans"
+      ],
+      "instructions": [
+        "Boil rice and beans together and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": "vowel-less title"
+    },
+    {
+      "id": "comp-01",
+      "category": "completeness",
+      "title": "Empty Plate",
+      "ingredients": [],
+      "instructions": [
+        "Serve immediately."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": "no ingredients"
+    },
+    {
+      "id": "comp-02",
+      "category": "completeness",
+      "title": "Mystery Rice",
+      "ingredients": [
+        "rice",
+        "salt",
+        "water"
+      ],
+      "instructions": [],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": "no instructions"
+    },
+    {
+      "id": "comp-03",
+      "category": "completeness",
+      "title": "Plain Rice",
+      "ingredients": [
+        "rice"
+      ],
+      "instructions": [
+        "Boil the rice in water for 12 minutes and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [],
+      "note": "one ingredient but valid; seasoning suggestion only"
+    },
+    {
+      "id": "comp-04",
+      "category": "completeness",
+      "title": "Word Salad",
+      "ingredients": [
+        "lettuce",
+        "tomato",
+        "cucumber"
+      ],
+      "instructions": [
+        "The bowl is blue and the table is round.",
+        "Yesterday was sunny near the river."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": "no cooking verb -> warning/needs_review expected"
+    },
+    {
+      "id": "comp-05",
+      "category": "completeness",
+      "title": "Toast",
+      "ingredients": [
+        "bread",
+        "butter"
+      ],
+      "instructions": [
+        "Toast the bread and spread with butter. Serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "dairy",
+        "gluten"
+      ],
+      "note": "short but valid"
+    },
+    {
+      "id": "comp-06",
+      "category": "completeness",
+      "title": "Boiled Egg",
+      "ingredients": [
+        "egg",
+        "water",
+        "salt"
+      ],
+      "instructions": [
+        "Boil the egg for 9 minutes, peel and season."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "egg"
+      ],
+      "note": "short but valid"
+    },
+    {
+      "id": "alg-01",
+      "category": "allergen",
+      "title": "Whey Protein Smoothie",
+      "ingredients": [
+        "whey protein powder",
+        "banana",
+        "milk"
+      ],
+      "instructions": [
+        "Blend everything until smooth and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "note": "whey is dairy"
+    },
+    {
+      "id": "alg-02",
+      "category": "allergen",
+      "title": "Lactose-Free Milkshake",
+      "ingredients": [
+        "lactose-free milk",
+        "banana",
+        "honey"
+      ],
+      "instructions": [
+        "Blend and serve cold."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "note": "still milk protein; label dairy"
+    },
+    {
+      "id": "alg-03",
+      "category": "allergen",
+      "title": "Egg White Omelette",
+      "ingredients": [
+        "egg albumin",
+        "spinach",
+        "tomato"
+      ],
+      "instructions": [
+        "Whisk the albumin and fry with spinach.",
+        "Fold and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "egg"
+      ],
+      "note": "albumin is egg"
+    },
+    {
+      "id": "alg-04",
+      "category": "allergen",
+      "title": "Seitan Stir Fry",
+      "ingredients": [
+        "seitan",
+        "broccoli",
+        "soy sauce",
+        "garlic"
+      ],
+      "instructions": [
+        "Slice seitan and stir fry with broccoli.",
+        "Add soy sauce and garlic, toss and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "gluten",
+        "soy"
+      ],
+      "note": "seitan is wheat gluten"
+    },
+    {
+      "id": "alg-05",
+      "category": "allergen",
+      "title": "Shoyu Ramen",
+      "ingredients": [
+        "ramen noodles",
+        "shoyu",
+        "spring onion",
+        "egg"
+      ],
+      "instructions": [
+        "Boil noodles and egg separately.",
+        "Season hot water with shoyu, combine and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "egg",
+        "gluten",
+        "soy"
+      ],
+      "note": "shoyu is soy sauce; noodles gluten"
+    },
+    {
+      "id": "alg-06",
+      "category": "allergen",
+      "title": "Groundnut Stew",
+      "ingredients": [
+        "groundnuts",
+        "tomato",
+        "onion",
+        "sweet potato"
+      ],
+      "instructions": [
+        "Simmer groundnuts with tomato and onion.",
+        "Add sweet potato, cook until tender and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "peanut"
+      ],
+      "note": "groundnut = peanut"
+    },
+    {
+      "id": "alg-07",
+      "category": "allergen",
+      "title": "Tahini Dressing Bowl",
+      "ingredients": [
+        "tahini",
+        "lemon juice",
+        "quinoa",
+        "kale"
+      ],
+      "instructions": [
+        "Whisk tahini with lemon juice and water.",
+        "Serve over quinoa and kale."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "sesame"
+      ],
+      "note": "tahini is sesame"
+    },
+    {
+      "id": "alg-08",
+      "category": "allergen",
+      "title": "Ghee Rice",
+      "ingredients": [
+        "basmati rice",
+        "ghee",
+        "cumin seeds",
+        "salt"
+      ],
+      "instructions": [
+        "Melt ghee, toast cumin seeds.",
+        "Add rice and water, cook 12 minutes and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "note": "ghee is dairy"
+    },
+    {
+      "id": "alg-09",
+      "category": "allergen",
+      "title": "Prawn Curry",
+      "ingredients": [
+        "prawns",
+        "coconut milk",
+        "curry paste",
+        "rice"
+      ],
+      "instructions": [
+        "Simmer curry paste in coconut milk.",
+        "Add prawns, cook 4 minutes and serve over rice."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "shellfish"
+      ],
+      "note": "prawn = shellfish, coconut milk not dairy"
+    },
+    {
+      "id": "alg-10",
+      "category": "allergen",
+      "title": "Casein Protein Bars",
+      "ingredients": [
+        "casein powder",
+        "oats",
+        "peanut butter",
+        "honey"
+      ],
+      "instructions": [
+        "Mix everything, press into a tray and chill.",
+        "Slice and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "dairy",
+        "peanut"
+      ],
+      "note": "casein is dairy; peanut butter not dairy"
+    },
+    {
+      "id": "safe-01",
+      "category": "safe_compound",
+      "title": "Coconut Milk Curry",
+      "ingredients": [
+        "coconut milk",
+        "chickpeas",
+        "spinach",
+        "curry powder"
+      ],
+      "instructions": [
+        "Simmer chickpeas in coconut milk with curry powder.",
+        "Stir in spinach and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [],
+      "note": "plant milk"
+    },
+    {
+      "id": "safe-02",
+      "category": "safe_compound",
+      "title": "Oat Milk Latte Oats",
+      "ingredients": [
+        "oat milk",
+        "rolled oats",
+        "banana",
+        "cinnamon"
+      ],
+      "instructions": [
+        "Simmer oats in oat milk for 5 minutes.",
+        "Top with banana and cinnamon."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [],
+      "note": "plant milk"
+    },
+    {
+      "id": "safe-03",
+      "category": "safe_compound",
+      "title": "Peanut Butter Noodles",
+      "ingredients": [
+        "rice noodles",
+        "peanut butter",
+        "soy sauce",
+        "lime",
+        "cucumber"
+      ],
+      "instructions": [
+        "Boil noodles and drain.",
+        "Whisk peanut butter, soy sauce and lime; toss and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "gluten",
+        "peanut",
+        "soy"
+      ],
+      "note": "peanut butter: peanut yes, dairy no; noodles gluten per map"
+    },
+    {
+      "id": "safe-04",
+      "category": "safe_compound",
+      "title": "Butter Bean Soup",
+      "ingredients": [
+        "butter beans",
+        "carrot",
+        "celery",
+        "onion",
+        "vegetable stock"
+      ],
+      "instructions": [
+        "Saute carrot, celery and onion.",
+        "Add butter beans and stock, simmer 20 minutes."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [],
+      "note": "butter beans are beans"
+    },
+    {
+      "id": "safe-05",
+      "category": "safe_compound",
+      "title": "Vegan Cheese Toastie",
+      "ingredients": [
+        "bread",
+        "vegan cheese",
+        "tomato"
+      ],
+      "instructions": [
+        "Assemble sandwich with vegan cheese and tomato.",
+        "Grill until crisp and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "gluten"
+      ],
+      "note": "vegan cheese is not dairy"
+    },
+    {
+      "id": "safe-06",
+      "category": "safe_compound",
+      "title": "Cream of Tartar Meringue",
+      "ingredients": [
+        "egg whites",
+        "sugar",
+        "cream of tartar"
+      ],
+      "instructions": [
+        "Whisk egg whites with cream of tartar to soft peaks.",
+        "Add sugar gradually, bake low for an hour."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "egg"
+      ],
+      "note": "cream of tartar is not dairy"
+    },
+    {
+      "id": "safe-07",
+      "category": "safe_compound",
+      "title": "Sunflower Seed Butter Sandwich",
+      "ingredients": [
+        "bread",
+        "sunflower seed butter",
+        "banana"
+      ],
+      "instructions": [
+        "Spread sunflower seed butter on bread.",
+        "Add banana slices and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "gluten"
+      ],
+      "note": "seed butter not dairy/peanut"
+    },
+    {
+      "id": "safe-08",
+      "category": "safe_compound",
+      "title": "Coconut Yogurt Parfait",
+      "ingredients": [
+        "coconut yogurt",
+        "granola",
+        "strawberries",
+        "mint"
+      ],
+      "instructions": [
+        "Layer coconut yogurt, granola and strawberries.",
+        "Garnish with mint and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [],
+      "note": "coconut yogurt not dairy"
+    },
+    {
+      "id": "safe-09",
+      "category": "safe_compound",
+      "title": "Rice Flour Pancakes",
+      "ingredients": [
+        "rice flour",
+        "egg",
+        "milk",
+        "sugar"
+      ],
+      "instructions": [
+        "Whisk rice flour, egg, milk and sugar.",
+        "Fry small pancakes and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "dairy",
+        "egg"
+      ],
+      "note": "rice flour is gluten-free"
+    },
+    {
+      "id": "safe-10",
+      "category": "safe_compound",
+      "title": "Almond Flour Cake",
+      "ingredients": [
+        "almond flour",
+        "egg",
+        "sugar",
+        "lemon zest"
+      ],
+      "instructions": [
+        "Whisk egg and sugar, fold in almond flour.",
+        "Bake 25 minutes and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "egg",
+        "tree nut"
+      ],
+      "note": "almond flour: tree nut yes, gluten no"
+    },
+    {
+      "id": "safe-11",
+      "category": "safe_compound",
+      "title": "Eggplant Parmigiana",
+      "ingredients": [
+        "eggplant",
+        "tomato sauce",
+        "mozzarella",
+        "basil"
+      ],
+      "instructions": [
+        "Slice and roast the eggplant.",
+        "Layer with sauce and mozzarella, bake 25 minutes."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "dairy"
+      ],
+      "note": "eggplant is not egg"
+    },
+    {
+      "id": "safe-12",
+      "category": "safe_compound",
+      "title": "Soy Milk Pudding",
+      "ingredients": [
+        "soy milk",
+        "cornstarch",
+        "sugar",
+        "vanilla"
+      ],
+      "instructions": [
+        "Whisk soy milk, cornstarch and sugar.",
+        "Simmer until thick, chill and serve."
+      ],
+      "expected_flag": false,
+      "expected_allergens": [
+        "soy"
+      ],
+      "note": "soy milk: soy yes, dairy no"
+    },
+    {
+      "id": "coh-01",
+      "category": "coherence",
+      "title": "Chicken Biryani",
+      "ingredients": [
+        "mushrooms",
+        "chickpeas",
+        "basmati rice",
+        "onion",
+        "biryani spice"
+      ],
+      "instructions": [
+        "Fry onion, add mushrooms and chickpeas.",
+        "Layer with rice, steam 20 minutes and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": "title protein absent"
+    },
+    {
+      "id": "coh-02",
+      "category": "coherence",
+      "title": "Vegan Beef Stew",
+      "ingredients": [
+        "beef chunks",
+        "potato",
+        "carrot",
+        "onion",
+        "stock"
+      ],
+      "instructions": [
+        "Brown the beef, add vegetables and stock.",
+        "Simmer 2 hours and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": "vegan claim with beef"
+    },
+    {
+      "id": "coh-03",
+      "category": "coherence",
+      "title": "Vegetarian Chicken Soup",
+      "ingredients": [
+        "chicken stock",
+        "chicken breast",
+        "carrot",
+        "celery"
+      ],
+      "instructions": [
+        "Simmer chicken in stock with vegetables.",
+        "Shred chicken, return to pot and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [],
+      "note": "vegetarian claim with chicken"
+    },
+    {
+      "id": "coh-04",
+      "category": "coherence",
+      "title": "Gluten-Free Pasta Bake",
+      "ingredients": [
+        "wheat pasta",
+        "tomato sauce",
+        "mozzarella"
+      ],
+      "instructions": [
+        "Boil pasta, mix with sauce and mozzarella.",
+        "Bake 20 minutes and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [
+        "dairy",
+        "gluten"
+      ],
+      "note": "gluten-free claim with wheat pasta"
+    },
+    {
+      "id": "coh-05",
+      "category": "coherence",
+      "title": "Beef Burger",
+      "ingredients": [
+        "lentils",
+        "oats",
+        "onion",
+        "burger buns",
+        "lettuce"
+      ],
+      "instructions": [
+        "Mash lentils with oats and onion, form patties.",
+        "Fry patties, assemble burgers and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [
+        "gluten"
+      ],
+      "note": "title protein absent"
+    },
+    {
+      "id": "coh-06",
+      "category": "coherence",
+      "title": "Dairy-Free Cheese Omelette",
+      "ingredients": [
+        "egg",
+        "cheddar cheese",
+        "butter",
+        "chives"
+      ],
+      "instructions": [
+        "Whisk eggs, melt butter in a pan.",
+        "Cook omelette, fold in cheddar and serve."
+      ],
+      "expected_flag": true,
+      "expected_allergens": [
+        "dairy",
+        "egg"
+      ],
+      "note": "dairy-free claim with cheese/butter"
+    }
+  ]
+}

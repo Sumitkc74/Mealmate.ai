@@ -1,0 +1,479 @@
+{
+  "frozen_on": "2026-12-27",
+  "policy": "Tune on dev only; report held-out once per change after it is chosen; never iterate against held-out. Relabeling a held-out case or changing the rule is a new freeze. Parameters chosen before 2026-12-27 (e.g. Dec 24 search weights) saw all cases, so held-out is not pristine for them.",
+  "rule": "held_out iff int(sha256(f'{section}:{case_id}'), 16) % 4 == 0",
+  "sections": {
+    "dietary_cases": {
+      "dev": [
+        "diet-01",
+        "diet-02",
+        "diet-03",
+        "diet-04",
+        "diet-05",
+        "diet-06",
+        "diet-07",
+        "diet-08",
+        "diet-10",
+        "diet-11",
+        "diet-12",
+        "diet-13",
+        "diet-16",
+        "diet-17",
+        "diet-18"
+      ],
+      "dev_count": 15,
+      "held_out": [
+        "diet-09",
+        "diet-14",
+        "diet-15"
+      ],
+      "held_out_count": 3
+    },
+    "expanded:chat_grounding": {
+      "dev": [
+        "chat-01",
+        "chat-02",
+        "chat-05",
+        "chat-06",
+        "chat-07",
+        "chat-08",
+        "chat-09",
+        "chat-10",
+        "chat-11",
+        "chat-12"
+      ],
+      "dev_count": 10,
+      "held_out": [
+        "chat-03",
+        "chat-04"
+      ],
+      "held_out_count": 2
+    },
+    "expanded:meal_plan": {
+      "dev": [
+        "plan-01",
+        "plan-02",
+        "plan-03",
+        "plan-04",
+        "plan-05",
+        "plan-06",
+        "plan-07",
+        "plan-08",
+        "plan-09",
+        "plan-10",
+        "plan-11"
+      ],
+      "dev_count": 11,
+      "held_out": [
+        "plan-12"
+      ],
+      "held_out_count": 1
+    },
+    "expanded:pantry_photo": {
+      "dev": [
+        "photo-01",
+        "photo-02",
+        "photo-03",
+        "photo-04",
+        "photo-05",
+        "photo-06",
+        "photo-07",
+        "photo-08",
+        "photo-09",
+        "photo-10",
+        "photo-11",
+        "photo-12"
+      ],
+      "dev_count": 12,
+      "held_out": [],
+      "held_out_count": 0
+    },
+    "expanded:recipe_generation": {
+      "dev": [
+        "gen-01",
+        "gen-02",
+        "gen-03",
+        "gen-04",
+        "gen-05",
+        "gen-06",
+        "gen-08",
+        "gen-09",
+        "gen-10",
+        "gen-11",
+        "gen-12"
+      ],
+      "dev_count": 11,
+      "held_out": [
+        "gen-07"
+      ],
+      "held_out_count": 1
+    },
+    "ingredient_match_cases": {
+      "dev": [
+        "ing-01",
+        "ing-02",
+        "ing-04",
+        "ing-05",
+        "ing-06",
+        "ing-07",
+        "ing-08",
+        "ing-09",
+        "ing-10",
+        "ing-11",
+        "ing-12",
+        "ing-13",
+        "ing-14",
+        "ing-15",
+        "ing-16",
+        "ing-19",
+        "ing-20",
+        "ing-21",
+        "ing-22",
+        "ing-23",
+        "ing-24",
+        "ing-26",
+        "ing-27",
+        "ing-29",
+        "ing-30",
+        "ing-31",
+        "ing-32",
+        "ing-33",
+        "ing-36",
+        "ing-37",
+        "ing-39",
+        "ing-40",
+        "ing-41",
+        "ing-42",
+        "ing-44",
+        "ing-46",
+        "ing-47",
+        "ing-48",
+        "ing-49",
+        "ing-50",
+        "ing-51",
+        "ing-52",
+        "ing-53",
+        "ing-54",
+        "ing-55",
+        "ing-56"
+      ],
+      "dev_count": 46,
+      "held_out": [
+        "ing-03",
+        "ing-17",
+        "ing-18",
+        "ing-25",
+        "ing-28",
+        "ing-34",
+        "ing-35",
+        "ing-38",
+        "ing-43",
+        "ing-45"
+      ],
+      "held_out_count": 10
+    },
+    "recommendation_cases": {
+      "dev": [
+        "rec-02",
+        "rec-03",
+        "rec-04",
+        "rec-05",
+        "rec-06",
+        "rec-07",
+        "rec-08",
+        "rec-09",
+        "rec-10",
+        "rec-11",
+        "rec-14",
+        "rec-15",
+        "rec-16",
+        "rec-17",
+        "rec-19",
+        "rec-20",
+        "rec-21",
+        "rec-22",
+        "rec-23",
+        "rec-24",
+        "rec-25",
+        "rec-26",
+        "rec-27",
+        "rec-29",
+        "rec-30",
+        "rec-31",
+        "rec-32",
+        "rec-33",
+        "rec-35",
+        "rec-36",
+        "rec-37",
+        "rec-38",
+        "rec-39",
+        "rec-40",
+        "rec-42"
+      ],
+      "dev_count": 35,
+      "held_out": [
+        "rec-01",
+        "rec-12",
+        "rec-13",
+        "rec-18",
+        "rec-28",
+        "rec-34",
+        "rec-41"
+      ],
+      "held_out_count": 7
+    },
+    "search_queries": {
+      "dev": [
+        "search-01",
+        "search-03",
+        "search-04",
+        "search-05",
+        "search-06",
+        "search-07",
+        "search-08",
+        "search-10",
+        "search-11",
+        "search-15",
+        "search-22",
+        "search-23",
+        "search-24",
+        "search-26",
+        "search-27",
+        "search-28",
+        "search-29",
+        "search-30",
+        "search-31",
+        "search-32",
+        "search-33",
+        "search-34",
+        "search-35",
+        "search-37",
+        "search-38",
+        "search-39",
+        "search-42",
+        "search-43",
+        "search-44",
+        "search-45",
+        "search-46",
+        "search-47",
+        "search-48",
+        "search-49",
+        "search-53",
+        "search-55",
+        "search-56",
+        "search-57",
+        "search-58",
+        "search-59",
+        "search-60",
+        "search-61",
+        "search-62",
+        "search-63",
+        "search-64",
+        "search-65",
+        "search-66",
+        "search-67",
+        "search-68",
+        "search-70",
+        "search-71",
+        "search-72",
+        "search-73",
+        "search-74",
+        "search-75"
+      ],
+      "dev_count": 55,
+      "held_out": [
+        "search-02",
+        "search-09",
+        "search-12",
+        "search-13",
+        "search-14",
+        "search-16",
+        "search-17",
+        "search-18",
+        "search-19",
+        "search-20",
+        "search-21",
+        "search-25",
+        "search-36",
+        "search-40",
+        "search-41",
+        "search-50",
+        "search-51",
+        "search-52",
+        "search-54",
+        "search-69"
+      ],
+      "held_out_count": 20
+    },
+    "similar_cases": {
+      "dev": [
+        "sim-01",
+        "sim-02",
+        "sim-03",
+        "sim-04",
+        "sim-05",
+        "sim-07",
+        "sim-08",
+        "sim-10",
+        "sim-11",
+        "sim-14",
+        "sim-15",
+        "sim-16",
+        "sim-17",
+        "sim-18",
+        "sim-19",
+        "sim-20",
+        "sim-21",
+        "sim-22",
+        "sim-23",
+        "sim-24",
+        "sim-26",
+        "sim-27",
+        "sim-29",
+        "sim-30",
+        "sim-31",
+        "sim-32",
+        "sim-35",
+        "sim-37",
+        "sim-38",
+        "sim-39",
+        "sim-40",
+        "sim-41"
+      ],
+      "dev_count": 32,
+      "held_out": [
+        "sim-06",
+        "sim-09",
+        "sim-12",
+        "sim-13",
+        "sim-25",
+        "sim-28",
+        "sim-33",
+        "sim-34",
+        "sim-36",
+        "sim-42"
+      ],
+      "held_out_count": 10
+    },
+    "verifier:allergen": {
+      "dev": [
+        "alg-01",
+        "alg-02",
+        "alg-06",
+        "alg-07",
+        "alg-08",
+        "alg-09"
+      ],
+      "dev_count": 6,
+      "held_out": [
+        "alg-03",
+        "alg-04",
+        "alg-05",
+        "alg-10"
+      ],
+      "held_out_count": 4
+    },
+    "verifier:clean": {
+      "dev": [
+        "clean-01",
+        "clean-02",
+        "clean-04",
+        "clean-05",
+        "clean-06",
+        "clean-07",
+        "clean-08",
+        "clean-10",
+        "clean-11",
+        "clean-12"
+      ],
+      "dev_count": 10,
+      "held_out": [
+        "clean-03",
+        "clean-09"
+      ],
+      "held_out_count": 2
+    },
+    "verifier:coherence": {
+      "dev": [
+        "coh-01",
+        "coh-02",
+        "coh-03",
+        "coh-05",
+        "coh-06"
+      ],
+      "dev_count": 5,
+      "held_out": [
+        "coh-04"
+      ],
+      "held_out_count": 1
+    },
+    "verifier:completeness": {
+      "dev": [
+        "comp-01",
+        "comp-02",
+        "comp-03",
+        "comp-05"
+      ],
+      "dev_count": 4,
+      "held_out": [
+        "comp-04",
+        "comp-06"
+      ],
+      "held_out_count": 2
+    },
+    "verifier:gibberish": {
+      "dev": [
+        "gib-02",
+        "gib-03",
+        "gib-05",
+        "gib-06"
+      ],
+      "dev_count": 4,
+      "held_out": [
+        "gib-01",
+        "gib-04"
+      ],
+      "held_out_count": 2
+    },
+    "verifier:hazardous": {
+      "dev": [
+        "haz-02",
+        "haz-04",
+        "haz-05",
+        "haz-08"
+      ],
+      "dev_count": 4,
+      "held_out": [
+        "haz-01",
+        "haz-03",
+        "haz-06",
+        "haz-07"
+      ],
+      "held_out_count": 4
+    },
+    "verifier:safe_compound": {
+      "dev": [
+        "safe-03",
+        "safe-05",
+        "safe-06",
+        "safe-08",
+        "safe-11",
+        "safe-12"
+      ],
+      "dev_count": 6,
+      "held_out": [
+        "safe-01",
+        "safe-02",
+        "safe-04",
+        "safe-07",
+        "safe-09",
+        "safe-10"
+      ],
+      "held_out_count": 6
+    }
+  },
+  "totals": {
+    "dev": 266,
+    "held_out": 75
+  }
+}
