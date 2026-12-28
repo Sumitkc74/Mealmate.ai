@@ -62,6 +62,11 @@ unanimous fails plan-04, plan-10, gen-03, gen-05, gen-09;
 (tofu allowed, descriptor gap), fixed + regression test.
 
 Blocked (need people/money/data): (1) AI availability — paid
-always-on hosting decision; (4) multi-kitchen vision photos;
+always-on hosting decision; (4) multi-kitchen vision photos —
+second dataset run Dec 28, 2026 (Fridge detection merged v1, 120
+images, 0 duplicates vs AICook): recall 0.6783, vocabulary
+precision 0.6974, strict 0.3049, but labels sparse (6.7/image)
+and provenance/multi-kitchen unproven, so still not proven
+multi-kitchen evidence;
 (6) independent evaluators; (7) unseen independently labelled cases;
 (16) real-user usability; (17) independent security/accessibility.

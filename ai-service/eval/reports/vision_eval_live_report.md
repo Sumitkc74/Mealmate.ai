@@ -60,3 +60,51 @@ was reverted Dec 27, 2026; headline figures are the restored
 prompt's. One run each, so this is a regression signal, not proof
 the checklist caused the drop — but there is no measured gain to
 keep it.
+
+## Second dataset: Fridge detection merged v1 (fresh run, Dec 28, 2026)
+
+Owner downloaded Fridge detection merged v1 COCO (Roboflow Universe
+`recipe-recomendation-app/fridge-detection-merged`, CC BY 4.0 as
+stated on the dataset page; 1,831 images, 1,824 labelled, ~20
+ingredient classes; images not committed) and verified **0 SHA-256
+duplicates against AICook**, so this is not the same photos
+re-scored. Provenance is not documented on the dataset page, so
+multi-kitchen coverage is plausible but **unproven**. Owner ran
+`eval/eval_vision.py --dataset-dir
+eval/datasets/fridge-detection-merged --live --confirm-quota
+--limit 120 --stratified --fresh` (restored shelf-by-shelf prompt,
+`gemini-3.5-flash-lite`; strata {'1-2 labels': 15, '3-5 labels':
+45, '6+ labels': 60}, seed 42).
+
+- Counts: tp=544 [correctly named labelled items], fp strict=1240
+  [named items not labelled, counting every named item], fp
+  vocab=236 [named items not labelled, counting only this
+  dataset's classes], fn=258 [labelled items missed]
+- Precision (micro, strict) 0.3049 [share of all named items that
+  were actually labelled], recall 0.6783 [share of labelled items
+  named — about 32% missed], F1 0.4207 [combined precision/recall
+  score]
+- Precision (micro_vocab) 0.6974 [share of named items, within
+  this dataset's vocabulary, that were actually labelled], recall
+  0.6783, F1 0.6877 [combined score]
+- Macro (per-image average) strict: precision 0.3355, recall
+  0.7013, F1 0.4215; macro vocab: precision 0.9124, recall
+  0.7013, F1 0.7185 [each image weighted equally]
+- Median latency 2536.17 ms [typical call time]
+
+Sparse-label caveat (why strict precision is not comparable with
+AICook's 0.7461): this sample averages only 6.7 labelled items per
+image (802 labelled / 120) against AICook's 11.8, while the model
+named 14.9 items per image (1,784 / 120) against 11.2 on AICook.
+1,004 of the 1,240 strict false positives were outside this
+dataset's ~20 classes. With labels this sparse, strict precision
+mostly measures label completeness, not recognition accuracy —
+many "false positives" may be visible items nobody labelled.
+Vocabulary precision is the more comparable figure and it is also
+much lower than AICook's (0.6974 vs 0.9517), so performance on
+this second, differently-labelled dataset is genuinely worse, or
+its label definitions differ; the two cannot be separated from
+this run alone. Recall 0.6783 is close to AICook's 0.7102.
+Headline figures above remain the AICook run's; this section is a
+generalization check, not a replacement estimate. Per-image rows
+remain on the owner's machine.

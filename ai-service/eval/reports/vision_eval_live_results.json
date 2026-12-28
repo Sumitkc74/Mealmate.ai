@@ -70,5 +70,41 @@
     },
     "median_latency_ms": 3103.88,
     "decision": "Worse than restored shelf-by-shelf prompt on every metric; category-checklist revision reverted. Headline figures above are the restored prompt's run."
+  },
+  "fridge_detection_merged_run": {
+    "date": "2026-12-28",
+    "dataset": "Fridge detection merged v1 (Roboflow Universe recipe-recomendation-app/fridge-detection-merged, CC BY 4.0 as stated; 1831 images, 1824 labelled, ~20 classes; provenance/multi-kitchen unproven)",
+    "command": "eval/eval_vision.py --dataset-dir eval/datasets/fridge-detection-merged --live --confirm-quota --limit 120 --stratified --fresh",
+    "images": 120,
+    "sample": "stratified by label count, seed 42; strata {'1-2 labels': 15, '3-5 labels': 45, '6+ labels': 60}",
+    "sha256_duplicates_vs_aicook": 0,
+    "counts": {
+      "true_positives": 544,
+      "false_positives_strict": 1240,
+      "false_positives_vocab": 236,
+      "false_negatives": 258
+    },
+    "micro_strict": {
+      "precision": 0.3049,
+      "recall": 0.6783,
+      "f1": 0.4207
+    },
+    "micro_vocab": {
+      "precision": 0.6974,
+      "recall": 0.6783,
+      "f1": 0.6877
+    },
+    "macro_strict": {
+      "precision": 0.3355,
+      "recall": 0.7013,
+      "f1": 0.4215
+    },
+    "macro_vocab": {
+      "precision": 0.9124,
+      "recall": 0.7013,
+      "f1": 0.7185
+    },
+    "median_latency_ms": 2536.17,
+    "note": "Sparse labels: 6.7 labelled items/image (802/120) vs AICook 11.8, model named 14.9/image; 1004 of 1240 strict false positives outside this dataset's classes, so strict precision mostly measures label completeness and is not comparable with AICook strict 0.7461. Vocab precision 0.6974 vs AICook 0.9517 is genuinely lower (or label definitions differ). Recall 0.6783 vs AICook 0.7102. Headline figures remain the AICook run's."
   }
 }

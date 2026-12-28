@@ -301,6 +301,23 @@ counts tp=967, fp strict=422 / fp vocab=59, fn=448. It was
 reverted; the shelf-by-shelf prompt above is restored. No recall
 improvement is claimed.
 
+Second dataset Dec 28, 2026 (generalization check): Fridge
+detection merged v1 (`--dataset-dir
+eval/datasets/fridge-detection-merged`, 120 stratified images,
+strata 15/45/60, 0 SHA-256 duplicates vs AICook, provenance/
+multi-kitchen unproven): strict precision 0.3049 [share of all
+named items labelled], vocabulary precision 0.6974 [share of
+named items within that dataset's classes labelled], recall
+0.6783 [share of labelled items named], counts tp=544, fp
+strict=1240 / fp vocab=236, fn=258. Sparse labels (6.7 labelled
+items/image vs AICook's 11.8; model named 14.9/image; 1,004 of
+1,240 strict false positives outside its ~20 classes) mean strict
+precision there mostly measures label completeness — not
+comparable with AICook's 0.7461. Vocabulary precision 0.6974 vs
+0.9517 is genuinely lower (or label definitions differ). Report:
+`reports/vision_eval_live_report.md` (second-dataset section);
+headline figures remain AICook's.
+
 Strict precision [every named item counts] is now reported beside
 vocabulary precision [only the 30 labelled classes count] in the
 per-case rows, the aggregate (micro + macro, with raw tp/fp/fn
