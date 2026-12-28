@@ -7,13 +7,18 @@ import { PlannerPage } from '../pages/PlannerPage';
 import { useAuthStore } from '@/stores/authStore';
 import { useGuestStore } from '@/stores/guestStore';
 import { api } from '@/lib/api';
-import { startOfWeekMondayUTC, toIsoDate } from '@/lib/week';
 import type { Recipe } from '@/types';
 
 vi.mock('@/lib/api', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
   return { ...actual, api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } };
 });
+
+// Pinned "today" (Mon Dec 21, 2026) and its stored week. Describe-level
+// fixtures are evaluated at collection time, before beforeEach installs
+// fake timers, so deriving the week from the real clock made them drift
+// to the next week in CI (UTC) while today stayed pinned — 10 failures.
+const PINNED_WEEK_ISO = '2026-12-21';
 
 const get = api.get as unknown as ReturnType<typeof vi.fn>;
 const post = api.post as unknown as ReturnType<typeof vi.fn>;
@@ -82,7 +87,7 @@ describe('PlannerPage', () => {
   });
 
   it('renders 7 days × 4 box grid when a plan exists', async () => {
-    const weekIso = toIsoDate(startOfWeekMondayUTC());
+    const weekIso = PINNED_WEEK_ISO;
     const plan = {
       id: 'p1',
       user: 'u1',
@@ -113,7 +118,7 @@ describe('PlannerPage', () => {
   });
 
   it('removes one recipe from a box when its × is clicked, keeping the other', async () => {
-    const weekIso = toIsoDate(startOfWeekMondayUTC());
+    const weekIso = PINNED_WEEK_ISO;
     const plan = {
       id: 'p1',
       user: 'u1',
@@ -159,7 +164,7 @@ describe('PlannerPage', () => {
   });
 
   it('stepper sets servings to cook and saves portions with the days', async () => {
-    const weekIso = toIsoDate(startOfWeekMondayUTC());
+    const weekIso = PINNED_WEEK_ISO;
     const plan = {
       id: 'p1',
       user: 'u1',
@@ -202,7 +207,7 @@ describe('PlannerPage', () => {
 
   it('guest stepper stores portions in the local plan', async () => {
     useAuthStore.setState({ user: null });
-    const weekIso = toIsoDate(startOfWeekMondayUTC());
+    const weekIso = PINNED_WEEK_ISO;
     const recipe = {
       id: 'guest-r1',
       slug: 'stew',
@@ -373,7 +378,7 @@ describe('PlannerPage', () => {
   });
 
   describe('sustainability panel', () => {
-    const weekIso = toIsoDate(startOfWeekMondayUTC());
+    const weekIso = PINNED_WEEK_ISO;
     const pancakes = {
       id: 'r1',
       slug: 'pancakes',
@@ -647,7 +652,7 @@ describe('PlannerPage', () => {
   });
 
   describe('manual add allergy warn-and-confirm', () => {
-    const weekIso = toIsoDate(startOfWeekMondayUTC());
+    const weekIso = PINNED_WEEK_ISO;
     const emptyPlan = {
       id: 'p1',
       user: 'u1',
@@ -792,7 +797,7 @@ describe('PlannerPage', () => {
   });
 
   describe('planner layout and recipe details', () => {
-    const weekIso = toIsoDate(startOfWeekMondayUTC());
+    const weekIso = PINNED_WEEK_ISO;
     const emptyPlan = {
       id: 'p1',
       user: 'u1',
@@ -1028,7 +1033,7 @@ describe('PlannerPage', () => {
   });
 
   describe('multi-item boxes', () => {
-    const weekIso = toIsoDate(startOfWeekMondayUTC());
+    const weekIso = PINNED_WEEK_ISO;
     const pasta = {
       id: 'r1',
       title: 'Pasta',
