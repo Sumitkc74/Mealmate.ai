@@ -269,9 +269,15 @@ def evaluate(recipes: list[dict[str, Any]]) -> dict[str, Any]:
         },
         "corruptions": corruptions,
         "nutrition_estimator_vs_stated": asyncio.run(_estimator_errors(recipes)),
-        "note": "Source nutrition is author-estimated, not lab-measured; "
-                "corruptions are synthetic single-field edits. Detection "
-                "rates measure the checks, not model output quality.",
+        "note": "Source nutrition is author-estimated, not lab-measured, "
+                "and some stated values are inconsistent with their own "
+                "ingredient amounts (e.g. 400 g dry rice plus 400 ml "
+                "coconut milk cannot total 520 kcal/serving for 4), so "
+                "estimator-vs-stated measures agreement, not accuracy; "
+                "ingredient-level accuracy vs USDA is in "
+                "eval_nutrition_usda.py. Corruptions are synthetic "
+                "single-field edits. Detection rates measure the "
+                "checks, not model output quality.",
     }
 
 

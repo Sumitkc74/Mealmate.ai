@@ -48,7 +48,7 @@ from ._text import (
 from .collab import CollabFilter
 from .dietary import (
     has_required_ingredients,
-    parse_search_intent,
+    parse_search_intent_detailed,
     required_ingredient_groups,
     violates_dietary,
     within_max_total_minutes,
@@ -109,6 +109,24 @@ SEARCH_CUISINE_TERM_BOOST: float = 0.02
 # (the LSA signal has a small positive floor for any in-vocabulary
 # query) and a query with no vocabulary overlap scores exactly 0.
 SEARCH_MIN_SCORE: float = 0.07
+
+# Production search ranking (search(), the POST /search path) is
+# reciprocal-rank fusion (RRF) of the keyword ranking and the
+# semantic ranking (search_semantic()), k=60 -- the exact fusion
+# eval/baseline_compare.py measured as the best of the four rankers
+# on the 75 labelled queries / 134-recipe corpus (hybrid P@5
+# [share of top-5 labelled relevant] 0.4000 vs semantic 0.3787 vs
+# keyword 0.3600; MRR [mean reciprocal rank of first relevant]
+# 0.9036 vs 0.8446). Until Dec 27, 2026 that hybrid existed only in
+# the eval script and production served the semantic ranking alone;
+# search() now deploys it. Each arm contributes its top-`top_k`
+# list (the eval used top-10 lists for a top-10 result), and both
+# arms run over the same hard-filtered set (allergies, hard diets,
+# named ingredients, time cap), so fusion can never surface a
+# recipe a hard filter excluded. The eval's keyword arm was an
+# unfiltered stand-in; for queries with no hard constraints the two
+# keyword lists are identical.
+SEARCH_RRF_K: int = 60
 
 # Similar-recipe (strategy="tfidf", the product default) structured
 # boosts on top of the TF-IDF cosine. doc_text double-weights
@@ -192,6 +210,39 @@ def _safe_min_max(arr: np.ndarray) -> np.ndarray:
     if hi - lo < 1e-9:
         return np.zeros_like(arr)
     return (arr - lo) / (hi - lo)
+
+
+def _passes_search_filters(
+    recipe: Recipe,
+    *,
+    norm_allergies: set[str],
+    dietary_preferences: list[str],
+    required_groups: list[tuple[str, ...]],
+    max_total_minutes: int | None,
+    time_exclusive: bool,
+    allowed_recipe_ids: set[str] | None,
+) -> bool:
+    """Hard filters shared by both search arms (semantic + keyword),
+    applied before any ranking: caller-allowed ids, allergies, hard
+    diets, ingredients named in the query, and the query's time cap
+    (exclusive for "under N minutes")."""
+    if allowed_recipe_ids is not None and recipe.recipe_id not in allowed_recipe_ids:
+        return False
+    if norm_allergies and any(
+        _term_matches_ingredient(allerg, _normalize(ing))
+        for allerg in norm_allergies
+        for ing in recipe.ingredients
+    ):
+        return False
+    if violates_dietary([recipe.title, *recipe.ingredients], dietary_preferences):
+        return False
+    if not has_required_ingredients(
+        [recipe.title, *recipe.ingredients, *recipe.tags], required_groups
+    ):
+        return False
+    return within_max_total_minutes(
+        recipe.prep_time, recipe.cook_time, recipe.tags, max_total_minutes, time_exclusive
+    )
 
 
 class RecommenderService:
@@ -509,7 +560,7 @@ class RecommenderService:
                 )
             return results
 
-    def search(
+    def search_semantic(
         self,
         query: str,
         top_k: int = 10,
@@ -518,6 +569,12 @@ class RecommenderService:
         dietary_preferences: list[str] | None = None,
     ) -> list[RecommendedRecipe]:
         """Free-text semantic search over the recipe corpus.
+
+        This is the semantic arm of production search; ``search()``
+        fuses it with the keyword ranking by reciprocal-rank fusion
+        and is what POST /search serves. Kept public so
+        eval/baseline_compare.py can still measure the semantic arm
+        on its own against keyword / TF-IDF / hybrid.
 
         The query is scored against every recipe document (title,
         ingredients, tags, cuisine) with a TF-IDF-leaning blend of the raw
@@ -542,7 +599,7 @@ class RecommenderService:
         # Constraints named in the query are hard filters before
         # ranking: "quick meatless dinner" excludes beef/chicken/fish
         # and anything over 30 minutes total.
-        intent_prefs, max_total_minutes = parse_search_intent(query)
+        intent_prefs, max_total_minutes, time_exclusive = parse_search_intent_detailed(query)
         dietary_preferences = [*(dietary_preferences or []), *intent_prefs]
         # An ingredient named in the query ("chicken dinner in under
         # 20 minutes") is mandatory: a quick salmon/tofu dinner is not
@@ -584,26 +641,17 @@ class RecommenderService:
                     )
                 if score <= SEARCH_MIN_SCORE:
                     continue
-                if allowed_recipe_ids is not None and recipe.recipe_id not in allowed_recipe_ids:
+                if not _passes_search_filters(
+                    recipe,
+                    norm_allergies=norm_allergies,
+                    dietary_preferences=dietary_preferences,
+                    required_groups=required_groups,
+                    max_total_minutes=max_total_minutes,
+                    time_exclusive=time_exclusive,
+                    allowed_recipe_ids=allowed_recipe_ids,
+                ):
                     continue
-
                 ing_set = {_normalize(i) for i in recipe.ingredients}
-                if norm_allergies and any(
-                    _term_matches_ingredient(allerg, ing)
-                    for allerg in norm_allergies
-                    for ing in ing_set
-                ):
-                    continue
-                if violates_dietary([recipe.title, *recipe.ingredients], dietary_preferences):
-                    continue
-                if not has_required_ingredients(
-                    [recipe.title, *recipe.ingredients, *recipe.tags], required_groups
-                ):
-                    continue
-                if not within_max_total_minutes(
-                    recipe.prep_time, recipe.cook_time, recipe.tags, max_total_minutes
-                ):
-                    continue
 
                 matched = sorted(ing for ing in ing_set if query_terms & set(stemmed_tokens(ing)))
                 scored.append((score, recipe, matched, idx))
@@ -616,7 +664,11 @@ class RecommenderService:
                 if required_groups:
                     reason_parts.append("has " + ", ".join(group[0] for group in required_groups))
                 if max_total_minutes is not None:
-                    reason_parts.append(f"fits your {max_total_minutes}-minute limit")
+                    reason_parts.append(
+                        f"under your {max_total_minutes}-minute limit"
+                        if time_exclusive
+                        else f"fits your {max_total_minutes}-minute limit"
+                    )
                 if matched:
                     shown = ", ".join(matched[:3])
                     more = "…" if len(matched) > 3 else ""
@@ -645,6 +697,161 @@ class RecommenderService:
                     )
                 )
             return results
+
+    def _keyword_search_ids(
+        self,
+        query: str,
+        top_k: int,
+        *,
+        allergies: list[str] | None,
+        allowed_recipe_ids: set[str] | None,
+        dietary_preferences: list[str] | None,
+    ) -> list[str]:
+        """Keyword arm of production search, exactly as measured in
+        eval/baseline_compare.py: token overlap over title (x3),
+        tags (x2), cuisine (x2) and ingredients (x1), score > 0,
+        ties by recipe_id. Unlike the eval stand-in it runs over
+        the same hard-filtered set as the semantic arm, so an
+        allergen / hard-diet / named-ingredient / time-cap
+        violation can never enter the fusion."""
+        intent_prefs, max_total_minutes, time_exclusive = parse_search_intent_detailed(query)
+        prefs = [*(dietary_preferences or []), *intent_prefs]
+        required_groups = required_ingredient_groups(query)
+        norm_allergies = set(
+            _normalize_list(get_knowledge_graph().expand_allergens(allergies or []))
+        )
+        query_tokens = set(re.findall(r"[a-z0-9]+", query.lower()))
+
+        def tokens(text: str) -> set[str]:
+            return set(re.findall(r"[a-z0-9]+", text.lower()))
+
+        scored: list[tuple[int, str]] = []
+        for recipe in self.recipes:
+            if not _passes_search_filters(
+                recipe,
+                norm_allergies=norm_allergies,
+                dietary_preferences=prefs,
+                required_groups=required_groups,
+                max_total_minutes=max_total_minutes,
+                time_exclusive=time_exclusive,
+                allowed_recipe_ids=allowed_recipe_ids,
+            ):
+                continue
+            score = (
+                3 * len(query_tokens & tokens(recipe.title))
+                + 2 * len(query_tokens & tokens(" ".join(recipe.tags)))
+                + 2 * len(query_tokens & tokens(recipe.cuisine or ""))
+                + len(query_tokens & tokens(" ".join(recipe.ingredients)))
+            )
+            if score > 0:
+                scored.append((-score, recipe.recipe_id))
+        return [rid for _neg, rid in sorted(scored)[:top_k]]
+
+    def search(
+        self,
+        query: str,
+        top_k: int = 10,
+        allergies: list[str] | None = None,
+        allowed_recipe_ids: set[str] | None = None,
+        dietary_preferences: list[str] | None = None,
+    ) -> list[RecommendedRecipe]:
+        """Production free-text search: hybrid reciprocal-rank fusion
+        (k=SEARCH_RRF_K) of the keyword ranking and the semantic
+        ranking, each arm contributing its top-``top_k`` list over
+        the same hard-filtered set. This is the ranking
+        eval/baseline_compare.py measured best (see SEARCH_RRF_K);
+        POST /search serves this method, not the semantic arm
+        alone. ``score`` is the RRF score (sum of 1/(k+rank) over
+        the arms that listed the recipe); ``signals`` carries each
+        arm's contribution (0 when that arm did not list it), and
+        ``relevance_score`` is the RRF score as a share of the
+        maximum (rank 1 in both arms)."""
+        if not _normalize(query) or top_k <= 0:
+            return []
+        semantic = self.search_semantic(
+            query,
+            top_k=top_k,
+            allergies=allergies,
+            allowed_recipe_ids=allowed_recipe_ids,
+            dietary_preferences=dietary_preferences,
+        )
+        keyword_ids = self._keyword_search_ids(
+            query,
+            top_k,
+            allergies=allergies,
+            allowed_recipe_ids=allowed_recipe_ids,
+            dietary_preferences=dietary_preferences,
+        )
+        semantic_ids = [r.recipe_id for r in semantic]
+        contributions: dict[str, dict[str, float]] = {}
+        for arm, ids in (("keyword", keyword_ids), ("semantic", semantic_ids)):
+            for rank, rid in enumerate(ids, 1):
+                contributions.setdefault(rid, {"keyword": 0.0, "semantic": 0.0})[arm] = (
+                    1.0 / (SEARCH_RRF_K + rank)
+                )
+        fused = sorted(
+            contributions.items(),
+            key=lambda kv: (-(kv[1]["keyword"] + kv[1]["semantic"]), kv[0]),
+        )[:top_k]
+        by_id = {r.recipe_id: r for r in semantic}
+        recipes_by_id = {r.recipe_id: r for r in self.recipes}
+        _prefs, max_total_minutes, time_exclusive = parse_search_intent_detailed(query)
+        required_groups = required_ingredient_groups(query)
+        query_terms = set(stemmed_tokens(_normalize(query)))
+        max_rrf = 2.0 / (SEARCH_RRF_K + 1)
+        results: list[RecommendedRecipe] = []
+        for rid, arms in fused:
+            rrf_score = arms["keyword"] + arms["semantic"]
+            signals = [
+                SignalContribution(name="keyword", score=round(arms["keyword"], 6), weight=1.0),
+                SignalContribution(name="semantic", score=round(arms["semantic"], 6), weight=1.0),
+            ]
+            base = by_id.get(rid)
+            if base is not None:
+                results.append(
+                    base.model_copy(
+                        update={
+                            "score": round(rrf_score, 6),
+                            "relevance_score": round(min(rrf_score / max_rrf, 1.0), 4),
+                            "signals": signals,
+                        }
+                    )
+                )
+                continue
+            # Keyword-only hit: the semantic arm scored it at/below
+            # its threshold, but an exact word match is exactly
+            # what the hybrid is meant to rescue.
+            recipe = recipes_by_id[rid]
+            matched = sorted(
+                ing
+                for ing in {_normalize(i) for i in recipe.ingredients}
+                if query_terms & set(stemmed_tokens(ing))
+            )
+            reason_parts = ["Matches your search"]
+            if required_groups:
+                reason_parts.append("has " + ", ".join(group[0] for group in required_groups))
+            if max_total_minutes is not None:
+                reason_parts.append(
+                    f"under your {max_total_minutes}-minute limit"
+                    if time_exclusive
+                    else f"fits your {max_total_minutes}-minute limit"
+                )
+            if matched:
+                shown = ", ".join(matched[:3])
+                more = "…" if len(matched) > 3 else ""
+                reason_parts.append(f"uses {shown}{more}")
+            results.append(
+                RecommendedRecipe(
+                    recipe_id=recipe.recipe_id,
+                    title=recipe.title,
+                    score=round(rrf_score, 6),
+                    relevance_score=round(min(rrf_score / max_rrf, 1.0), 4),
+                    matched_ingredients=matched,
+                    reason="; ".join(reason_parts),
+                    signals=signals,
+                )
+            )
+        return results
 
     def _build_signals(
         self,

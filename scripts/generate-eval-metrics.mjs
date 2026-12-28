@@ -5,6 +5,7 @@
  *
  *   node scripts/generate-eval-metrics.mjs
  *   node scripts/generate-eval-metrics.mjs --reports-dir <dir> --out <file>
+ *   node scripts/generate-eval-metrics.mjs --check
  *
  * The Evaluation page imports the generated JSON, so its numbers can
  * never drift from the report files by hand-editing. This script
@@ -13,6 +14,13 @@
  * missing file or field fails the run with a plain message naming
  * the artifact and field. Re-run it after a new measured run lands
  * new report JSON; do not edit the generated file by hand.
+ *
+ * --check rebuilds the metrics from the source reports in memory
+ * and compares them field by field with the generated file on disk
+ * (--out, default client/src/data/evalMetrics.generated.json),
+ * writing nothing. It exits 1 and names every differing field when
+ * the generated file is stale or hand-edited, so CI (via the client
+ * test suite) fails instead of shipping drifted numbers.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,10 +32,12 @@ function parseArgs(argv) {
   const args = {
     reportsDir: join(root, 'ai-service', 'eval', 'reports'),
     out: join(root, 'client', 'src', 'data', 'evalMetrics.generated.json'),
+    check: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--reports-dir' && argv[i + 1]) args.reportsDir = argv[++i];
     else if (argv[i] === '--out' && argv[i + 1]) args.out = argv[++i];
+    else if (argv[i] === '--check') args.check = true;
     else throw new Error(`Unknown argument: ${argv[i]}`);
   }
   return args;
@@ -283,13 +293,64 @@ function build(reportsDir) {
   };
 }
 
+/** Leaf-by-leaf differences between the rebuilt metrics and the file. */
+function diffPaths(expected, actual, path, diffs) {
+  if (Object.is(expected, actual)) return;
+  const bothObjects =
+    expected !== null && actual !== null &&
+    typeof expected === 'object' && typeof actual === 'object';
+  if (!bothObjects) {
+    diffs.push(
+      `${path}: generated file has ${JSON.stringify(actual)}, ` +
+        `source reports give ${JSON.stringify(expected)}`
+    );
+    return;
+  }
+  const keys = new Set([...Object.keys(expected), ...Object.keys(actual)]);
+  for (const key of keys) {
+    diffPaths(expected[key], actual[key], path ? `${path}.${key}` : key, diffs);
+  }
+}
+
 function main() {
-  const { reportsDir, out } = parseArgs(process.argv.slice(2));
+  const { reportsDir, out, check } = parseArgs(process.argv.slice(2));
   const data = build(reportsDir);
   if (errors.length > 0) {
     console.error('Eval metrics NOT generated — report artifacts are incomplete:');
     for (const error of errors) console.error(`  - ${error}`);
     process.exit(1);
+  }
+  if (check) {
+    if (!existsSync(out)) {
+      console.error(
+        `Eval metrics check FAILED — ${out} is missing. ` +
+          'Run: node scripts/generate-eval-metrics.mjs'
+      );
+      process.exit(1);
+    }
+    let onDisk;
+    try {
+      onDisk = JSON.parse(readFileSync(out, 'utf-8'));
+    } catch (err) {
+      console.error(`Eval metrics check FAILED — ${out} is not valid JSON (${err.message}).`);
+      process.exit(1);
+    }
+    const diffs = [];
+    diffPaths(data, onDisk, '', diffs);
+    if (diffs.length > 0) {
+      console.error(
+        'Eval metrics check FAILED — the generated file does not match ' +
+          'the source reports (stale or hand-edited):'
+      );
+      for (const diff of diffs) console.error(`  - ${diff}`);
+      console.error('Run: node scripts/generate-eval-metrics.mjs');
+      process.exit(1);
+    }
+    console.log(
+      `Eval metrics check passed — ${out} matches all ` +
+        `${data.sourceReports.length} source report artifacts.`
+    );
+    return;
   }
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, `${JSON.stringify(data, null, 2)}\n`);

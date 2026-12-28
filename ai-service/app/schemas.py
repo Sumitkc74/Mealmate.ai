@@ -134,9 +134,11 @@ class SimilarResponse(BaseModel):
 class SemanticSearchRequest(BaseModel):
     """Free-text recipe search, e.g. "spicy noodle soup" or "creamy pasta".
 
-    Ranking blends the lexical TF-IDF signal with the semantic LSA signal
-    over the same corpus the recommender uses, so wording that shares
-    meaning (not just exact words) with a recipe can still surface it.
+    Ranking is hybrid reciprocal-rank fusion (k=60) of a keyword
+    ranking and a semantic ranking (lexical TF-IDF blended with
+    semantic LSA) over the same corpus the recommender uses, so
+    wording that shares meaning (not just exact words) with a recipe
+    can still surface it, and exact word matches are not diluted.
     """
 
     query: str = Field(..., min_length=1, max_length=200)

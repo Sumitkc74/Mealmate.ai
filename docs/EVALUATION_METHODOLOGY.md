@@ -60,13 +60,33 @@ does and does not mean. Per-harness detail lives in
   [-0.0267, 0.0667], p=0.4473, and semantic minus TF-IDF +0.0293,
   CI [-0.0107, 0.0693], p=0.186 — neither is significant, so this
   sample does not establish that semantic search beats keyword or
-  plain TF-IDF on P@5. Hybrid minus keyword P@5 +0.0400, CI
-  [0.0133, 0.0693], p=0.0078, and hybrid minus semantic MRR
-  +0.0589 / recall@10 +0.0368 are significant (16 comparisons, no
-  multiple-comparison correction). Keyword is a local token-overlap
+  plain TF-IDF on P@5. After Holm/Bonferroni multiple-comparison
+  correction over all 16 paired comparisons (4 ranker pairs x 4
+  metrics; adjusted p [raw p made stricter for running 16 tests at
+  once], recomputed from the reported permutation p-values),
+  exactly one result stays significant: hybrid minus keyword MRR
+  +0.0919, raw p=0.0011, Holm p=0.0176, Bonferroni p=0.0176. The
+  other raw p < 0.05 results do not survive: hybrid minus keyword
+  P@5 +0.0400, raw p=0.0078, Holm p=0.1170; hybrid minus semantic
+  recall@10 +0.0368, raw p=0.0167, Holm p=0.2338; hybrid minus
+  semantic MRR +0.0589, raw p=0.0176, Holm p=0.2338 -- suggestive,
+  not established. Keyword is a local token-overlap
   stand-in for the server fallback, not byte-identical to it.
-  Search ranking is not changed by this comparison; adopting the
-  hybrid remains a candidate change.
+  Deployment note (Dec 27, 2026): production search now serves
+  this hybrid ranking — `RecommenderService.search` (POST
+  `/search`, the server's "search by meaning" path) is
+  reciprocal-rank fusion (k=60) of the keyword ranking and the
+  semantic ranking, each arm's top-`top_k` list over the same
+  hard-filtered set (allergies, hard diets, named ingredients,
+  time cap), so fusion cannot surface a hard-filter violation.
+  Before this change production served the semantic ranking alone
+  and the hybrid existed only in `eval/baseline_compare.py`,
+  which now measures the semantic arm via `search_semantic` so
+  the comparison above stays reproducible. The server's keyword
+  fallback (AI service unreachable) remains keyword-only, as
+  there is no semantic list to fuse. The numbers above are the
+  pre-deployment measurement that motivated the switch, not a
+  re-measurement of the deployed path.
 - **Similar-recipe ranking change + frozen held-out split**
   (Dec 27, 2026): `eval/freeze_heldout.py` froze a deterministic
   dev/held-out split (266 dev / 75 held-out; sha256 manifest,
@@ -264,5 +284,6 @@ does and does not mean. Per-harness detail lives in
   library values is ~30% on calories.
 - Small samples: differences of a few points between rankers or
   runs are within noise for 48–75 cases; where a comparison
-  matters, the baseline harness now reports bootstrap CIs and
-  paired permutation p-values instead of bare means.
+  matters, the baseline harness now reports bootstrap CIs, paired
+  permutation p-values, and Holm/Bonferroni correction across its
+  16 comparisons instead of bare means.

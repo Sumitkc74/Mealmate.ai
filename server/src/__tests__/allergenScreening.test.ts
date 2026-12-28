@@ -126,17 +126,28 @@ describe('dietary helper branches', () => {
     expect(withinMaxTotalMinutes({ tags: [' Quick '] }, 30)).toBe(true);
     expect(withinMaxTotalMinutes({ tags: ['slow'] }, 30)).toBe(false);
     expect(withinMaxTotalMinutes({}, 30)).toBe(false);
+    // Exclusive ("under 20") vs inclusive ("within 20") at exactly 20.
+    expect(withinMaxTotalMinutes({ prepTime: 10, cookTime: 10 }, 20, true)).toBe(false);
+    expect(withinMaxTotalMinutes({ prepTime: 10, cookTime: 10 }, 20, false)).toBe(true);
+    expect(withinMaxTotalMinutes({ prepTime: 9, cookTime: 10 }, 20, true)).toBe(true);
+    // A numeric tag proves only up to its own number.
+    expect(withinMaxTotalMinutes({ tags: ['30-minute'] }, 30, true)).toBe(false);
+    expect(withinMaxTotalMinutes({ tags: ['30-minute'] }, 30, false)).toBe(true);
+    expect(withinMaxTotalMinutes({ tags: ['15-minute'] }, 20, true)).toBe(true);
+    expect(withinMaxTotalMinutes({ tags: ['30-minute'] }, 20, false)).toBe(false);
   });
 
   it('parseSearchIntent: explicit cap wins over quick, negated diets ignored', () => {
     expect(parseSearchIntent('quick vegan dinner under 20 minutes')).toEqual({
       dietaryPreferences: ['vegan'],
       maxTotalMinutes: 20,
+      maxTotalMinutesExclusive: true,
       requiredIngredients: [],
     });
     expect(parseSearchIntent('fast lunch')).toEqual({
       dietaryPreferences: [],
       maxTotalMinutes: 30,
+      maxTotalMinutesExclusive: false,
       requiredIngredients: [],
     });
     expect(parseSearchIntent('non-vegetarian curry').dietaryPreferences).toEqual([]);

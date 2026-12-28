@@ -98,6 +98,9 @@ export function hasNoSavedAllergen(
 
 export interface RecipeClientFilters {
   maxTotalMinutes?: number | null;
+  /** True for an exclusive cap ("under 20"): exactly that many
+   * minutes does not match. The "Up to N min" filter is inclusive. */
+  maxTotalMinutesExclusive?: boolean;
   mealType?: string;
   /** One diet preset id, or 'saved' for all saved preferences. */
   diet?: string;
@@ -110,11 +113,15 @@ export function matchesClientFilters(
   recipe: FilterableRecipe,
   filters: RecipeClientFilters
 ): boolean {
-  if (
-    filters.maxTotalMinutes != null &&
-    recipeTotalMinutes(recipe) > filters.maxTotalMinutes
-  ) {
-    return false;
+  if (filters.maxTotalMinutes != null) {
+    const total = recipeTotalMinutes(recipe);
+    if (
+      filters.maxTotalMinutesExclusive
+        ? total >= filters.maxTotalMinutes
+        : total > filters.maxTotalMinutes
+    ) {
+      return false;
+    }
   }
   if (filters.mealType && !matchesMealType(recipe, filters.mealType)) {
     return false;

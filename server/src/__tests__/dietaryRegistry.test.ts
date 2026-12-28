@@ -89,21 +89,25 @@ describe('search-query dietary intent is a hard filter', () => {
     expect(parseSearchIntent('quick meatless dinner')).toEqual({
       dietaryPreferences: ['vegetarian'],
       maxTotalMinutes: 30,
+      maxTotalMinutesExclusive: false,
       requiredIngredients: [],
     });
     expect(parseSearchIntent('fast vegan gluten-free nut-free lunch')).toEqual({
       dietaryPreferences: ['vegan', 'gluten-free', 'nut-free'],
       maxTotalMinutes: 30,
+      maxTotalMinutesExclusive: false,
       requiredIngredients: [],
     });
     expect(parseSearchIntent('dairy-free dinner under 20 minutes')).toEqual({
       dietaryPreferences: ['dairy-free'],
       maxTotalMinutes: 20,
+      maxTotalMinutesExclusive: true,
       requiredIngredients: [],
     });
     expect(parseSearchIntent('non-vegetarian dinner')).toEqual({
       dietaryPreferences: [],
       maxTotalMinutes: null,
+      maxTotalMinutesExclusive: false,
       requiredIngredients: [],
     });
     expect(findDietaryConflict(['almond'], ['nut-free'])).not.toBeNull();
@@ -141,6 +145,7 @@ describe('mandatory ingredients named in the search words', () => {
     expect(parseSearchIntent('Chicken dinner in under 20 minutes')).toEqual({
       dietaryPreferences: [],
       maxTotalMinutes: 20,
+      maxTotalMinutesExclusive: true,
       requiredIngredients: [['chicken']],
     });
     expect(requiredIngredientGroups('Vegan dinner without soy in under 5 minutes')).toEqual([]);
@@ -192,5 +197,60 @@ describe('mandatory ingredients named in the search words', () => {
         requiredIngredientGroups('cheese dinner')
       )
     ).toBe(true);
+  });
+});
+
+describe('time cap boundary: "under 20" is exclusive, "<=20" inclusive', () => {
+  it('parses exclusive vs inclusive phrasings', () => {
+    const cap = (q: string) => {
+      const intent = parseSearchIntent(q);
+      return [intent.maxTotalMinutes, intent.maxTotalMinutesExclusive];
+    };
+    // Exclusive: exactly 20 minutes does not fit.
+    expect(cap('chicken dinner under 20 minutes')).toEqual([20, true]);
+    expect(cap('chicken dinner in under 20 minutes')).toEqual([20, true]);
+    expect(cap('dinner less than 20 minutes')).toEqual([20, true]);
+    expect(cap('dinner below 20 minutes')).toEqual([20, true]);
+    expect(cap('dinner <20 minutes')).toEqual([20, true]);
+    expect(cap('dinner < 20 minutes')).toEqual([20, true]);
+    // Inclusive: exactly 20 minutes fits.
+    expect(cap('dinner within 20 minutes')).toEqual([20, false]);
+    expect(cap('dinner at most 20 minutes')).toEqual([20, false]);
+    expect(cap('dinner no more than 20 minutes')).toEqual([20, false]);
+    expect(cap('dinner max 20 minutes')).toEqual([20, false]);
+    expect(cap('dinner <=20 minutes')).toEqual([20, false]);
+    expect(cap('dinner in 20 minutes or less')).toEqual([20, false]);
+    expect(cap('20-minute dinner')).toEqual([20, false]);
+    expect(cap('dinner in 20 minutes')).toEqual([20, false]);
+    // "quick" is an inclusive 30 cap; combining keeps the stricter.
+    expect(cap('quick dinner')).toEqual([30, false]);
+    expect(cap('quick dinner under 45 minutes')).toEqual([30, false]);
+    expect(cap('quick dinner under 20 minutes')).toEqual([20, true]);
+    expect(cap('slow Sunday stew')).toEqual([null, false]);
+  });
+
+  it('keyword fallback excludes exactly-20 for "under 20", includes it for "within 20"', () => {
+    const recipes = [
+      { title: 'Exact Chicken Dinner', tags: ['dinner'], prepTime: 10, cookTime: 10, ingredients: [{ name: 'chicken' }] },
+      { title: 'Fast Chicken Dinner', tags: ['dinner'], prepTime: 9, cookTime: 10, ingredients: [{ name: 'chicken' }] },
+    ];
+    const titles = (q: string, constraints = {}) =>
+      keywordRank(recipes, q, 10, constraints).map((r) => r.recipe.title);
+    expect(titles('chicken dinner under 20 minutes')).toEqual(['Fast Chicken Dinner']);
+    expect(titles('chicken dinner within 20 minutes').sort()).toEqual([
+      'Exact Chicken Dinner',
+      'Fast Chicken Dinner',
+    ]);
+    // An inclusive caller cap cannot widen an exclusive query cap.
+    expect(titles('chicken dinner under 20 minutes', { maxTotalMinutes: 20 })).toEqual([
+      'Fast Chicken Dinner',
+    ]);
+    // Nor can an inclusive query widen an exclusive caller cap.
+    expect(
+      titles('chicken dinner within 20 minutes', {
+        maxTotalMinutes: 20,
+        maxTotalMinutesExclusive: true,
+      })
+    ).toEqual(['Fast Chicken Dinner']);
   });
 });

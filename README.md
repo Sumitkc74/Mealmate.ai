@@ -7,9 +7,10 @@
 AI-powered meal planning, pantry tracking, smart grocery list generation, and nutrition analytics — built as a 3-tier full-stack application.
 
 [![CI & MLOps Pipeline](https://github.com/Sumitkc74/Mealmate.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/Sumitkc74/Mealmate.ai/actions/workflows/ci.yml)
+[![Coverage & E2E](https://github.com/Sumitkc74/Mealmate.ai/actions/workflows/coverage.yml/badge.svg)](https://github.com/Sumitkc74/Mealmate.ai/actions/workflows/coverage.yml)
 
 **Live demo:** <https://mealmate-ai.sumitkc74.com.np/> (fallback: <https://mealmate-ai-three.vercel.app/>) · About / how it is built: <https://mealmate-ai.sumitkc74.com.np/about> · API health: <https://mealmate-server-utnx.onrender.com/api/health>
-(Free-tier hosting — first load after idle can take ~30–60 s while Render wakes. The CI badge above reflects the latest run on `main`.)
+(Free-tier hosting — first load after idle can take ~30–60 s while Render wakes. The badges above reflect the latest CI and coverage runs on `main`.)
 
 ## Screenshots
 
@@ -327,9 +328,9 @@ docker compose down -v   # -v also wipes the Mongo volume
 | AI service | `cd mealmate/ai-service && pytest -q` | pytest + FastAPI TestClient |
 | Browser E2E | `cd mealmate/client && npm run test:e2e` | Playwright (Chromium) against the local dev server with the API mocked by route interception — guest pantry → recipe → planner → grocery, no live site or credentials; see [`client/e2e/README.md`](client/e2e/README.md) |
 
-**CI status:** the badge at the top of this README shows the latest `main` run of [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (server typecheck/lint/tests/build, client typecheck/lint/tests/build, AI pytest + RAG/recommender/labeled-AI evaluations with report artifacts, then Docker image builds). Test counts move as features land, so they are not frozen here — run the commands above for current totals, and treat the badge (not a number in this file) as the pass/fail source of truth.
+**CI status:** the badges at the top of this README show the latest `main` runs of [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (server typecheck/lint/tests/build, client typecheck/lint/tests/build, AI pytest + RAG/recommender/labeled-AI evaluations with report artifacts, then Docker image builds) and [`.github/workflows/coverage.yml`](.github/workflows/coverage.yml) (per-layer coverage + Playwright E2E, below). Test counts move as features land, so they are not frozen here — run the commands above for current totals, and treat the badges (not a number in this file) as the pass/fail source of truth.
 
-**Coverage:** not uploaded by CI yet, so it is measured locally per layer (each command runs that layer's full suite with coverage; `node scripts/coverage-summary.mjs` tabulates the artifacts, and [`docs/COVERAGE.md`](docs/COVERAGE.md) holds the ready-to-paste CI workflow that would automate it). Re-measured in full on **Dec 26, 2026** for the client (96 test files, 810 tests passed) and server (60 suites, 853 tests passed) and the AI service (449 tests passed):
+**Coverage:** measured per layer in CI by [`.github/workflows/coverage.yml`](.github/workflows/coverage.yml) on every push/pull request to `main` (plus manual dispatch): separate client (Vitest + v8), server (Jest) and AI-service (pytest-cov) coverage jobs upload their coverage artifacts, a Playwright E2E job runs the mocked-API guest flow, and a summary job tabulates the three layers with `node scripts/coverage-summary.mjs --strict` into the run summary and a `coverage-summary` artifact — `--strict` fails the summary if any layer's artifact is missing, so a silently broken coverage run cannot look like a green table. Percentages are reported per run, not gated by a threshold and not committed back to the repo, so the table below is the last full local measurement, kept as a dated snapshot (see [`docs/COVERAGE.md`](docs/COVERAGE.md) for method and reproduction). Re-measured in full on **Dec 26, 2026** for the client (96 test files, 810 tests passed) and server (60 suites, 853 tests passed) and the AI service (449 tests passed):
 
 | Layer | Lines | Statements | Functions | Branches | Exact command |
 |---|---:|---:|---:|---:|---|

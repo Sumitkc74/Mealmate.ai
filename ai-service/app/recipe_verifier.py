@@ -18,7 +18,6 @@ import re
 from typing import Any
 
 from . import gemini
-from ._text import stemmed_tokens
 from .logging_config import logger
 from .schemas import (
     EstimateNutritionRequest,
@@ -691,43 +690,343 @@ Respond in JSON matching this schema:
 # Nutritional Calculation & Macro Estimation
 # ---------------------------------------------------------------------------
 
+# Per-100 g values from USDA FoodData Central SR Legacy (April 2018,
+# CC0), checked entry by entry in eval/eval_nutrition_usda.py, which
+# maps each key below to its FDC id. Recipe ingredient lists state
+# raw/dry weights unless they say cooked/canned, so staples and
+# meats use raw/dry entries; _COOKED_VARIANTS swaps in the cooked
+# entry when the name says so. A few keys are labelled approximations
+# of a close USDA entry where SR Legacy has no exact food.
+def _m(calories, protein, carbs, fat, fiber, sodium):
+    return {"calories": calories, "protein": protein, "carbs": carbs,
+            "fat": fat, "fiber": fiber, "sodium": sodium}
+
+
 INGREDIENT_MACROS: dict[str, dict[str, float]] = {
-    "pasta": {"calories": 355, "protein": 13, "carbs": 71, "fat": 1.5, "fiber": 3.2, "sodium": 6},
-    "spaghetti": {"calories": 355, "protein": 13, "carbs": 71, "fat": 1.5, "fiber": 3.2, "sodium": 6},
-    "noodle": {"calories": 350, "protein": 12, "carbs": 70, "fat": 2.0, "fiber": 2.5, "sodium": 15},
-    "rice": {"calories": 130, "protein": 2.7, "carbs": 28, "fat": 0.3, "fiber": 0.4, "sodium": 1},
-    "flour": {"calories": 364, "protein": 10, "carbs": 76, "fat": 1.0, "fiber": 2.7, "sodium": 2},
-    "bread": {"calories": 265, "protein": 9, "carbs": 49, "fat": 3.2, "fiber": 2.7, "sodium": 490},
-    "chicken": {"calories": 165, "protein": 31, "carbs": 0, "fat": 3.6, "fiber": 0, "sodium": 74},
-    "chicken breast": {"calories": 165, "protein": 31, "carbs": 0, "fat": 3.6, "fiber": 0, "sodium": 74},
-    "beef": {"calories": 250, "protein": 26, "carbs": 0, "fat": 15.0, "fiber": 0, "sodium": 72},
-    "ground beef": {"calories": 254, "protein": 24, "carbs": 0, "fat": 17.0, "fiber": 0, "sodium": 75},
-    "salmon": {"calories": 208, "protein": 20, "carbs": 0, "fat": 13.0, "fiber": 0, "sodium": 59},
-    "shrimp": {"calories": 99, "protein": 24, "carbs": 0.2, "fat": 0.3, "fiber": 0, "sodium": 111},
-    "egg": {"calories": 143, "protein": 13, "carbs": 0.7, "fat": 9.5, "fiber": 0, "sodium": 142},
-    "eggs": {"calories": 143, "protein": 13, "carbs": 0.7, "fat": 9.5, "fiber": 0, "sodium": 142},
-    "tofu": {"calories": 76, "protein": 8, "carbs": 1.9, "fat": 4.8, "fiber": 0.3, "sodium": 7},
-    "olive oil": {"calories": 884, "protein": 0, "carbs": 0, "fat": 100.0, "fiber": 0, "sodium": 2},
-    "butter": {"calories": 717, "protein": 0.9, "carbs": 0.1, "fat": 81.0, "fiber": 0, "sodium": 11},
-    "oil": {"calories": 884, "protein": 0, "carbs": 0, "fat": 100.0, "fiber": 0, "sodium": 0},
-    "cheese": {"calories": 393, "protein": 25, "carbs": 3.2, "fat": 32.0, "fiber": 0, "sodium": 650},
-    "parmesan": {"calories": 431, "protein": 38, "carbs": 4.1, "fat": 29.0, "fiber": 0, "sodium": 1529},
-    "mozzarella": {"calories": 280, "protein": 22, "carbs": 2.2, "fat": 22.0, "fiber": 0, "sodium": 627},
-    "milk": {"calories": 61, "protein": 3.2, "carbs": 4.8, "fat": 3.3, "fiber": 0, "sodium": 43},
-    "cream": {"calories": 340, "protein": 2.8, "carbs": 2.7, "fat": 36.0, "fiber": 0, "sodium": 38},
-    "garlic": {"calories": 149, "protein": 6.4, "carbs": 33, "fat": 0.5, "fiber": 2.1, "sodium": 17},
-    "onion": {"calories": 40, "protein": 1.1, "carbs": 9.3, "fat": 0.1, "fiber": 1.7, "sodium": 4},
-    "tomato": {"calories": 18, "protein": 0.9, "carbs": 3.9, "fat": 0.2, "fiber": 1.2, "sodium": 5},
-    "tomatoes": {"calories": 18, "protein": 0.9, "carbs": 3.9, "fat": 0.2, "fiber": 1.2, "sodium": 5},
-    "potato": {"calories": 77, "protein": 2.0, "carbs": 17, "fat": 0.1, "fiber": 2.2, "sodium": 6},
-    "spinach": {"calories": 23, "protein": 2.9, "carbs": 3.6, "fat": 0.4, "fiber": 2.2, "sodium": 79},
-    "carrot": {"calories": 41, "protein": 0.9, "carbs": 9.6, "fat": 0.2, "fiber": 2.8, "sodium": 69},
-    "sugar": {"calories": 387, "protein": 0, "carbs": 100, "fat": 0, "fiber": 0, "sodium": 1},
-    "honey": {"calories": 304, "protein": 0.3, "carbs": 82, "fat": 0, "fiber": 0.2, "sodium": 4},
-    "beans": {"calories": 127, "protein": 8.7, "carbs": 23, "fat": 0.5, "fiber": 6.4, "sodium": 2},
-    "chickpeas": {"calories": 164, "protein": 8.9, "carbs": 27, "fat": 2.6, "fiber": 7.6, "sodium": 24},
-    "lentils": {"calories": 116, "protein": 9.0, "carbs": 20, "fat": 0.4, "fiber": 7.9, "sodium": 2},
+    # Zero / near-zero: previously fell through to the 50 kcal/100 g
+    # default, so 900 ml of water added 450 phantom kcal.
+    "water": _m(0, 0, 0, 0, 0, 4),
+    "ice": _m(0, 0, 0, 0, 0, 4),
+    "salt": _m(0, 0, 0, 0, 0, 38758),
+    "baking soda": _m(0, 0, 0, 0, 0, 27360),
+    "baking powder": _m(53, 0, 27.7, 0, 0.2, 10600),
+    "vinegar": _m(21, 0, 0.9, 0, 0, 5),
+    "balsamic vinegar": _m(88, 0.5, 17.0, 0, 0, 23),
+    "chicken stock": _m(36, 2.5, 3.5, 1.2, 0, 143),
+    "vegetable stock": _m(6, 0.2, 1.0, 0.1, 0, 303),
+    "beef stock": _m(13, 2.0, 1.2, 0.1, 0, 198),
+    "stock": _m(13, 2.0, 1.2, 0.1, 0, 198),  # beef-stock approx.
+    "broth": _m(13, 2.0, 1.2, 0.1, 0, 198),  # beef-stock approx.
+    # Dry staples (dry weight as listed in recipes).
+    "pasta": _m(371, 13.0, 74.7, 1.5, 3.2, 6),
+    "spaghetti": _m(371, 13.0, 74.7, 1.5, 3.2, 6),
+    "rice noodles": _m(364, 6.0, 80.2, 0.6, 1.6, 182),
+    "rice vermicelli": _m(364, 6.0, 80.2, 0.6, 1.6, 182),
+    "noodle": _m(384, 14.2, 71.3, 4.4, 3.3, 21),
+    "rice": _m(365, 7.1, 80.0, 0.7, 1.3, 5),
+    "cooked rice": _m(130, 2.7, 28.2, 0.3, 0.4, 5),
+    "flour": _m(364, 10.3, 76.3, 1.0, 2.7, 2),
+    "whole wheat flour": _m(340, 13.2, 72.0, 2.5, 10.7, 2),
+    "chickpea flour": _m(387, 22.4, 57.8, 6.7, 10.8, 64),
+    "cornmeal": _m(362, 8.1, 76.9, 3.6, 7.3, 35),
+    "cornstarch": _m(381, 0.3, 91.3, 0.1, 0.9, 9),
+    "oats": _m(371, 13.7, 68.2, 6.9, 9.4, 3),
+    "quinoa": _m(368, 14.1, 64.2, 6.1, 7.0, 5),
+    "couscous": _m(376, 12.8, 77.4, 0.6, 5.0, 10),
+    "bulgur": _m(342, 12.3, 75.9, 1.3, 12.5, 17),
+    "bread": _m(266, 8.9, 49.4, 3.3, 2.7, 490),
+    "pita": _m(275, 9.1, 55.7, 1.2, 2.2, 536),
+    "flatbread": _m(275, 9.1, 55.7, 1.2, 2.2, 536),  # pita approx.
+    "tortilla": _m(218, 5.7, 44.6, 2.9, 6.3, 45),
+    # Legumes: dry unless the name says cooked/canned/drained.
+    "beans": _m(341, 21.6, 62.4, 1.4, 15.5, 5),
+    "kidney beans": _m(337, 22.5, 61.3, 1.1, 15.2, 12),
+    "butter beans": _m(338, 21.5, 63.4, 0.7, 19.0, 18),
+    "black-eyed peas": _m(337, 22.5, 61.3, 1.1, 15.2, 12),  # legume approx.
+    "chickpeas": _m(378, 20.5, 63.0, 6.0, 12.2, 24),
+    "lentils": _m(352, 24.6, 63.4, 1.1, 10.7, 6),
+    "green beans": _m(31, 1.8, 7.0, 0.2, 2.7, 6),
+    "bean sprouts": _m(30, 3.0, 5.9, 0.2, 1.8, 6),
+    "peas": _m(81, 5.4, 14.5, 0.4, 5.7, 5),
+    # Meat / seafood / egg / tofu, raw weight as listed.
+    "chicken breast": _m(119, 21.4, 0, 3.1, 0, 77),
+    "chicken": _m(119, 21.4, 0, 3.1, 0, 77),
+    "ground beef": _m(215, 18.6, 0, 15.0, 0, 66),
+    "beef": _m(215, 18.6, 0, 15.0, 0, 66),
+    "ground pork": _m(263, 16.9, 0, 21.2, 0, 56),
+    "pork belly": _m(518, 9.3, 0, 53.0, 0, 32),
+    "pork": _m(263, 16.9, 0, 21.2, 0, 56),
+    "lamb": _m(282, 16.6, 0, 23.4, 0, 59),
+    "turkey": _m(148, 19.7, 0, 7.7, 0, 58),
+    "salmon": _m(208, 20.4, 0, 13.4, 0, 59),
+    "cooked shrimp": _m(99, 24.0, 0.2, 0.3, 0, 111),
+    "shrimp": _m(85, 20.1, 0, 0.5, 0, 119),
+    "tilapia": _m(96, 20.1, 0, 1.7, 0, 52),
+    "fish": _m(82, 17.8, 0, 0.7, 0, 54),  # cod approx.
+    "ham": _m(164, 16.6, 3.6, 8.8, 1.3, 814),
+    "bacon": _m(548, 35.7, 1.4, 43.3, 0, 2193),
+    "sausage": _m(309, 12.0, 0.9, 28.2, 0, 827),
+    "egg": _m(143, 12.6, 0.7, 9.5, 0, 142),
+    "tofu": _m(76, 8.1, 1.9, 4.8, 0.3, 7),
+    # Fats, dairy, sauces.
+    "olive oil": _m(884, 0, 0, 100.0, 0, 2),
+    "oil": _m(884, 0, 0, 100.0, 0, 0),
+    "unsalted butter": _m(717, 0.9, 0.1, 81.1, 0, 11),
+    "butter": _m(717, 0.9, 0.1, 81.1, 0, 643),
+    "peanut butter": _m(598, 22.2, 22.3, 51.4, 5.0, 426),
+    "tahini": _m(595, 17.0, 21.2, 53.8, 9.3, 115),
+    "mayonnaise": _m(680, 1.0, 0.6, 74.9, 0, 635),
+    "mayo": _m(680, 1.0, 0.6, 74.9, 0, 635),
+    "cheese": _m(403, 22.9, 3.4, 33.3, 0, 653),
+    "parmesan": _m(415, 37.9, 3.4, 27.3, 0, 1696),
+    "mozzarella": _m(299, 22.2, 2.4, 22.1, 0, 486),
+    "feta": _m(265, 14.2, 3.9, 21.5, 0, 1139),
+    "ricotta": _m(150, 7.5, 7.3, 10.2, 0, 110),
+    "goat cheese": _m(264, 18.5, 0, 21.1, 0, 459),
+    "cream cheese": _m(295, 7.1, 3.5, 28.6, 0, 436),
+    "coconut milk": _m(197, 2.0, 2.8, 21.3, 0, 13),
+    "coconut cream": _m(330, 3.6, 6.7, 34.7, 2.2, 4),
+    "almond milk": _m(15, 0.4, 1.3, 1.0, 0.2, 72),
+    "milk": _m(61, 3.2, 4.8, 3.3, 0, 43),
+    "cream": _m(340, 2.8, 2.8, 36.1, 0, 27),
+    "sour cream": _m(198, 2.4, 4.6, 19.4, 0, 31),
+    "greek yogurt": _m(97, 9.0, 4.0, 5.0, 0, 35),
+    "yogurt": _m(61, 3.5, 4.7, 3.3, 0, 46),
+    "soy sauce": _m(53, 8.1, 4.9, 0.6, 0.8, 5493),
+    "tamari": _m(60, 10.5, 5.6, 0.1, 0.8, 5586),
+    "fish sauce": _m(35, 5.1, 3.6, 0, 0, 7851),
+    "oyster sauce": _m(51, 1.4, 10.9, 0.3, 0, 2733),
+    "hoisin": _m(220, 3.3, 44.1, 3.4, 2.8, 1615),
+    "sriracha": _m(93, 1.9, 19.2, 0.9, 2.2, 2124),
+    "chili sauce": _m(92, 2.5, 19.8, 0.3, 2.4, 1338),
+    "ketchup": _m(101, 1.0, 27.4, 0.1, 0.3, 907),
+    "mustard": _m(60, 3.7, 5.8, 3.3, 4.0, 1104),
+    "tomato paste": _m(82, 4.3, 18.9, 0.5, 4.1, 59),
+    "canned tomatoes": _m(16, 0.8, 3.5, 0.1, 1.9, 115),
+    # Sweeteners, nuts, seeds, dried fruit, chocolate.
+    "brown sugar": _m(380, 0.1, 98.1, 0, 0, 28),
+    "sugar": _m(387, 0, 100.0, 0, 0, 1),
+    "honey": _m(304, 0.3, 82.4, 0, 0.2, 4),
+    "maple syrup": _m(260, 0, 67.0, 0.1, 0, 12),
+    "jam": _m(278, 0.4, 68.9, 0.1, 1.1, 32),
+    "almonds": _m(579, 21.2, 21.6, 49.9, 12.5, 1),
+    "peanuts": _m(567, 25.8, 16.1, 49.2, 8.5, 18),
+    "sesame seeds": _m(573, 17.7, 23.5, 49.7, 11.8, 11),
+    "raisins": _m(301, 3.3, 80.0, 0.2, 3.3, 24),
+    "dates": _m(277, 1.8, 75.0, 0.2, 6.7, 1),
+    "coconut": _m(354, 3.3, 15.2, 33.5, 9.0, 20),
+    "chocolate": _m(579, 6.1, 52.4, 38.3, 8.0, 10),
+    "cocoa": _m(228, 19.6, 57.9, 13.7, 37.0, 21),
+    "olives": _m(116, 0.8, 6.0, 10.9, 1.6, 735),
+    # Vegetables and fruit, raw.
+    "garlic": _m(149, 6.4, 33.1, 0.5, 2.1, 17),
+    "onion": _m(40, 1.1, 9.3, 0.1, 1.7, 4),
+    "shallot": _m(72, 2.5, 16.8, 0.1, 3.2, 12),
+    "scallion": _m(32, 1.8, 7.3, 0.2, 2.6, 16),
+    "green onion": _m(32, 1.8, 7.3, 0.2, 2.6, 16),
+    "leek": _m(61, 1.5, 14.2, 0.3, 1.8, 20),
+    "tomato": _m(18, 0.9, 3.9, 0.2, 1.2, 5),
+    "potato": _m(77, 2.1, 17.5, 0.1, 2.1, 6),
+    "sweet potato": _m(86, 1.6, 20.1, 0.1, 3.0, 55),
+    "spinach": _m(23, 2.9, 3.6, 0.4, 2.2, 79),
+    "kale": _m(35, 2.9, 4.4, 1.5, 4.1, 53),
+    "collard greens": _m(32, 3.0, 5.4, 0.6, 4.0, 17),
+    "carrot": _m(41, 0.9, 9.6, 0.2, 2.8, 69),
+    "cabbage": _m(25, 1.3, 5.8, 0.1, 2.5, 18),
+    "lettuce": _m(15, 1.4, 2.9, 0.2, 1.3, 28),
+    "cucumber": _m(15, 0.7, 3.6, 0.1, 0.5, 2),
+    "bell pepper": _m(26, 1.0, 6.0, 0.3, 2.1, 4),
+    "zucchini": _m(17, 1.2, 3.1, 0.3, 1.0, 8),
+    "eggplant": _m(25, 1.0, 5.9, 0.2, 3.0, 2),
+    "celery": _m(14, 0.7, 3.0, 0.2, 1.6, 80),
+    "broccoli": _m(34, 2.8, 6.6, 0.4, 2.6, 33),
+    "cauliflower": _m(25, 1.9, 5.0, 0.3, 2.0, 30),
+    "mushroom": _m(22, 3.1, 3.3, 0.3, 1.0, 5),
+    "ginger": _m(80, 1.8, 17.8, 0.8, 2.0, 13),
+    "butternut squash": _m(45, 1.0, 11.7, 0.1, 2.0, 4),
+    "beetroot": _m(43, 1.6, 9.6, 0.2, 2.8, 78),
+    "beet": _m(43, 1.6, 9.6, 0.2, 2.8, 78),
+    "corn": _m(86, 3.3, 18.7, 1.4, 2.0, 15),
+    "okra": _m(33, 1.9, 7.5, 0.2, 3.2, 7),
+    "cassava": _m(160, 1.4, 38.1, 0.3, 1.8, 14),
+    "taro": _m(112, 1.5, 26.5, 0.2, 4.1, 11),
+    "yam": _m(118, 1.5, 27.9, 0.2, 4.1, 9),
+    "plantain": _m(122, 1.3, 31.9, 0.4, 1.7, 4),
+    "avocado": _m(160, 2.0, 8.5, 14.7, 6.7, 7),
+    "banana": _m(89, 1.1, 22.8, 0.3, 2.6, 1),
+    "apple": _m(52, 0.3, 13.8, 0.2, 2.4, 1),
+    "mango": _m(60, 0.8, 15.0, 0.4, 1.6, 1),
+    "orange": _m(47, 0.9, 11.8, 0.1, 2.4, 0),
+    "lemon juice": _m(22, 0.4, 6.9, 0.2, 0.3, 1),
+    "lime juice": _m(25, 0.4, 8.4, 0.1, 0.4, 2),
+    "lemon": _m(29, 1.1, 9.3, 0.3, 2.8, 2),
+    "lime": _m(30, 0.7, 10.5, 0.2, 2.8, 2),
+    "chili": _m(40, 1.9, 8.8, 0.4, 1.5, 9),
+    "jalapeno": _m(29, 0.9, 6.5, 0.4, 2.8, 3),
+    # Fresh herbs and dried spices (small amounts, but a cup of
+    # chopped herbs or a tablespoon of spice is not 50 kcal/100 g
+    # either, and bay leaves counted by the piece are not 100 g).
+    "cilantro": _m(23, 2.1, 3.7, 0.5, 2.8, 46),
+    "parsley": _m(36, 3.0, 6.3, 0.8, 3.3, 56),
+    "basil": _m(23, 3.2, 2.7, 0.6, 1.6, 4),
+    "mint": _m(44, 3.3, 8.4, 0.7, 6.8, 30),
+    "dill": _m(43, 3.5, 7.0, 1.1, 2.1, 61),
+    "black pepper": _m(251, 10.4, 64.0, 3.3, 25.3, 20),
+    "cumin": _m(375, 17.8, 44.2, 22.3, 10.5, 168),
+    "paprika": _m(282, 14.1, 54.0, 12.9, 34.9, 68),
+    "turmeric": _m(312, 9.7, 67.1, 3.3, 22.7, 27),
+    "cinnamon": _m(247, 4.0, 80.6, 1.2, 53.1, 10),
+    "chili powder": _m(282, 13.5, 49.7, 14.3, 34.8, 2867),
+    "curry powder": _m(325, 14.3, 55.8, 14.0, 53.2, 52),
+    "coriander": _m(298, 12.4, 55.0, 17.8, 41.9, 35),
+    "oregano": _m(265, 9.0, 68.9, 4.3, 42.5, 25),
+    "thyme": _m(276, 9.1, 63.9, 7.4, 37.0, 55),
+    "rosemary": _m(331, 4.9, 64.1, 15.2, 42.6, 50),
+    "bay leaf": _m(313, 7.6, 75.0, 8.4, 26.3, 23),
+    "bay leaves": _m(313, 7.6, 75.0, 8.4, 26.3, 23),
+    "cardamom": _m(311, 10.8, 68.5, 6.7, 28.0, 18),
+    "nutmeg": _m(525, 5.8, 49.3, 36.3, 20.8, 16),
+    "yeast": _m(325, 40.4, 41.2, 7.6, 26.9, 51),
+    "spice": _m(300, 12.0, 55.0, 12.0, 30.0, 100),  # blend approx.
+    "puff pastry": _m(551, 7.3, 45.1, 38.1, 1.5, 249),
+    "tempeh": _m(192, 20.3, 7.6, 10.8, 0, 9),
+    "walnuts": _m(654, 15.2, 13.7, 65.2, 6.7, 2),
+    "allspice": _m(263, 6.1, 72.1, 8.7, 21.6, 77),
+    "dried apricots": _m(241, 3.4, 62.6, 0.5, 7.3, 10),
+    "capers": _m(23, 2.4, 4.9, 0.9, 3.2, 2348),
+    "chives": _m(30, 3.3, 4.4, 0.7, 2.5, 3),
+    "tamarind": _m(239, 2.8, 62.5, 0.6, 5.1, 28),
+    "pomegranate": _m(83, 1.7, 18.7, 1.2, 4.0, 3),
+    "gruyere": _m(413, 29.8, 0.4, 32.3, 0, 714),
+    "bamboo shoots": _m(27, 2.6, 5.2, 0.3, 2.2, 4),
+    "fenugreek": _m(323, 23.0, 58.4, 6.4, 24.6, 67),
+    "prawns": _m(85, 20.1, 0, 0.5, 0, 119),  # shrimp approx.
+    "macaroni": _m(371, 13.0, 74.7, 1.5, 3.2, 6),  # pasta approx.
+    "breadcrumbs": _m(266, 8.9, 49.4, 3.3, 2.7, 490),  # bread approx.
+    "bok choy": _m(25, 1.3, 5.8, 0.1, 2.5, 18),  # cabbage approx.
+    "star anise": _m(300, 12.0, 55.0, 12.0, 30.0, 100),  # spice approx.
+    "scotch bonnet": _m(40, 1.9, 8.8, 0.4, 1.5, 9),  # chili approx.
+    "peppercorn": _m(251, 10.4, 64.0, 3.3, 25.3, 20),  # black pepper approx.
+    "wine": _m(85, 0.1, 2.6, 0, 0, 4),
+    "beer": _m(43, 0.5, 3.6, 0, 0, 4),
+    "coffee": _m(1, 0.1, 0, 0, 0, 2),
 }
+
+# Cooked/canned entries for dry staples, used when the ingredient
+# name says cooked/canned/drained/boiled (dry weight would
+# overstate a canned amount roughly 2.5x).
+_COOKED_VARIANTS: dict[str, dict[str, float]] = {
+    "rice": _m(130, 2.7, 28.2, 0.3, 0.4, 5),
+    "beans": _m(132, 8.9, 23.7, 0.5, 8.7, 1),
+    "kidney beans": _m(132, 8.9, 23.7, 0.5, 8.7, 1),
+    "butter beans": _m(79, 4.9, 14.9, 0.2, 4.8, 336),
+    "black-eyed peas": _m(132, 8.9, 23.7, 0.5, 8.7, 1),
+    "chickpeas": _m(164, 8.9, 27.4, 2.6, 7.6, 7),
+    "lentils": _m(116, 9.0, 20.1, 0.4, 7.9, 2),
+    "rice noodles": _m(108, 1.8, 24.0, 0.2, 1.0, 19),
+    "rice vermicelli": _m(108, 1.8, 24.0, 0.2, 1.0, 19),
+}
+
+# Longest key first so "peanut butter" beats "butter", "coconut
+# milk" beats "milk", "green beans" beats "beans", "chickpea
+# flour" beats "flour". Plural -s/-es both fold ("potatoes" did
+# not match "potato" under the old s?-only pattern and fell
+# through to the default).
+_MACRO_KEYS_SORTED = sorted(INGREDIENT_MACROS, key=len, reverse=True)
+
+
+def match_ingredient_macros(name: str) -> dict[str, float] | None:
+    """Best table entry for an ingredient name, or None."""
+    lowered = name.lower()
+    for key in _MACRO_KEYS_SORTED:
+        if re.search(rf"\b{re.escape(key)}(?:e?s)?\b", lowered):
+            if key in _COOKED_VARIANTS and re.search(
+                    r"\b(cooked|canned|drained|boiled)\b", lowered):
+                return _COOKED_VARIANTS[key]
+            return INGREDIENT_MACROS[key]
+    return None
+
+
+# Typical piece weights in grams. The old flat 100 g/piece made
+# 24 shrimp 2.4 kg and 12 basil leaves 1.2 kg.
+_PIECE_GRAMS: tuple[tuple[str, float], ...] = (
+    ("bay leaf", 0.5), ("bay leaves", 0.5), ("allspice", 0.5),
+    ("star anise", 1.0), ("basil", 1.0), ("pandan", 5.0),
+    ("sheet", 15.0), ("lemongrass", 20.0), ("bok choy", 250.0),
+    ("mint leaves", 1.0), ("curry leaves", 1.0), ("lime leaves", 1.0),
+    ("lettuce", 10.0), ("wrapper", 10.0), ("rice paper", 10.0),
+    ("shrimp", 12.0), ("scallion", 15.0), ("green onion", 15.0),
+    ("chili", 15.0), ("mushroom", 20.0), ("shallot", 30.0),
+    ("bread", 30.0), ("tortilla", 30.0), ("celery", 40.0),
+    ("egg", 50.0), ("carrot", 60.0), ("lemon", 60.0), ("lime", 60.0),
+    ("pita", 60.0), ("flatbread", 60.0), ("sausage", 75.0),
+    ("corn", 90.0), ("bell pepper", 120.0), ("banana", 120.0),
+    ("tomato", 125.0), ("sweet potato", 130.0), ("avocado", 150.0),
+    ("onion", 150.0), ("potato", 150.0), ("fillet", 150.0),
+    ("chicken breast", 170.0), ("chicken thigh", 170.0),
+    ("apple", 180.0), ("cucumber", 200.0), ("zucchini", 200.0),
+    ("mango", 200.0), ("eggplant", 300.0), ("cabbage", 900.0),
+    ("garlic", 4.0),
+)
+
+
+def _piece_grams(name: str) -> float:
+    lowered = name.lower()
+    if "sprig" in lowered:
+        return 2.0
+    for key, grams in _PIECE_GRAMS:
+        if re.search(rf"\b{re.escape(key)}(?:e?s)?\b", lowered):
+            return grams
+    return 100.0
+
+
+def _cup_grams(name: str) -> float:
+    """Grams in a cup: liquids 240, flour 120, herbs ~30, etc.
+
+    The old flat 200 g overstated a cup of chopped herbs roughly
+    sevenfold and understated a cup of sugar.
+    """
+    lowered = name.lower()
+    if re.search(r"\b(water|milk|stock|broth|juice|oil|cream|wine|"
+                 r"yogurt|sauce)\b", lowered):
+        return 240.0
+    if "flour" in lowered or "cocoa" in lowered:
+        return 120.0
+    if re.search(r"\b(cilantro|parsley|basil|mint|dill|spinach|"
+                 r"lettuce|herbs?|leaves)\b", lowered):
+        return 30.0
+    if re.search(r"\b(sugar|honey|syrup)\b", lowered):
+        return 200.0
+    if "cooked rice" in lowered:
+        return 160.0
+    if re.search(r"\b(rice|beans?|lentils?|chickpeas?|quinoa|"
+                 r"couscous|bulgur)\b", lowered):
+        return 185.0
+    if "oats" in lowered:
+        return 80.0
+    if re.search(r"\b(cheese|parmesan|mozzarella|feta)\b", lowered):
+        return 100.0
+    if re.search(r"\b(almonds?|peanuts?|nuts?|seeds?|raisins?)\b", lowered):
+        return 140.0
+    return 150.0
+
+
+def _spoon_grams(name: str, unit: str) -> float:
+    """Grams in a tbsp/tsp: salt is dense, flour and herbs light."""
+    lowered = name.lower()
+    if re.search(r"\bsalt\b", lowered):
+        return 18.0 if unit == "tbsp" else 6.0
+    if re.search(r"\b(flour|cocoa|cornstarch|baking powder|"
+                 r"baking soda)\b", lowered):
+        return 8.0 if unit == "tbsp" else 2.7
+    if re.search(r"\b(cilantro|parsley|basil|mint|dill|herbs?)\b", lowered):
+        return 4.0 if unit == "tbsp" else 1.3
+    if re.search(r"\b(honey|syrup|peanut butter|tahini)\b", lowered):
+        return 21.0 if unit == "tbsp" else 7.0
+    if re.search(r"\b(sugar|spice|pepper|cumin|paprika|turmeric|"
+                 r"cinnamon|oregano|thyme|curry|chili powder)\b", lowered):
+        return 12.0 if unit == "tbsp" else 4.0
+    return 14.0 if unit == "tbsp" else 5.0
 
 
 def _get_quantity_multiplier(quantity: float, unit: str, ing_name: str) -> float:
@@ -744,11 +1043,11 @@ def _get_quantity_multiplier(quantity: float, unit: str, ing_name: str) -> float
     if u in ("lb", "lbs", "pound", "pounds"):
         return (qty * 453.6) / 100.0
     if u in ("tbsp", "tablespoon", "tablespoons"):
-        return (qty * 14.0) / 100.0
+        return (qty * _spoon_grams(ing_name, "tbsp")) / 100.0
     if u in ("tsp", "teaspoon", "teaspoons"):
-        return (qty * 5.0) / 100.0
+        return (qty * _spoon_grams(ing_name, "tsp")) / 100.0
     if u in ("cup", "cups"):
-        return (qty * 200.0) / 100.0
+        return (qty * _cup_grams(ing_name)) / 100.0
     # Volume units (~1 ml = 1 g). Without these, "250 ml" fell through
     # to the piece default (qty x 100 g) — a 100x overestimate.
     if u in ("ml", "milliliter", "milliliters", "millilitre", "millilitres"):
@@ -759,16 +1058,15 @@ def _get_quantity_multiplier(quantity: float, unit: str, ing_name: str) -> float
         return (qty * 29.57) / 100.0
     if u in ("clove", "cloves"):
         return (qty * 4.0) / 100.0
+    if u in ("slice", "slices"):
+        return (qty * 30.0) / 100.0
+    if u in ("can", "cans"):
+        return (qty * 400.0) / 100.0
+    if u in ("pinch", "pinches", "dash"):
+        return (qty * 0.4) / 100.0
 
     # Piece / units / items
-    if "egg" in stemmed_tokens(ing_name):
-        return (qty * 50.0) / 100.0
-    if "garlic" in stemmed_tokens(ing_name):
-        return (qty * 4.0) / 100.0
-    if any(w in stemmed_tokens(ing_name) for w in ("onion", "tomato", "potato")):
-        return (qty * 150.0) / 100.0
-
-    return (qty * 100.0) / 100.0
+    return (qty * _piece_grams(ing_name)) / 100.0
 
 
 async def estimate_recipe_nutrition(req: EstimateNutritionRequest) -> EstimateNutritionResponse:
@@ -842,14 +1140,14 @@ Respond in strict JSON with numbers only (per 1 serving):
         unit = str(ing.get("unit") or "").lower().strip()
 
         mult = _get_quantity_multiplier(qty, unit, name)
+        if "for frying" in name:
+            # Frying medium: most of the oil stays in the pan.
+            # Counting it all made tempura/falafel estimates 3-5x
+            # the stated values; 10% absorbed is a labelled
+            # assumption, not a measurement.
+            mult *= 0.10
 
-        # Match against macro dictionary
-        matched_macro = None
-        for key, vals in INGREDIENT_MACROS.items():
-            if re.search(rf"\b{re.escape(key)}s?\b", name):
-                matched_macro = vals
-                break
-
+        matched_macro = match_ingredient_macros(name)
         if not matched_macro:
             # Default approximation for vegetables/condiments
             matched_macro = {"calories": 50, "protein": 1.5, "carbs": 8, "fat": 0.5, "fiber": 1.5, "sodium": 20}

@@ -421,6 +421,12 @@ export interface SearchIntent {
   /** "quick"/"fast" (or an explicit minute cap) as a hard total-time
    * ceiling in minutes; null when the query says nothing about time. */
   maxTotalMinutes: number | null;
+  /** True when the ceiling is exclusive: "under 20 minutes" /
+   * "less than 20 minutes" / "<20 minutes" mean total < 20, so a
+   * recipe taking exactly 20 minutes does NOT fit. "within 20",
+   * "at most 20", "20 minutes or less", "<=20", a bare "20-minute"
+   * and "quick" (30) are inclusive (total <= cap). */
+  maxTotalMinutesExclusive: boolean;
   /** Ingredients named in the query, as any-of groups; every group
    * is mandatory (see requiredIngredientGroups). */
   requiredIngredients: string[][];
@@ -444,13 +450,35 @@ const INTENT_PATTERNS: Array<[RegExp, string]> = [
   [/\b(no fish|without fish|fish free)\b/, 'vegetarian'],
 ];
 
+/** A total-time ceiling: `exclusive` means total < minutes
+ * ("under 20"), otherwise total <= minutes ("within 20"). */
+export interface TimeCap {
+  minutes: number;
+  exclusive: boolean;
+}
+
+/**
+ * The stricter of two time ceilings (either may be absent): the
+ * smaller minute count wins, and at the same count the exclusive
+ * bound wins ("under 20" + "up to 20" is still under 20; "quick"
+ * (<=30) + "under 45" is <=30).
+ */
+export function combineTimeCaps(a: TimeCap | null, b: TimeCap | null): TimeCap | null {
+  if (!a) return b;
+  if (!b) return a;
+  if (a.minutes !== b.minutes) return a.minutes < b.minutes ? a : b;
+  return { minutes: a.minutes, exclusive: a.exclusive || b.exclusive };
+}
+
 /**
  * Parse hard constraints out of a free-text search query, so
  * "quick meatless dinner" is a filter, not just ranking words:
  * meatless/vegetarian/vegan/gluten-free/dairy-free/nut-free (etc.)
  * exclude conflicting recipes before any ranking, and quick/fast
  * caps total time at 30 minutes (an explicit "under 20 minutes" /
- * "15-minute" cap wins when smaller). Negated diets ("non-vegetarian",
+ * "15-minute" cap wins when smaller; "under"/"less than" is an
+ * exclusive bound, "within"/"at most"/"or less" inclusive — see
+ * SearchIntent.maxTotalMinutesExclusive). Negated diets ("non-vegetarian",
  * "not vegan") do not trigger.
  */
 export function parseSearchIntent(query: string): SearchIntent {
@@ -462,15 +490,35 @@ export function parseSearchIntent(query: string): SearchIntent {
       dietaryPreferences.push(pref);
     }
   }
-  let maxTotalMinutes: number | null = null;
+  let cap: TimeCap | null = null;
+  // Symbolic bounds are read from the raw query: the punctuation
+  // stripping above would turn "<20 minutes" into a bare (inclusive)
+  // "20 minutes".
+  const symbolic = query
+    .toLowerCase()
+    .match(/(<=|<)\s*(\d{1,3})\s*(?:min|mins|minute|minutes)\b/);
   const explicit = text.match(
-    /\b(?:under|within|less than|max(?:imum)?|in)?\s*(\d{1,3})\s*(?:min|mins|minute|minutes)\b/
+    /\b(under|below|less than|fewer than|within|at most|no more than|max(?:imum)?|in)?\s*(\d{1,3})\s*(?:min|mins|minute|minutes)(?:\s+or\s+(less|under|fewer))?\b/
   );
-  if (explicit) maxTotalMinutes = Number(explicit[1]);
-  if (/\b(quick|fast|speedy)\b/.test(text)) {
-    maxTotalMinutes = maxTotalMinutes == null ? 30 : Math.min(maxTotalMinutes, 30);
+  if (symbolic) {
+    cap = { minutes: Number(symbolic[2]), exclusive: symbolic[1] === '<' };
+  } else if (explicit) {
+    // "20 minutes or less/under" states the endpoint is allowed, so
+    // it is inclusive however it is phrased.
+    const exclusive =
+      !explicit[3] &&
+      ['under', 'below', 'less than', 'fewer than'].includes(explicit[1] ?? '');
+    cap = { minutes: Number(explicit[2]), exclusive };
   }
-  return { dietaryPreferences, maxTotalMinutes, requiredIngredients: requiredIngredientGroups(query) };
+  if (/\b(quick|fast|speedy)\b/.test(text)) {
+    cap = combineTimeCaps(cap, { minutes: 30, exclusive: false });
+  }
+  return {
+    dietaryPreferences,
+    maxTotalMinutes: cap?.minutes ?? null,
+    maxTotalMinutesExclusive: cap?.exclusive ?? false,
+    requiredIngredients: requiredIngredientGroups(query),
+  };
 }
 
 /**
@@ -481,14 +529,21 @@ export function parseSearchIntent(query: string): SearchIntent {
  */
 export function withinMaxTotalMinutes(
   recipe: { prepTime?: number | null; cookTime?: number | null; totalTime?: number | null; tags?: string[] },
-  maxTotalMinutes: number | null
+  maxTotalMinutes: number | null,
+  exclusive = false
 ): boolean {
   if (maxTotalMinutes == null) return true;
   const total = (recipe.prepTime ?? 0) + (recipe.cookTime ?? 0) || (recipe.totalTime ?? 0);
-  if (total > 0) return total <= maxTotalMinutes;
-  return (recipe.tags ?? []).some((t) =>
-    ['quick', 'fast', '15-minute', '15 minute', '30-minute', '30 minute'].includes(
-      t.trim().toLowerCase()
-    )
-  );
+  if (total > 0) return exclusive ? total < maxTotalMinutes : total <= maxTotalMinutes;
+  return (recipe.tags ?? []).some((t) => {
+    const tag = t.trim().toLowerCase();
+    if (tag === 'quick' || tag === 'fast') return true;
+    // A numeric tag is evidence only up to its own number: a
+    // "30-minute" tag does not prove "under 30" (it may take
+    // exactly 30), and proves nothing for a 20-minute cap either.
+    const numeric = tag.match(/^(\d{1,3})[ -]minutes?$/);
+    if (!numeric) return false;
+    const tagMinutes = Number(numeric[1]);
+    return exclusive ? tagMinutes < maxTotalMinutes : tagMinutes <= maxTotalMinutes;
+  });
 }

@@ -244,14 +244,34 @@ _INTENT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
 )
 
 
-def parse_search_intent(query: str) -> tuple[list[str], int | None]:
+def _stricter_cap(
+    a: tuple[int, bool] | None, b: tuple[int, bool] | None
+) -> tuple[int, bool] | None:
+    """Stricter of two (minutes, exclusive) ceilings: smaller wins,
+    and at the same count the exclusive bound wins ("under 20" +
+    "up to 20" is still under 20; "quick" (<=30) + "under 45" is
+    <=30). Mirror: ``combineTimeCaps`` in the TS dietary modules."""
+    if a is None:
+        return b
+    if b is None:
+        return a
+    if a[0] != b[0]:
+        return a if a[0] < b[0] else b
+    return (a[0], a[1] or b[1])
+
+
+def parse_search_intent_detailed(query: str) -> tuple[list[str], int | None, bool]:
     """Hard constraints named in a free-text query, so "quick meatless
     dinner" is a filter, not just ranking words. Returns
-    ``(dietary_preferences, max_total_minutes)``: meatless/vegetarian/
-    vegan/gluten-free/dairy-free/nut-free (etc.) exclude conflicting
-    recipes before any ranking, and quick/fast caps total time at 30
-    minutes (an explicit "under 20 minutes" / "15-minute" cap wins
-    when smaller). Negated diets ("non-vegetarian") do not trigger.
+    ``(dietary_preferences, max_total_minutes, exclusive)``:
+    meatless/vegetarian/vegan/gluten-free/dairy-free/nut-free (etc.)
+    exclude conflicting recipes before any ranking, and quick/fast
+    caps total time at 30 minutes (an explicit "under 20 minutes" /
+    "15-minute" cap wins when smaller). "under"/"less than"/"<20"
+    is an EXCLUSIVE bound (total < 20, so exactly 20 does not fit);
+    "within"/"at most"/"20 minutes or less"/"<=20", a bare
+    "20-minute" and "quick" (30) are inclusive (total <= cap).
+    Negated diets ("non-vegetarian") do not trigger.
     Mirror: ``server/src/utils/dietary.ts`` parseSearchIntent.
     """
     text = (
@@ -266,15 +286,44 @@ def parse_search_intent(query: str) -> tuple[list[str], int | None]:
     for pattern, pref in _INTENT_PATTERNS:
         if pattern.search(text) and pref not in prefs:
             prefs.append(pref)
-    max_total: int | None = None
+    cap: tuple[int, bool] | None = None
+    # Symbolic bounds are read from the raw query: the punctuation
+    # stripping above would turn "<20 minutes" into a bare
+    # (inclusive) "20 minutes".
+    symbolic = re.search(
+        r"(<=|<)\s*(\d{1,3})\s*(?:min|mins|minute|minutes)\b", query.lower()
+    )
     explicit = re.search(
-        r"\b(?:under|within|less than|max(?:imum)?|in)?\s*(\d{1,3})\s*(?:min|mins|minute|minutes)\b",
+        r"\b(under|below|less than|fewer than|within|at most|no more than"
+        r"|max(?:imum)?|in)?\s*(\d{1,3})\s*(?:min|mins|minute|minutes)"
+        r"(?:\s+or\s+(less|under|fewer))?\b",
         text,
     )
-    if explicit:
-        max_total = int(explicit.group(1))
+    if symbolic:
+        cap = (int(symbolic.group(2)), symbolic.group(1) == "<")
+    elif explicit:
+        # "20 minutes or less/under" states the endpoint is allowed,
+        # so it is inclusive however it is phrased.
+        exclusive = not explicit.group(3) and explicit.group(1) in {
+            "under",
+            "below",
+            "less than",
+            "fewer than",
+        }
+        cap = (int(explicit.group(2)), exclusive)
     if re.search(r"\b(quick|fast|speedy)\b", text):
-        max_total = 30 if max_total is None else min(max_total, 30)
+        cap = _stricter_cap(cap, (30, False))
+    if cap is None:
+        return prefs, None, False
+    return prefs, cap[0], cap[1]
+
+
+def parse_search_intent(query: str) -> tuple[list[str], int | None]:
+    """Two-value form of :func:`parse_search_intent_detailed` for
+    callers that do not enforce the time bound themselves. Anything
+    filtering on the cap must use the detailed form so an exclusive
+    "under 20" bound is not silently treated as "<= 20"."""
+    prefs, max_total, _exclusive = parse_search_intent_detailed(query)
     return prefs, max_total
 
 
@@ -283,19 +332,31 @@ def within_max_total_minutes(
     cook_time: int | float | None,
     tags: list[str] | tuple[str, ...] | None,
     max_total_minutes: int | None,
+    exclusive: bool = False,
 ) -> bool:
     """Hard total-time ceiling: a known total decides on its own (a
     "quick" tag cannot rescue a 90-minute recipe); with no recorded
-    time, only an explicit quick/fast tag counts as evidence."""
+    time, only an explicit quick/fast tag counts as evidence.
+    ``exclusive`` is the "under N" bound: total must be < N, so a
+    recipe taking exactly N minutes does not fit."""
     if max_total_minutes is None:
         return True
     total = (prep_time or 0) + (cook_time or 0)
     if total > 0:
-        return total <= max_total_minutes
-    return any(
-        t.strip().lower() in {"quick", "fast", "15-minute", "15 minute", "30-minute", "30 minute"}
-        for t in (tags or ())
-    )
+        return total < max_total_minutes if exclusive else total <= max_total_minutes
+    for raw in tags or ():
+        tag = raw.strip().lower()
+        if tag in {"quick", "fast"}:
+            return True
+        # A numeric tag is evidence only up to its own number: a
+        # "30-minute" tag does not prove "under 30" (it may take
+        # exactly 30), and proves nothing for a 20-minute cap either.
+        numeric = re.match(r"^(\d{1,3})[ -]minutes?$", tag)
+        if numeric:
+            tag_minutes = int(numeric.group(1))
+            if tag_minutes < max_total_minutes if exclusive else tag_minutes <= max_total_minutes:
+                return True
+    return False
 
 
 # Ingredients the search words ask for by name ("chicken dinner",

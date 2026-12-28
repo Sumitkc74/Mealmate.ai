@@ -340,19 +340,45 @@ def check_quantity_depth(text: str, servings: int | None = None) -> list[str]:
                         f" but {found[1][0]} {found[1][1]} is ~{second[0]:.0f}{second[1]}")
     rows = _ingredient_quantities(text)
     servings = servings or _servings_in_text(text)
+    # Dry staples roughly triple in mass when cooked and run
+    # ~350 kcal/100 g dry, so a per-serving amount a fresh
+    # ingredient could plausibly reach is already impossible dry.
+    dry_staple = re.compile(
+        r"\b(flour|rice|pasta|spaghetti|noodles?|bulgur|couscous|"
+        r"quinoa|oats?|cornmeal|polenta|lentils?|chickpeas?|beans?|"
+        r"barley|millet|semolina)\b")
     for row in rows:
         per = row["amount"] / servings if servings else None
         is_spice = any(w in row["name"] for w in _SPICE_WORDS)
+        is_salt = bool(re.search(r"\bsalt\b", row["name"]))
         is_fat = any(re.search(rf"\b{w}\b", row["name"]) for w in _FAT_WORDS)
         if per is not None:
-            if per > 1200:
+            # Clean library maxima are 350 g / 625 ml for one
+            # ingredient per serving; the old flat 1200 cap let a
+            # tenfold quantity through whenever the original amount
+            # was an ordinary main ingredient.
+            cap = 450 if row["dimension"] == "g" else 800
+            if per > cap:
                 issues.append(
                     f"{row['line']}: {per:.0f}{row['dimension']} per serving "
                     f"for one ingredient")
-            if is_spice and per > 25:
+            if is_salt and per > 4:
+                # Clean maximum 2.5 g/serving; 4 g in one dish is
+                # already most of a day's recommended salt limit.
+                issues.append(
+                    f"{row['line']}: {per:.0f}{row['dimension']} of salt "
+                    f"per serving")
+            elif is_spice and per > 25:
                 issues.append(
                     f"{row['line']}: {per:.0f}{row['dimension']} of salt/spice "
                     f"per serving")
+            if (row["dimension"] == "g" and per > 200
+                    and dry_staple.search(row["name"])
+                    and not re.search(r"\b(cooked|canned|drained|fresh|"
+                                      r"green|sprouts?)\b", row["name"])):
+                issues.append(
+                    f"{row['line']}: {per:.0f}g of a dry staple per "
+                    f"serving (clean library maximum is 125g)")
             if is_fat and per > 200:
                 issues.append(
                     f"{row['line']}: {per:.0f}{row['dimension']} of oil/fat "
@@ -370,30 +396,69 @@ def check_quantity_depth(text: str, servings: int | None = None) -> list[str]:
     coverage = len(rows) / len(ingredient_lines) if ingredient_lines else 0
     if servings and len(rows) >= 3:
         total_per = sum(r["amount"] for r in rows) / servings
+        # Piece-counted ingredients (4 salmon fillets, 1 avocado)
+        # are real mass the g/ml sum cannot see; estimate them at
+        # ~100 g each (cloves ~4 g) so clean piece-heavy recipes
+        # pass while inflated servings still flag.
+        piece_grams = 0.0
+        for ln in ingredient_lines:
+            m = re.search(r"(\d+(?:\.\d+)?)\s*(pcs?|cloves?|slices?|cans?)\b",
+                          ln, re.I)
+            if m:
+                piece_grams += float(m.group(1)) * (
+                    4.0 if m.group(2).lower().startswith("clove") else 100.0)
+        mass_per = (sum(r["amount"] for r in rows) + piece_grams) / servings
         if total_per > 2000:
             issues.append(
                 f"total ingredient amount ~{total_per:.0f} g/ml per serving "
                 f"across {len(rows)} quantified ingredients")
-        elif total_per < 50 and coverage >= 0.5:
-            # Piece-counted ingredients (4 salmon fillets, 1 avocado)
-            # are real mass the g/ml sum cannot see; estimate them at
-            # ~100 g each (cloves ~4 g) before calling the total
-            # implausibly small, so clean piece-heavy recipes pass
-            # while inflated servings still flag.
-            piece_grams = 0.0
-            for ln in ingredient_lines:
-                m = re.search(r"(\d+(?:\.\d+)?)\s*(pcs?|cloves?|slices?|cans?)\b",
-                              ln, re.I)
-                if m:
-                    piece_grams += float(m.group(1)) * (
-                        4.0 if m.group(2).lower().startswith("clove") else 100.0)
-            if (sum(r["amount"] for r in rows) + piece_grams) / servings >= 50:
-                pass
-            else:
+        elif mass_per < 50 and coverage >= 0.5:
+            issues.append(
+                f"total ingredient amount only ~{total_per:.0f} g/ml per "
+                f"serving across {len(rows)} quantified ingredients "
+                f"(servings or quantities likely wrong)")
+        # Cross-checks against the stated nutrition. These are what
+        # catch a servings count scaled without scaling quantities
+        # (mass per serving collapses while kcal per serving does
+        # not) and a salt amount the stated sodium cannot contain.
+        # Clean library ranges: mass 139-1450 g/serving, energy
+        # density 0.27-2.6 kcal per gram of ingredients, stated
+        # sodium at least 49% of
+        # the sodium in the listed salt (salt is ~39% sodium).
+        # Guarded by coverage: with most lines unquantified the
+        # mass sum understates the dish and density overstates.
+        if coverage >= 0.5 and mass_per > 0:
+            scope = _nutrition_scope(text)
+            kcal_m = re.search(r"(\d+(?:\.\d+)?)\s*(?:kcal|calories)\b",
+                               scope, re.I)
+            kcal = float(kcal_m.group(1)) if kcal_m else None
+            if kcal:
+                density = kcal / mass_per
+                if mass_per < 100 and kcal >= 250:
+                    issues.append(
+                        f"only ~{mass_per:.0f} g/ml of ingredients per "
+                        f"serving for a stated {kcal:.0f} kcal serving "
+                        f"(servings or quantities likely wrong)")
+                elif density > 3.0 and mass_per < 250:
+                    issues.append(
+                        f"stated {kcal:.0f} kcal in ~{mass_per:.0f} g/ml "
+                        f"of ingredients per serving is {density:.1f} "
+                        f"kcal/g, above any ordinary dish")
+                elif density < 0.18 and mass_per > 400:
+                    issues.append(
+                        f"stated {kcal:.0f} kcal spread over "
+                        f"~{mass_per:.0f} g/ml of ingredients per serving "
+                        f"is only {density:.2f} kcal/g "
+                        f"(a quantity is likely inflated)")
+            salt_per = sum(r["amount"] for r in rows
+                           if re.search(r"\bsalt\b", r["name"])) / servings
+            sodium = _nutrition_value(scope, "sodium")
+            if (salt_per > 1 and sodium and sodium[1] == "mg"
+                    and sodium[0] < 0.35 * salt_per * 393):
                 issues.append(
-                    f"total ingredient amount only ~{total_per:.0f} g/ml per "
-                    f"serving across {len(rows)} quantified ingredients "
-                    f"(servings or quantities likely wrong)")
+                    f"listed salt alone implies ~{salt_per * 393:.0f} mg "
+                    f"sodium per serving but stated sodium is "
+                    f"{sodium[0]:.0f} mg (salt quantity likely wrong)")
     return issues
 
 

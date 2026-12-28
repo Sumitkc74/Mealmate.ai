@@ -36,7 +36,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 from ._text import allergen_term_matches, ingredient_names_match, stem_word, stemmed_tokens
 from .embeddings import LsaEmbedder
-from .dietary import parse_search_intent, violates_dietary, within_max_total_minutes
+from .dietary import parse_search_intent_detailed, violates_dietary, within_max_total_minutes
 from .knowledge_graph import get_knowledge_graph
 from .rwlock import ReadWriteLock
 
@@ -477,7 +477,9 @@ class RAGService:
             # Constraints named in the question ("quick meatless
             # dinner") are hard filters on every retrieval path below
             # (catalogue, exact title, semantic), before ranking.
-            intent_prefs, max_total_minutes = parse_search_intent(question)
+            intent_prefs, max_total_minutes, time_exclusive = parse_search_intent_detailed(
+                question
+            )
 
             def _is_safe(recipe: dict[str, Any]) -> bool:
                 if _contains_allergen(recipe, expanded_allergies):
@@ -492,6 +494,7 @@ class RAGService:
                     recipe.get("cook_time") or recipe.get("cookTime"),
                     [str(t) for t in recipe.get("tags", [])],
                     max_total_minutes,
+                    time_exclusive,
                 )
 
             all_titles = [

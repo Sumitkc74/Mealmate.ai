@@ -15,6 +15,7 @@
 import { stemWord, stemmedTokens } from './ingredientMatch';
 import { findAllergyConflict } from './allergens';
 import {
+  combineTimeCaps,
   findDietaryConflict,
   hasRequiredIngredients,
   parseSearchIntent,
@@ -90,6 +91,11 @@ export interface KeywordRankConstraints {
   allergies?: string[];
   dietaryPreferences?: string[];
   maxTotalMinutes?: number | null;
+  /** True when maxTotalMinutes is exclusive ("under 20"): exactly
+   * that many minutes does not fit. The query's own phrasing is
+   * combined in too, so "under 20" stays exclusive even when the
+   * caller passes an inclusive cap. */
+  maxTotalMinutesExclusive?: boolean;
   /**
    * Caller explicitly allowed the time preference to relax (search
    * alternatives): the query's own "quick / under N minutes" cap then
@@ -146,11 +152,19 @@ export function keywordRank<T extends SearchableRecipeLike>(
   // "Chicken ..." title cannot slip past on generic ingredients.
   const intent = parseSearchIntent(query);
   const prefs = [...(constraints.dietaryPreferences ?? []), ...intent.dietaryPreferences];
-  const maxTotal = constraints.relaxTime
+  const cap = constraints.relaxTime
     ? null
-    : constraints.maxTotalMinutes != null && intent.maxTotalMinutes != null
-      ? Math.min(constraints.maxTotalMinutes, intent.maxTotalMinutes)
-      : (constraints.maxTotalMinutes ?? intent.maxTotalMinutes);
+    : combineTimeCaps(
+        constraints.maxTotalMinutes != null
+          ? {
+              minutes: constraints.maxTotalMinutes,
+              exclusive: constraints.maxTotalMinutesExclusive ?? false,
+            }
+          : null,
+        intent.maxTotalMinutes != null
+          ? { minutes: intent.maxTotalMinutes, exclusive: intent.maxTotalMinutesExclusive }
+          : null
+      );
   recipes = recipes.filter((recipe) => {
     const names = [
       recipe.title,
@@ -164,7 +178,7 @@ export function keywordRank<T extends SearchableRecipeLike>(
       // ingredient, exactly as in meaning search and alternatives.
       (constraints.relaxMainIngredient ||
         hasRequiredIngredients([...names, ...(recipe.tags ?? [])], intent.requiredIngredients)) &&
-      withinMaxTotalMinutes(recipe, maxTotal)
+      withinMaxTotalMinutes(recipe, cap?.minutes ?? null, cap?.exclusive ?? false)
     );
   });
   const concepts = queryConcepts(query);

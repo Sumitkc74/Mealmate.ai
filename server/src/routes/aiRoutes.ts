@@ -32,7 +32,7 @@ import {
 import { applyChatActions } from '../services/chatActions';
 import { publicRecipe } from '../controllers/recipeController';
 import { findAllergyConflict, mergeAllergies } from '../utils/allergens';
-import { findDietaryConflict, parseSearchIntent } from '../utils/dietary';
+import { combineTimeCaps, findDietaryConflict, parseSearchIntent } from '../utils/dietary';
 import { freshPantryNames, pantryMatchFor, type PantryEntryLike } from '../utils/pantryMatch';
 import { keywordRank } from '../utils/semanticFallback';
 import {
@@ -761,11 +761,19 @@ router.post(
     const { applied: appliedRelax, ignored: ignoredRelax } = normalizeRelaxRequest(
       queryRelax ?? relax
     );
+    // The explicit cap is inclusive ("up to N"); a cap named in the
+    // query keeps its own bound, so "under 20 minutes" stays
+    // exclusive (exactly 20 minutes is a labelled alternative when
+    // time may relax, never an exact match).
+    const timeCap = combineTimeCaps(
+      max_total_minutes != null ? { minutes: max_total_minutes, exclusive: false } : null,
+      intent.maxTotalMinutes != null
+        ? { minutes: intent.maxTotalMinutes, exclusive: intent.maxTotalMinutesExclusive }
+        : null
+    );
     const softConstraints = {
-      maxTotalMinutes:
-        max_total_minutes != null && intent.maxTotalMinutes != null
-          ? Math.min(max_total_minutes, intent.maxTotalMinutes)
-          : (max_total_minutes ?? intent.maxTotalMinutes),
+      maxTotalMinutes: timeCap?.minutes ?? null,
+      maxTotalMinutesExclusive: timeCap?.exclusive ?? false,
       cuisine,
       difficulty,
       tag,
@@ -873,6 +881,7 @@ router.post(
           allergies,
           dietaryPreferences: prefs,
           maxTotalMinutes: softConstraints.maxTotalMinutes,
+          maxTotalMinutesExclusive: softConstraints.maxTotalMinutesExclusive,
           relaxTime: appliedRelax.includes('time'),
           relaxMainIngredient: appliedRelax.includes('main-ingredient'),
         }).map(({ recipe, score }) => {
@@ -886,7 +895,11 @@ router.post(
               'Matches your words',
               ...(mainRelaxed ? [] : intent.requiredIngredients.map((group) => `has ${group[0]}`)),
               ...(softConstraints.maxTotalMinutes != null && !timeRelaxed
-                ? [`fits your ${softConstraints.maxTotalMinutes}-minute limit`]
+                ? [
+                    softConstraints.maxTotalMinutesExclusive
+                      ? `under your ${softConstraints.maxTotalMinutes}-minute limit`
+                      : `fits your ${softConstraints.maxTotalMinutes}-minute limit`,
+                  ]
                 : []),
               ...evaluation.relaxed.map((entry) => entry.label),
             ].join('; ')

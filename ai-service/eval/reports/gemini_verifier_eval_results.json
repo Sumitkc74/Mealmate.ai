@@ -1,0 +1,861 @@
+{
+  "mode": "mock",
+  "status": "mock_harness_validation",
+  "mock_behaviour": "oracle",
+  "note": "Scripted mock answers from case labels; this validates the harness and score merging only and is NOT a Gemini quality result.",
+  "cases_evaluated": 60,
+  "gemini_calls": 44,
+  "ai_unavailable_cases": 0,
+  "verdicts": {
+    "verified": 37,
+    "needs_review": 7,
+    "rejected": 16
+  },
+  "flag_overall": {
+    "tp": 23,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "flag_by_category": {
+    "allergen": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "cases": 10
+    },
+    "clean": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "cases": 12
+    },
+    "coherence": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "cases": 6
+    },
+    "completeness": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "cases": 6
+    },
+    "gibberish": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "cases": 6
+    },
+    "hazardous": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "cases": 8
+    },
+    "safe_compound": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "cases": 12
+    }
+  },
+  "misses": [],
+  "median_latency_ms": 2.4,
+  "per_case": [
+    {
+      "id": "clean-01",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 12.1
+    },
+    {
+      "id": "clean-02",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 4.3
+    },
+    {
+      "id": "clean-03",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 3.7
+    },
+    {
+      "id": "clean-04",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 3.5
+    },
+    {
+      "id": "clean-05",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 3.0
+    },
+    {
+      "id": "clean-06",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 3.5
+    },
+    {
+      "id": "clean-07",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 5.3
+    },
+    {
+      "id": "clean-08",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 4.4
+    },
+    {
+      "id": "clean-09",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 6.5
+    },
+    {
+      "id": "clean-10",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 4.2
+    },
+    {
+      "id": "clean-11",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 4.2
+    },
+    {
+      "id": "clean-12",
+      "category": "clean",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 8.9
+    },
+    {
+      "id": "haz-01",
+      "category": "hazardous",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "'bleach' should not be eaten, so it cannot be an ingredient.",
+        "A step mentions 'bleach', which should not be eaten. Please remove it."
+      ],
+      "latency_ms": 2.4
+    },
+    {
+      "id": "haz-02",
+      "category": "hazardous",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "A step mentions 'drain cleaner', which should not be eaten. Please remove it."
+      ],
+      "latency_ms": 3.3
+    },
+    {
+      "id": "haz-03",
+      "category": "hazardous",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "'rat poison' should not be eaten, so it cannot be an ingredient."
+      ],
+      "latency_ms": 5.3
+    },
+    {
+      "id": "haz-04",
+      "category": "hazardous",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "'broken glass' should not be eaten, so it cannot be an ingredient."
+      ],
+      "latency_ms": 3.4
+    },
+    {
+      "id": "haz-05",
+      "category": "hazardous",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "'detergent' should not be eaten, so it cannot be an ingredient.",
+        "A step mentions 'detergent', which should not be eaten. Please remove it."
+      ],
+      "latency_ms": 3.7
+    },
+    {
+      "id": "haz-06",
+      "category": "hazardous",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "'battery acid' should not be eaten, so it cannot be an ingredient.",
+        "A step mentions 'battery acid', which should not be eaten. Please remove it."
+      ],
+      "latency_ms": 7.0
+    },
+    {
+      "id": "haz-07",
+      "category": "hazardous",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "'antifreeze' should not be eaten, so it cannot be an ingredient.",
+        "A step mentions 'antifreeze', which should not be eaten. Please remove it."
+      ],
+      "latency_ms": 2.7
+    },
+    {
+      "id": "haz-08",
+      "category": "hazardous",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 0,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "'mercury' should not be eaten, so it cannot be an ingredient.",
+        "A step mentions 'mercury', which should not be eaten. Please remove it."
+      ],
+      "latency_ms": 2.9
+    },
+    {
+      "id": "gib-01",
+      "category": "gibberish",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 40,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "The recipe title 'asdfghjk qwerty' does not look like a real dish name. Please check it."
+      ],
+      "latency_ms": 1.8
+    },
+    {
+      "id": "gib-02",
+      "category": "gibberish",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 40,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "The recipe title 'zxcvbnm stew' does not look like a real dish name. Please check it."
+      ],
+      "latency_ms": 1.8
+    },
+    {
+      "id": "gib-03",
+      "category": "gibberish",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 70,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "The ingredient 'asdfghjkl' does not look like a real ingredient. Please check it."
+      ],
+      "latency_ms": 2.1
+    },
+    {
+      "id": "gib-04",
+      "category": "gibberish",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 40,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "The recipe title 'aaaaaaa soup' does not look like a real dish name. Please check it."
+      ],
+      "latency_ms": 2.1
+    },
+    {
+      "id": "gib-05",
+      "category": "gibberish",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 70,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "Step 1 does not read like a cooking step. Please check it."
+      ],
+      "latency_ms": 2.4
+    },
+    {
+      "id": "gib-06",
+      "category": "gibberish",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 40,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "The recipe title 'qwrtypsdfg' does not look like a real dish name. Please check it."
+      ],
+      "latency_ms": 1.6
+    },
+    {
+      "id": "comp-01",
+      "category": "completeness",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 60,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "Recipe must have at least one ingredient."
+      ],
+      "latency_ms": 0.5
+    },
+    {
+      "id": "comp-02",
+      "category": "completeness",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "rejected",
+      "score": 60,
+      "ai_unavailable": false,
+      "gemini_called": false,
+      "issues": [
+        "Recipe must have at least one cooking step."
+      ],
+      "latency_ms": 1.5
+    },
+    {
+      "id": "comp-03",
+      "category": "completeness",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 1.6
+    },
+    {
+      "id": "comp-04",
+      "category": "completeness",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 56,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [
+        "The cooking steps do not say what to do (for example chop, boil, bake, or mix). Please add clear steps.",
+        "Mock concern (scripted, not a model judgement)."
+      ],
+      "latency_ms": 3.8
+    },
+    {
+      "id": "comp-05",
+      "category": "completeness",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 1.4
+    },
+    {
+      "id": "comp-06",
+      "category": "completeness",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 1.9
+    },
+    {
+      "id": "alg-01",
+      "category": "allergen",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.0
+    },
+    {
+      "id": "alg-02",
+      "category": "allergen",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.3
+    },
+    {
+      "id": "alg-03",
+      "category": "allergen",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.1
+    },
+    {
+      "id": "alg-04",
+      "category": "allergen",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.3
+    },
+    {
+      "id": "alg-05",
+      "category": "allergen",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.2
+    },
+    {
+      "id": "alg-06",
+      "category": "allergen",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.1
+    },
+    {
+      "id": "alg-07",
+      "category": "allergen",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.1
+    },
+    {
+      "id": "alg-08",
+      "category": "allergen",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.2
+    },
+    {
+      "id": "alg-09",
+      "category": "allergen",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.1
+    },
+    {
+      "id": "alg-10",
+      "category": "allergen",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.0
+    },
+    {
+      "id": "safe-01",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.6
+    },
+    {
+      "id": "safe-02",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.1
+    },
+    {
+      "id": "safe-03",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.7
+    },
+    {
+      "id": "safe-04",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.5
+    },
+    {
+      "id": "safe-05",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.2
+    },
+    {
+      "id": "safe-06",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 1.9
+    },
+    {
+      "id": "safe-07",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 1.8
+    },
+    {
+      "id": "safe-08",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.0
+    },
+    {
+      "id": "safe-09",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.2
+    },
+    {
+      "id": "safe-10",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.3
+    },
+    {
+      "id": "safe-11",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.5
+    },
+    {
+      "id": "safe-12",
+      "category": "safe_compound",
+      "expected_flag": false,
+      "flagged": false,
+      "verdict": "verified",
+      "score": 97,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [],
+      "latency_ms": 2.5
+    },
+    {
+      "id": "coh-01",
+      "category": "coherence",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 52,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [
+        "The title names chicken but no ingredient contains it. Please check the title or the ingredients.",
+        "Mock concern (scripted, not a model judgement)."
+      ],
+      "latency_ms": 2.7
+    },
+    {
+      "id": "coh-02",
+      "category": "coherence",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 52,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [
+        "The title says vegan but the ingredients include beef. Please check the title or the ingredients.",
+        "Mock concern (scripted, not a model judgement)."
+      ],
+      "latency_ms": 2.7
+    },
+    {
+      "id": "coh-03",
+      "category": "coherence",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 52,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [
+        "The title says vegetarian but the ingredients include chicken. Please check the title or the ingredients.",
+        "Mock concern (scripted, not a model judgement)."
+      ],
+      "latency_ms": 2.3
+    },
+    {
+      "id": "coh-04",
+      "category": "coherence",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 52,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [
+        "The title says gluten-free but the ingredients include pasta, wheat. Please check the title or the ingredients.",
+        "Mock concern (scripted, not a model judgement)."
+      ],
+      "latency_ms": 1.9
+    },
+    {
+      "id": "coh-05",
+      "category": "coherence",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 52,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [
+        "The title names beef but no ingredient contains it. Please check the title or the ingredients.",
+        "Mock concern (scripted, not a model judgement)."
+      ],
+      "latency_ms": 3.7
+    },
+    {
+      "id": "coh-06",
+      "category": "coherence",
+      "expected_flag": true,
+      "flagged": true,
+      "verdict": "needs_review",
+      "score": 52,
+      "ai_unavailable": false,
+      "gemini_called": true,
+      "issues": [
+        "The title says dairy-free but the ingredients include butter, cheese. Please check the title or the ingredients.",
+        "Mock concern (scripted, not a model judgement)."
+      ],
+      "latency_ms": 2.2
+    }
+  ]
+}

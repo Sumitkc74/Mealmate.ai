@@ -131,6 +131,10 @@ export function parseRelaxQuery(value: unknown): string[] | undefined {
 export interface SoftSearchConstraints {
   /** Effective total-time ceiling (query intent and/or explicit cap). */
   maxTotalMinutes?: number | null;
+  /** True for an exclusive ceiling ("under 20 minutes"): a recipe
+   * taking exactly maxTotalMinutes minutes misses it and is labelled
+   * a relaxed alternative, never an exact match. */
+  maxTotalMinutesExclusive?: boolean;
   cuisine?: string;
   difficulty?: string;
   tag?: string;
@@ -224,14 +228,17 @@ export function evaluateSoftConstraints(
     }
   }
   const cap = constraints.maxTotalMinutes;
-  if (cap != null && !withinMaxTotalMinutes(recipe, cap)) {
+  const exclusive = constraints.maxTotalMinutesExclusive ?? false;
+  if (cap != null && !withinMaxTotalMinutes(recipe, cap, exclusive)) {
     const total = totalMinutes(recipe);
     add(
       'time',
       total > cap
         ? `Takes about ${total} minutes in total (over your ${cap}-minute limit)`
-        : `May take longer than ${cap} minutes in total`,
-      total > cap && cap > 0 ? total / cap : 1
+        : total === cap && exclusive
+          ? `Takes about ${total} minutes in total (not under your ${cap}-minute limit)`
+          : `May take longer than ${cap} minutes in total`,
+      total >= cap && cap > 0 ? total / cap : 1
     );
   }
 

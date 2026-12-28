@@ -315,6 +315,58 @@ async def test_estimate_nutrition_ml_and_litre_units(monkeypatch):
     assert result_l.calories == pytest.approx(610.0, abs=0.2)
 
 
+@pytest.mark.asyncio
+async def test_estimate_nutrition_usda_table_matching(monkeypatch):
+    monkeypatch.setattr(rv.gemini, "is_available", lambda: False)
+
+    async def estimate(ingredients, servings=1):
+        return await estimate_recipe_nutrition(EstimateNutritionRequest(
+            title="T", ingredients=ingredients, servings=servings))
+
+    # Water/salt are not the 50 kcal/100 g default; salt carries
+    # its sodium (1 tsp = 6 g -> ~2325 mg).
+    water = await estimate([{"name": "water", "quantity": 900, "unit": "ml"}])
+    assert water.calories == 0
+    salt = await estimate([{"name": "salt", "quantity": 1, "unit": "tsp"}])
+    assert salt.calories == 0
+    assert salt.sodium == pytest.approx(2325.5, abs=1)
+    # Longest match wins: peanut butter is not butter, coconut
+    # milk is not milk, green beans are not dry beans.
+    pb = await estimate([{"name": "peanut butter", "quantity": 100, "unit": "g"}])
+    assert pb.calories == pytest.approx(598, abs=1)
+    cm = await estimate([{"name": "coconut milk", "quantity": 100, "unit": "ml"}])
+    assert cm.calories == pytest.approx(197, abs=1)
+    gb = await estimate([{"name": "green beans", "quantity": 100, "unit": "g"}])
+    assert gb.calories == pytest.approx(31, abs=1)
+    # Plural -es folds: potatoes match potato, not the default.
+    potatoes = await estimate(
+        [{"name": "potatoes, cubed", "quantity": 100, "unit": "g"}])
+    assert potatoes.calories == pytest.approx(77, abs=1)
+    # Dry vs canned legumes: same 400 g, ~2.6x apart.
+    dry = await estimate(
+        [{"name": "dried kidney beans, soaked", "quantity": 400, "unit": "g"}],
+        servings=4)
+    canned = await estimate(
+        [{"name": "canned kidney beans, drained", "quantity": 400, "unit": "g"}],
+        servings=4)
+    assert dry.calories > canned.calories * 2
+    # Piece weights: 24 shrimp are ~288 g, not 2.4 kg; 12 basil
+    # leaves are ~12 g, not 1.2 kg.
+    shrimp = await estimate(
+        [{"name": "cooked shrimp", "quantity": 24, "unit": "pcs"}])
+    assert shrimp.calories == pytest.approx(99 * 2.88, abs=2)
+    basil = await estimate(
+        [{"name": "fresh basil leaves", "quantity": 12, "unit": "pcs"}])
+    assert basil.calories < 5
+    # Frying medium: only the absorbed share counts.
+    frying = await estimate(
+        [{"name": "vegetable oil for frying", "quantity": 750, "unit": "ml"}],
+        servings=4)
+    plain = await estimate(
+        [{"name": "vegetable oil", "quantity": 750, "unit": "ml"}], servings=4)
+    assert frying.calories == pytest.approx(plain.calories * 0.10, rel=0.01)
+
+
 def test_detected_allergens_new_mappings():
     result = deterministic_verify(
         _valid_req(

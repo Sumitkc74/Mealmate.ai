@@ -10,7 +10,7 @@ against code/reports/live health, not accepted on assertion.
 | Claim | Verdict | Evidence |
 |---|---|---|
 | Relaxed results labelled exact | Was true; fixed in the 19-point batch | `searchClassification.ts` + regression tests: no "Exact matches" heading when every result was relaxed |
-| Semantic search only +2.4pp P@5 over keyword | True, and not statistically distinguishable | `baseline_compare_report.md`: semantic−keyword P@5 +0.0187, 95% CI [−0.0267, 0.0667], p=0.45. Hybrid RRF−keyword is significant (+0.04, p=0.0078; MRR +0.0919, p=0.0011) — the defensible claim is hybrid, not semantic alone |
+| Semantic search only +2.4pp P@5 over keyword | True, and not statistically distinguishable | `baseline_compare_report.md`: semantic−keyword P@5 +0.0187, 95% CI [−0.0267, 0.0667], p=0.45. After Holm correction across 16 comparisons, only hybrid RRF−keyword MRR survives (+0.0919, raw p=0.0011, Holm p=0.0176); hybrid P@5 (raw p=0.0078, Holm p=0.1170) is suggestive, not established |
 | Similar-recipe ceiling-normalized P@5 49.92% | Outdated | Current run 0.5814 [share of the maximum the label sizes allow], Hit@5 0.9762, 42 cases (`ai_eval_report.md`). Still the weakest retrieval task |
 | Vision misses ~29% of labelled ingredients | True | 120-image AICook: recall 0.7102 [share of labelled items named], strict precision 0.7461 [all named items counted] / vocabulary precision 0.9517 [only the 30 labelled classes counted]. One fridge, fixed camera — generalization unproven |
 | Author-generated labels, no independent evaluators | True, blocked | Single-rater disclosed everywhere; needs people, cannot be fixed in code |
@@ -34,3 +34,29 @@ against code/reports/live health, not accepted on assertion.
 
 No new features. New work must be correctness, a measured AI
 improvement against a baseline with intervals, or validation.
+
+## Second critical review (8.5/10, through 7ba792d) — 17-point triage
+
+**6 done, 5 partial, 6 blocked.**
+
+Done: (2) nutrition validated vs USDA SR Legacy (175 exact entries,
+calories median error 0.0%; library stated values remain the ceiling);
+(3) corruption detection quantity_x10 50%→93.8%, salt 45.1%→100%,
+servings 20.7%→93.9%, clean false flags 0/82; (8) hybrid RRF was
+eval-only, now production `POST /search` (P@5 0.4027 on eval corpus);
+(13) README/coverage docs; (14) "under 20" exclusive end-to-end;
+(15) generated metrics `--check` + CI test. Plus Holm correction:
+only hybrid−keyword MRR survives 16 comparisons.
+
+Partial: (5) vision recall/strict precision — prompt changed, no
+measured improvement yet, needs owner re-run; (9) authenticated E2E
+expanded server-side (cookie session, ownership), browser signed-in
+journey still mocked/guest; (10) Gemini verifier harness separate,
+live run owner-key gated; (11) repeated-eval variability harness,
+live run gated; (12) gen-05 exact failure unrecoverable from Dec 26
+summary, future failures record reasons + raw excerpts.
+
+Blocked (need people/money/data): (1) AI availability — paid
+always-on hosting decision; (4) multi-kitchen vision photos;
+(6) independent evaluators; (7) unseen independently labelled cases;
+(16) real-user usability; (17) independent security/accessibility.

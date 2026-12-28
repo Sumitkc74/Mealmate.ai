@@ -1,0 +1,213 @@
+{
+  "reference": {
+    "dataset": "USDA FoodData Central SR Legacy (April 2018)",
+    "download_url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip",
+    "foods_in_dataset": 7793,
+    "licence": "CC0 1.0 public domain"
+  },
+  "table_entries": 196,
+  "mapped_exact": 175,
+  "mapped_approximation": 26,
+  "unmapped_keys": [
+    "honey",
+    "spice",
+    "star anise",
+    "unsalted butter"
+  ],
+  "exact_entry_errors": {
+    "calories": {
+      "entries": 175,
+      "median_abs_pct_error": 0.0,
+      "mean_abs_pct_error": 0.0,
+      "within_10pct": 1.0
+    },
+    "protein": {
+      "entries": 175,
+      "median_abs_pct_error": 0.0032,
+      "mean_abs_pct_error": 0.0217,
+      "within_10pct": 0.9543
+    },
+    "carbs": {
+      "entries": 175,
+      "median_abs_pct_error": 0.0008,
+      "mean_abs_pct_error": 0.008,
+      "within_10pct": 0.9886
+    },
+    "fat": {
+      "entries": 175,
+      "median_abs_pct_error": 0.004,
+      "mean_abs_pct_error": 0.0677,
+      "within_10pct": 0.8514
+    },
+    "fiber": {
+      "entries": 170,
+      "median_abs_pct_error": 0.0,
+      "mean_abs_pct_error": 0.0059,
+      "within_10pct": 0.9941
+    },
+    "sodium": {
+      "entries": 175,
+      "median_abs_pct_error": 0.0,
+      "mean_abs_pct_error": 0.0,
+      "within_10pct": 1.0
+    }
+  },
+  "approximation_entry_errors": {
+    "calories": {
+      "entries": 26,
+      "median_abs_pct_error": 0.0,
+      "mean_abs_pct_error": 0.0,
+      "within_10pct": 1.0
+    },
+    "protein": {
+      "entries": 26,
+      "median_abs_pct_error": 0.0034,
+      "mean_abs_pct_error": 0.0065,
+      "within_10pct": 1.0
+    },
+    "carbs": {
+      "entries": 26,
+      "median_abs_pct_error": 0.0003,
+      "mean_abs_pct_error": 0.0027,
+      "within_10pct": 1.0
+    },
+    "fat": {
+      "entries": 26,
+      "median_abs_pct_error": 0.0159,
+      "mean_abs_pct_error": 0.0405,
+      "within_10pct": 0.8846
+    },
+    "fiber": {
+      "entries": 25,
+      "median_abs_pct_error": 0.0,
+      "mean_abs_pct_error": 0.0,
+      "within_10pct": 1.0
+    },
+    "sodium": {
+      "entries": 26,
+      "median_abs_pct_error": 0.0,
+      "mean_abs_pct_error": 0.1144,
+      "within_10pct": 0.8846
+    }
+  },
+  "worst_exact_calorie_entries": [
+    {
+      "key": "water",
+      "variant": "table",
+      "fdc_id": 173647,
+      "usda": "Beverages, water, tap, drinking",
+      "calorie_abs_pct_error": 0.0
+    },
+    {
+      "key": "salt",
+      "variant": "table",
+      "fdc_id": 173468,
+      "usda": "Salt, table",
+      "calorie_abs_pct_error": 0.0
+    },
+    {
+      "key": "baking soda",
+      "variant": "table",
+      "fdc_id": 175040,
+      "usda": "Leavening agents, baking soda",
+      "calorie_abs_pct_error": 0.0
+    },
+    {
+      "key": "baking powder",
+      "variant": "table",
+      "fdc_id": 172803,
+      "usda": "Leavening agents, baking powder, double-acting, sodium aluminum sulfate",
+      "calorie_abs_pct_error": 0.0
+    },
+    {
+      "key": "vinegar",
+      "variant": "table",
+      "fdc_id": 173469,
+      "usda": "Vinegar, cider",
+      "calorie_abs_pct_error": 0.0
+    },
+    {
+      "key": "balsamic vinegar",
+      "variant": "table",
+      "fdc_id": 172241,
+      "usda": "Vinegar, balsamic",
+      "calorie_abs_pct_error": 0.0
+    },
+    {
+      "key": "chicken stock",
+      "variant": "table",
+      "fdc_id": 172884,
+      "usda": "Soup, stock, chicken, home-prepared",
+      "calorie_abs_pct_error": 0.0
+    },
+    {
+      "key": "vegetable stock",
+      "variant": "table",
+      "fdc_id": 171180,
+      "usda": "Soup, SWANSON, vegetable broth",
+      "calorie_abs_pct_error": 0.0
+    },
+    {
+      "key": "beef stock",
+      "variant": "table",
+      "fdc_id": 172883,
+      "usda": "Soup, stock, beef, home-prepared",
+      "calorie_abs_pct_error": 0.0
+    },
+    {
+      "key": "pasta",
+      "variant": "table",
+      "fdc_id": 168927,
+      "usda": "Pasta, dry, unenriched",
+      "calorie_abs_pct_error": 0.0
+    }
+  ],
+  "library_coverage": {
+    "recipes": 82,
+    "matched_mass_share": 0.99,
+    "unmatched_mass_share": 0.01,
+    "top_unmatched": [
+      {
+        "name": "saltine crackers",
+        "grams": 600
+      },
+      {
+        "name": "frozen french fries",
+        "grams": 400
+      },
+      {
+        "name": "filo pastry sheets",
+        "grams": 180
+      },
+      {
+        "name": "fermented tea leaves (laphet), rinsed and chopped",
+        "grams": 120
+      },
+      {
+        "name": "mirin",
+        "grams": 102
+      },
+      {
+        "name": "okonomiyaki sauce or tonkatsu sauce",
+        "grams": 84
+      },
+      {
+        "name": "lemongrass stalks, tender part minced",
+        "grams": 60
+      },
+      {
+        "name": "lemongrass stalks, bruised",
+        "grams": 60
+      },
+      {
+        "name": "laksa paste or red curry paste",
+        "grams": 48
+      },
+      {
+        "name": "hot pepper sauce",
+        "grams": 24
+      }
+    ]
+  },
+  "note": "Ingredient-level agreement with USDA per-100 g values. Recipe totals also depend on piece/cup/spoon weights and on how much frying oil or marinade is actually eaten, which no ingredient table settles; the library's stated nutrition is author-estimated and is compared separately in eval_recipe_depth.py."
+}

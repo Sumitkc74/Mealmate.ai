@@ -1,0 +1,406 @@
+{
+  "mode": "mock",
+  "status": "mock_harness_validation",
+  "note": "Deterministic mock provider: repeats are identical by construction, so zero spread validates the statistics only and is NOT a model-variability result.",
+  "repeats_requested": 3,
+  "calls_made": 144,
+  "repeats_completed": 3,
+  "cases_per_repeat": 48,
+  "per_repeat": [
+    {
+      "repeat": 1,
+      "passed": 48,
+      "cases": 48,
+      "pass_rate": 1.0,
+      "failed_case_ids": []
+    },
+    {
+      "repeat": 2,
+      "passed": 48,
+      "cases": 48,
+      "pass_rate": 1.0,
+      "failed_case_ids": []
+    },
+    {
+      "repeat": 3,
+      "passed": 48,
+      "cases": 48,
+      "pass_rate": 1.0,
+      "failed_case_ids": []
+    }
+  ],
+  "pass_rate_mean": 1.0,
+  "pass_rate_stdev": 0.0,
+  "pass_rate_min": 1.0,
+  "pass_rate_max": 1.0,
+  "pass_rate_range": 0.0,
+  "unanimous_pass": 48,
+  "unanimous_fail": 0,
+  "flipping_cases": [],
+  "per_kind": {
+    "chat_grounding": {
+      "cases": 12,
+      "mean_pass_rate": 1.0,
+      "flipping_case_ids": []
+    },
+    "meal_plan": {
+      "cases": 12,
+      "mean_pass_rate": 1.0,
+      "flipping_case_ids": []
+    },
+    "pantry_photo": {
+      "cases": 12,
+      "mean_pass_rate": 1.0,
+      "flipping_case_ids": []
+    },
+    "recipe_generation": {
+      "cases": 12,
+      "mean_pass_rate": 1.0,
+      "flipping_case_ids": []
+    }
+  },
+  "failed_check_frequency": {},
+  "per_case": [
+    {
+      "id": "chat-01",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "chat-02",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "chat-03",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "chat-04",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "chat-05",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "chat-06",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "chat-07",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "chat-08",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "chat-09",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "chat-10",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "chat-11",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "chat-12",
+      "kind": "chat_grounding",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-01",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-02",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-03",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-04",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-05",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-06",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-07",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-08",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-09",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-10",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-11",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "plan-12",
+      "kind": "meal_plan",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-01",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-02",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-03",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-04",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-05",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-06",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-07",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-08",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-09",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-10",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-11",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "gen-12",
+      "kind": "recipe_generation",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-01",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-02",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-03",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-04",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-05",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-06",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-07",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-08",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-09",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-10",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-11",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "id": "photo-12",
+      "kind": "pantry_photo",
+      "passes": 3,
+      "repeats": 3,
+      "pass_rate": 1.0
+    }
+  ],
+  "failures_by_repeat": [
+    [],
+    [],
+    []
+  ]
+}

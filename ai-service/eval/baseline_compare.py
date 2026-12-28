@@ -10,8 +10,15 @@ Same hand-labeled search queries and expanded 134-recipe corpus as
   recommender indexes (`app._text.doc_text`), no query expansion,
   no LSA, no exact-term boosts -- the lexical baseline the semantic
   blend has to beat;
-- semantic: `RecommenderService.search` (TF-IDF/LSA blend + boosts);
+- semantic: `RecommenderService.search_semantic` (TF-IDF/LSA blend + boosts);
 - hybrid: reciprocal-rank fusion (k=60) of keyword + semantic.
+
+Production `RecommenderService.search` (POST /search) deploys the
+hybrid ranking since Dec 27, 2026; this script keeps measuring
+the semantic arm separately via `search_semantic` so the four-way
+comparison stays valid. (Production keyword arm runs over the
+same hard-filtered set as the semantic arm; the keyword arm here
+is the unfiltered stand-in originally measured.)
 
 Metrics per ranker: P@5 [share of top-5 labeled relevant], hit@5
 [a relevant result in the top 5], MRR [mean reciprocal rank of the
@@ -27,9 +34,15 @@ on the same queries: mean difference, bootstrap 95% CI of the
 difference, a paired sign-flip permutation p-value [share of random
 sign flips of the per-query differences at least as extreme as the
 observed mean difference; small = the difference is unlikely to be
-sampling noise], and win/tie/loss counts. With 75 queries a few
-points of P@5 is within noise; the report says so instead of
-declaring a winner the sample cannot support.
+sampling noise], and win/tie/loss counts. The 16 paired p-values
+(4 ranker pairs x 4 metrics) also carry Holm and Bonferroni
+multiple-comparison adjusted p-values [the same p-values made
+stricter to account for running 16 tests at once, so one lucky
+small p is not read as a real difference]; only a comparison whose
+Holm-adjusted p stays at or under 0.05 is called significant after
+correction. With 75 queries a few points of P@5 is within noise;
+the report says so instead of declaring a winner the sample cannot
+support.
 
 No LLM, no network, deterministic. Run from ai-service:
 ``python eval/baseline_compare.py``
@@ -177,6 +190,54 @@ def paired_comparison(a: list[float], b: list[float],
     }
 
 
+def holm_adjusted_pvalues(pvalues: list[float]) -> list[float]:
+    """Holm step-down adjusted p-values, in the input order.
+
+    Sort ascending; the i-th smallest (0-based) is multiplied by
+    (m - i), capped at 1, and forced non-decreasing along the sorted
+    order so a later (larger) raw p never gets a smaller adjusted p
+    than an earlier one.
+    """
+    m = len(pvalues)
+    order = sorted(range(m), key=lambda i: pvalues[i])
+    adjusted = [1.0] * m
+    running_max = 0.0
+    for rank, idx in enumerate(order):
+        running_max = max(running_max, min(1.0, (m - rank) * pvalues[idx]))
+        adjusted[idx] = running_max
+    return adjusted
+
+
+def bonferroni_adjusted_pvalues(pvalues: list[float]) -> list[float]:
+    """Bonferroni adjusted p-values: each raw p times the test count."""
+    m = len(pvalues)
+    return [min(1.0, m * p) for p in pvalues]
+
+
+def apply_multiple_comparison_correction(
+        paired: dict[str, dict[str, dict[str, Any]]]) -> int:
+    """Add Holm/Bonferroni adjusted p-values to every paired comparison.
+
+    The family is every comparison in ``paired`` (ranker pairs x
+    metrics -- 16 for the current report). Each entry gains
+    ``holm_adjusted_p``, ``bonferroni_adjusted_p`` and
+    ``significant_after_holm_at_0_05``. Returns the family size.
+    Adjusted values are computed from the reported (rounded)
+    permutation p-values, so they can be recomputed from the report
+    JSON alone.
+    """
+    entries = [entry for by_metric in paired.values()
+               for entry in by_metric.values()]
+    raw = [entry["permutation_p"] for entry in entries]
+    for entry, holm, bonferroni in zip(
+            entries, holm_adjusted_pvalues(raw),
+            bonferroni_adjusted_pvalues(raw), strict=True):
+        entry["holm_adjusted_p"] = round(holm, 4)
+        entry["bonferroni_adjusted_p"] = round(bonferroni, 4)
+        entry["significant_after_holm_at_0_05"] = bool(holm <= 0.05)
+    return len(entries)
+
+
 def main() -> int:
     corpus = json.loads(CORPUS.read_text(encoding="utf-8"))
     recipes = corpus["recipes"] if isinstance(corpus, dict) else corpus
@@ -187,7 +248,7 @@ def main() -> int:
     rankers: dict[str, Any] = {
         "keyword": lambda q: keyword_rank(q, recipes),
         "tfidf": tfidf_ranker(recipes),
-        "semantic": lambda q: [h.recipe_id for h in service.search(q, top_k=10)],
+        "semantic": lambda q: [h.recipe_id for h in service.search_semantic(q, top_k=10)],
     }
     rankers["hybrid_rrf"] = lambda q: rrf([rankers["keyword"](q), rankers["semantic"](q)])
 
@@ -197,6 +258,13 @@ def main() -> int:
             "bootstrap_resamples": BOOTSTRAP_RESAMPLES,
             "permutations": PERMUTATIONS,
             "seed": SEED,
+            "multiple_comparison_correction": "Holm (step-down) and "
+                    "Bonferroni adjusted p-values over the family of all "
+                    "paired comparisons (4 ranker pairs x 4 metrics = 16), "
+                    "computed from the reported permutation p-values. "
+                    "significant_at_0_05 is the uncorrected bootstrap-CI "
+                    "check; significant_after_holm_at_0_05 is the "
+                    "corrected claim.",
             "note": "CIs resample queries with replacement; paired tests flip "
                     "the sign of per-query differences. 75 queries cannot "
                     "resolve a few points of P@5 -- non-significant means "
@@ -230,6 +298,8 @@ def main() -> int:
                                    [r[key] for r in per_query[b]])
             for key in METRIC_KEYS
         }
+    family_size = apply_multiple_comparison_correction(
+        results["paired_comparisons"])
 
     REPORTS.mkdir(parents=True, exist_ok=True)
     (REPORTS / "baseline_compare_results.json").write_text(
@@ -263,22 +333,29 @@ def main() -> int:
         "Mean difference with bootstrap 95% CI [interval for the true "
         "mean difference], paired sign-flip permutation p [share of "
         "random sign flips at least as extreme; small = unlikely to be "
-        "sampling noise], and win/tie/loss query counts. A CI covering "
+        "sampling noise], Holm and Bonferroni adjusted p [the same "
+        f"p-values made stricter for running {family_size} comparisons "
+        "at once], and win/tie/loss query counts. A CI covering "
         "0 means the sample cannot distinguish the rankers on that "
-        "metric -- not that they are equal. 16 comparisons are shown "
-        "without multiple-comparison correction, so a lone p just "
-        "under 0.05 should be read cautiously.", "",
-        "| Comparison | Metric | Mean diff | 95% CI | Permutation p | W/T/L | "
-        "Significant at 0.05 |",
-        "| --- | --- | ---: | ---: | ---: | ---: | --- |",
+        "metric -- not that they are equal. 'Significant (uncorrected)' "
+        "is the bootstrap CI excluding 0; 'Significant after Holm' is "
+        "the corrected claim and the one to quote -- with "
+        f"{family_size} comparisons, a lone raw p just under 0.05 is "
+        "expected by chance alone.", "",
+        "| Comparison | Metric | Mean diff | 95% CI | Permutation p | "
+        "Holm p | Bonferroni p | W/T/L | Significant (uncorrected) | "
+        "Significant after Holm |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
     ]
     for comp, by_metric in results["paired_comparisons"].items():
         for key, c in by_metric.items():
             lines.append(
                 f"| {comp} | {key} | {c['mean_diff']} | "
                 f"[{c['ci95'][0]}, {c['ci95'][1]}] | {c['permutation_p']} | "
+                f"{c['holm_adjusted_p']} | {c['bonferroni_adjusted_p']} | "
                 f"{c['wins']}/{c['ties']}/{c['losses']} | "
-                f"{'yes' if c['significant_at_0_05'] else 'no'} |")
+                f"{'yes' if c['significant_at_0_05'] else 'no'} | "
+                f"{'yes' if c['significant_after_holm_at_0_05'] else 'no'} |")
     lines += ["", "Reproduce: `python eval/baseline_compare.py` (from ai-service)."]
     (REPORTS / "baseline_compare_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     for name, a in results["rankers"].items():

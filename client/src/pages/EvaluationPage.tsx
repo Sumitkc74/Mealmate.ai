@@ -6,8 +6,10 @@ import evalMetrics from '@/data/evalMetrics.generated.json';
  * Measured results, generated from the checked-in report artifacts
  * in ai-service/eval/reports/ by scripts/generate-eval-metrics.mjs
  * (client/src/data/evalMetrics.generated.json). The script validates
- * every field it copies and fails on a missing one, so these numbers
- * cannot drift from the report files by hand-editing. They are a
+ * every field it copies and fails on a missing one, and its --check
+ * mode (run by evalMetricsGenerated.test.ts in CI) rebuilds the file
+ * from the source reports and fails on any differing field, so these
+ * numbers cannot drift from the report files by hand-editing. They are a
  * static snapshot of dated runs — not fetched live, and they do not
  * change as the recipe library changes. Test coverage is the one
  * exception: it is a dated snapshot from a coverage run, not a

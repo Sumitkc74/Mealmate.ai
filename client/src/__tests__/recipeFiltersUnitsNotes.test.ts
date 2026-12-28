@@ -91,6 +91,13 @@ describe('recipeFilters', () => {
     const quick = recipe({ prepTime: 5, cookTime: 10 });
     expect(matchesClientFilters(quick, { maxTotalMinutes: 15 })).toBe(true);
     expect(matchesClientFilters(quick, { maxTotalMinutes: 14 })).toBe(false);
+    // Inclusive "up to 15" includes exactly 15; exclusive "under 15" does not.
+    expect(
+      matchesClientFilters(quick, { maxTotalMinutes: 15, maxTotalMinutesExclusive: true })
+    ).toBe(false);
+    expect(
+      matchesClientFilters(quick, { maxTotalMinutes: 16, maxTotalMinutesExclusive: true })
+    ).toBe(true);
     expect(
       matchesClientFilters(quick, {
         diet: 'saved',

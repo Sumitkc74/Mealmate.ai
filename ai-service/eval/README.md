@@ -354,12 +354,21 @@ comparisons (mean difference, CI, sign-flip permutation p
 Keyword P@5 0.3600, TF-IDF 0.3493, semantic 0.3787, hybrid-RRF
 0.4000. Semantic minus keyword P@5 +0.0187, CI [-0.0267, 0.0667],
 p=0.4473 -- not significant; semantic minus TF-IDF +0.0293,
-CI [-0.0107, 0.0693], p=0.186 -- not significant. Hybrid minus
-keyword P@5 +0.0400, CI [0.0133, 0.0693], p=0.0078, and hybrid
-minus semantic MRR +0.0589 / recall@10 +0.0368 are significant
-(16 comparisons, no multiple-comparison correction). Honest read:
+CI [-0.0107, 0.0693], p=0.186 -- not significant. Multiple-
+comparison correction over all 16 paired comparisons (4 ranker
+pairs x 4 metrics; Holm step-down and Bonferroni, recomputed from
+the reported permutation p-values -- adjusted p [raw p made
+stricter for running 16 tests at once]) leaves exactly one
+significant result: hybrid minus keyword MRR +0.0919, raw
+p=0.0011, Holm p=0.0176, Bonferroni p=0.0176. The other raw
+p < 0.05 results do not survive correction: hybrid minus keyword
+P@5 +0.0400, raw p=0.0078, Holm p=0.1170; hybrid minus semantic
+recall@10 +0.0368, raw p=0.0167, Holm p=0.2338; hybrid minus
+semantic MRR +0.0589, raw p=0.0176, Holm p=0.2338. Honest read:
 75 queries cannot distinguish semantic from keyword/TF-IDF on
-P@5; the hybrid's edge over keyword is the supported claim.
+P@5, and after correction the only supported claim is the
+hybrid's MRR edge over keyword -- the hybrid P@5 and
+hybrid-over-semantic gains are suggestive, not established.
 Report: `reports/baseline_compare_report.md`.
 
 ## Recipe depth + verifier evaluation (Dec 27, 2026)

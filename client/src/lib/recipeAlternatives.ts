@@ -1,6 +1,7 @@
 import type { Recipe } from '@/types';
 import { findAllergyConflict } from '@/lib/allergens';
 import {
+  combineTimeCaps,
   findDietaryConflict,
   hardDietaryTerms,
   hasRequiredIngredients,
@@ -77,6 +78,10 @@ export interface AlternativeOptions {
   diet?: string;
   mealType?: string;
   maxTotalMinutes?: number | null;
+  /** True when maxTotalMinutes is exclusive ("under 20"): exactly
+   * that many minutes misses it. The query's own phrasing is
+   * combined in too. */
+  maxTotalMinutesExclusive?: boolean;
   maxPrepMinutes?: number | null;
   cuisine?: string;
   tag?: string;
@@ -410,27 +415,37 @@ export function rankRecipeAlternatives(
   }
   // The stricter of the filter cap and the time named in the search
   // words ("quick", "under 20 minutes") is the preference to label.
-  const totalCaps = [options.maxTotalMinutes, intent.maxTotalMinutes].filter(
-    (v): v is number => v != null
+  // "Under 20" is exclusive: exactly 20 minutes misses it and is
+  // labelled, never counted as meeting the limit.
+  const timeCap = combineTimeCaps(
+    options.maxTotalMinutes != null
+      ? { minutes: options.maxTotalMinutes, exclusive: options.maxTotalMinutesExclusive ?? false }
+      : null,
+    intent.maxTotalMinutes != null
+      ? { minutes: intent.maxTotalMinutes, exclusive: intent.maxTotalMinutesExclusive }
+      : null
   );
-  if (totalCaps.length) {
-    const cap = Math.min(...totalCaps);
+  if (timeCap) {
+    const cap = timeCap.minutes;
+    const exclusive = timeCap.exclusive;
     soft.push({
       key: 'max-total-time',
       label: (r) => {
         const total = recipeTotalMinutes(r);
-        return total > cap
-          ? `Takes about ${total} minutes in total (over your ${cap}-minute limit)`
-          : `May take longer than ${cap} minutes in total`;
+        if (total > cap)
+          return `Takes about ${total} minutes in total (over your ${cap}-minute limit)`;
+        if (total === cap && exclusive)
+          return `Takes about ${total} minutes in total (not under your ${cap}-minute limit)`;
+        return `May take longer than ${cap} minutes in total`;
       },
       penalty: 24,
       // Degree = how far over the cap, as a ratio: 35 minutes against
       // a 30 cap is a near miss, 180 minutes is six times over.
       // Unknown time (no minutes, no quick tag) counts as 1.
       violation: (r) => {
-        if (withinMaxTotalMinutes(r, cap)) return 0;
+        if (withinMaxTotalMinutes(r, cap, exclusive)) return 0;
         const total = recipeTotalMinutes(r);
-        return total > cap && cap > 0 ? total / cap : 1;
+        return total >= cap && cap > 0 ? total / cap : 1;
       },
     });
   }

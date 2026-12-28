@@ -103,6 +103,7 @@
     "bootstrap_resamples": 10000,
     "permutations": 10000,
     "seed": 20261227,
+    "multiple_comparison_correction": "Holm (step-down) and Bonferroni adjusted p-values over the family of all paired comparisons (4 ranker pairs x 4 metrics = 16), computed from the reported permutation p-values. significant_at_0_05 is the uncorrected bootstrap-CI check; significant_after_holm_at_0_05 is the corrected claim.",
     "note": "CIs resample queries with replacement; paired tests flip the sign of per-query differences. 75 queries cannot resolve a few points of P@5 -- non-significant means 'not distinguishable on this sample', not 'equal'."
   },
   "paired_comparisons": {
@@ -117,7 +118,10 @@
         "wins": 17,
         "ties": 44,
         "losses": 14,
-        "significant_at_0_05": false
+        "significant_at_0_05": false,
+        "holm_adjusted_p": 1.0,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       },
       "hit_at_5": {
         "mean_diff": 0.0133,
@@ -129,7 +133,10 @@
         "wins": 4,
         "ties": 68,
         "losses": 3,
-        "significant_at_0_05": false
+        "significant_at_0_05": false,
+        "holm_adjusted_p": 1.0,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       },
       "mrr": {
         "mean_diff": 0.0329,
@@ -141,7 +148,10 @@
         "wins": 15,
         "ties": 47,
         "losses": 13,
-        "significant_at_0_05": false
+        "significant_at_0_05": false,
+        "holm_adjusted_p": 1.0,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       },
       "recall_at_10": {
         "mean_diff": -0.0037,
@@ -153,7 +163,10 @@
         "wins": 12,
         "ties": 46,
         "losses": 17,
-        "significant_at_0_05": false
+        "significant_at_0_05": false,
+        "holm_adjusted_p": 1.0,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       }
     },
     "semantic_minus_tfidf": {
@@ -167,7 +180,10 @@
         "wins": 16,
         "ties": 48,
         "losses": 11,
-        "significant_at_0_05": false
+        "significant_at_0_05": false,
+        "holm_adjusted_p": 1.0,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       },
       "hit_at_5": {
         "mean_diff": 0.0,
@@ -179,7 +195,10 @@
         "wins": 3,
         "ties": 69,
         "losses": 3,
-        "significant_at_0_05": false
+        "significant_at_0_05": false,
+        "holm_adjusted_p": 1.0,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       },
       "mrr": {
         "mean_diff": 0.0571,
@@ -191,7 +210,10 @@
         "wins": 14,
         "ties": 55,
         "losses": 6,
-        "significant_at_0_05": false
+        "significant_at_0_05": false,
+        "holm_adjusted_p": 0.7968,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       },
       "recall_at_10": {
         "mean_diff": 0.0266,
@@ -203,7 +225,10 @@
         "wins": 15,
         "ties": 52,
         "losses": 8,
-        "significant_at_0_05": false
+        "significant_at_0_05": false,
+        "holm_adjusted_p": 1.0,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       }
     },
     "hybrid_rrf_minus_semantic": {
@@ -217,7 +242,10 @@
         "wins": 15,
         "ties": 50,
         "losses": 10,
-        "significant_at_0_05": false
+        "significant_at_0_05": false,
+        "holm_adjusted_p": 1.0,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       },
       "hit_at_5": {
         "mean_diff": 0.04,
@@ -229,7 +257,10 @@
         "wins": 4,
         "ties": 70,
         "losses": 1,
-        "significant_at_0_05": false
+        "significant_at_0_05": false,
+        "holm_adjusted_p": 1.0,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       },
       "mrr": {
         "mean_diff": 0.0589,
@@ -241,7 +272,10 @@
         "wins": 13,
         "ties": 58,
         "losses": 4,
-        "significant_at_0_05": true
+        "significant_at_0_05": true,
+        "holm_adjusted_p": 0.2338,
+        "bonferroni_adjusted_p": 0.2816,
+        "significant_after_holm_at_0_05": false
       },
       "recall_at_10": {
         "mean_diff": 0.0368,
@@ -253,7 +287,10 @@
         "wins": 13,
         "ties": 59,
         "losses": 3,
-        "significant_at_0_05": true
+        "significant_at_0_05": true,
+        "holm_adjusted_p": 0.2338,
+        "bonferroni_adjusted_p": 0.2672,
+        "significant_after_holm_at_0_05": false
       }
     },
     "hybrid_rrf_minus_keyword": {
@@ -267,7 +304,10 @@
         "wins": 16,
         "ties": 55,
         "losses": 4,
-        "significant_at_0_05": true
+        "significant_at_0_05": true,
+        "holm_adjusted_p": 0.117,
+        "bonferroni_adjusted_p": 0.1248,
+        "significant_after_holm_at_0_05": false
       },
       "hit_at_5": {
         "mean_diff": 0.0533,
@@ -279,7 +319,10 @@
         "wins": 4,
         "ties": 71,
         "losses": 0,
-        "significant_at_0_05": true
+        "significant_at_0_05": true,
+        "holm_adjusted_p": 1.0,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       },
       "mrr": {
         "mean_diff": 0.0919,
@@ -291,7 +334,10 @@
         "wins": 17,
         "ties": 55,
         "losses": 3,
-        "significant_at_0_05": true
+        "significant_at_0_05": true,
+        "holm_adjusted_p": 0.0176,
+        "bonferroni_adjusted_p": 0.0176,
+        "significant_after_holm_at_0_05": true
       },
       "recall_at_10": {
         "mean_diff": 0.0331,
@@ -303,7 +349,10 @@
         "wins": 12,
         "ties": 56,
         "losses": 7,
-        "significant_at_0_05": false
+        "significant_at_0_05": false,
+        "holm_adjusted_p": 1.0,
+        "bonferroni_adjusted_p": 1.0,
+        "significant_after_holm_at_0_05": false
       }
     }
   }

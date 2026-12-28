@@ -64,177 +64,32 @@ against the local dev server with a mocked API) is documented in
 `client/e2e/README.md`; run it with `cd client && npm run test:e2e`.
 It is not part of the coverage percentages above.
 
-## CI automation (owner adds the workflow file)
+## CI automation
 
-Coverage is not uploaded by CI yet: `.github/workflows/ci.yml` runs
-the suites without coverage reporters and uploads only AI eval
-reports. The workflow below adds per-layer coverage jobs, the
-Playwright E2E job, and a summary job that posts the combined table
-to the run summary and uploads it as an artifact. It is a separate
-file, so the existing CI is untouched.
+Coverage runs in CI via `.github/workflows/coverage.yml`
+("Coverage & E2E", badge at the top of the README) on every push
+and pull request to `main`, plus manual `workflow_dispatch`. It is
+a separate workflow from `.github/workflows/ci.yml`, so the main
+CI pipeline is untouched. No secrets or variables are needed; the
+E2E job runs against the local dev server with a mocked API.
 
-To add it: on GitHub, **Add file → Create new file**, name it
-`.github/workflows/coverage.yml`, paste the YAML exactly, and commit
-to `main`. (Workflow files cannot be written by the automated push
-tool used for the rest of this repo — it returns 403 — so this one
-file is a manual paste.) No secrets or variables are needed; the E2E
-job runs against the local dev server with a mocked API.
+Jobs:
 
-```yaml
-name: Coverage & E2E
+| Job | What it runs | Artifact |
+|---|---|---|
+| Client coverage | `cd client && npm ci && npm run test:coverage` (Vitest + v8) | `coverage-client` (`client/coverage/lcov.info`) |
+| Server coverage | `cd server && npm ci && npm run test:coverage -- --runInBand` (Jest) | `coverage-server` (`server/coverage/lcov.info`) |
+| AI service coverage | `pip install -r requirements.txt -r requirements-dev.txt`, then `python -m pytest tests --cov=app --cov-branch --cov-report=json:coverage.json` | `coverage-ai` (`ai-service/coverage.json`) |
+| Browser E2E | Playwright Chromium, `cd client && npm run test:e2e` (mocked API) | `playwright-results` on failure only |
+| Coverage summary | Downloads the three coverage artifacts and runs `node scripts/coverage-summary.mjs --strict` | Table in the run summary + `coverage-summary` artifact |
 
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: coverage-${{ github.ref }}
-  cancel-in-progress: true
-
-jobs:
-  client-coverage:
-    name: Client coverage
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: client
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-          cache-dependency-path: client/package-lock.json
-      - run: npm ci
-      - run: npm run test:coverage
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: coverage-client
-          path: client/coverage/lcov.info
-          if-no-files-found: warn
-
-  server-coverage:
-    name: Server coverage
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: server
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-          cache-dependency-path: server/package-lock.json
-      - run: npm ci
-      - run: npm run test:coverage -- --runInBand
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: coverage-server
-          path: server/coverage/lcov.info
-          if-no-files-found: warn
-
-  ai-coverage:
-    name: AI service coverage
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ai-service
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: ai-service/requirements*.txt
-      - name: Install dependencies
-        run: pip install -r requirements.txt -r requirements-dev.txt
-      - name: Run tests with coverage
-        run: python -m pytest tests --cov=app --cov-branch --cov-report=json:coverage.json --cov-report=term
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: coverage-ai
-          path: ai-service/coverage.json
-          if-no-files-found: warn
-
-  e2e:
-    name: Browser E2E (Playwright, mocked API)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: client
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-          cache-dependency-path: client/package-lock.json
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-results
-          path: |
-            client/test-results/
-            client/playwright-report/
-          if-no-files-found: ignore
-
-  summary:
-    name: Coverage summary
-    runs-on: ubuntu-latest
-    needs: [client-coverage, server-coverage, ai-coverage]
-    if: always()
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - uses: actions/download-artifact@v4
-        with:
-          name: coverage-client
-          path: client/coverage
-      - uses: actions/download-artifact@v4
-        with:
-          name: coverage-server
-          path: server/coverage
-      - uses: actions/download-artifact@v4
-        with:
-          name: coverage-ai
-          path: ai-service
-      - name: Build coverage table
-        run: |
-          node scripts/coverage-summary.mjs --strict --out coverage-summary.md || FAILED=1
-          {
-            echo '## Test coverage'
-            echo
-            cat coverage-summary.md
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "${FAILED:-0}"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: coverage-summary
-          path: coverage-summary.md
-          if-no-files-found: warn
-```
-
-Notes on the snippet: `--strict` makes the summary job fail if a
-layer's artifact is missing, so a silently broken coverage run
-cannot look like a green table. The percentages are reported, not
-gated — there is no threshold check, because a hard gate on a dated
+Notes: `--strict` makes the summary job fail if a layer's artifact
+is missing, so a silently broken coverage run cannot look like a
+green table. The percentages are reported per run, not gated —
+there is no threshold check, because a hard gate on a dated
 snapshot would fail unrelated changes; add one deliberately (e.g.
 parse `--json` output) if that is ever wanted. Coverage artifacts
-are build outputs and stay gitignored (`coverage/`), so nothing here
-commits numbers back to the repo.
+are build outputs and stay gitignored (`coverage/`), so CI numbers
+are not committed back to the repo: the snapshot table at the top
+of this file remains a dated local measurement, and the workflow
+badge/run summary is the current per-run source.

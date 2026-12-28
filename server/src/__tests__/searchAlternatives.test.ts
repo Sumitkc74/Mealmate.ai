@@ -135,6 +135,32 @@ describe('evaluateSoftConstraints / keptLabels', () => {
     );
   });
 
+  it('exactly-20 misses an exclusive "under 20" cap, meets an inclusive one', () => {
+    const exact = { prepTime: 10, cookTime: 10 };
+    const exclusive = evaluateSoftConstraints(exact, {
+      maxTotalMinutes: 20,
+      maxTotalMinutesExclusive: true,
+    });
+    expect(exclusive.relaxed).toEqual([
+      {
+        key: 'time',
+        label: 'Takes about 20 minutes in total (not under your 20-minute limit)',
+        degree: 1,
+      },
+    ]);
+    expect(
+      evaluateSoftConstraints(exact, { maxTotalMinutes: 20, maxTotalMinutesExclusive: false })
+        .relaxed
+    ).toEqual([]);
+    expect(evaluateSoftConstraints(exact, { maxTotalMinutes: 20 }).relaxed).toEqual([]);
+    expect(
+      evaluateSoftConstraints(
+        { prepTime: 9, cookTime: 10 },
+        { maxTotalMinutes: 20, maxTotalMinutesExclusive: true }
+      ).relaxed
+    ).toEqual([]);
+  });
+
   it('missesOnlyRelaxed requires every miss to be allowed', () => {
     const evaluation = evaluateSoftConstraints(
       { cuisine: 'italian', prepTime: 40, cookTime: 20 },
@@ -370,6 +396,84 @@ describe('POST /api/ai/recipes/search relaxation', () => {
     // Plain search payload is unchanged: no relaxation fields.
     expect(res.body.appliedRelax).toBeUndefined();
     expect(res.body.items[0].relaxed).toBeUndefined();
+  });
+
+  it('"under 20 minutes" screens exactly-20 out; relax=[time] labels it an alternative', async () => {
+    await Recipe.create([
+      mk('Exact Thai Chicken', 'exact-thai-chicken', 'thai', ['chicken breast', 'basil'], 10, 10),
+      mk('Fast Thai Chicken', 'fast-thai-chicken', 'thai', ['chicken breast', 'basil'], 9, 10),
+    ]);
+    const query = 'chicken dinner under 20 minutes';
+    const hit = (id: string, title: string, score: number) => ({
+      recipe_id: id,
+      title,
+      score,
+      reason: 'meaning',
+      matched_ingredients: [],
+    });
+    // No relaxation: exactly-20 never reaches the AI service.
+    mockedSearch.mockResolvedValueOnce({
+      success: true,
+      count: 1,
+      query,
+      results: [hit('fast-thai-chicken', 'Fast Thai Chicken', 0.5)],
+    });
+    const strict = await request(app).post('/api/ai/recipes/search').send({ query });
+    expect(strict.status).toBe(200);
+    expect(
+      (mockedSearch.mock.calls[0]?.[0]?.recipes as Array<{ id: string }>).map((r) => r.id)
+    ).toEqual(['fast-thai-chicken']);
+    expect(strict.body.items.map((item: { title: string }) => item.title)).toEqual([
+      'Fast Thai Chicken',
+    ]);
+
+    // Time may relax: exactly-20 is offered, labelled as missing the
+    // exclusive bound, after the exact match.
+    mockedSearch.mockResolvedValueOnce({
+      success: true,
+      count: 2,
+      query,
+      results: [
+        hit('exact-thai-chicken', 'Exact Thai Chicken', 0.99),
+        hit('fast-thai-chicken', 'Fast Thai Chicken', 0.5),
+      ],
+    });
+    const relaxed = await request(app)
+      .post('/api/ai/recipes/search')
+      .send({ query, relax: ['time'] });
+    expect(relaxed.status).toBe(200);
+    expect(relaxed.body.items.map((item: { title: string }) => item.title)).toEqual([
+      'Fast Thai Chicken',
+      'Exact Thai Chicken',
+    ]);
+    expect(relaxed.body.items[0].relaxed).toEqual([]);
+    expect(relaxed.body.items[1].relaxed).toEqual([
+      {
+        key: 'time',
+        label: 'Takes about 20 minutes in total (not under your 20-minute limit)',
+        degree: 1,
+      },
+    ]);
+
+    // "within 20 minutes" is inclusive: exactly-20 is an exact match.
+    mockedSearch.mockResolvedValueOnce({
+      success: true,
+      count: 2,
+      query: 'chicken dinner within 20 minutes',
+      results: [
+        hit('exact-thai-chicken', 'Exact Thai Chicken', 0.99),
+        hit('fast-thai-chicken', 'Fast Thai Chicken', 0.5),
+      ],
+    });
+    const inclusive = await request(app)
+      .post('/api/ai/recipes/search')
+      .send({ query: 'chicken dinner within 20 minutes', relax: ['time'] });
+    expect(inclusive.status).toBe(200);
+    expect(inclusive.body.items.map((item: { title: string }) => item.title)).toEqual([
+      'Exact Thai Chicken',
+      'Fast Thai Chicken',
+    ]);
+    expect(inclusive.body.items[0].relaxed).toEqual([]);
   });
 
   it('keyword fallback honours the same relaxation and safety rules', async () => {

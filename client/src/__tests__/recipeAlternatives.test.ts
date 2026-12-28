@@ -316,6 +316,50 @@ describe('rankRecipeAlternatives mandatory ingredient + hard rules', () => {
     }
   });
 
+  it('"under 20" labels exactly-20 as relaxed; "within 20" does not', () => {
+    const recipes = [
+      recipe('exact', {
+        title: 'Exact Chicken Dinner', prepTime: 10, cookTime: 10,
+        ingredients: [{ name: 'chicken' }, { name: 'rice' }],
+      }),
+      recipe('fast', {
+        title: 'Fast Chicken Dinner', prepTime: 9, cookTime: 10,
+        ingredients: [{ name: 'chicken' }, { name: 'rice' }],
+      }),
+    ];
+    const under = rankRecipeAlternatives(recipes, {
+      query: 'chicken dinner under 20 minutes',
+    });
+    const exactUnder = under.find((r) => r.recipe.id === 'exact')!;
+    expect(exactUnder.relaxed).toEqual([
+      {
+        key: 'max-total-time',
+        label: 'Takes about 20 minutes in total (not under your 20-minute limit)',
+        degree: 1,
+      },
+    ]);
+    expect(under.find((r) => r.recipe.id === 'fast')!.relaxed).toEqual([]);
+    // Time kept strictly: exactly-20 is not offered at all.
+    expect(
+      rankRecipeAlternatives(recipes, {
+        query: 'chicken dinner under 20 minutes',
+        relaxable: ['cuisine'],
+      }).map((r) => r.recipe.id)
+    ).toEqual(['fast']);
+    const within = rankRecipeAlternatives(recipes, {
+      query: 'chicken dinner within 20 minutes',
+    });
+    expect(within.find((r) => r.recipe.id === 'exact')!.relaxed).toEqual([]);
+    // An inclusive filter cap cannot widen the exclusive query cap.
+    const capped = rankRecipeAlternatives(recipes, {
+      query: 'chicken dinner under 20 minutes',
+      maxTotalMinutes: 20,
+    });
+    expect(capped.find((r) => r.recipe.id === 'exact')!.relaxed.map((r) => r.key)).toEqual([
+      'max-total-time',
+    ]);
+  });
+
   it('vegan dinner without soy under 5: time relaxes, vegan/no-soy never do', () => {
     const ranked = rankRecipeAlternatives(
       [

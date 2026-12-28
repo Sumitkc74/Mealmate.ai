@@ -4,6 +4,16 @@
  * API against in-memory MongoDB (the existing test harness). No AI
  * service or LLM is involved: suggestions use the database/pantry
  * scope, exactly as a guest or signed-in user gets them locally.
+ *
+ * Authenticated coverage (item 9): the browser suite
+ * (client/e2e) is guest-only with a mocked API, so the signed-in
+ * half of "full-stack" lives here instead — cookie session
+ * register/login/logout-revocation, unauthenticated rejection, and
+ * per-user ownership of plans and grocery lists (a second user can
+ * neither read, mutate, delete, nor list the first user's data).
+ * What this still does NOT cover: a real browser driving the real
+ * client against this server (cookie/CORS/proxy wiring in the
+ * browser). See client/e2e/README.md, "Authenticated gap".
  */
 import request from 'supertest';
 import { createApp } from '../app';
@@ -213,7 +223,93 @@ describe('pantry -> recipe -> planner -> grocery workflow', () => {
     expect(savedLentils?.checked).toBe(true);
   });
 
-  it("a second user cannot read or generate from the first user's plan", async () => {
+  it('cookie session: register, use, logout revokes, re-login works', async () => {
+    const recipe = await seedRecipe('Session Rice', 'session-rice', [
+      { name: 'rice', quantity: 200, unit: 'g' },
+    ]);
+
+    // Unauthenticated callers get nothing from protected workflow routes.
+    for (const attempt of [
+      request(app).get('/api/mealplans'),
+      request(app).get('/api/grocery'),
+      request(app).patch('/api/auth/me').send({ allergies: [] }),
+    ]) {
+      expect((await attempt).status).toBe(401);
+    }
+
+    const register = await request(app).post('/api/auth/register').send({
+      name: 'Session Tester',
+      email: 'session@example.com',
+      password: 'WorkflowPass123',
+      termsAccepted: true,
+      dietaryConsent: true,
+    });
+    expect(register.status).toBe(201);
+    // The session is the httpOnly cookie the browser actually sends —
+    // not a token in the body — so drive the workflow with Cookie only.
+    const setCookie = (register.headers['set-cookie'] as unknown as string[]).find((c) =>
+      c.startsWith('mealmate_token=')
+    );
+    expect(setCookie).toBeDefined();
+    expect(setCookie!.toLowerCase()).toContain('httponly');
+    expect(register.body.token).toBeUndefined();
+    const cookie = { Cookie: setCookie!.split(';')[0] };
+
+    const me = await request(app).get('/api/auth/me').set(cookie);
+    expect(me.status).toBe(200);
+    expect(me.body.user.email).toBe('session@example.com');
+
+    const createPlan = await request(app)
+      .post('/api/mealplans')
+      .set(cookie)
+      .send({ weekStartDate: '2026-01-05', name: 'Session week' });
+    expect(createPlan.status).toBe(201);
+    const planId = createPlan.body.plan.id ?? createPlan.body.plan._id;
+    const assign = await request(app)
+      .post(`/api/mealplans/${planId}/assign`)
+      .set(cookie)
+      .send({ day: 'Monday', slot: 'dinner', recipeId: String(recipe._id) });
+    expect(assign.status).toBe(200);
+    const generate = await request(app)
+      .post('/api/grocery/generate')
+      .set(cookie)
+      .send({ mealPlanId: planId });
+    expect(generate.status).toBe(201);
+
+    // Wrong password is rejected and sets no session.
+    const badLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'session@example.com', password: 'WrongPass123' });
+    expect(badLogin.status).toBe(401);
+
+    // Logout revokes the presented session server-side: replaying the
+    // same cookie afterwards must fail, not just clear it locally.
+    const logout = await request(app).post('/api/auth/logout').set(cookie);
+    expect(logout.status).toBe(200);
+    const replay = await request(app).get('/api/mealplans').set(cookie);
+    expect(replay.status).toBe(401);
+    const replayProfile = await request(app)
+      .patch('/api/auth/me')
+      .set(cookie)
+      .send({ allergies: ['peanut'] });
+    expect(replayProfile.status).toBe(401);
+
+    // A fresh login mints a working session and the data survived.
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'session@example.com', password: 'WorkflowPass123' });
+    expect(login.status).toBe(200);
+    const fresh = { Authorization: `Bearer ${tokenFromCookie(login)}` };
+    const plan = await request(app).get(`/api/mealplans/${planId}`).set(fresh);
+    expect(plan.status).toBe(200);
+    expect(plan.body.plan.name).toBe('Session week');
+  });
+
+  it("a second user cannot read, mutate, delete, or list the first user's plan or grocery list", async () => {
+    const recipe = await seedRecipe('Owner Rice', 'owner-rice', [
+      { name: 'rice', quantity: 200, unit: 'g' },
+      { name: 'onion', quantity: 1, unit: 'pcs' },
+    ]);
     const register = async (email: string) => {
       const res = await request(app).post('/api/auth/register').send({
         name: 'Isolation Tester',
@@ -231,18 +327,62 @@ describe('pantry -> recipe -> planner -> grocery workflow', () => {
     const createPlan = await request(app)
       .post('/api/mealplans')
       .set(owner)
-      .send({ weekStartDate: '2026-01-05' });
+      .send({ weekStartDate: '2026-01-05', name: 'Owner week' });
+    expect(createPlan.status).toBe(201);
     const planId = createPlan.body.plan.id ?? createPlan.body.plan._id;
-
-    const read = await request(app).get(`/api/mealplans/${planId}`).set(stranger);
-    expect(read.status).toBe(404);
+    const assign = await request(app)
+      .post(`/api/mealplans/${planId}/assign`)
+      .set(owner)
+      .send({ day: 'Monday', slot: 'dinner', recipeId: String(recipe._id) });
+    expect(assign.status).toBe(200);
     const generate = await request(app)
       .post('/api/grocery/generate')
-      .set(stranger)
+      .set(owner)
       .send({ mealPlanId: planId });
-    expect(generate.status).toBe(404);
-    // The owner's plan is untouched by the stranger's attempts.
-    const ownerRead = await request(app).get(`/api/mealplans/${planId}`).set(owner);
-    expect(ownerRead.status).toBe(200);
+    expect(generate.status).toBe(201);
+    const listId = generate.body.list.id ?? generate.body.list._id;
+    const item = generate.body.list.items[0];
+
+    // Every stranger attempt 404s (existence is not leaked as 403).
+    const attempts = [
+      request(app).get(`/api/mealplans/${planId}`).set(stranger),
+      request(app).patch(`/api/mealplans/${planId}`).set(stranger).send({ name: 'Hijacked' }),
+      request(app)
+        .post(`/api/mealplans/${planId}/assign`)
+        .set(stranger)
+        .send({ day: 'Tuesday', slot: 'dinner', recipeId: String(recipe._id) }),
+      request(app).delete(`/api/mealplans/${planId}`).set(stranger),
+      request(app)
+        .post('/api/grocery/generate')
+        .set(stranger)
+        .send({ mealPlanId: planId }),
+      request(app).get(`/api/grocery/${listId}`).set(stranger),
+      request(app)
+        .patch(`/api/grocery/${listId}/items`)
+        .set(stranger)
+        .send({ itemId: item._id ?? item.id, checked: true }),
+      request(app).post(`/api/grocery/${listId}/items`).set(stranger).send({ ingredient: 'rice' }),
+      request(app).delete(`/api/grocery/${listId}`).set(stranger),
+    ];
+    for (const attempt of attempts) {
+      expect((await attempt).status).toBe(404);
+    }
+
+    // List endpoints are scoped to the caller: neither owner's
+    // resource appears in the stranger's lists.
+    const strangerPlans = await request(app).get('/api/mealplans').set(stranger);
+    expect(strangerPlans.status).toBe(200);
+    expect(JSON.stringify(strangerPlans.body)).not.toContain(String(planId));
+    const strangerLists = await request(app).get('/api/grocery').set(stranger);
+    expect(strangerLists.status).toBe(200);
+    expect(JSON.stringify(strangerLists.body)).not.toContain(String(listId));
+
+    // The owner's data is untouched by the stranger's attempts.
+    const ownerPlan = await request(app).get(`/api/mealplans/${planId}`).set(owner);
+    expect(ownerPlan.status).toBe(200);
+    expect(ownerPlan.body.plan.name).toBe('Owner week');
+    const ownerList = await request(app).get(`/api/grocery/${listId}`).set(owner);
+    expect(ownerList.status).toBe(200);
+    expect(ownerList.body.list.items[0].checked).toBe(false);
   });
 });
