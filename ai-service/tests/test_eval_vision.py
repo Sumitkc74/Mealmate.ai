@@ -369,3 +369,27 @@ def test_v2_checkpoint_rescores_against_dataset_vocabulary(tmp_path):
     assert results["per_case"][0]["precision_vocab"] == 0.5
     saved = json.loads(checkpoint.read_text(encoding="utf-8"))
     assert saved["schema_version"] == 3
+
+
+def test_checkpoint_path_is_per_dataset(tmp_path):
+    # Regression (Dec 28, 2026): all datasets shared one checkpoint
+    # file, so --fresh runs overwrote each other's saved predictions
+    # and cross-dataset re-scoring became impossible.
+    aicook = ev.checkpoint_path_for(ev.DEFAULT_DATASET, reports_dir=tmp_path)
+    merged = ev.checkpoint_path_for(
+        Path("eval/datasets/fridge-detection-merged"),
+        reports_dir=tmp_path)
+    fridge_object = ev.checkpoint_path_for(
+        Path("eval/datasets/fridge-object"), reports_dir=tmp_path)
+    # AICook keeps the legacy name so interrupted runs still resume.
+    assert aicook.name == "vision_eval_live_checkpoint.json"
+    assert merged.name == (
+        "vision_eval_live_fridge-detection-merged_checkpoint.json")
+    assert fridge_object.name == (
+        "vision_eval_live_fridge-object_checkpoint.json")
+    assert len({aicook, merged, fridge_object}) == 3
+    # An explicit dataset name wins and is slugified.
+    named = ev.checkpoint_path_for(
+        Path("eval/datasets/whatever"), "Fridge Object v1",
+        reports_dir=tmp_path)
+    assert named.name == "vision_eval_live_fridge-object-v1_checkpoint.json"

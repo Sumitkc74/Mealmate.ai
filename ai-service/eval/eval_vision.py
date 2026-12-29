@@ -57,7 +57,9 @@ DEFAULT IS MOCK: the mock provider returns the ground-truth labels,
 validating loading/sampling/scoring only -- NOT a model result.
 Live needs ``--live --confirm-quota`` + ``GEMINI_API_KEY``, is paced
 5 s between calls (12/min, under the 15/min free-tier cap),
-checkpointed per image, and capped at 30 calls by default.
+checkpointed per image (one checkpoint file per dataset, so a
+``--fresh`` run on one dataset cannot overwrite another dataset's
+saved predictions), and capped at 30 calls by default.
 ``--limit N`` (alias ``--sample N``) raises the sample up to a hard
 cap of 120 calls, and ``--stratified`` draws it proportionally from
 label-count strata (1-2 / 3-5 / 6+ labelled items, seed 42) so
@@ -709,6 +711,27 @@ def _fingerprint(cases: list[dict[str, Any]],
          "vocabulary": dataset_vocabulary(cases)}).encode()).hexdigest()
 
 
+def checkpoint_path_for(dataset_dir: Path,
+                        dataset_name: str | None = None,
+                        reports_dir: Path = REPORTS) -> Path:
+    """Per-dataset live checkpoint path.
+
+    Dec 28, 2026: every dataset shared
+    ``vision_eval_live_checkpoint.json``, so each ``--fresh`` run
+    overwrote the previous dataset's saved predictions and the
+    Fridge detection merged / fridge-object runs could no longer be
+    re-scored after the vocabulary-scorer fix. AICook keeps the
+    legacy filename so an interrupted AICook run still resumes;
+    every other dataset gets its own slug-named file, and
+    ``--fresh`` deletes only that dataset's checkpoint.
+    """
+    label = dataset_name or Path(dataset_dir).name
+    slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
+    if slug in ("", "aicook") or Path(dataset_dir) == DEFAULT_DATASET:
+        return reports_dir / "vision_eval_live_checkpoint.json"
+    return reports_dir / f"vision_eval_live_{slug}_checkpoint.json"
+
+
 def _write_checkpoint(checkpoint_path: Path, mode: str,
                       cases: list[dict[str, Any]],
                       rows: list[dict[str, Any]],
@@ -1003,7 +1026,8 @@ def main() -> int:
         if not os.environ.get("GEMINI_API_KEY"):
             print("Refusing live run: GEMINI_API_KEY not set. No calls made.")
             return 2
-        checkpoint = REPORTS / "vision_eval_live_checkpoint.json"
+        checkpoint = checkpoint_path_for(args.dataset_dir,
+                                         args.dataset_name)
         if args.fresh and checkpoint.exists():
             checkpoint.unlink()
         delay = 5.0 if args.delay_seconds is None else max(0.0, args.delay_seconds)

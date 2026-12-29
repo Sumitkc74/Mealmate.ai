@@ -240,8 +240,11 @@ loads each dataset's own vocabulary from its COCO categories /
 YOLO names and folds synonyms/plurals only into that vocabulary
 (fixed Dec 28, 2026; before that every dataset was scored against
 AICook's 30 classes, so cross-dataset vocabulary figures below are
-invalid/withdrawn and strict/recall provisional pending re-score
-from owner-local per-image rows). Every run records dataset
+invalid/withdrawn and strict/recall provisional; re-scoring is
+impossible — all datasets shared one checkpoint file, each
+`--fresh` run overwrote the previous dataset's predictions, and no
+per-case rows survive for the cross-dataset runs, so corrected
+figures need fresh live runs. Checkpoints are now per-dataset). Every run records dataset
 name/provenance, model, prompt sha256, eval code commit, seed,
 vocabulary, normalization rules, planned/completed/failed counts,
 and per-image bootstrap 95% CIs.
@@ -271,7 +274,7 @@ $env:GEMINI_API_KEY = "<key from ai-service/.env>"
 
 Images land in `eval/datasets/aicook/` (gitignored, licence note
 written alongside). Live = 30 calls default (hard cap 120), 5 s
-pacing, per-image checkpoint/resume. `--limit N` (alias
+pacing, per-image checkpoint/resume (one checkpoint file per dataset; `--fresh` clears only that dataset's). `--limit N` (alias
 `--sample N`) raises the sample up to the cap, and `--stratified`
 draws it proportionally from label-count strata (1-2 / 3-5 / 6+
 labelled items, seed 42) so sparse and dense photos are both
@@ -325,7 +328,7 @@ strict=1240 / fp vocab=236, fn=258. Sparse labels (6.7 labelled
 items/image vs AICook's 11.8; model named 14.9/image; 1,004 of
 1,240 strict false positives outside its ~20 classes) mean strict
 precision there mostly measures label completeness — not
-comparable with AICook's 0.7461. Vocabulary figure invalid/withdrawn pending re-score; strict/recall provisional. Report:
+comparable with AICook's 0.7461. Vocabulary figure invalid/withdrawn; re-scoring impossible (shared checkpoint overwritten), strict/recall provisional. Report:
 `reports/vision_eval_live_report.md` (second-dataset section);
 headline figures remain AICook's.
 
@@ -350,7 +353,7 @@ Canonical-name prompt re-run Dec 28, 2026 (partial): fridge-object
 was 0.4869], recall 0.3637 [share of labelled items named; was
 0.3618], vocab precision invalid/withdrawn [scorer bug], counts tp=375, fp
 strict=373 / fp vocab=83, fn=656 — tiny gain, within noise, recall
-collapse not fixed. AICook incomplete 102/120 (vision unavailable,
+collapse not fixed. AICook incomplete 103/120 (vision unavailable,
 no report); prompt kept pending AICook re-run.
 
 Strict precision [every named item counts] is reported beside

@@ -9,9 +9,18 @@
 > (AICook folding could change true-positive matching). Recalculation
 > from these committed summaries is not possible — per-image
 > predictions/expected labels and full vocabularies are owner-local.
-> The fixed scorer loads each dataset's own vocabulary; re-scoring
-> owner checkpoint/per-case rows needs no new Gemini calls where item
-> lists survive. This benchmark is image-level ingredient
+> The fixed scorer loads each dataset's own vocabulary, but
+> re-scoring these runs is **impossible** (checked Dec 28, 2026):
+> every dataset shared one checkpoint file
+> (`vision_eval_live_checkpoint.json`), each `--fresh` run overwrote
+> the previous dataset's saved predictions, and no per-case rows for
+> Fridge detection merged or fridge-object survive locally — only
+> the interrupted AICook checkpoint (103/120 rows) remains.
+> Corrected cross-dataset figures require fresh live runs.
+> Checkpoints are now per-dataset
+> (`vision_eval_live_<dataset>_checkpoint.json`; AICook keeps the
+> legacy filename) so this cannot recur. This benchmark is
+> image-level ingredient
 > classification (set of names per image), not object detection,
 > quantity estimation, or complete inventory accuracy.
 
@@ -116,7 +125,7 @@ mostly measures label completeness, not recognition accuracy —
 many "false positives" may be visible items nobody labelled.
 Vocabulary precision here was scored against AICook's classes,
 not this dataset's, so it is invalid and withdrawn (correction
-above); no comparable vocabulary figure exists until re-score. Recall 0.6783 is close to AICook's 0.7102.
+above); no comparable vocabulary figure exists; re-scoring is impossible (checkpoint overwritten, see correction) and a fresh live run would be needed. Recall 0.6783 is close to AICook's 0.7102.
 Headline figures above remain the AICook run's; this section is a
 generalization check, not a replacement estimate. Per-image rows
 remain on the owner's machine.
@@ -193,7 +202,7 @@ dataset vocabulary labelled; was 0.8271], recall 0.3637, F1 0.5037
 [was 0.5034]. Macro strict 0.4956/0.3574/0.3875; macro vocab
 0.7712/0.3574/0.4508. Median latency 2304.26 ms [typical call time].
 
-AICook: **incomplete** — stopped at 102/120 with
+AICook: **incomplete** — stopped at 103/120 with
 `RuntimeError: vision unavailable (no key / API error)`; checkpoint
 saved on the owner's machine and no final AICook report was written,
 so there is no AICook comparison for this prompt yet.

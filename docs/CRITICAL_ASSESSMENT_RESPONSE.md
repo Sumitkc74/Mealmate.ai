@@ -76,7 +76,7 @@ so vision generalization is worse than the AICook headline
 suggests and still not proven multi-kitchen; canonical-name prompt
 re-run Dec 28, 2026 gave only a tiny fridge-object gain (recall
 0.3618->0.3637, strict precision 0.4869->0.5013, vocab precision
-down) and its AICook re-run stopped incomplete at 102/120, so no
+down) and its AICook re-run stopped incomplete at 103/120, so no
 headline comparison yet;
 (6) independent evaluators; (7) unseen independently labelled cases;
 (16) real-user usability; (17) independent security/accessibility.
@@ -99,14 +99,19 @@ completed/failed, bootstrap CIs); CI regression gates script +
 client-test wiring + docs; README aligned.
 
 Partial: (2) canonical prompt — fridge-object gain negligible
-(+2 tp) and AICook regression run incomplete 102/120 (quota);
+(+2 tp) and AICook regression run incomplete 103/120 (quota);
 prompt kept pending that run, not adopted as proven. Cross-dataset
 strict/recall provisional. (5) AI availability — sampled health
 checks only; periodic end-to-end probes would spend quota and need
 owner decision. Recalculation of cross-dataset vocabulary metrics
-from committed summaries is impossible (per-image rows/vocabularies
-owner-local); vocabulary figures withdrawn, owner re-score from
-checkpoint/per-case rows needs no new calls where item lists survive.
+is impossible: all datasets shared one checkpoint file, each
+`--fresh` run overwrote the previous dataset's predictions, and no
+per-case rows survive for Fridge detection merged or fridge-object
+(checked Dec 28, 2026; only the interrupted AICook 103/120
+checkpoint remains). Vocabulary figures stay withdrawn; corrected
+cross-dataset figures need fresh live runs. Checkpoints are now
+per-dataset (`vision_eval_live_<dataset>_checkpoint.json`, AICook
+legacy filename kept) with a regression test.
 
 Blocked: independent annotators/evaluators, genuinely different
 kitchen/camera/lighting photos with documented provenance,

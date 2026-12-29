@@ -221,7 +221,7 @@ does and does not mean. Per-harness detail lives in
   6.7 labelled items/image vs AICook's 11.8 while the model named
   14.9/image, and 1,004 of 1,240 strict false positives were
   outside its classes — strict precision there mostly measures
-  label completeness, not recognition. Vocabulary figure invalid/withdrawn pending re-score; strict/recall provisional. Headline remains AICook.
+  label completeness, not recognition. Vocabulary figure invalid/withdrawn; re-scoring impossible (all datasets shared one checkpoint file and each `--fresh` run overwrote the previous predictions — checked Dec 28, 2026, only the interrupted AICook checkpoint survives), so corrected figures need fresh live runs; checkpoints are now per-dataset. Strict/recall provisional. Headline remains AICook.
 - Third dataset Dec 28, 2026: fridge-object v1 (7,358 images,
   76,800 annotations, 10.44 annotations/image, CC BY 4.0;
   provenance/multi-kitchen unproven), 0 SHA-256 duplicates vs
@@ -247,7 +247,7 @@ does and does not mean. Per-harness detail lives in
   named; was 0.3618], strict F1 0.4216 [was 0.4151], vocab
   precision invalid/withdrawn [scorer bug]; counts tp=375, fp strict=373 /
   fp vocab=83, fn=656. Tiny gain (+2 tp), within one-run noise,
-  recall collapse not fixed. AICook re-run incomplete at 102/120
+  recall collapse not fixed. AICook re-run incomplete at 103/120
   (vision unavailable error, checkpoint owner-local, no report), so
   no headline-dataset comparison yet; prompt kept pending that.
 - Limits: one fridge, fixed camera, 30 classes, 120 images, one
