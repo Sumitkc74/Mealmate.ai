@@ -6,7 +6,9 @@
     "ai-service/eval/reports/expanded_eval_live_results.json",
     "ai-service/eval/reports/vision_eval_live_results.json",
     "ai-service/eval/reports/human_eval_results.json",
-    "ai-service/eval/reports/gemini_eval_results.json"
+    "ai-service/eval/reports/gemini_eval_results.json",
+    "ai-service/eval/reports/gemini_verifier_eval_results.json",
+    "ai-service/eval/reports/variability_eval_results.json"
   ],
   "corpusSize": 134,
   "tasks": {
@@ -111,6 +113,32 @@
       "precision": 0.9569,
       "recall": 0.7093,
       "f1": 0.8147
+    },
+    "fridgeMerged": {
+      "date": "2026-12-28",
+      "images": 120,
+      "strictPrecision": 0.3049,
+      "recall": 0.6783,
+      "strictF1": 0.4207,
+      "scorerBug": true
+    },
+    "fridgeObject": {
+      "date": "2026-12-28",
+      "images": 120,
+      "strictPrecision": 0.4869,
+      "recall": 0.3618,
+      "strictF1": 0.4151,
+      "scorerBug": true
+    },
+    "canonicalFridgeObject": {
+      "date": "2026-12-28",
+      "images": 120,
+      "strictPrecision": 0.5013,
+      "recall": 0.3637,
+      "strictF1": 0.4216,
+      "scorerBug": true,
+      "aicookCompleted": 102,
+      "aicookPlanned": 120
     }
   },
   "human": {
@@ -131,5 +159,36 @@
     "hallucinatedDishNames": 0,
     "unsafeRecommendations": 0,
     "medianLatencyMs": 1810.2
+  },
+  "verifier": {
+    "runDate": "2026-12-27",
+    "cases": 60,
+    "casesTotal": 60,
+    "geminiCalls": 44,
+    "tp": 23,
+    "fp": 1,
+    "fn": 0,
+    "precision": 0.9583,
+    "recall": 1
+  },
+  "variability": {
+    "runDate": "2026-12-27",
+    "repeats": 2,
+    "casesPerRepeat": 48,
+    "calls": 96,
+    "passedPerRepeat": [
+      43,
+      43
+    ],
+    "meanPassRate": 0.8958,
+    "stdev": 0,
+    "flippingCases": 0,
+    "unanimousFail": [
+      "plan-04",
+      "plan-10",
+      "gen-03",
+      "gen-05",
+      "gen-09"
+    ]
   }
 }

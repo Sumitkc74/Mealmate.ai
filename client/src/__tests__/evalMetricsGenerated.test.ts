@@ -54,6 +54,16 @@ describe('generated eval metrics vs source reports', () => {
     expect(result.stderr).toContain('0.9999');
   });
 
+  it('passes the benchmark regression gates', () => {
+    const result = spawnSync(
+      process.execPath,
+      [join(repoRoot, 'scripts', 'check-eval-gates.mjs')],
+      { cwd: repoRoot, encoding: 'utf-8' }
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Eval gates passed');
+  });
+
   it('fails when the generated file is missing', () => {
     const result = runCheck(['--out', join(tmpdir(), 'no-such-eval-metrics.json')]);
     expect(result.status).toBe(1);

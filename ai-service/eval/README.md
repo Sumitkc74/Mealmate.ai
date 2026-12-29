@@ -231,7 +231,20 @@ on a quota error.
 see `reports/baseline_compare_report.md`). Methodology/limitations:
 `docs/EVALUATION_METHODOLOGY.md`.
 
-## Real-photo pantry-vision evaluation (AICook)
+## Real-photo pantry-vision evaluation (image-level ingredient classification)
+
+Task definition: a set of ingredient names per image — **not**
+object detection, quantity estimation, or complete inventory
+accuracy (three apples + one tomato = two labels). The scorer
+loads each dataset's own vocabulary from its COCO categories /
+YOLO names and folds synonyms/plurals only into that vocabulary
+(fixed Dec 28, 2026; before that every dataset was scored against
+AICook's 30 classes, so cross-dataset vocabulary figures below are
+invalid/withdrawn and strict/recall provisional pending re-score
+from owner-local per-image rows). Every run records dataset
+name/provenance, model, prompt sha256, eval code commit, seed,
+vocabulary, normalization rules, planned/completed/failed counts,
+and per-image bootstrap 95% CIs.
 
 `eval/eval_vision.py`: 30-image deterministic sample (seed 42) of
 AICook v1 — 516 real fridge photos, 30 ingredient classes, MIT
@@ -306,15 +319,13 @@ detection merged v1 (`--dataset-dir
 eval/datasets/fridge-detection-merged`, 120 stratified images,
 strata 15/45/60, 0 SHA-256 duplicates vs AICook, provenance/
 multi-kitchen unproven): strict precision 0.3049 [share of all
-named items labelled], vocabulary precision 0.6974 [share of
-named items within that dataset's classes labelled], recall
+named items labelled], vocabulary precision 0.6974 [invalid: AICook vocabulary, withdrawn], recall
 0.6783 [share of labelled items named], counts tp=544, fp
 strict=1240 / fp vocab=236, fn=258. Sparse labels (6.7 labelled
 items/image vs AICook's 11.8; model named 14.9/image; 1,004 of
 1,240 strict false positives outside its ~20 classes) mean strict
 precision there mostly measures label completeness — not
-comparable with AICook's 0.7461. Vocabulary precision 0.6974 vs
-0.9517 is genuinely lower (or label definitions differ). Report:
+comparable with AICook's 0.7461. Vocabulary figure invalid/withdrawn pending re-score; strict/recall provisional. Report:
 `reports/vision_eval_live_report.md` (second-dataset section);
 headline figures remain AICook's.
 
@@ -324,8 +335,7 @@ fridge-object v1 (`--dataset-dir eval/datasets/fridge-object`,
 CC BY 4.0, 120 stratified images, strata 4/24/92, 0 SHA-256
 duplicates vs AICook and the merged set, provenance/multi-kitchen
 unproven): strict precision 0.4869 [share of all named items
-labelled], vocabulary precision 0.8271 [share of named items
-within that dataset's classes labelled], recall 0.3618 [share of
+labelled], vocabulary precision 0.8271 [invalid: AICook vocabulary, withdrawn], recall 0.3618 [share of
 labelled items named — about 64% missed], counts tp=373, fp
 strict=393 / fp vocab=78, fn=658. Dense labels (8.6 scored
 labelled items/image vs merged 6.7; model named only 6.4/image
@@ -338,13 +348,13 @@ one-fridge only.
 Canonical-name prompt re-run Dec 28, 2026 (partial): fridge-object
 120/120 strict precision 0.5013 [share of all named items labelled;
 was 0.4869], recall 0.3637 [share of labelled items named; was
-0.3618], vocab precision 0.8188 [was 0.8271], counts tp=375, fp
-strict=373 / fp vocab=83, fn=658 — tiny gain, within noise, recall
+0.3618], vocab precision invalid/withdrawn [scorer bug], counts tp=375, fp
+strict=373 / fp vocab=83, fn=656 — tiny gain, within noise, recall
 collapse not fixed. AICook incomplete 102/120 (vision unavailable,
 no report); prompt kept pending AICook re-run.
 
-Strict precision [every named item counts] is now reported beside
-vocabulary precision [only the 30 labelled classes count] in the
+Strict precision [every named item counts] is reported beside
+vocabulary precision [only this dataset's labelled classes count] in the
 per-case rows, the aggregate (micro + macro, with raw tp/fp/fn
 counts [correctly named / named but not labelled / labelled but
 missed]) and the Markdown report, so the vocabulary view never

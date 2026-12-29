@@ -29,8 +29,15 @@ describe('EvaluationPage', () => {
     expect(screen.getAllByText(/not comparable with the old ones/).length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText(/Allergen violations 0 of 272/)).toBeInTheDocument();
     expect(screen.getByText(/dietary-tag violations 0 of 90/)).toBeInTheDocument();
-    // Expanded Gemini run and real-photo vision.
+    // Expanded Gemini run, latest verifier/variability, real-photo vision.
     expect(screen.getByText(/47 of 48 passed/)).toBeInTheDocument();
+    expect(screen.getByText(/Flag precision 0\.9583/)).toBeInTheDocument();
+    expect(screen.getByText(/43 and 43 of 48 passed per repeat/)).toBeInTheDocument();
+    expect(screen.getByText(/five cases failed both repeats/)).toBeInTheDocument();
+    expect(screen.getAllByText(/image-level ingredient classification/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/not object detection/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/withdrawn pending re-score/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/fridge-object strict precision 0\.4869 \/ recall 0\.3618/)).toBeInTheDocument();
     expect(screen.getByText(/Strict precision 0\.7461/)).toBeInTheDocument();
     expect(screen.getByText(/vocabulary precision 0\.9517/)).toBeInTheDocument();
     expect(screen.getAllByText(/recall 0\.7102/).length).toBeGreaterThanOrEqual(1);

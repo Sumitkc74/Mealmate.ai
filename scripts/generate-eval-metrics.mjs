@@ -204,6 +204,20 @@ function build(reportsDir) {
   // --- Pantry photo scanning on real photos ---
   const visionFile = 'vision_eval_live_results.json';
   const visionRaw = readReport(reportsDir, visionFile);
+  const visionDataset = (base) =>
+    get(visionRaw, base)
+      ? {
+          date: str(visionFile, visionRaw, `${base}.date`),
+          images: count(visionFile, visionRaw, `${base}.images`),
+          strictPrecision: rate(visionFile, visionRaw, `${base}.micro_strict.precision`),
+          recall: rate(visionFile, visionRaw, `${base}.micro_strict.recall`),
+          strictF1: rate(visionFile, visionRaw, `${base}.micro_strict.f1`),
+          // Vocabulary figures for non-AICook datasets were scored
+          // against AICook's vocabulary (Dec 28, 2026 correction) and
+          // are deliberately NOT copied: invalid pending re-score.
+          scorerBug: get(visionRaw, `${base}.scorer_bug`) === true,
+        }
+      : null;
   const vision = visionRaw
     ? {
         date: str(visionFile, visionRaw, 'date'),
@@ -226,6 +240,52 @@ function build(reportsDir) {
           recall: rate(visionFile, visionRaw, 'previous_30_image_run.recall'),
           f1: rate(visionFile, visionRaw, 'previous_30_image_run.f1'),
         },
+        // Latest comparable evidence beyond the AICook headline:
+        // second/third datasets + canonical-prompt rerun (strict /
+        // recall provisional, vocabulary invalid — see above) and
+        // the incomplete AICook rerun.
+        fridgeMerged: visionDataset('fridge_detection_merged_run'),
+        fridgeObject: visionDataset('fridge_object_run'),
+        canonicalFridgeObject: visionRaw.canonical_name_prompt_rerun
+          ? {
+              date: str(visionFile, visionRaw, 'canonical_name_prompt_rerun.date'),
+              images: count(
+                visionFile,
+                visionRaw,
+                'canonical_name_prompt_rerun.fridge_object.images'
+              ),
+              strictPrecision: rate(
+                visionFile,
+                visionRaw,
+                'canonical_name_prompt_rerun.fridge_object.micro_strict.precision'
+              ),
+              recall: rate(
+                visionFile,
+                visionRaw,
+                'canonical_name_prompt_rerun.fridge_object.micro_strict.recall'
+              ),
+              strictF1: rate(
+                visionFile,
+                visionRaw,
+                'canonical_name_prompt_rerun.fridge_object.micro_strict.f1'
+              ),
+              scorerBug:
+                get(
+                  visionRaw,
+                  'canonical_name_prompt_rerun.fridge_object.scorer_bug'
+                ) === true,
+              aicookCompleted: count(
+                visionFile,
+                visionRaw,
+                'canonical_name_prompt_rerun.aicook.completed'
+              ),
+              aicookPlanned: count(
+                visionFile,
+                visionRaw,
+                'canonical_name_prompt_rerun.aicook.planned'
+              ),
+            }
+          : null,
       }
     : null;
   if (vision && vision.precision !== null && vision.recall !== null && vision.f1 !== null) {
@@ -272,6 +332,58 @@ function build(reportsDir) {
       }
     : null;
 
+  // --- Latest live verifier + repeated-run variability ---
+  // Only the nested live_run summaries are copied; the top level of
+  // those files is a mock harness validation and must never surface
+  // on the dashboard as a model result.
+  const verifierFile = 'gemini_verifier_eval_results.json';
+  const verifierRaw = readReport(reportsDir, verifierFile);
+  const verifier = verifierRaw?.live_run
+    ? {
+        runDate: str(verifierFile, verifierRaw, 'live_run.run_date'),
+        cases: count(verifierFile, verifierRaw, 'live_run.cases_evaluated'),
+        casesTotal: count(verifierFile, verifierRaw, 'live_run.cases_total'),
+        geminiCalls: count(verifierFile, verifierRaw, 'live_run.gemini_calls'),
+        tp: count(verifierFile, verifierRaw, 'live_run.flag_overall.tp'),
+        fp: count(verifierFile, verifierRaw, 'live_run.flag_overall.fp'),
+        fn: count(verifierFile, verifierRaw, 'live_run.flag_overall.fn'),
+        precision: rate(verifierFile, verifierRaw, 'live_run.flag_overall.precision'),
+        recall: rate(verifierFile, verifierRaw, 'live_run.flag_overall.recall'),
+      }
+    : null;
+  const variabilityFile = 'variability_eval_results.json';
+  const variabilityRaw = readReport(reportsDir, variabilityFile);
+  const variability = variabilityRaw?.live_run
+    ? {
+        runDate: str(variabilityFile, variabilityRaw, 'live_run.run_date'),
+        repeats: count(variabilityFile, variabilityRaw, 'live_run.repeats_completed'),
+        casesPerRepeat: count(
+          variabilityFile,
+          variabilityRaw,
+          'live_run.cases_per_repeat'
+        ),
+        calls: count(variabilityFile, variabilityRaw, 'live_run.calls_made'),
+        passedPerRepeat: get(variabilityRaw, 'live_run.passed_per_repeat'),
+        meanPassRate: rate(variabilityFile, variabilityRaw, 'live_run.pass_rate_mean'),
+        stdev: num(variabilityFile, variabilityRaw, 'live_run.pass_rate_stdev', {
+          min: 0,
+        }),
+        flippingCases: count(
+          variabilityFile,
+          variabilityRaw,
+          'live_run.flipping_cases'
+        ),
+        unanimousFail: get(variabilityRaw, 'live_run.unanimous_fail'),
+      }
+    : null;
+  if (
+    variability &&
+    (!Array.isArray(variability.passedPerRepeat) ||
+      !Array.isArray(variability.unanimousFail))
+  ) {
+    fail(variabilityFile, 'live_run', 'passed_per_repeat/unanimous_fail must be arrays');
+  }
+
   return {
     generatedBy: 'scripts/generate-eval-metrics.mjs',
     sourceReports: [
@@ -281,6 +393,8 @@ function build(reportsDir) {
       'ai-service/eval/reports/vision_eval_live_results.json',
       'ai-service/eval/reports/human_eval_results.json',
       'ai-service/eval/reports/gemini_eval_results.json',
+      'ai-service/eval/reports/gemini_verifier_eval_results.json',
+      'ai-service/eval/reports/variability_eval_results.json',
     ],
     corpusSize,
     tasks,
@@ -290,6 +404,8 @@ function build(reportsDir) {
     vision,
     human,
     gemini,
+    verifier,
+    variability,
   };
 }
 

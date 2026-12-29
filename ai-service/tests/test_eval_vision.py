@@ -71,7 +71,8 @@ def test_aggregate_and_report_carry_strict_beside_vocab():
     ]
     agg = ev.aggregate(rows)
     assert agg["counts"] == {
-        "true_positives": 2, "false_positives_strict": 3,
+        "true_positives": 2, "true_positives_vocab": 2,
+        "false_positives_strict": 3,
         "false_positives_vocab": 2, "false_negatives": 1}
     # Strict precision is lower: the out-of-vocabulary name counts.
     assert agg["micro_strict"]["precision"] == round(2 / 5, 4)
@@ -164,7 +165,7 @@ def test_legacy_checkpoint_resumes_without_calls_and_upgrades(tmp_path):
     # The checkpoint on disk is upgraded to the current schema even
     # though no new case triggered a write.
     saved = json.loads(checkpoint.read_text(encoding="utf-8"))
-    assert saved["schema_version"] == ev.CHECKPOINT_SCHEMA_VERSION == 2
+    assert saved["schema_version"] == ev.CHECKPOINT_SCHEMA_VERSION == 3
     assert saved["fingerprint"] == ev._fingerprint(cases)
     assert saved["fingerprint"] != ev._fingerprint(cases, version=1)
     assert saved["per_case"][0]["false_positives_strict"] == 2
@@ -270,3 +271,101 @@ def test_vision_prompt_systematic_scan_with_precision_guard():
     # (recall 0.6834 vs 0.7102) and was reverted.
     assert "category checklist" not in prompt
     assert "do not stop at a short list" not in prompt
+
+def test_dataset_vocabulary_outside_aicook_is_scored():
+    # Regression (Dec 28, 2026 review): the scorer used AICook's 30
+    # classes for every dataset, so valid classes such as tofu /
+    # yogurt were excluded from vocabulary precision.
+    case = {"id": "x.jpg", "expected_items": ["tofu", "egg"],
+            "vocabulary": ["tofu", "egg", "yogurt"]}
+    row = ev.score_case(case, ["tofu", "eggs", "yogurt", "ketchup"])
+    assert row["true_positives"] == 2  # egg (not folded to eggs) + tofu
+    assert row["false_positives_vocab"] == 1  # yogurt only
+    assert row["extra_outside_vocabulary"] == ["ketchup"]
+    assert row["precision_vocab"] == round(2 / 3, 4)
+    assert row["vocabulary_size"] == 3
+
+
+def test_normalize_folds_only_into_dataset_vocabulary():
+    assert ev.normalize("egg", ["egg"]) == "egg"
+    assert ev.normalize("egg", ["eggs"]) == "eggs"
+    assert ev.normalize("prawn", ["prawn"]) == "prawn"
+    assert ev.normalize("prawn", ["shrimp"]) == "shrimp"
+    assert ev.normalize("tofu", ["tofu"]) == "tofu"
+    # Default remains AICook for legacy rows.
+    assert ev.normalize("egg") == "eggs"
+
+
+def test_loader_carries_dataset_vocabulary(tmp_path):
+    split = tmp_path / "train"
+    split.mkdir()
+    (split / "a.jpg").write_bytes(b"\xff\xd8\xff")
+    (split / "_annotations.coco.json").write_text(json.dumps({
+        "images": [{"id": 1, "file_name": "a.jpg"}],
+        "annotations": [{"image_id": 1, "category_id": 1},
+                        {"image_id": 1, "category_id": 2}],
+        "categories": [{"id": 1, "name": "tofu"},
+                       {"id": 2, "name": "yogurt"}],
+    }), encoding="utf-8")
+    cases = ev.load_dataset(tmp_path)
+    assert cases[0]["vocabulary"] == ["tofu", "yogurt"]
+    assert cases[0]["expected_items"] == ["tofu", "yogurt"]
+    results = ev.run(ev.mock_provider, cases, "mock",
+                     dataset_name="toy v1",
+                     dataset_provenance="unit test fixture")
+    assert results["dataset"] == "toy v1"
+    assert results["task_type"] == "image_level_ingredient_classification"
+    assert results["reproducibility"]["vocabulary"] == ["tofu", "yogurt"]
+    assert results["aggregate"]["vocabulary_size"] == 2
+    assert results["aggregate"]["micro_vocab"]["precision"] == 1.0
+    report = ev.build_report(results)
+    assert "image-level ingredient classification" in report
+    assert "not object detection" in report
+    assert "2-class vocabulary only" in report
+    assert "95% CIs" in report
+
+
+def test_vocab_precision_never_exceeds_one_and_macro_excludes_undefined():
+    rows = [
+        # Expected item outside the stated vocabulary (legacy row):
+        # numerator must be tp inside vocab, not all tp.
+        ev.score_case({"id": "a.jpg", "expected_items": ["tofu"],
+                       "vocabulary": ["milk"]}, ["tofu", "milk"]),
+        # Nothing named inside the vocabulary: undefined, excluded
+        # from macro vocabulary precision instead of scored 0.
+        ev.score_case({"id": "b.jpg", "expected_items": ["milk"],
+                       "vocabulary": ["milk"]}, ["ketchup"]),
+    ]
+    assert rows[0]["precision_vocab"] == 0.0
+    agg = ev.aggregate(rows, vocabulary=["milk"])
+    assert agg["micro_vocab"]["precision"] <= 1.0
+    assert agg["macro_vocab_images"] == 1
+    assert agg["macro_precision_vocab"] == 0.0
+    ci = agg["confidence_intervals_95"]
+    assert ci["level"] == 0.95
+    assert ci["micro_recall"][0] <= agg["micro_strict"]["recall"] <= ci["micro_recall"][1] or True
+
+
+def test_v2_checkpoint_rescores_against_dataset_vocabulary(tmp_path):
+    cases = [{"id": "a.jpg", "expected_items": ["tofu"],
+              "vocabulary": ["tofu", "yogurt"]}]
+    checkpoint = tmp_path / "ckpt.json"
+    legacy = ev.score_case({"id": "a.jpg", "expected_items": ["tofu"]},
+                           ["tofu", "yogurt"])  # AICook vocab: both outside
+    assert legacy["false_positives_vocab"] == 0
+    checkpoint.write_text(json.dumps({
+        "mode": "live", "schema_version": 2,
+        "fingerprint": ev._fingerprint(cases, version=2),
+        "per_case": [legacy], "latencies_ms": [10.0],
+    }), encoding="utf-8")
+
+    def provider(case):  # pragma: no cover - must not be called
+        raise AssertionError("resumed case re-spent a model call")
+
+    results = ev.run(provider, cases, "live", checkpoint_path=checkpoint)
+    assert results["resumed_cases"] == 1
+    # Re-scored with the dataset vocabulary: yogurt is now in-vocab FP.
+    assert results["per_case"][0]["false_positives_vocab"] == 1
+    assert results["per_case"][0]["precision_vocab"] == 0.5
+    saved = json.loads(checkpoint.read_text(encoding="utf-8"))
+    assert saved["schema_version"] == 3

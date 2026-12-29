@@ -80,3 +80,34 @@ down) and its AICook re-run stopped incomplete at 102/120, so no
 headline comparison yet;
 (6) independent evaluators; (7) unseen independently labelled cases;
 (16) real-user usability; (17) independent security/accessibility.
+
+## Dec 28, 2026 vision/dashboard review — triage
+
+Done locally: (1) dataset-specific vocabulary scorer — vocabulary
+loaded from each dataset's COCO categories/YOLO names, synonym/
+plural folds only into that vocabulary, checkpoint schema v3
+includes vocabulary, unit tests cover non-AICook classes (tofu/
+yogurt/egg/prawn), precision numerator is in-vocabulary tp so it
+cannot exceed 1, macro vocabulary precision excludes undefined
+denominators; (3) dashboard generated from report artifacts now
+includes verifier, variability 43/48, and cross-dataset vision;
+(4) benchmark explicitly described everywhere as image-level
+ingredient classification, not object detection/quantity/inventory;
+(6) reproducibility metadata (dataset/provenance, model, prompt
+hash, eval commit, seed, vocabulary, normalization, planned/
+completed/failed, bootstrap CIs); CI regression gates script +
+client-test wiring + docs; README aligned.
+
+Partial: (2) canonical prompt — fridge-object gain negligible
+(+2 tp) and AICook regression run incomplete 102/120 (quota);
+prompt kept pending that run, not adopted as proven. Cross-dataset
+strict/recall provisional. (5) AI availability — sampled health
+checks only; periodic end-to-end probes would spend quota and need
+owner decision. Recalculation of cross-dataset vocabulary metrics
+from committed summaries is impossible (per-image rows/vocabularies
+owner-local); vocabulary figures withdrawn, owner re-score from
+checkpoint/per-case rows needs no new calls where item lists survive.
+
+Blocked: independent annotators/evaluators, genuinely different
+kitchen/camera/lighting photos with documented provenance,
+real-user usability, complete prompt regression until quota resets.

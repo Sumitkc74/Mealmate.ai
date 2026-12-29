@@ -215,23 +215,19 @@ does and does not mean. Per-harness detail lives in
   provenance/multi-kitchen unproven), 0 SHA-256 duplicates vs
   AICook, 120 stratified images (strata 15/45/60). Strict
   precision 0.3049 [share of all named items labelled], vocabulary
-  precision 0.6974 [share of named items within that dataset's
-  classes labelled], recall 0.6783 [share of labelled items
+  precision 0.6974 [invalid: AICook vocabulary, withdrawn], recall 0.6783 [share of labelled items
   named], strict/vocab F1 0.4207/0.6877; counts tp=544, fp
   strict=1240 / fp vocab=236, fn=258. Sparse-label caveat: only
   6.7 labelled items/image vs AICook's 11.8 while the model named
   14.9/image, and 1,004 of 1,240 strict false positives were
   outside its classes — strict precision there mostly measures
-  label completeness, not recognition. Vocabulary precision
-  (0.6974 vs 0.9517) is the comparable, genuinely worse figure
-  (or label definitions differ). Headline remains AICook.
+  label completeness, not recognition. Vocabulary figure invalid/withdrawn pending re-score; strict/recall provisional. Headline remains AICook.
 - Third dataset Dec 28, 2026: fridge-object v1 (7,358 images,
   76,800 annotations, 10.44 annotations/image, CC BY 4.0;
   provenance/multi-kitchen unproven), 0 SHA-256 duplicates vs
   AICook and the merged set, 120 stratified images (strata
   4/24/92). Strict precision 0.4869 [share of all named items
-  labelled], vocabulary precision 0.8271 [share of named items
-  within that dataset's classes labelled], recall 0.3618 [share
+  labelled], vocabulary precision 0.8271 [invalid: AICook vocabulary, withdrawn], recall 0.3618 [share
   of labelled items named — about 64% missed], strict/vocab F1
   0.4151/0.5034; counts tp=373, fp strict=393 / fp vocab=78,
   fn=658; macro strict 0.4830/0.3473/0.3747, macro vocab
@@ -249,7 +245,7 @@ does and does not mean. Per-harness detail lives in
   120/120: strict precision 0.5013 [share of all named items
   labelled; was 0.4869], recall 0.3637 [share of labelled items
   named; was 0.3618], strict F1 0.4216 [was 0.4151], vocab
-  precision 0.8188 [was 0.8271]; counts tp=375, fp strict=373 /
+  precision invalid/withdrawn [scorer bug]; counts tp=375, fp strict=373 /
   fp vocab=83, fn=656. Tiny gain (+2 tp), within one-run noise,
   recall collapse not fixed. AICook re-run incomplete at 102/120
   (vision unavailable error, checkpoint owner-local, no report), so
@@ -267,7 +263,7 @@ does and does not mean. Per-harness detail lives in
 - **Expanded harness** (`eval/eval_expanded.py` +
   `eval/datasets/expanded_eval_cases.json`): 48 synthetic cases,
   12 each of chat grounding, meal-plan structure, recipe generation,
-  and pantry-photo item detection. Scoring covers hallucinated dish
+  and pantry-photo ingredient classification. Scoring covers hallucinated dish
   names, invented ingredient lines (strict allowed-list proxy),
   quantity plausibility (e.g. 5000 cups), nutrition-claim
   plausibility (kcal/protein ranges, macro-calorie consistency —
@@ -322,7 +318,7 @@ does and does not mean. Per-harness detail lives in
 
 ## Vision harness sampling (stratified option)
 
-- `eval/eval_vision.py` scores pantry-photo item detection on a
+- `eval/eval_vision.py` scores pantry-photo image-level ingredient classification (set of names per image, not object detection/quantity/inventory) on a
   deterministic sample (seed 42; 30 images by default, hard cap 120
   calls). `--stratified` draws the sample proportionally from
   label-count strata (1–2 / 3–5 / 6+ labelled items, seed 42) so
@@ -351,3 +347,45 @@ does and does not mean. Per-harness detail lives in
   matters, the baseline harness now reports bootstrap CIs, paired
   permutation p-values, and Holm/Bonferroni correction across its
   16 comparisons instead of bare means.
+
+## Reproducibility metadata and CI regression gates (Dec 28, 2026)
+
+- Vision runs now record: dataset name/version and provenance
+  (`--dataset-name` / `--dataset-provenance`), model, prompt
+  sha256, eval code commit, sample seed, the dataset's own
+  vocabulary and its source, normalization rules, planned /
+  completed / failed-or-incomplete image counts, and per-image
+  bootstrap 95% confidence intervals (images resampled, not items,
+  because items in one photo are correlated). Per-image predictions
+  and expected labels remain in the local `*_results.json`;
+  the publishable anonymized file carries hashed ids + counts +
+  the same metadata. Publishing full per-image predictions for the
+  Dec 28 cross-dataset runs is blocked on the owner's local rows.
+- Dashboard sync: `scripts/generate-eval-metrics.mjs` now also
+  copies the live verifier summary, repeated-run variability
+  (43/48), and cross-dataset vision strict/recall (labelled
+  provisional; invalid vocabulary figures are not copied) into
+  `client/src/data/evalMetrics.generated.json`; the Evaluation page
+  renders those, so it shows the latest comparable evidence rather
+  than only the AICook headline and single 47/48 run. Its `--check`
+  mode runs in the client test suite in CI.
+- Regression gates: `node scripts/check-eval-gates.mjs` fails if
+  headline metrics drop below floors (search/recommend/similar
+  Hit@5, hybrid MRR, expanded passed, variability mean, verifier
+  precision/recall, AICook vision strict precision/recall, human
+  agreement) or safety ceilings are exceeded (allergen/dietary
+  violations, hallucinated/unsafe Gemini answers must stay 0).
+  It runs in the client test suite (`evalMetricsGenerated.test.ts`),
+  so existing CI enforces it without a workflow change. Optional
+  explicit CI step, if the workflow is edited via the GitHub web UI
+  (push-files cannot carry workflow files):
+
+  ```yaml
+  - name: Eval regression gates
+    run: node scripts/check-eval-gates.mjs
+  ```
+
+  Floors sit below measured values with small-sample headroom;
+  they catch regressions and are not quality claims. Live-model
+  gates are deliberately not in CI (quota, nondeterminism); CI
+  gates the checked-in measured artifacts plus offline evals.

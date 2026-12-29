@@ -105,7 +105,10 @@
       "f1": 0.7185
     },
     "median_latency_ms": 2536.17,
-    "note": "Sparse labels: 6.7 labelled items/image (802/120) vs AICook 11.8, model named 14.9/image; 1004 of 1240 strict false positives outside this dataset's classes, so strict precision mostly measures label completeness and is not comparable with AICook strict 0.7461. Vocab precision 0.6974 vs AICook 0.9517 is genuinely lower (or label definitions differ). Recall 0.6783 vs AICook 0.7102. Headline figures remain the AICook run's."
+    "note": "Sparse labels: 6.7 labelled items/image (802/120) vs AICook 11.8, model named 14.9/image; 1004 of 1240 strict false positives outside this dataset's classes, so strict precision mostly measures label completeness and is not comparable with AICook strict 0.7461. Vocab precision 0.6974 vs AICook 0.9517 is genuinely lower (or label definitions differ). Recall 0.6783 vs AICook 0.7102. Headline figures remain the AICook run's.",
+    "scorer_bug": true,
+    "vocabulary_metrics_status": "invalid: scored against AICook vocabulary, not this dataset vocabulary; withdrawn pending re-score",
+    "strict_recall_status": "provisional: AICook name folding could change true-positive matching; pending re-score"
   },
   "fridge_object_run": {
     "date": "2026-12-28",
@@ -141,7 +144,10 @@
       "f1": 0.4531
     },
     "median_latency_ms": 2468.23,
-    "note": "Dense labels (10.44 annotations/image dataset-wide; 8.6 scored labelled items/image in sample vs merged 6.7, AICook 11.8), so sparse labels do not explain recall 0.3618 (658 of 1031 labelled items missed, ~64%) vs AICook 0.7102 and merged 0.6783. Model named only 6.4 items/image vs 11.2 AICook / 14.9 merged. Label granularity/definitions may differ and cannot be separated from model performance from the summary alone; either way no generalization claim survives. Strict precision 0.4869 between merged 0.3049 and AICook 0.7461; 315 of 393 strict false positives outside vocabulary; vocab precision 0.8271 vs AICook 0.9517 / merged 0.6974. Headline figures remain the AICook run's."
+    "note": "Dense labels (10.44 annotations/image dataset-wide; 8.6 scored labelled items/image in sample vs merged 6.7, AICook 11.8), so sparse labels do not explain recall 0.3618 (658 of 1031 labelled items missed, ~64%) vs AICook 0.7102 and merged 0.6783. Model named only 6.4 items/image vs 11.2 AICook / 14.9 merged. Label granularity/definitions may differ and cannot be separated from model performance from the summary alone; either way no generalization claim survives. Strict precision 0.4869 between merged 0.3049 and AICook 0.7461; 315 of 393 strict false positives outside vocabulary; vocab precision 0.8271 vs AICook 0.9517 / merged 0.6974. Headline figures remain the AICook run's.",
+    "scorer_bug": true,
+    "vocabulary_metrics_status": "invalid: scored against AICook vocabulary, not this dataset vocabulary; withdrawn pending re-score",
+    "strict_recall_status": "provisional: AICook name folding could change true-positive matching; pending re-score"
   },
   "canonical_name_prompt_rerun": {
     "date": "2026-12-28",
@@ -175,7 +181,10 @@
         "f1": 0.4508
       },
       "median_latency_ms": 2304.26,
-      "vs_baseline": "strict precision 0.4869->0.5013, recall 0.3618->0.3637, strict F1 0.4151->0.4216, vocab precision 0.8271->0.8188; +2 tp, within one-run noise, recall collapse not fixed"
+      "vs_baseline": "strict precision 0.4869->0.5013, recall 0.3618->0.3637, strict F1 0.4151->0.4216, vocab precision 0.8271->0.8188; +2 tp, within one-run noise, recall collapse not fixed",
+      "scorer_bug": true,
+      "vocabulary_metrics_status": "invalid pending re-score (AICook vocabulary bug)",
+      "strict_recall_status": "provisional pending re-score"
     },
     "aicook": {
       "status": "incomplete",
@@ -184,5 +193,20 @@
       "error": "RuntimeError: vision unavailable (no key / API error); checkpoint saved owner-local, no final report"
     },
     "note": "Prompt kept pending AICook re-run; headline figures remain earlier AICook run's."
+  },
+  "task_type": "image_level_ingredient_classification",
+  "task_note": "Set of ingredient names per image; not object detection, quantity estimation, or complete inventory accuracy.",
+  "scorer_correction": {
+    "date": "2026-12-28",
+    "issue": "eval_vision.py scored every dataset against AICook 30-class vocabulary and folded names onto AICook classes, excluding valid dataset-specific classes from vocabulary precision denominators.",
+    "fix": "Scorer now loads vocabulary from each dataset COCO categories/YOLO names, folds synonyms/plurals only into that vocabulary, checkpoint schema v3 includes vocabulary, unit tests cover non-AICook classes.",
+    "recalculation": "Not possible from committed summaries: per-image predictions/expected labels and full dataset vocabularies are owner-local, and names already folded onto AICook classes cannot always be unfolded. Owner can re-score checkpoint/per-case rows with fixed scorer without new Gemini calls where item lists survive; otherwise fresh live run needed.",
+    "affected_runs": [
+      "fridge_detection_merged_run",
+      "fridge_object_run",
+      "canonical_name_prompt_rerun.fridge_object"
+    ],
+    "unaffected": "AICook headline and reverted-checklist runs (vocabulary really was AICook 30 classes).",
+    "status": "Cross-dataset vocabulary precision/F1 invalid and withdrawn as comparable figures; strict precision/recall provisional because AICook folding could also change true-positive matching. Historical numbers kept below only as as-run record, labelled scorer_bug."
   }
 }

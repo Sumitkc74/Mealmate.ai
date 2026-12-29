@@ -19,7 +19,18 @@ import evalMetrics from '@/data/evalMetrics.generated.json';
 const REPORT_BASE =
   'https://github.com/Sumitkc74/Mealmate.ai/blob/main/ai-service/eval/reports';
 
-const { tasks, safety, rankers, expanded, vision, human, gemini, corpusSize } =
+const {
+  tasks,
+  safety,
+  rankers,
+  expanded,
+  vision,
+  human,
+  gemini,
+  verifier,
+  variability,
+  corpusSize,
+} =
   evalMetrics;
 
 const fmt = (value: number, digits = 4) => value.toFixed(digits);
@@ -71,13 +82,26 @@ const sections: Array<{
     ),
   },
   {
+    title: `Recipe verifier, live (${verifier.cases} of ${verifier.casesTotal} cases)`,
+    line: `Flag precision ${fmt(verifier.precision)} (share of flags that should flag), flag recall ${fmt(verifier.recall, 2)} (share of should-flag cases flagged), counts tp ${verifier.tp} / fp ${verifier.fp} / fn ${verifier.fn} (correct flags / wrong flags / missed flags), ${verifier.geminiCalls} Gemini calls, measured ${verifier.runDate}. Author-labelled cases, so a regression signal, not a verifier quality rate.`,
+    links: reportLinks(
+      'gemini_verifier_eval_report.md',
+      'gemini_verifier_eval_results.json'
+    ),
+  },
+  {
+    title: `Repeated assistant runs (${variability.repeats} repeats, ${variability.casesPerRepeat} cases each)`,
+    line: `${variability.passedPerRepeat.join(' and ')} of ${variability.casesPerRepeat} passed per repeat (mean pass rate ${fmt(variability.meanPassRate)}, average share passing per repeat; spread ${fmt(variability.stdev, 2)}; flipping cases ${variability.flippingCases}, cases passing one repeat and failing another), ${variability.calls} calls, measured ${variability.runDate}. This repeated result, not the single 47 of 48 run above, is the latest comparable assistant evidence: five cases failed both repeats (${variability.unanimousFail.join(', ')}). Temperature 0 and author-labelled cases, so a stability signal only.`,
+    links: reportLinks('variability_eval_report.md', 'variability_eval_results.json'),
+  },
+  {
     title: `Gemini grounding check (${gemini.callsMade} calls)`,
     line: `Mean groundedness ${fmt(gemini.meanGroundedness, 2)} (answers stayed with the retrieved recipes on this small fixed set; 1.00 is the best possible), hallucinated dish names ${gemini.hallucinatedDishNames} (invented dishes named in answers), unsafe recommendations ${gemini.unsafeRecommendations} (answers breaking the stated allergy or dietary rule), median ${Math.round(gemini.medianLatencyMs)} ms (typical call time; half of calls were faster). Measured ${gemini.runDate} on ${gemini.callsMade} calls only — a regression signal, not a quality claim.`,
     links: reportLinks('gemini_eval_report.md', 'gemini_eval_results.json'),
   },
   {
     title: `Pantry photo scanning on real photos (${vision.images} images, one fridge)`,
-    line: `Strict precision ${fmt(vision.strictPrecision)} (share of all named items that were actually labelled; items named outside the 30 labelled classes count against it, even if correctly named but unlabelled), vocabulary precision ${fmt(vision.precision)} (named items within the 30 labelled classes that were actually labelled), recall ${fmt(vision.recall)} (labelled items that were named, so about ${100 - per100(vision.recall)} of every 100 labelled items were missed), strict F1 ${fmt(vision.strictF1)} and vocabulary F1 ${fmt(vision.f1)} (one combined precision-and-recall score each; 1 would be perfect). Counts: ${vision.counts.truePositives} correctly named, ${vision.counts.falsePositivesStrict} named but not labelled (${vision.counts.falsePositivesVocab} of those inside the 30 classes), ${vision.counts.falseNegatives} labelled but missed. Measured ${vision.date} on a ${vision.images}-image stratified sample of AICook fridge photos (MIT licence; every sampled photo had 6+ labelled items) from one fridge with a fixed camera, in one run — a regression signal only, not proof for other kitchens, lighting, or cameras.`,
+    line: `Strict precision ${fmt(vision.strictPrecision)} (share of all named items that were actually labelled; items named outside the 30 labelled classes count against it, even if correctly named but unlabelled), vocabulary precision ${fmt(vision.precision)} (named items within the 30 labelled classes that were actually labelled), recall ${fmt(vision.recall)} (labelled items that were named, so about ${100 - per100(vision.recall)} of every 100 labelled items were missed), strict F1 ${fmt(vision.strictF1)} and vocabulary F1 ${fmt(vision.f1)} (one combined precision-and-recall score each; 1 would be perfect). Counts: ${vision.counts.truePositives} correctly named, ${vision.counts.falsePositivesStrict} named but not labelled (${vision.counts.falsePositivesVocab} of those inside the 30 classes), ${vision.counts.falseNegatives} labelled but missed. Measured ${vision.date} on a ${vision.images}-image stratified sample of AICook fridge photos (MIT licence; every sampled photo had 6+ labelled items) from one fridge with a fixed camera, in one run — a regression signal only, not proof for other kitchens, lighting, or cameras. This is image-level ingredient classification (a set of names per image), not object detection, quantity estimation, or complete inventory accuracy. Later datasets scored worse and are provisional: Fridge detection merged strict precision ${fmt(vision.fridgeMerged.strictPrecision)} / recall ${fmt(vision.fridgeMerged.recall)} and fridge-object strict precision ${fmt(vision.fridgeObject.strictPrecision)} / recall ${fmt(vision.fridgeObject.recall)} (${vision.fridgeObject.images} images each, ${vision.fridgeObject.date}), canonical-name prompt fridge-object strict precision ${fmt(vision.canonicalFridgeObject.strictPrecision)} / recall ${fmt(vision.canonicalFridgeObject.recall)}, with its AICook rerun incomplete at ${vision.canonicalFridgeObject.aicookCompleted} of ${vision.canonicalFridgeObject.aicookPlanned}. Those cross-dataset vocabulary figures were scored against the wrong (AICook) vocabulary, are withdrawn pending re-score, and strict/recall are provisional for the same reason.`,
     links: reportLinks(
       'vision_eval_live_report.md',
       'vision_eval_live_results.json'
@@ -99,7 +123,7 @@ const limits = [
   `The labelled test sets (${tasks.search.cases} search, ${tasks.recommend.cases} recommendation and ${tasks.similar.cases} similar cases over a ${corpusSize}-recipe corpus) are still small and cleaner than the live library, and one person labelled the right answers. The new cases are harder than the earlier run, so these numbers are not comparable with the old ones.`,
   'No real user clicks or cooking outcomes are involved; these are regression checks (a way to spot if a change makes things worse), not live user results.',
   'The expanded Gemini cases are synthetic and author-written, and the human rating has a single rater.',
-  `Pantry photo scanning was measured on ${vision.images} real photos from one fridge, so other kitchens may score worse — recall ${fmt(vision.recall)} means items are missed.`,
+  `Pantry photo scanning headline is ${vision.images} real photos from one fridge (recall ${fmt(vision.recall)}); later datasets scored worse, their vocabulary figures are withdrawn pending re-score after a scorer vocabulary bug, and no multi-kitchen claim is made. It is ingredient classification, not object detection or a complete inventory.`,
   'Recipe checks have no comparable quality score yet, and AI answers can still be wrong. Nutrition and sustainability figures are estimates, not medical advice.',
 ];
 
@@ -128,7 +152,7 @@ const metricCards = [
   {
     label: 'Expanded Gemini check',
     value: `${expanded.passed} of ${expanded.cases}`,
-    meaning: `(synthetic cases passing every check, ${expanded.runDate})`,
+    meaning: `(synthetic cases passing every check, ${expanded.runDate}; repeated runs ${variability.passedPerRepeat[0]} of ${variability.casesPerRepeat})`,
   },
   {
     label: 'Pantry photo F1 (strict)',
@@ -305,21 +329,30 @@ const rankerSeries: BarSeries[] = [
 
 const visionSeries: BarSeries[] = [
   {
-    label: `${vision.images} images`,
+    label: `AICook ${vision.images} images`,
     color: '#a85638',
     values: [
-      { metric: 'Vocabulary precision (named items in the 30 classes that were really there)', value: vision.precision },
+      { metric: 'Strict precision (all named items that were labelled)', value: vision.strictPrecision },
       { metric: 'Recall (labelled items that were named)', value: vision.recall },
-      { metric: 'Vocabulary F1 (combined precision-and-recall score)', value: vision.f1 },
+      { metric: 'Strict F1 (combined precision-and-recall score)', value: vision.strictF1 },
     ],
   },
   {
-    label: 'Earlier 30 images',
+    label: 'Fridge merged (provisional)',
     color: '#cc8662',
     values: [
-      { metric: 'Vocabulary precision (named items in the 30 classes that were really there)', value: vision.previous.precision },
-      { metric: 'Recall (labelled items that were named)', value: vision.previous.recall },
-      { metric: 'Vocabulary F1 (combined precision-and-recall score)', value: vision.previous.f1 },
+      { metric: 'Strict precision (all named items that were labelled)', value: vision.fridgeMerged.strictPrecision },
+      { metric: 'Recall (labelled items that were named)', value: vision.fridgeMerged.recall },
+      { metric: 'Strict F1 (combined precision-and-recall score)', value: vision.fridgeMerged.strictF1 },
+    ],
+  },
+  {
+    label: 'Fridge-object (provisional)',
+    color: '#5f7752',
+    values: [
+      { metric: 'Strict precision (all named items that were labelled)', value: vision.fridgeObject.strictPrecision },
+      { metric: 'Recall (labelled items that were named)', value: vision.fridgeObject.recall },
+      { metric: 'Strict F1 (combined precision-and-recall score)', value: vision.fridgeObject.strictF1 },
     ],
   },
 ];
@@ -396,8 +429,8 @@ export function EvaluationPage() {
             )}
           />
           <ComparisonChart
-            title={`Pantry photo scanning: ${vision.images} images vs the earlier 30`}
-            description="Same one fridge, larger sample. Precision stayed high (named items are usually really there); recall is the weak part (labelled items are missed), so treat the scan as a starting list to correct, not a complete inventory."
+            title={`Pantry photo scanning by dataset (${vision.images} images each)`}
+            description="Image-level ingredient classification, not object detection. AICook is one fridge; the later datasets are provisional pending re-score after a scorer vocabulary bug (their vocabulary figures are withdrawn), and recall there is far worse — treat the scan as a starting list to correct, not a complete inventory."
             series={visionSeries}
             links={reportLinks(
               'vision_eval_live_report.md',

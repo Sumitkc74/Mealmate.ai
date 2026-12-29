@@ -1,4 +1,10 @@
-"""Real-photo pantry-vision evaluation (AICook fridge dataset).
+"""Real-photo pantry-vision evaluation (image-level ingredient classification).
+
+This is NOT object detection: annotations and predictions are
+collapsed to a set of ingredient names per image, so three apples
+and one tomato are two labels. It measures ingredient discovery
+only -- not quantity estimation, individual-object detection, or
+complete refrigerator inventory accuracy.
 
 Ground truth: AICook (Karel Cornelis, Roboflow Universe
 ``karel-cornelis-q2qqg/aicook-lcv4d`` v1, 516 real fridge photos,
@@ -25,9 +31,14 @@ plus micro (pooled) and macro (per-image mean) aggregates. Two
 precision views are reported side by side, in the per-case rows,
 the aggregate (micro + macro) and the Markdown report: strict
 (every named item counts) and vocabulary-filtered (only names
-mapping to the 30 AICook classes count -- Gemini may correctly
-name visible items outside the 30-class ground truth, which strict
-precision unfairly penalises; recall is identical either way).
+mapping to *that dataset's own* classes count -- Gemini may
+correctly name visible items outside the labelled vocabulary,
+which strict precision unfairly penalises; recall is identical
+either way). The vocabulary is loaded from the dataset's COCO
+categories / YOLO names, never assumed to be AICook's 30 classes:
+sharing AICook's vocabulary across datasets (the pre-Dec 28, 2026
+bug) excluded valid dataset-specific classes from the vocabulary
+denominator and distorted cross-dataset comparisons.
 Raw tp/fp/fn counts [correctly named / named but not labelled /
 labelled but missed] are recorded alongside the rates so either
 precision view can be recomputed from the published numbers.
@@ -68,6 +79,7 @@ import os
 import random
 import re
 import statistics
+import subprocess
 import sys
 import time
 import urllib.error
@@ -90,11 +102,15 @@ DEFAULT_DATASET = HERE / "datasets" / "aicook"
 HARD_CAP = 120
 DEFAULT_SAMPLE = 30
 # Checkpoint row schema. v1 (implicit, no field in the file) rows
-# predate the raw tp/fp/fn counts; v2 rows carry them. The version
-# is part of the checkpoint fingerprint so a future schema change
-# cannot silently resume incompatible rows -- known older versions
-# are migrated (see _migrate_row), unknown ones are ignored.
-CHECKPOINT_SCHEMA_VERSION = 2
+# predate the raw tp/fp/fn counts; v2 rows carry them; v3 rows are
+# scored against the dataset's own vocabulary (v1/v2 used AICook's
+# 30 classes for every dataset) and the fingerprint includes that
+# vocabulary. The version is part of the checkpoint fingerprint so
+# a future schema change cannot silently resume incompatible rows
+# -- known older versions are migrated (see _migrate_row), unknown
+# ones are ignored.
+CHECKPOINT_SCHEMA_VERSION = 3
+TASK_TYPE = "image_level_ingredient_classification"
 AICOOK_WORKSPACE = "karel-cornelis-q2qqg"
 AICOOK_PROJECT = "aicook-lcv4d"
 AICOOK_VERSION = 1  # v1 = 516 original photos, no augmentation
@@ -115,8 +131,12 @@ AICOOK_CLASSES = [
     "sweet_potato", "tomato",
 ]
 
-# Gemini names -> AICook class. Only unambiguous folds; anything else
-# stays unmatched (strict FP, dropped in vocabulary-filtered view).
+# Gemini names -> canonical class. Only unambiguous folds, and a
+# fold is applied only when its target is in the dataset's own
+# vocabulary (see normalize): "prawn" folds to "shrimp" for a
+# dataset that labels shrimp, never for one that labels prawn.
+# Anything else stays unmatched (strict FP, dropped in the
+# vocabulary-filtered view).
 SYNONYMS = {
     "egg": "eggs", "blueberry": "blueberries", "tomatoes": "tomato",
     "potatoes": "potato", "carrots": "carrot", "onions": "onion",
@@ -134,17 +154,44 @@ SYNONYMS = {
 }
 
 
-def normalize(name: str) -> str:
-    """Fold a predicted/label name to an AICook class name if known."""
-    n = re.sub(r"[^a-z ]", " ", name.strip().lower().replace("_", " "))
+def canonical_name(name: str) -> str:
+    """Dataset-independent canonical form: lower, underscores, no punct."""
+    n = re.sub(r"[^a-z ]", " ", str(name).strip().lower().replace("_", " "))
+    return re.sub(r"\s+", "_", n.strip())
+
+
+def _vocabulary_set(vocabulary: Any) -> set[str]:
+    return {canonical_name(v) for v in (vocabulary or []) if str(v).strip()}
+
+
+def normalize(name: str, vocabulary: Any = None) -> str:
+    """Fold a predicted/label name onto a class of *this* dataset.
+
+    ``vocabulary`` is the dataset's own class list; when omitted it
+    defaults to AICook's 30 classes (back-compat for AICook rows and
+    unit tests). A synonym/plural fold is applied only if the target
+    is in that vocabulary, so a dataset labelling ``egg`` keeps
+    ``egg`` (it is not folded to AICook's ``eggs``) and a dataset
+    labelling ``tofu`` -- absent from AICook -- scores it as a
+    vocabulary class. Names mapping to no class return their
+    canonical form (strict FP, outside the vocabulary view).
+    """
+    vocab = _vocabulary_set(
+        AICOOK_CLASSES if vocabulary is None else vocabulary)
+    n = re.sub(r"[^a-z ]", " ", str(name).strip().lower().replace("_", " "))
     n = re.sub(r"\s+", " ", n).strip()
-    if n in SYNONYMS:
-        return SYNONYMS[n]
     underscored = n.replace(" ", "_")
-    if underscored in AICOOK_CLASSES:
+    if underscored in vocab:
         return underscored
-    if n.endswith("s") and n[:-1] in AICOOK_CLASSES:
-        return n[:-1]
+    target = SYNONYMS.get(n)
+    if target is not None and target in vocab:
+        return target
+    # Plural/singular variants of a vocabulary class only.
+    for candidate in (underscored[:-1] if underscored.endswith("s") else None,
+                      underscored + "s",
+                      underscored[:-2] if underscored.endswith("es") else None):
+        if candidate and candidate in vocab:
+            return candidate
     return underscored
 
 
@@ -156,17 +203,21 @@ def load_coco(dataset_dir: Path) -> list[dict[str, Any]]:
     for ann_file in sorted(dataset_dir.rglob("_annotations.coco.json")):
         data = json.loads(ann_file.read_text(encoding="utf-8"))
         cats = {c["id"]: c["name"] for c in data.get("categories", [])}
+        # This dataset's own vocabulary, from its COCO categories.
+        vocabulary = sorted({canonical_name(n) for n in cats.values() if n})
         labels: dict[int, set[str]] = {}
         for ann in data.get("annotations", []):
             name = cats.get(ann["category_id"], "")
             if name:
-                labels.setdefault(ann["image_id"], set()).add(normalize(name))
+                labels.setdefault(ann["image_id"], set()).add(
+                    normalize(name, vocabulary))
         for img in data.get("images", []):
             path = ann_file.parent / img["file_name"]
             expected = sorted(labels.get(img["id"], set()))
             if expected and path.exists():
                 cases.append({"id": img["file_name"], "path": str(path),
-                              "expected_items": expected})
+                              "expected_items": expected,
+                              "vocabulary": vocabulary})
     return cases
 
 
@@ -192,13 +243,14 @@ def load_yolo(dataset_dir: Path) -> list[dict[str, Any]]:
                     names.append(item.group(1).strip().strip("'\""))
                 elif line.strip() and not line.startswith(" "):
                     break
+    vocabulary = sorted({canonical_name(n) for n in names if n})
     cases: list[dict[str, Any]] = []
     for label_file in sorted(dataset_dir.rglob("labels/*.txt")):
         expected = set()
         for line in label_file.read_text(encoding="utf-8").splitlines():
             parts = line.split()
             if parts and parts[0].isdigit() and int(parts[0]) < len(names):
-                expected.add(normalize(names[int(parts[0])]))
+                expected.add(normalize(names[int(parts[0])], vocabulary))
         if not expected:
             continue
         images_dir = label_file.parent.parent / "images"
@@ -206,9 +258,18 @@ def load_yolo(dataset_dir: Path) -> list[dict[str, Any]]:
             path = images_dir / (label_file.stem + ext)
             if path.exists():
                 cases.append({"id": path.name, "path": str(path),
-                              "expected_items": sorted(expected)})
+                              "expected_items": sorted(expected),
+                              "vocabulary": vocabulary})
                 break
     return cases
+
+
+def dataset_vocabulary(cases: list[dict[str, Any]]) -> list[str]:
+    """Union of the vocabularies carried by loaded cases (sorted)."""
+    vocab: set[str] = set()
+    for case in cases:
+        vocab |= _vocabulary_set(case.get("vocabulary"))
+    return sorted(vocab)
 
 
 def load_dataset(dataset_dir: Path) -> list[dict[str, Any]]:
@@ -217,7 +278,14 @@ def load_dataset(dataset_dir: Path) -> list[dict[str, Any]]:
     seen: dict[str, dict[str, Any]] = {}
     for case in cases:
         seen.setdefault(case["id"], case)
-    return sorted(seen.values(), key=lambda c: c["id"])
+    deduped = sorted(seen.values(), key=lambda c: c["id"])
+    # Splits can declare slightly different category lists; score
+    # every case against the union so denominators are consistent.
+    vocabulary = dataset_vocabulary(deduped)
+    if vocabulary:
+        for case in deduped:
+            case["vocabulary"] = vocabulary
+    return deduped
 
 
 def sample_cases(cases: list[dict[str, Any]], n: int = 30,
@@ -373,20 +441,37 @@ def download_aicook(dest: Path, api_key: str | None,
 
 # --- scoring --------------------------------------------------------------
 
-def score_case(case: dict[str, Any], predicted: list[str]) -> dict[str, Any]:
-    expected = {normalize(i) for i in case["expected_items"]}
-    named = {normalize(p) for p in predicted if p.strip()}
-    vocab = set(AICOOK_CLASSES)
+def score_case(case: dict[str, Any], predicted: list[str],
+               vocabulary: Any = None) -> dict[str, Any]:
+    """Score one image as a set of ingredient names (classification).
+
+    The vocabulary is the dataset's own (``vocabulary`` argument,
+    else ``case["vocabulary"]``, else AICook's 30 for legacy AICook
+    rows). Vocabulary precision's numerator is true positives
+    *inside* that vocabulary, so it can never exceed 1.0 even if a
+    legacy expected item sits outside it.
+    """
+    vocab = _vocabulary_set(
+        vocabulary if vocabulary is not None
+        else case.get("vocabulary") or AICOOK_CLASSES)
+    expected = {normalize(i, vocab) for i in case["expected_items"]}
+    named = {normalize(p, vocab) for p in predicted if str(p).strip()}
     named_vocab = named & vocab
     tp = len(expected & named)
+    tp_vocab = len(expected & named_vocab)
     row: dict[str, Any] = {
         "id": case["id"],
+        "vocabulary": sorted(vocab),
+        "vocabulary_size": len(vocab),
         "expected_items": sorted(expected),
         "predicted_items": sorted(named),
         "missed_items": sorted(expected - named),
         "extra_items": sorted(named - expected),
         "extra_outside_vocabulary": sorted(named - expected - vocab),
         "true_positives": tp,
+        "true_positives_vocab": tp_vocab,
+        "named_count": len(named),
+        "named_vocab_count": len(named_vocab),
         # Raw counts behind both precision views + recall, so the
         # anonymized per-image file and any republication can be
         # checked without the item lists.
@@ -395,7 +480,10 @@ def score_case(case: dict[str, Any], predicted: list[str]) -> dict[str, Any]:
         "false_negatives": len(expected - named),
         "recall": round(tp / len(expected), 4) if expected else 0.0,
         "precision_strict": round(tp / len(named), 4) if named else 0.0,
-        "precision_vocab": (round(tp / len(named_vocab), 4)
+        # 0.0 with named_vocab_count 0 means "undefined denominator"
+        # (nothing named inside the vocabulary); aggregate() excludes
+        # such rows from macro vocabulary precision.
+        "precision_vocab": (round(tp_vocab / len(named_vocab), 4)
                             if named_vocab else 0.0),
     }
     for key in ("precision_strict", "precision_vocab"):
@@ -405,13 +493,19 @@ def score_case(case: dict[str, Any], predicted: list[str]) -> dict[str, Any]:
     return row
 
 
-def _migrate_row(row: dict[str, Any]) -> dict[str, Any]:
+def _migrate_row(row: dict[str, Any],
+                 vocabulary: Any = None) -> dict[str, Any]:
     """Upgrade a checkpoint row from an older schema in place-free form.
 
     v1 rows have no raw counts (``false_positives_strict`` etc.),
     which crashed the anonymized per-image export on resume. They
     do carry the expected/predicted item lists, so the counts are
     recomputed exactly by re-scoring -- no model call is re-spent.
+    v1/v2 rows were also scored against AICook's vocabulary for
+    every dataset; re-scoring them with the current dataset's
+    ``vocabulary`` repairs the vocabulary counts from the stored
+    item lists (names already folded onto AICook classes, e.g.
+    prawn->shrimp, cannot always be unfolded -- see report note).
     Rows without item lists keep whatever they have and get safe
     defaults for the missing count/rate fields instead of KeyError.
     """
@@ -420,7 +514,9 @@ def _migrate_row(row: dict[str, Any]) -> dict[str, Any]:
     if isinstance(expected, list) and isinstance(predicted, list):
         return score_case(
             {"id": row.get("id", ""), "expected_items": expected},
-            [str(p) for p in predicted])
+            [str(p) for p in predicted],
+            vocabulary=vocabulary if vocabulary is not None
+            else row.get("vocabulary"))
     migrated = dict(row)
     tp = int(migrated.get("true_positives") or 0)
     expected_count = int(migrated.get("expected_count")
@@ -429,6 +525,13 @@ def _migrate_row(row: dict[str, Any]) -> dict[str, Any]:
         migrated.get("predicted_count")
         or tp + int(migrated.get("false_positives_strict") or 0))
     migrated.setdefault("true_positives", tp)
+    migrated.setdefault("true_positives_vocab", tp)
+    migrated.setdefault("named_count", predicted_count)
+    migrated.setdefault("named_vocab_count", predicted_count)
+    migrated.setdefault("vocabulary", sorted(_vocabulary_set(
+        vocabulary if vocabulary is not None
+        else migrated.get("vocabulary") or AICOOK_CLASSES)))
+    migrated.setdefault("vocabulary_size", len(migrated["vocabulary"]))
     migrated.setdefault("false_positives_strict",
                         max(predicted_count - tp, 0))
     migrated.setdefault("false_positives_vocab",
@@ -443,14 +546,64 @@ def _migrate_row(row: dict[str, Any]) -> dict[str, Any]:
     return migrated
 
 
-def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
+def _bootstrap_ci(rows: list[dict[str, Any]], resamples: int = 1000,
+                  seed: int = 42) -> dict[str, Any]:
+    """Per-image bootstrap 95% CIs for micro precision/recall/F1.
+
+    Images (not items) are resampled, because items in one fridge
+    photo are correlated; a per-item Wilson interval would pretend
+    they are independent and come out too narrow. Deterministic
+    (seed 42) so the same rows always give the same interval.
+    """
     if not rows:
         return {}
-    rows = [_migrate_row(r) for r in rows]
+    rng = random.Random(seed)
+    keys = ("micro_strict_precision", "micro_vocab_precision",
+            "micro_recall", "micro_strict_f1", "micro_vocab_f1")
+    samples: dict[str, list[float]] = {k: [] for k in keys}
+    n = len(rows)
+    for _ in range(resamples):
+        tp = tpv = fp_s = fp_v = fn = 0
+        for _ in range(n):
+            r = rows[rng.randrange(n)]
+            tp += r["true_positives"]
+            tpv += r.get("true_positives_vocab", r["true_positives"])
+            fp_s += r["false_positives_strict"]
+            fp_v += r["false_positives_vocab"]
+            fn += r["false_negatives"]
+        p_s = tp / (tp + fp_s) if tp + fp_s else 0.0
+        p_v = tpv / (tpv + fp_v) if tpv + fp_v else 0.0
+        rec = tp / (tp + fn) if tp + fn else 0.0
+        samples["micro_strict_precision"].append(p_s)
+        samples["micro_vocab_precision"].append(p_v)
+        samples["micro_recall"].append(rec)
+        samples["micro_strict_f1"].append(
+            2 * p_s * rec / (p_s + rec) if p_s + rec else 0.0)
+        samples["micro_vocab_f1"].append(
+            2 * p_v * rec / (p_v + rec) if p_v + rec else 0.0)
+    out: dict[str, Any] = {
+        "method": "per-image bootstrap, 1000 resamples, seed 42",
+        "level": 0.95}
+    for key, values in samples.items():
+        values.sort()
+        out[key] = [round(values[int(0.025 * (len(values) - 1))], 4),
+                    round(values[int(0.975 * (len(values) - 1))], 4)]
+    return out
+
+
+def aggregate(rows: list[dict[str, Any]],
+              vocabulary: Any = None) -> dict[str, Any]:
+    if not rows:
+        return {}
+    rows = [_migrate_row(r, vocabulary) for r in rows]
     tp = sum(r["true_positives"] for r in rows)
-    named = sum(len(r["predicted_items"]) for r in rows)
-    named_vocab = named - sum(len(r["extra_outside_vocabulary"]) for r in rows)
-    expected = sum(len(r["expected_items"]) for r in rows)
+    tp_vocab = sum(r.get("true_positives_vocab", r["true_positives"])
+                   for r in rows)
+    fp_strict = sum(r["false_positives_strict"] for r in rows)
+    fp_vocab = sum(r["false_positives_vocab"] for r in rows)
+    fn = sum(r["false_negatives"] for r in rows)
+    named, named_vocab, expected = tp + fp_strict, tp_vocab + fp_vocab, tp + fn
+    vocab_rows = [r for r in rows if r.get("named_vocab_count", 1)]
 
     def prf(p_num: int, p_den: int) -> dict[str, float]:
         p = p_num / p_den if p_den else 0.0
@@ -460,29 +613,41 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
     return {
         "images": len(rows),
+        "task_type": TASK_TYPE,
+        "vocabulary_size": len(_vocabulary_set(
+            vocabulary if vocabulary is not None
+            else rows[0].get("vocabulary") or AICOOK_CLASSES)),
         # Pooled counts: strict fp counts every unlabelled name,
-        # vocab fp only unlabelled names inside the 30 classes.
+        # vocab fp only unlabelled names inside this dataset's classes.
         "counts": {
             "true_positives": tp,
-            "false_positives_strict": named - tp,
-            "false_positives_vocab": named_vocab - tp,
-            "false_negatives": expected - tp,
+            "true_positives_vocab": tp_vocab,
+            "false_positives_strict": fp_strict,
+            "false_positives_vocab": fp_vocab,
+            "false_negatives": fn,
         },
         "micro_strict": prf(tp, named),
-        "micro_vocab": prf(tp, named_vocab),
+        "micro_vocab": prf(tp_vocab, named_vocab),
         "macro_precision_strict": round(
             statistics.fmean(r["precision_strict"] for r in rows), 4),
+        # Rows naming nothing inside the vocabulary have an undefined
+        # vocabulary precision and are excluded, not scored 0.
         "macro_precision_vocab": round(
-            statistics.fmean(r["precision_vocab"] for r in rows), 4),
+            statistics.fmean(r["precision_vocab"] for r in vocab_rows), 4)
+        if vocab_rows else 0.0,
+        "macro_vocab_images": len(vocab_rows),
         "macro_recall": round(statistics.fmean(r["recall"] for r in rows), 4),
         "macro_f1_strict": round(
             statistics.fmean(r["f1_strict"] for r in rows), 4),
         "macro_f1_vocab": round(
-            statistics.fmean(r["f1_vocab"] for r in rows), 4),
+            statistics.fmean(r["f1_vocab"] for r in vocab_rows), 4)
+        if vocab_rows else 0.0,
+        "confidence_intervals_95": _bootstrap_ci(rows),
     }
 
 
-def anonymized_per_image(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def anonymized_per_image(rows: list[dict[str, Any]],
+                         vocabulary: Any = None) -> list[dict[str, Any]]:
     """Publishable per-image rows: hashed id + tp/fp/fn counts only.
 
     No filename and no item names, so the file can be committed or
@@ -503,7 +668,7 @@ def anonymized_per_image(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         "false_negatives": row["false_negatives"],
         "expected_count": len(row["expected_items"]),
         "predicted_count": len(row["predicted_items"]),
-    } for row in (_migrate_row(r) for r in rows)]
+    } for row in (_migrate_row(r, vocabulary) for r in rows)]
     return sorted(anonymized, key=lambda r: r["image_id_hash"])
 
 
@@ -534,8 +699,14 @@ def _fingerprint(cases: list[dict[str, Any]],
     pairs = [(c["id"], c["expected_items"]) for c in cases]
     if version == 1:  # legacy formula, pre-schema-version checkpoints
         return hashlib.sha256(json.dumps(pairs).encode()).hexdigest()
+    if version == 2:  # v2: schema + cases, no vocabulary
+        return hashlib.sha256(json.dumps(
+            {"schema_version": version, "cases": pairs}).encode()).hexdigest()
+    # v3+: the dataset vocabulary is part of the identity, so rows
+    # scored against another dataset's classes cannot resume here.
     return hashlib.sha256(json.dumps(
-        {"schema_version": version, "cases": pairs}).encode()).hexdigest()
+        {"schema_version": version, "cases": pairs,
+         "vocabulary": dataset_vocabulary(cases)}).encode()).hexdigest()
 
 
 def _write_checkpoint(checkpoint_path: Path, mode: str,
@@ -553,35 +724,89 @@ def _write_checkpoint(checkpoint_path: Path, mode: str,
     tmp.replace(checkpoint_path)
 
 
+def reproducibility_metadata(mode: str,
+                             vocabulary: list[str]) -> dict[str, Any]:
+    """Provenance recorded with every run (no secrets, no quota use).
+
+    Prompt hash and model name identify what was measured; the git
+    commit identifies the scorer. Anything unavailable locally is
+    recorded as such rather than guessed.
+    """
+    prompt_hash = None
+    try:
+        from app.vision import VISION_SYSTEM_PROMPT
+        prompt_hash = hashlib.sha256(
+            VISION_SYSTEM_PROMPT.encode("utf-8")).hexdigest()
+    except Exception:  # pragma: no cover - app deps absent in eval-only env
+        prompt_hash = None
+    commit = None
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT.parent,
+            text=True, timeout=5).strip() or None
+    except Exception:
+        commit = None
+    return {
+        "task_type": TASK_TYPE,
+        "task_note": ("Image-level ingredient classification (set of "
+                      "names per image); not object detection, "
+                      "quantity estimation, or inventory accuracy."),
+        "model": (os.environ.get("GEMINI_VISION_MODEL")
+                  or os.environ.get("GEMINI_MODEL")
+                  or "gemini-3.5-flash-lite (default)") if mode == "live"
+                 else "mock (ground-truth echo)",
+        "prompt_sha256": prompt_hash,
+        "eval_code_commit": commit,
+        "checkpoint_schema_version": CHECKPOINT_SCHEMA_VERSION,
+        "sample_seed": 42,
+        "vocabulary": vocabulary,
+        "vocabulary_size": len(vocabulary),
+        "vocabulary_source": ("dataset COCO categories / YOLO names"
+                              if vocabulary else
+                              "AICook 30 classes (legacy default)"),
+        "normalization": ("lowercase, underscores; synonym/plural "
+                          "folds applied only when the target class "
+                          "is in this dataset's vocabulary"),
+        "confidence_intervals": ("per-image bootstrap 95% CI in "
+                                 "aggregate.confidence_intervals_95"),
+    }
+
+
 def run(provider: Callable[[dict[str, Any]], list[str]],
         cases: list[dict[str, Any]], mode: str, delay_seconds: float = 0.0,
         checkpoint_path: Path | None = None,
         quota_retry_seconds: float = 35.0,
         sleep: Callable[[float], None] = time.sleep,
         progress: bool = False,
-        sampling: dict[str, Any] | None = None) -> dict[str, Any]:
+        sampling: dict[str, Any] | None = None,
+        dataset_name: str | None = None,
+        dataset_provenance: str | None = None) -> dict[str, Any]:
+    vocabulary = dataset_vocabulary(cases) or list(AICOOK_CLASSES)
     rows: list[dict[str, Any]] = []
     latencies: list[float] = []
     if checkpoint_path and checkpoint_path.exists():
         try:
             saved = json.loads(checkpoint_path.read_text(encoding="utf-8"))
             # v1 checkpoints have no schema_version field. Accept the
-            # current version, or v1 with its legacy fingerprint and
-            # migrate its rows; anything else (unknown future schema,
+            # current version, or v1/v2 with their legacy fingerprints
+            # and migrate/re-score their rows against this dataset's
+            # vocabulary; anything else (unknown future schema,
             # different sample) is ignored rather than resumed.
             version = saved.get("schema_version", 1)
             if saved.get("mode") == mode and version in (
-                    1, CHECKPOINT_SCHEMA_VERSION) and \
+                    1, 2, CHECKPOINT_SCHEMA_VERSION) and \
                     saved.get("fingerprint") == _fingerprint(cases, version):
                 ids = {c["id"] for c in cases}
-                rows = [_migrate_row(r) for r in saved.get("per_case", [])
+                rows = [_migrate_row(r, vocabulary)
+                        for r in saved.get("per_case", [])
                         if isinstance(r, dict) and r.get("id") in ids]
                 latencies = [float(x) for x in
                              saved.get("latencies_ms", [])[:len(rows)]]
                 if version != CHECKPOINT_SCHEMA_VERSION and rows:
-                    # Persist the migration so the file on disk is v2
-                    # even if every case resumes and no new call (and
-                    # therefore no checkpoint write) happens.
+                    # Persist the migration so the file on disk is the
+                    # current schema even if every case resumes and no
+                    # new call (and therefore no checkpoint write)
+                    # happens.
                     _write_checkpoint(checkpoint_path, mode, cases,
                                       rows, latencies)
         except (OSError, ValueError, TypeError, AttributeError):
@@ -604,7 +829,7 @@ def run(provider: Callable[[dict[str, Any]], list[str]],
             predicted = provider(case)  # 2nd failure propagates, ckpt kept
         calls += 1
         latencies.append((time.perf_counter() - start) * 1000)
-        rows.append(score_case(case, predicted))
+        rows.append(score_case(case, predicted, vocabulary=vocabulary))
         if checkpoint_path:
             _write_checkpoint(checkpoint_path, mode, cases,
                               rows, latencies)
@@ -621,15 +846,28 @@ def run(provider: Callable[[dict[str, Any]], list[str]],
                  if mode == "mock" else
                  "Live Gemini vision via app.vision.parse_image "
                  "(same logic as POST /pantry/vision)."),
-        "dataset": "AICook v1 (516 real fridge photos, 30 classes, MIT)",
+        "dataset": dataset_name or (
+            "AICook v1 (516 real fridge photos, 30 classes, MIT)"
+            if vocabulary == sorted(AICOOK_CLASSES) else
+            f"local dataset ({len(vocabulary)} classes)"),
+        "dataset_provenance": dataset_provenance or (
+            "Roboflow Universe karel-cornelis-q2qqg/aicook-lcv4d v1, MIT"
+            if vocabulary == sorted(AICOOK_CLASSES) else
+            "not supplied (--dataset-provenance); do not claim "
+            "multi-kitchen coverage without it"),
+        "task_type": TASK_TYPE,
+        "reproducibility": reproducibility_metadata(mode, vocabulary),
         "sample_seed": 42,
         "sampling": sampling or {
             "method": "uniform random, seed 42",
             "sampled_images": len(cases), "hard_cap": HARD_CAP},
+        "planned_images": len(cases),
+        "completed_images": len(rows),
+        "failed_or_incomplete_images": len(cases) - len(rows),
         "resumed_cases": resumed,
         "median_latency_ms": (round(statistics.median(latencies), 2)
                               if latencies else 0.0),
-        "aggregate": aggregate(rows),
+        "aggregate": aggregate(rows, vocabulary),
         "per_case": rows,
     }
 
@@ -638,31 +876,55 @@ def build_report(results: dict[str, Any]) -> str:
     """Markdown summary; strict precision always beside vocab.
 
     Strict counts every named item; vocabulary-filtered ignores
-    names outside AICook's 30 labelled classes (which may still be
-    correct). Reporting only the vocab view would flatter precision,
-    so both micro and macro views and the raw counts are printed.
+    names outside this dataset's labelled classes (which may still
+    be correct). Reporting only the vocab view would flatter
+    precision, so both micro and macro views and the raw counts
+    are printed. This is image-level ingredient classification
+    (a set of names per image), not object detection.
     """
     agg = results["aggregate"]
     counts = agg.get("counts", {})
+    vocab_size = agg.get("vocabulary_size", 30)
+    repro = results.get("reproducibility", {})
+    ci = agg.get("confidence_intervals_95", {})
     lines = [
         "# Pantry-vision evaluation (real fridge photos)", "",
+        "Task: image-level ingredient classification [set of named "
+        "ingredients per image] — not object detection, quantity "
+        "estimation, or complete inventory accuracy.", "",
         f"Mode: **{results['mode']}** — {results['note']}", "",
-        f"Dataset: {results['dataset']}; sample {agg.get('images', 0)} "
-        f"images ({results['sampling']['method']}; sample strata "
-        f"{results['sampling'].get('sample_strata', {})}).", "",
+        f"Dataset: {results['dataset']}; provenance: "
+        f"{results.get('dataset_provenance', 'not recorded')}; "
+        f"vocabulary {vocab_size} classes (this dataset's own); "
+        f"sample {agg.get('images', 0)} images "
+        f"({results['sampling']['method']}; sample strata "
+        f"{results['sampling'].get('sample_strata', {})}); "
+        f"planned {results.get('planned_images', agg.get('images', 0))}, "
+        f"failed/incomplete "
+        f"{results.get('failed_or_incomplete_images', 0)}.", "",
+        f"- Reproducibility: model {repro.get('model', 'not recorded')}, "
+        f"prompt sha256 {repro.get('prompt_sha256')}, eval code commit "
+        f"{repro.get('eval_code_commit')}, seed "
+        f"{repro.get('sample_seed', 42)}, normalization: "
+        f"{repro.get('normalization', 'not recorded')}",
         f"- Counts: tp {counts.get('true_positives')} [named and "
         f"labelled], fp strict {counts.get('false_positives_strict')} "
         f"[named but not labelled], fp vocab "
         f"{counts.get('false_positives_vocab')} [named, not labelled, "
-        f"inside the 30 classes], fn {counts.get('false_negatives')} "
-        "[labelled but missed]",
+        f"inside this dataset's {vocab_size} classes], fn "
+        f"{counts.get('false_negatives')} [labelled but missed]",
         f"- Micro precision (strict) {agg['micro_strict']['precision']} "
         "[share of all named items that are labelled], recall "
         f"{agg['micro_strict']['recall']} [share of labelled items "
         f"named], F1 {agg['micro_strict']['f1']}",
-        f"- Micro precision (30-class vocabulary only) "
+        f"- Micro precision ({vocab_size}-class vocabulary only) "
         f"{agg['micro_vocab']['precision']}, F1 {agg['micro_vocab']['f1']} "
-        "[ignores correctly named items outside the 30 labelled classes]",
+        "[ignores correctly named items outside this dataset's "
+        "labelled classes]",
+        f"- 95% CIs [per-image bootstrap]: strict precision "
+        f"{ci.get('micro_strict_precision')}, vocabulary precision "
+        f"{ci.get('micro_vocab_precision')}, recall "
+        f"{ci.get('micro_recall')}",
         f"- Macro precision strict {agg['macro_precision_strict']} / "
         f"vocabulary {agg['macro_precision_vocab']} [per-image means], "
         f"macro recall {agg['macro_recall']}, macro F1 strict "
@@ -671,11 +933,12 @@ def build_report(results: dict[str, Any]) -> str:
         + (" [mock echo, not a model]" if results["mode"] == "mock" else ""),
         "- Per-image tp/fp/fn counts (hashed image ids, no filenames) "
         "are in the matching `*_per_image_anonymized.json`; that file "
-        "is the publishable one.",
-        "", "Limits: one fridge, fixed camera, 30 classes (AICook); "
-        "ground truth has no items outside those classes, so strict "
-        "precision understates correctness. Live run (owner): "
-        "`python eval/eval_vision.py --live --confirm-quota` "
+        "is the publishable one. Full per-image predictions/expected "
+        "labels stay in the local `*_results.json`.",
+        "", "Limits: ground truth has no items outside this dataset's "
+        "classes, so strict precision understates correctness; "
+        "provenance above bounds any multi-kitchen claim. Live run "
+        "(owner): `python eval/eval_vision.py --live --confirm-quota` "
         f"(default 30 calls, hard cap {HARD_CAP}, 5 s pacing).",
     ]
     return "\n".join(lines) + "\n"
@@ -701,6 +964,12 @@ def main() -> int:
                          "instead of uniform random")
     ap.add_argument("--delay-seconds", type=float, default=None)
     ap.add_argument("--fresh", action="store_true")
+    ap.add_argument("--dataset-name", default=None,
+                    help="dataset name/version recorded in the report "
+                         "(default: inferred; AICook for the default dir)")
+    ap.add_argument("--dataset-provenance", default=None,
+                    help="source/licence/multi-kitchen provenance "
+                         "recorded in the report")
     args = ap.parse_args()
 
     if args.download_aicook:
@@ -740,10 +1009,14 @@ def main() -> int:
         delay = 5.0 if args.delay_seconds is None else max(0.0, args.delay_seconds)
         results = run(live_provider, cases, "live", delay_seconds=delay,
                       checkpoint_path=checkpoint, progress=True,
-                      sampling=sampling)
+                      sampling=sampling,
+                      dataset_name=args.dataset_name,
+                      dataset_provenance=args.dataset_provenance)
         stem = "vision_eval_live"
     else:
-        results = run(mock_provider, cases, "mock", sampling=sampling)
+        results = run(mock_provider, cases, "mock", sampling=sampling,
+                      dataset_name=args.dataset_name,
+                      dataset_provenance=args.dataset_provenance)
         stem = "vision_eval"
     REPORTS.mkdir(parents=True, exist_ok=True)
     (REPORTS / f"{stem}_results.json").write_text(
@@ -755,6 +1028,9 @@ def main() -> int:
             "mode": results["mode"],
             "status": results["status"],
             "dataset": results["dataset"],
+            "dataset_provenance": results.get("dataset_provenance"),
+            "task_type": results.get("task_type", TASK_TYPE),
+            "reproducibility": results.get("reproducibility"),
             "sampling": results["sampling"],
             "aggregate": results["aggregate"],
             "note": ("Per-image rows carry a truncated SHA-256 hash "

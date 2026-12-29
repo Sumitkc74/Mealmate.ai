@@ -1,5 +1,20 @@
 # Pantry-vision live evaluation (AICook, Dec 27, 2026)
 
+> **Correction (Dec 28, 2026):** the scorer (`eval_vision.py`) scored
+> every dataset against AICook's 30-class vocabulary and folded names
+> onto AICook classes. AICook figures below are unaffected. The
+> Fridge detection merged, fridge-object, and canonical-name
+> vocabulary precision/F1 figures are **invalid and withdrawn** as
+> comparable numbers; their strict precision/recall are provisional
+> (AICook folding could change true-positive matching). Recalculation
+> from these committed summaries is not possible — per-image
+> predictions/expected labels and full vocabularies are owner-local.
+> The fixed scorer loads each dataset's own vocabulary; re-scoring
+> owner checkpoint/per-case rows needs no new Gemini calls where item
+> lists survive. This benchmark is image-level ingredient
+> classification (set of names per image), not object detection,
+> quantity estimation, or complete inventory accuracy.
+
 Owner ran `eval/eval_vision.py --live --confirm-quota --limit 120
 --stratified` locally (shelf-by-shelf prompt, restored — see below) with `GEMINI_VISION_MODEL=gemini-3.5-flash-lite`
 on a 120-image stratified sample (seed 42; strata {'6+ labels': 120},
@@ -78,14 +93,13 @@ eval/datasets/fridge-detection-merged --live --confirm-quota
 
 - Counts: tp=544 [correctly named labelled items], fp strict=1240
   [named items not labelled, counting every named item], fp
-  vocab=236 [named items not labelled, counting only this
-  dataset's classes], fn=258 [labelled items missed]
+  vocab=236 [named items not labelled, counting only AICook's classes — scorer bug, see correction], fn=258 [labelled items missed]
 - Precision (micro, strict) 0.3049 [share of all named items that
   were actually labelled], recall 0.6783 [share of labelled items
   named — about 32% missed], F1 0.4207 [combined precision/recall
   score]
 - Precision (micro_vocab) 0.6974 [share of named items, within
-  this dataset's vocabulary, that were actually labelled], recall
+  AICook's vocabulary — invalid, see correction, that were actually labelled], recall
   0.6783, F1 0.6877 [combined score]
 - Macro (per-image average) strict: precision 0.3355, recall
   0.7013, F1 0.4215; macro vocab: precision 0.9124, recall
@@ -100,11 +114,9 @@ named 14.9 items per image (1,784 / 120) against 11.2 on AICook.
 dataset's ~20 classes. With labels this sparse, strict precision
 mostly measures label completeness, not recognition accuracy —
 many "false positives" may be visible items nobody labelled.
-Vocabulary precision is the more comparable figure and it is also
-much lower than AICook's (0.6974 vs 0.9517), so performance on
-this second, differently-labelled dataset is genuinely worse, or
-its label definitions differ; the two cannot be separated from
-this run alone. Recall 0.6783 is close to AICook's 0.7102.
+Vocabulary precision here was scored against AICook's classes,
+not this dataset's, so it is invalid and withdrawn (correction
+above); no comparable vocabulary figure exists until re-score. Recall 0.6783 is close to AICook's 0.7102.
 Headline figures above remain the AICook run's; this section is a
 generalization check, not a replacement estimate. Per-image rows
 remain on the owner's machine.
@@ -126,14 +138,13 @@ eval/datasets/fridge-object --live --confirm-quota --limit 120
 
 - Counts: tp=373 [correctly named labelled items], fp strict=393
   [named items not labelled, counting every named item], fp
-  vocab=78 [named items not labelled, counting only this
-  dataset's classes], fn=658 [labelled items missed]
+  vocab=78 [named items not labelled, counting only AICook's classes — scorer bug, see correction], fn=658 [labelled items missed]
 - Precision (micro, strict) 0.4869 [share of all named items that
   were actually labelled], recall 0.3618 [share of labelled items
   named — about 64% missed], F1 0.4151 [combined precision/recall
   score]
 - Precision (micro_vocab) 0.8271 [share of named items, within
-  this dataset's vocabulary, that were actually labelled], recall
+  AICook's vocabulary — invalid, see correction, that were actually labelled], recall
   0.3618, F1 0.5034 [combined score]
 - Macro (per-image average) strict: precision 0.4830, recall
   0.3473, F1 0.3747; macro vocab: precision 0.7816, recall
