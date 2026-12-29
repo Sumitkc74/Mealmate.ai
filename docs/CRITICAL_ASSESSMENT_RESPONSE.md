@@ -73,6 +73,10 @@ images, 0 duplicates vs both earlier sets): recall collapsed to
 0.3618 [share of labelled items named], strict precision 0.4869,
 vocabulary precision 0.8271 — sparse labels do not explain it,
 so vision generalization is worse than the AICook headline
-suggests and still not proven multi-kitchen;
+suggests and still not proven multi-kitchen; canonical-name prompt
+re-run Dec 28, 2026 gave only a tiny fridge-object gain (recall
+0.3618->0.3637, strict precision 0.4869->0.5013, vocab precision
+down) and its AICook re-run stopped incomplete at 102/120, so no
+headline comparison yet;
 (6) independent evaluators; (7) unseen independently labelled cases;
 (16) real-user usability; (17) independent security/accessibility.

@@ -243,6 +243,17 @@ does and does not mean. Per-harness detail lives in
   label granularity/definitions differ inseparably from the
   summary. No generalization claim survives; headline remains
   AICook, labelled as one-fridge only.
+
+- Canonical-name prompt re-run Dec 28, 2026 (partial): prompt now
+  encourages simple canonical ingredient names. fridge-object
+  120/120: strict precision 0.5013 [share of all named items
+  labelled; was 0.4869], recall 0.3637 [share of labelled items
+  named; was 0.3618], strict F1 0.4216 [was 0.4151], vocab
+  precision 0.8188 [was 0.8271]; counts tp=375, fp strict=373 /
+  fp vocab=83, fn=656. Tiny gain (+2 tp), within one-run noise,
+  recall collapse not fixed. AICook re-run incomplete at 102/120
+  (vision unavailable error, checkpoint owner-local, no report), so
+  no headline-dataset comparison yet; prompt kept pending that.
 - Limits: one fridge, fixed camera, 30 classes, 120 images, one
   run, per-image rows on the owner's machine only — a regression
   signal, not general fridge performance. An earlier 30-image run

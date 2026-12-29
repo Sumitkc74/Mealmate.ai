@@ -142,5 +142,47 @@
     },
     "median_latency_ms": 2468.23,
     "note": "Dense labels (10.44 annotations/image dataset-wide; 8.6 scored labelled items/image in sample vs merged 6.7, AICook 11.8), so sparse labels do not explain recall 0.3618 (658 of 1031 labelled items missed, ~64%) vs AICook 0.7102 and merged 0.6783. Model named only 6.4 items/image vs 11.2 AICook / 14.9 merged. Label granularity/definitions may differ and cannot be separated from model performance from the summary alone; either way no generalization claim survives. Strict precision 0.4869 between merged 0.3049 and AICook 0.7461; 315 of 393 strict false positives outside vocabulary; vocab precision 0.8271 vs AICook 0.9517 / merged 0.6974. Headline figures remain the AICook run's."
+  },
+  "canonical_name_prompt_rerun": {
+    "date": "2026-12-28",
+    "prompt_change": "VISION_SYSTEM_PROMPT encourages simple canonical ingredient names (plainest common food name; drop brand/packaging/colour/descriptive adjectives unless distinguishing; do not merge distinct foods)",
+    "fridge_object": {
+      "images": 120,
+      "counts": {
+        "true_positives": 375,
+        "false_positives_strict": 373,
+        "false_positives_vocab": 83,
+        "false_negatives": 656
+      },
+      "micro_strict": {
+        "precision": 0.5013,
+        "recall": 0.3637,
+        "f1": 0.4216
+      },
+      "micro_vocab": {
+        "precision": 0.8188,
+        "recall": 0.3637,
+        "f1": 0.5037
+      },
+      "macro_strict": {
+        "precision": 0.4956,
+        "recall": 0.3574,
+        "f1": 0.3875
+      },
+      "macro_vocab": {
+        "precision": 0.7712,
+        "recall": 0.3574,
+        "f1": 0.4508
+      },
+      "median_latency_ms": 2304.26,
+      "vs_baseline": "strict precision 0.4869->0.5013, recall 0.3618->0.3637, strict F1 0.4151->0.4216, vocab precision 0.8271->0.8188; +2 tp, within one-run noise, recall collapse not fixed"
+    },
+    "aicook": {
+      "status": "incomplete",
+      "completed": 102,
+      "planned": 120,
+      "error": "RuntimeError: vision unavailable (no key / API error); checkpoint saved owner-local, no final report"
+    },
+    "note": "Prompt kept pending AICook re-run; headline figures remain earlier AICook run's."
   }
 }

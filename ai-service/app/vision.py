@@ -36,6 +36,9 @@ _MAX_BYTES = 6 * 1024 * 1024  # 6 MB to fit Gemini inline limits
 # strict precision 0.6962, vocabulary precision 0.9425), so it was
 # reverted Dec 27, 2026 and this shelf-by-shelf prompt restored.
 # Do not re-add the checklist without a fresh measured gain.
+# Dec 28, 2026 canonical-name addition: fridge-object recall
+# 0.3618->0.3637, strict precision 0.4869->0.5013 (tiny, within
+# noise); AICook re-run incomplete at 102/120, kept pending it.
 VISION_SYSTEM_PROMPT = (
     "You are MealMate's vision pantry assistant. Identify every food item "
     "visible in the user's photo.\n"
@@ -56,6 +59,12 @@ VISION_SYSTEM_PROMPT = (
     "in a fridge, and omit anything you cannot identify specifically "
     "rather than naming a generic guess. If a label is unreadable, name "
     "the visible food itself only when the food is recognisable.\n"
+    "Use simple canonical ingredient names: name the food itself in "
+    "its plainest common form (for example 'egg', 'milk', 'cheese', "
+    "'tomato'), dropping brand names, packaging/container words, "
+    "colours, and descriptive adjectives unless they distinguish a "
+    "different food (for example 'coconut milk' or 'goat cheese'). "
+    "Do not merge distinct foods into one generic name.\n"
     "For each item, output a JSON object with: ingredient (lowercase "
     "common name), quantity (string like '2' or '0.5' or null), unit "
     "(string like 'lb', 'g', 'cup', 'item' or null), and confidence "

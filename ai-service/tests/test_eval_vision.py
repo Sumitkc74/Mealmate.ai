@@ -257,6 +257,7 @@ def test_vision_prompt_systematic_scan_with_precision_guard():
     prompt = VISION_SYSTEM_PROMPT.lower()
     # Recall: systematic scan + partially visible items.
     assert "shelf by shelf" in prompt
+    assert "simple canonical ingredient names" in prompt
     assert "left to right" in prompt
     assert "door compartments" in prompt
     assert "partially visible" in prompt

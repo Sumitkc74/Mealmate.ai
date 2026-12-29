@@ -335,6 +335,14 @@ label granularity/definitions differ inseparably. No
 generalization claim; headline figures remain AICook's,
 one-fridge only.
 
+Canonical-name prompt re-run Dec 28, 2026 (partial): fridge-object
+120/120 strict precision 0.5013 [share of all named items labelled;
+was 0.4869], recall 0.3637 [share of labelled items named; was
+0.3618], vocab precision 0.8188 [was 0.8271], counts tp=375, fp
+strict=373 / fp vocab=83, fn=658 — tiny gain, within noise, recall
+collapse not fixed. AICook incomplete 102/120 (vision unavailable,
+no report); prompt kept pending AICook re-run.
+
 Strict precision [every named item counts] is now reported beside
 vocabulary precision [only the 30 labelled classes count] in the
 per-case rows, the aggregate (micro + macro, with raw tp/fp/fn

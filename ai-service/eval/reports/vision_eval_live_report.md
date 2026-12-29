@@ -163,3 +163,33 @@ figures above remain the AICook run's; this section is a
 generalization check that the model largely failed, not a
 replacement estimate. Per-image rows remain on the owner's
 machine.
+
+
+## Canonical-name prompt re-run (Dec 28, 2026, partial)
+
+Owner updated `VISION_SYSTEM_PROMPT` to encourage simple canonical
+ingredient names (plainest common food name; drop brand, packaging/
+container, colour and descriptive adjectives unless they distinguish
+a different food; do not merge distinct foods) and re-ran both
+120-image stratified fresh evaluations.
+
+fridge-object (120/120 completed): counts tp=375, fp strict=373,
+fp vocab=83, fn=656. Micro strict precision 0.5013 [share of all
+named items labelled; was 0.4869], recall 0.3637 [share of labelled
+items named; was 0.3618], F1 0.4216 [combined score; was 0.4151].
+Micro vocab precision 0.8188 [share of named items within the
+dataset vocabulary labelled; was 0.8271], recall 0.3637, F1 0.5037
+[was 0.5034]. Macro strict 0.4956/0.3574/0.3875; macro vocab
+0.7712/0.3574/0.4508. Median latency 2304.26 ms [typical call time].
+
+AICook: **incomplete** — stopped at 102/120 with
+`RuntimeError: vision unavailable (no key / API error)`; checkpoint
+saved on the owner's machine and no final AICook report was written,
+so there is no AICook comparison for this prompt yet.
+
+Honest reading: the fridge-object gain is tiny (+2 true positives,
+recall +0.0019, strict precision +0.0144, vocab precision -0.0083)
+and within one-run noise; it does not fix the recall collapse
+(0.3637 vs AICook headline 0.7102). The prompt is kept locally
+pending the AICook re-run to check it does not regress the headline
+dataset; headline figures remain the earlier AICook run's.
