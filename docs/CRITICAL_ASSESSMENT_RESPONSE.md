@@ -67,6 +67,12 @@ second dataset run Dec 28, 2026 (Fridge detection merged v1, 120
 images, 0 duplicates vs AICook): recall 0.6783, vocabulary
 precision 0.6974, strict 0.3049, but labels sparse (6.7/image)
 and provenance/multi-kitchen unproven, so still not proven
-multi-kitchen evidence;
+multi-kitchen evidence; third dataset Dec 28, 2026
+(fridge-object v1, dense labels 10.44 annotations/image, 120
+images, 0 duplicates vs both earlier sets): recall collapsed to
+0.3618 [share of labelled items named], strict precision 0.4869,
+vocabulary precision 0.8271 — sparse labels do not explain it,
+so vision generalization is worse than the AICook headline
+suggests and still not proven multi-kitchen;
 (6) independent evaluators; (7) unseen independently labelled cases;
 (16) real-user usability; (17) independent security/accessibility.

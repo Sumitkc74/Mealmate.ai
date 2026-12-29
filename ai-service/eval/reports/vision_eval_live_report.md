@@ -108,3 +108,58 @@ this run alone. Recall 0.6783 is close to AICook's 0.7102.
 Headline figures above remain the AICook run's; this section is a
 generalization check, not a replacement estimate. Per-image rows
 remain on the owner's machine.
+
+## Third dataset: fridge-object v1 (fresh run, Dec 28, 2026)
+
+Owner downloaded fridge-object v1 COCO (Roboflow Universe
+`fridgeingredients/fridge-object`, CC BY 4.0; 7,358 images,
+76,800 annotations, averaging 10.44 annotations per image;
+images not committed) and verified **0 SHA-256 duplicates against
+both AICook and Fridge detection merged**, so these are not the
+same photos re-scored. Provenance/multi-kitchen coverage is not
+documented in the summary supplied, so that remains **unproven**.
+Owner ran `eval/eval_vision.py --dataset-dir
+eval/datasets/fridge-object --live --confirm-quota --limit 120
+--stratified --fresh` (restored shelf-by-shelf prompt,
+`gemini-3.5-flash-lite`; strata {'1-2 labels': 4, '3-5 labels':
+24, '6+ labels': 92}, seed 42).
+
+- Counts: tp=373 [correctly named labelled items], fp strict=393
+  [named items not labelled, counting every named item], fp
+  vocab=78 [named items not labelled, counting only this
+  dataset's classes], fn=658 [labelled items missed]
+- Precision (micro, strict) 0.4869 [share of all named items that
+  were actually labelled], recall 0.3618 [share of labelled items
+  named — about 64% missed], F1 0.4151 [combined precision/recall
+  score]
+- Precision (micro_vocab) 0.8271 [share of named items, within
+  this dataset's vocabulary, that were actually labelled], recall
+  0.3618, F1 0.5034 [combined score]
+- Macro (per-image average) strict: precision 0.4830, recall
+  0.3473, F1 0.3747; macro vocab: precision 0.7816, recall
+  0.3473, F1 0.4531 [each image weighted equally]
+- Median latency 2468.23 ms [typical call time]
+
+Dense-label reading (honest): unlike Fridge detection merged,
+sparse labels do not explain this result. The dataset averages
+10.44 annotations per image; in the scored sample that is 8.6
+labelled items per image (1,031 / 120; annotations can repeat a
+class within an image, scoring counts labelled items), denser
+than the merged sample's 6.7 though below AICook's 11.8. The
+model named only 6.4 items per image (766 / 120), against 11.2
+on AICook and 14.9 on the merged set, and missed 658 of 1,031
+labelled items. Recall 0.3618 is therefore genuinely far worse
+than AICook's 0.7102 and the merged set's 0.6783 on this dataset
+— or its label granularity/definitions (for example many small
+or partly occluded annotated objects) differ in ways the summary
+cannot separate from model performance. Either way, no
+generalization claim survives this run: vision recall is
+dataset-dependent and can collapse outside the AICook fridge.
+Strict precision 0.4869 sits between the merged set's 0.3049 and
+AICook's 0.7461; 315 of 393 strict false positives were outside
+this dataset's vocabulary. Vocabulary precision 0.8271 is below
+AICook's 0.9517 and above the merged set's 0.6974. Headline
+figures above remain the AICook run's; this section is a
+generalization check that the model largely failed, not a
+replacement estimate. Per-image rows remain on the owner's
+machine.

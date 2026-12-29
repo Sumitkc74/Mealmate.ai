@@ -318,6 +318,23 @@ comparable with AICook's 0.7461. Vocabulary precision 0.6974 vs
 `reports/vision_eval_live_report.md` (second-dataset section);
 headline figures remain AICook's.
 
+Third dataset Dec 28, 2026 (denser-label generalization check):
+fridge-object v1 (`--dataset-dir eval/datasets/fridge-object`,
+7,358 images, 76,800 annotations, 10.44 annotations/image,
+CC BY 4.0, 120 stratified images, strata 4/24/92, 0 SHA-256
+duplicates vs AICook and the merged set, provenance/multi-kitchen
+unproven): strict precision 0.4869 [share of all named items
+labelled], vocabulary precision 0.8271 [share of named items
+within that dataset's classes labelled], recall 0.3618 [share of
+labelled items named — about 64% missed], counts tp=373, fp
+strict=393 / fp vocab=78, fn=658. Dense labels (8.6 scored
+labelled items/image vs merged 6.7; model named only 6.4/image
+vs 11.2 on AICook) mean sparse labels do not explain the recall
+collapse vs AICook's 0.7102 — genuinely worse on this dataset, or
+label granularity/definitions differ inseparably. No
+generalization claim; headline figures remain AICook's,
+one-fridge only.
+
 Strict precision [every named item counts] is now reported beside
 vocabulary precision [only the 30 labelled classes count] in the
 per-case rows, the aggregate (micro + macro, with raw tp/fp/fn

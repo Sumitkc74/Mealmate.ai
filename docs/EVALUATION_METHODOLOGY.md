@@ -225,6 +225,24 @@ does and does not mean. Per-harness detail lives in
   label completeness, not recognition. Vocabulary precision
   (0.6974 vs 0.9517) is the comparable, genuinely worse figure
   (or label definitions differ). Headline remains AICook.
+- Third dataset Dec 28, 2026: fridge-object v1 (7,358 images,
+  76,800 annotations, 10.44 annotations/image, CC BY 4.0;
+  provenance/multi-kitchen unproven), 0 SHA-256 duplicates vs
+  AICook and the merged set, 120 stratified images (strata
+  4/24/92). Strict precision 0.4869 [share of all named items
+  labelled], vocabulary precision 0.8271 [share of named items
+  within that dataset's classes labelled], recall 0.3618 [share
+  of labelled items named — about 64% missed], strict/vocab F1
+  0.4151/0.5034; counts tp=373, fp strict=393 / fp vocab=78,
+  fn=658; macro strict 0.4830/0.3473/0.3747, macro vocab
+  0.7816/0.3473/0.4531; median latency 2468.23 ms [typical call
+  time]. Dense labels (8.6 scored labelled items/image in sample
+  vs merged 6.7, AICook 11.8; model named only 6.4/image vs 11.2
+  AICook) remove the sparse-label excuse: recall is genuinely
+  far worse than AICook's 0.7102 and the merged set's 0.6783, or
+  label granularity/definitions differ inseparably from the
+  summary. No generalization claim survives; headline remains
+  AICook, labelled as one-fridge only.
 - Limits: one fridge, fixed camera, 30 classes, 120 images, one
   run, per-image rows on the owner's machine only — a regression
   signal, not general fridge performance. An earlier 30-image run
