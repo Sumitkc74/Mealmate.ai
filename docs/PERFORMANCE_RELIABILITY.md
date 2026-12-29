@@ -154,3 +154,15 @@ How to schedule, if at all:
   continuous pinging or a keep-alive, which the owner has ruled
   out and which burns Render free hours. A single `degraded` result
   is a sleeping AI service until proven otherwise, not an outage.
+
+## Capped end-to-end AI probe (added Dec 28, 2026)
+
+`node scripts/ai-probe.mjs --confirm-quota` makes exactly **one**
+real Gemini call through the fixed guest-demo prompt, proving
+inference answers — health checks only prove configuration.
+Hard cap 1 call/run, no retries; server guest-demo caps
+(3/IP/day, 30/day) also apply. `--dry-run`/`--self-test` spend
+nothing. Schedule at most once daily alongside the existing
+health check, never looped; each run spends quota, so enabling
+the schedule is the owner's decision. Not run against production
+when added (daily quota exhausted that day).
