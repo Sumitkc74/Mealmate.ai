@@ -57,6 +57,15 @@ export const RESTORABLE_COLLECTIONS = new Set([
   'abuseunblocks', // legacy collection in older backups
 ]);
 
+/**
+ * Transient collections with no restore value: rate-limit / AI usage
+ * counters are short-lived fixed-window buckets (hashed IPs, TTL
+ * expiry). The backup export excludes them; a backup taken while
+ * they were still exported restores fine — the section is dropped
+ * here, never imported, so stale caps are not resurrected.
+ */
+export const TRANSIENT_COLLECTIONS = new Set(['aiusagecounters']);
+
 const SINGLETON_COLLECTIONS = new Set([
   'opsrunreports',
   'reverifyrunreports',
@@ -985,6 +994,7 @@ function validateBackupFile(body: unknown): {
     throw AppError.badRequest('That backup file is incomplete: it has no users section. Nothing was restored.');
   }
   for (const [name, docs] of Object.entries(typedCollections)) {
+    if (TRANSIENT_COLLECTIONS.has(name)) continue;
     if (!RESTORABLE_COLLECTIONS.has(name)) {
       throw AppError.badRequest(
         `That backup file has a section MealMate does not recognise ('${name}'). Nothing was restored.`
@@ -1009,15 +1019,22 @@ function validateBackupFile(body: unknown): {
     }
   }
   for (const [name, listed] of Object.entries(typedCounts)) {
+    if (TRANSIENT_COLLECTIONS.has(name)) continue;
     if (!(name in typedCollections)) {
       throw AppError.badRequest(
         `That backup file does not add up: it counts ${JSON.stringify(listed)} item(s) in a '${name}' section that is not in the file. Nothing was restored.`
       );
     }
   }
+  const restorableCollections = { ...typedCollections };
+  const restorableCounts = { ...typedCounts };
+  for (const name of TRANSIENT_COLLECTIONS) {
+    delete restorableCollections[name];
+    delete restorableCounts[name];
+  }
   return {
-    collections: typedCollections as Record<string, Record<string, unknown>[]>,
-    counts: typedCounts as Record<string, number>,
+    collections: restorableCollections as Record<string, Record<string, unknown>[]>,
+    counts: restorableCounts as Record<string, number>,
   };
 }
 

@@ -273,6 +273,19 @@ describe('POST /api/admin/restore', () => {
     expect(isDeletionWorkerPaused()).toBe(false);
   });
 
+  it('ignores a transient aiusagecounters section instead of rejecting the backup', async () => {
+    const cookie = await adminCookie();
+    const backup = buildFixtureBackup();
+    const collections = backup.collections as Record<string, unknown>;
+    collections.aiusagecounters = [
+      { _id: new Types.ObjectId().toHexString(), key: 'auth:0:deadbeef', count: 7 },
+    ];
+    (backup.counts as Record<string, number>).aiusagecounters = 1;
+    const res = await request(app).post('/api/admin/restore').set('Cookie', cookie).send(backup);
+    expect(res.status).toBe(200);
+    expect(res.body.imported.aiusagecounters).toBeUndefined();
+  });
+
   it('restores the whole drill fixture: sign-in, plan, settings, scheduled deletions', async () => {
     const cookie = await adminCookie();
     const res = await request(app)

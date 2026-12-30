@@ -144,6 +144,8 @@ describe('GET /api/admin/backup', () => {
       'usernotices',
       'users',
     ]);
+    // Transient rate-limit counters never ride a backup.
+    expect(res.body.collections.aiusagecounters).toBeUndefined();
     expect(res.body.collections.recipes[0].title).toBe('Backup Test Soup');
     expect(res.body.collections.deletionrequests[0].deleteRecipes).toBe(false);
     expect(res.body.collections.deletionsettings[0].graceDays).toBe(45);

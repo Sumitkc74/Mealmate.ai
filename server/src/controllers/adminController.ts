@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { asyncHandler } from '../utils/asyncHandler';
 import { RESTORE_LIMIT_BYTES } from '../utils/backupLimits';
+import { TRANSIENT_COLLECTIONS } from '../services/restoreBackup';
 
 /**
  * Full-database backup download (owner-only, see `backupAuth`).
@@ -14,8 +15,10 @@ import { RESTORE_LIMIT_BYTES } from '../utils/backupLimits';
  *
  * The export is the whole database, not a list of collections: the
  * collections are enumerated at export time, so a collection added later
- * is included without a code change. System collections (`system.*`) are
- * the only exclusion — they are database internals, not app data.
+ * is included without a code change. System collections (`system.*`)
+ * and transient rate-limit counters (TRANSIENT_COLLECTIONS) are the
+ * only exclusions — database internals / short-lived buckets with no
+ * restore value, not app data.
  *
  * The native driver is used (not the Mongoose models) so `select: false`
  * fields that are durable state survive, including the password hash.
@@ -57,7 +60,7 @@ export const downloadBackup = asyncHandler(async (_req: Request, res: Response) 
   // missed by this export and caught by the next.
   const names = (await db.listCollections({}).toArray())
     .map((c) => c.name)
-    .filter((name) => !name.startsWith('system.'))
+    .filter((name) => !name.startsWith('system.') && !TRANSIENT_COLLECTIONS.has(name))
     .sort();
   const readAll = async (
     session?: mongoose.ClientSession
