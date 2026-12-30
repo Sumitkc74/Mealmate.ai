@@ -136,9 +136,15 @@ does and does not mean. Per-harness detail lives in
   programmatic cases, no human labels claimed) and **RAG grounding**
   (`eval/eval_rag.py`, 8 scenarios, local fallback text — not
   Gemini): see eval README.
-- **Human evaluation**: single-rater (project owner only). No
-  independent reviewers; that limit is disclosed wherever the
-  numbers appear.
+- **Human evaluation**: author rating Dec 24, 2026 (233 rows,
+  agreement 0.820 [share matching expected labels], kappa 0.64
+  [agreement above chance], precision@5 0.48 [share judged
+  relevant]) plus independent evaluator Binish Kunwar Dec 30, 2026
+  (blind 333 rows / 75 searches, agreement 0.7958, kappa 0.5907,
+  precision@5 0.5191; agreement with the author 0.8611, kappa
+  0.6965, on the 144-row overlap). One independent evaluator, not
+  a panel; expected labels remain author-written. Reports:
+  `human_eval_results.md`, `independent_human_eval_results.md`.
 
 ## Expanded harness live run (Dec 26, 2026, scorer-fixed harness)
 

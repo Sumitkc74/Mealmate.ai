@@ -130,3 +130,15 @@ local server that was not running — not a live probe, production
 availability still unproven by probe.
 Partial: prompt gain confounded, fridge-object recall, probe live.
 Blocked: proven multi-kitchen provenance, people-dependent items.
+
+## Dec 30, 2026 update — independent evaluator
+
+Independent relevance evaluation is no longer fully blocked: Binish
+Kunwar (independent of the author) rated a blind 333-row sheet over
+75 searches on Dec 30, 2026 — agreement 0.7958 with expected labels
+(265/333), kappa 0.5907, independent precision@5 0.5191; agreement
+with the author 0.8611 (124/144 overlap rows), kappa 0.6965. See
+`ai-service/eval/reports/independent_human_eval_results.md`. Still
+partial: one evaluator, not a panel, expected labels author-written.
+Real-user usability testing and independent security/accessibility
+audits remain blocked on people.

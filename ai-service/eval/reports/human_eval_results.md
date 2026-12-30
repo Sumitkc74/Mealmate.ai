@@ -15,9 +15,12 @@ without seeing the expected labels while rating.
 
 ## Limitations
 
-Single rater, and that rater is the project author, so this is not
-independent validation and no inter-rater agreement between humans can be
-computed. The corpus is the small 64-recipe bundled set. Treat as a sanity
+Single rater, and that rater is the project author, so this sheet alone
+is not independent validation. Update Dec 30, 2026: an independent
+evaluator (Binish Kunwar) rated a blind 333-row sheet — see
+`independent_human_eval_results.md` (agreement 0.7958 with expected
+labels, kappa 0.5907, precision@5 0.5191; agreement with the author
+0.8611, kappa 0.6965, on the 144-row overlap). The corpus is the small 64-recipe bundled set. Treat as a sanity
 check that the labeled metrics are not wildly off human judgment, not as a
 user study.
 

@@ -1,6 +1,6 @@
 # MealMate metrics summary
 
-Generated 2026-12-26 by `node scripts/metrics-summary.mjs` from
+Generated 2026-12-30 by `node scripts/metrics-summary.mjs` from
 checked-in artifacts only. Numbers below are copied from those
 artifacts, not re-measured; a row that says "not measured" means the
 artifact is absent in this checkout, with the command that makes it.
@@ -11,9 +11,9 @@ the human-verified figure until a fresh coverage run replaces it.
 
 | Layer | Test files |
 | --- | --- |
-| Client (Vitest) | 96 |
-| Server (Jest) | 60 |
-| AI service (pytest) | 28 |
+| Client (Vitest) | 101 |
+| Server (Jest) | 64 |
+| AI service (pytest) | 33 |
 
 ## Coverage artifacts
 
@@ -71,6 +71,21 @@ Source: `ai-service/eval/reports/human_eval_results.json`.
 | agreement | 0.8197 |
 | cohen_kappa | 0.6363 |
 | human_precision_at_5 | 0.4823 |
+
+### Independent human eval (Binish Kunwar) (2026-12-30)
+
+Source: `ai-service/eval/reports/independent_human_eval_results.json`.
+
+| Metric | Value |
+| --- | --- |
+| queries | 75 |
+| rated_rows | 333 |
+| agreement_with_expected_labels | 0.7958 |
+| cohen_kappa_vs_expected | 0.5907 |
+| independent_precision_at_5 | 0.5191 |
+| author_overlap_rows | 144 |
+| agreement_with_author_on_overlap | 0.8611 |
+| cohen_kappa_vs_author_on_overlap | 0.6965 |
 
 ### Live-library eval corpus (undated)
 

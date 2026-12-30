@@ -1,0 +1,334 @@
+item_code,query,recipe_title,relevant_1_or_0,notes
+IE-001,spicy noodle soup,Tonkotsu Ramen,1,
+IE-002,spicy noodle soup,Chicken Noodle Soup,1,
+IE-003,spicy noodle soup,Taiwanese Beef Noodle Soup,1,
+IE-004,spicy noodle soup,Miso Soup,0,Not a noodle soup
+IE-005,spicy noodle soup,Minestrone Soup,0,Not a spicy noodle soup
+IE-006,creamy Italian pasta,Brown Butter Sage Gnocchi,1,
+IE-007,creamy Italian pasta,Basil Pesto Pasta,0,Pesto is not a creamy sauce
+IE-008,creamy Italian pasta,Spaghetti Carbonara,1,
+IE-009,creamy Italian pasta,Tomato Basil Pasta,0,Tomato sauce is not creamy
+IE-010,creamy Italian pasta,Minestrone Soup,0,Soup rather than creamy pasta
+IE-011,vegan curry with coconut milk,Chickpea Coconut Curry,1,
+IE-012,vegan curry with coconut milk,Indonesian Gado-Gado,0,"Salad, not curry"
+IE-013,vegan curry with coconut milk,Jamaican Rice and Peas,0,"Rice side, not curry"
+IE-014,vegan curry with coconut milk,Thai Mango Sticky Rice,0,"Dessert, not curry"
+IE-015,vegan curry with coconut milk,Filipino Laing,0,Taro stew rather than curry
+IE-016,fresh Mediterranean salad,Mediterranean Quinoa Bowl,1,
+IE-017,fresh Mediterranean salad,Lebanese Tabbouleh,1,
+IE-018,fresh Mediterranean salad,Classic Greek Salad,1,
+IE-019,fresh Mediterranean salad,Burmese Tea Leaf Salad,0,Burmese rather than Mediterranean
+IE-020,fresh Mediterranean salad,Tabbouleh Salad,1,
+IE-021,high protein chicken dinner,Butter Chicken,1,
+IE-022,high protein chicken dinner,Chicken Stir Fry,1,
+IE-023,high protein chicken dinner,Chicken Caesar Salad,1,
+IE-024,high protein chicken dinner,BBQ Chicken Wrap,1,
+IE-025,high protein chicken dinner,Chicken Noodle Soup,1,
+IE-026,sweet breakfast with banana,Berry Smoothie Bowl,1,
+IE-027,sweet breakfast with banana,Sheet Pan Roasted Vegetables,0,Savory vegetables without banana
+IE-028,sweet breakfast with banana,Chocolate Banana Oatmeal,1,
+IE-029,sweet breakfast with banana,Vegan Buddha Bowl,0,Savory bowl without banana
+IE-030,sweet breakfast with banana,Banana Bread,1,
+IE-031,Japanese rice bowl with fish,Pad Thai,0,"Thai noodles, not Japanese rice bowl"
+IE-032,Japanese rice bowl with fish,Cambodian Fish Amok,0,"Cambodian curry, not Japanese"
+IE-033,Japanese rice bowl with fish,Teriyaki Salmon Bowl,1,
+IE-034,Japanese rice bowl with fish,Beef Pho,0,Vietnamese beef noodle soup
+IE-035,Japanese rice bowl with fish,Spicy Tuna Sushi Bowl,1,
+IE-036,comforting tomato soup,Tomato Basil Pasta,0,"Pasta, not soup"
+IE-037,comforting tomato soup,Hearty Lentil Soup,0,Lentil soup rather than tomato soup
+IE-038,comforting tomato soup,Roasted Tomato Soup,1,
+IE-039,comforting tomato soup,Vegetable Lasagna,0,"Lasagna, not soup"
+IE-040,comforting tomato soup,Minestrone Soup,0,Mixed vegetable soup rather than tomato soup
+IE-041,Mexican tacos,Baja Fish Tacos,1,
+IE-042,Mexican tacos,Mexican Horchata,0,"Drink, not tacos"
+IE-043,Mexican tacos,Shrimp Ceviche,0,"Ceviche, not tacos"
+IE-044,Mexican tacos,Huevos Rancheros,0,"Egg breakfast, not tacos"
+IE-045,Mexican tacos,Beef Tacos,1,
+IE-046,egg breakfast,Egg Salad Sandwich,1,
+IE-047,egg breakfast,Spinach & Feta Quiche,1,
+IE-048,egg breakfast,Cinnamon French Toast,1,
+IE-049,egg breakfast,Fluffy Pancakes,0,"Egg is a batter ingredient, not the focus"
+IE-050,egg breakfast,Egg Fried Rice,0,Savory rice dinner rather than breakfast
+IE-051,Indian lentil dinner,Lebanese Mujadara,0,Lebanese rather than Indian
+IE-052,Indian lentil dinner,Hearty Lentil Soup,0,Mediterranean rather than Indian
+IE-053,Indian lentil dinner,Dal Tadka,1,
+IE-054,shrimp garlic noodles,Shrimp Scampi,1,
+IE-055,shrimp garlic noodles,Burmese Tea Leaf Salad,0,Salad rather than shrimp noodles
+IE-056,shrimp garlic noodles,Pad Thai,1,
+IE-057,shrimp garlic noodles,Vietnamese Goi Cuon Spring Rolls,0,Rice paper rolls rather than noodle dish
+IE-058,shrimp garlic noodles,Shrimp Ceviche,0,Ceviche has no noodles
+IE-059,vegetarian bean burger,Vegetarian Chili,0,"Chili, not burger"
+IE-060,vegetarian bean burger,Ukrainian Vegetarian Borscht,0,"Soup, not burger"
+IE-061,vegetarian bean burger,Indonesian Gado-Gado,0,"Salad, not burger"
+IE-062,vegetarian bean burger,Thai Vegetarian Pad Thai,0,"Noodles, not burger"
+IE-063,vegetarian bean burger,Black Bean Veggie Burger,1,
+IE-064,leafy green salad with chicken,Chicken Caesar Salad,1,
+IE-065,leafy green salad with chicken,Senegalese Chicken Yassa,0,"Braised chicken, not salad"
+IE-066,leafy green salad with chicken,Cobb Salad,1,
+IE-067,leafy green salad with chicken,Butter Chicken,0,"Chicken curry, not salad"
+IE-068,leafy green salad with chicken,Thai Green Curry,0,"Chicken curry, not salad"
+IE-069,mushroom Italian rice dish,Beef Bourguignon,0,"French beef stew, not Italian rice"
+IE-070,mushroom Italian rice dish,Mushroom Risotto,1,
+IE-071,mushroom Italian rice dish,Korean Bibimbap,0,Korean rice dish
+IE-072,mushroom Italian rice dish,Veggie Omelette,0,"Omelette, not rice"
+IE-073,spicy Korean rice,Egg Fried Rice,0,Chinese rather than Korean
+IE-074,spicy Korean rice,Nigerian Jollof Rice,0,Nigerian rather than Korean
+IE-075,spicy Korean rice,Korean Japchae,0,"Glass noodles, not rice dish"
+IE-076,spicy Korean rice,Kimchi Fried Rice,1,
+IE-077,spicy Korean rice,Korean Bibimbap,1,
+IE-078,avocado on toast for breakfast,Shrimp Ceviche,0,"Seafood salad, no toast"
+IE-079,avocado on toast for breakfast,Huevos Rancheros,0,"Tortilla breakfast, no toast"
+IE-080,avocado on toast for breakfast,Spicy Tuna Sushi Bowl,0,"Rice bowl, no toast"
+IE-081,avocado on toast for breakfast,Avocado Toast,1,
+IE-082,avocado on toast for breakfast,Teriyaki Salmon Bowl,0,"Rice bowl, no toast"
+IE-083,chickpea wrap for lunch,Falafel Wrap,1,
+IE-084,chickpea wrap for lunch,Ethiopian Shiro Wat,0,"Stew with flatbread, not wrap"
+IE-085,chickpea wrap for lunch,Chickpea Coconut Curry,0,"Curry, not wrap"
+IE-086,chickpea wrap for lunch,Vegan Buddha Bowl,0,"Bowl, not wrap"
+IE-087,chickpea wrap for lunch,Mediterranean Quinoa Bowl,0,"Bowl, not wrap"
+IE-088,baked cheesy pasta comfort food,Basil Pesto Pasta,0,Not baked or cheese-focused
+IE-089,baked cheesy pasta comfort food,Chicken Noodle Soup,0,"Soup, not baked pasta"
+IE-090,baked cheesy pasta comfort food,Tomato Basil Pasta,0,Not baked or cheese-focused
+IE-091,baked cheesy pasta comfort food,Baked Mac and Cheese,1,
+IE-092,baked cheesy pasta comfort food,Minestrone Soup,0,"Soup, not baked pasta"
+IE-093,healthy salmon dinner with lemon,Salmon en Papillote,1,
+IE-094,healthy salmon dinner with lemon,Teriyaki Salmon Bowl,1,
+IE-095,healthy salmon dinner with lemon,Finnish Salmon Soup,1,
+IE-096,warm soup for a cold day,Roasted Pumpkin Soup,1,
+IE-097,warm soup for a cold day,Hearty Lentil Soup,1,
+IE-098,warm soup for a cold day,Roasted Tomato Soup,1,
+IE-099,warm soup for a cold day,Minestrone Soup,1,
+IE-100,warm soup for a cold day,Chicken Noodle Soup,1,
+IE-101,vegan lunch bowl with grains,Jamaican Rice and Peas,1,
+IE-102,vegan lunch bowl with grains,Falafel Wrap,0,Wrap rather than grain bowl
+IE-103,vegan lunch bowl with grains,Vegan Buddha Bowl,1,
+IE-104,vegan lunch bowl with grains,Tabbouleh Salad,1,
+IE-105,vegan lunch bowl with grains,Veggie Sushi Roll,0,Sushi roll rather than bowl
+IE-106,spicy vegetarian Mexican dinner,Bhutanese Ema Datshi,0,Bhutanese rather than Mexican
+IE-107,spicy vegetarian Mexican dinner,Mexican Horchata,0,"Drink, not dinner"
+IE-108,spicy vegetarian Mexican dinner,South African Chakalaka,0,South African rather than Mexican
+IE-109,spicy vegetarian Mexican dinner,Vegetarian Chili,1,
+IE-110,spicy vegetarian Mexican dinner,Huevos Rancheros,1,
+IE-111,tofu and vegetable Asian dinner,Chinese Mapo Tofu,1,
+IE-112,tofu and vegetable Asian dinner,Crispy Tofu Stir Fry,1,
+IE-113,tofu and vegetable Asian dinner,Indonesian Gado-Gado,1,
+IE-114,tofu and vegetable Asian dinner,Thai Vegetarian Pad Thai,1,
+IE-115,tofu and vegetable Asian dinner,Miso Soup,0,Soup rather than substantial tofu and vegetable dinner
+IE-116,Middle Eastern chickpea lunch,Mediterranean Quinoa Bowl,1,
+IE-117,Middle Eastern chickpea lunch,Chickpea Coconut Curry,0,Indian curry
+IE-118,Middle Eastern chickpea lunch,Falafel Wrap,1,
+IE-119,Middle Eastern chickpea lunch,Ethiopian Shiro Wat,0,Ethiopian stew
+IE-120,fresh seafood lunch with lime,Thai Papaya Salad,0,No main seafood ingredient
+IE-121,fresh seafood lunch with lime,Pad Thai,0,Cooked noodle dinner rather than fresh seafood lunch
+IE-122,fresh seafood lunch with lime,Malaysian Curry Laksa,0,Hot curry noodle soup rather than fresh lunch
+IE-123,fresh seafood lunch with lime,Shrimp Ceviche,1,
+IE-124,fresh seafood lunch with lime,Vietnamese Goi Cuon Spring Rolls,1,
+IE-125,sandwich lunch with egg or tuna,Egg Salad Sandwich,1,
+IE-126,sandwich lunch with egg or tuna,Egg Fried Rice,0,"Rice, not sandwich"
+IE-127,sandwich lunch with egg or tuna,Cobb Salad,0,"Salad, not sandwich"
+IE-128,sandwich lunch with egg or tuna,Spicy Tuna Sushi Bowl,0,"Rice bowl, not sandwich"
+IE-129,sandwich lunch with egg or tuna,Tuna Melt Sandwich,1,
+IE-130,sweet weekend breakfast,Vegan Buddha Bowl,0,Savory lunch bowl
+IE-131,sweet weekend breakfast,Banana Bread,1,
+IE-132,sweet weekend breakfast,Sheet Pan Roasted Vegetables,0,Savory vegetable side
+IE-133,sweet weekend breakfast,Fluffy Pancakes,1,
+IE-134,sweet weekend breakfast,Cinnamon French Toast,1,
+IE-135,French dinner,Spinach & Feta Quiche,1,
+IE-136,French dinner,Ratatouille,1,
+IE-137,French dinner,Salmon en Papillote,1,
+IE-138,French dinner,Beef Bourguignon,1,
+IE-139,French dinner,French Ratatouille,1,
+IE-140,low carb salad lunch,Caprese Salad,1,
+IE-141,low carb salad lunch,Thai Papaya Salad,1,
+IE-142,low carb salad lunch,Cobb Salad,1,
+IE-143,low carb salad lunch,Shrimp Ceviche,1,
+IE-144,low carb salad lunch,Classic Greek Salad,1,
+IE-145,Thai curry with coconut,Pad Thai,0,"Noodle stir-fry, not curry"
+IE-146,Thai curry with coconut,Chickpea Coconut Curry,0,Indian rather than Thai
+IE-147,Thai curry with coconut,Thai Papaya Salad,0,"Salad, not curry"
+IE-148,Thai curry with coconut,Thai Mango Sticky Rice,0,"Dessert, not curry"
+IE-149,Thai curry with coconut,Thai Green Curry,1,
+IE-150,grilled lamb with yogurt,Lamb Kebab,1,
+IE-151,grilled lamb with yogurt,Iranian Ghormeh Sabzi,0,"Stew rather than grilled lamb, no yogurt"
+IE-152,pumpkin soup for fall,Roasted Pumpkin Soup,1,
+IE-153,tuna sandwich,Tuna Melt Sandwich,1,
+IE-154,tuna sandwich,Spicy Tuna Sushi Bowl,0,"Rice bowl, not sandwich"
+IE-155,bean chili comfort dinner,Beef Pho,0,"Beef noodle soup, not bean chili"
+IE-156,bean chili comfort dinner,Vegetarian Chili,1,
+IE-157,bean chili comfort dinner,Thai Vegetarian Pad Thai,0,"Noodles, not chili"
+IE-158,bean chili comfort dinner,Indonesian Gado-Gado,0,"Salad, not chili"
+IE-159,bean chili comfort dinner,Pad Thai,0,"Noodles, not chili"
+IE-160,quinoa salad with feta,Vegan Buddha Bowl,0,"No feta, adding feta changes the vegan bowl identity"
+IE-161,quinoa salad with feta,Mediterranean Quinoa Bowl,1,
+IE-162,pesto pasta with pine nuts,Basil Pesto Pasta,1,
+IE-163,shrimp ceviche with lime,Burmese Tea Leaf Salad,0,"Tea leaf salad, not ceviche"
+IE-164,shrimp ceviche with lime,Vietnamese Goi Cuon Spring Rolls,0,"Spring rolls, not ceviche"
+IE-165,shrimp ceviche with lime,Shrimp Scampi,0,"Cooked pasta, not ceviche"
+IE-166,shrimp ceviche with lime,Pad Thai,0,"Noodle stir-fry, not ceviche"
+IE-167,shrimp ceviche with lime,Shrimp Ceviche,1,
+IE-168,banana bread snack,Berry Smoothie Bowl,0,"Smoothie bowl, not bread"
+IE-169,banana bread snack,Chocolate Banana Oatmeal,0,"Oatmeal, not bread"
+IE-170,banana bread snack,Banana Bread,1,
+IE-171,stuffed peppers with turkey,Stuffed Bell Peppers,1,
+IE-172,something warm,Colombian Cheese Arepas,1,
+IE-173,something warm,Hearty Lentil Soup,1,
+IE-174,something warm,Polish Potato and Cheese Pierogi,1,
+IE-175,something warm,Georgian Cheese Khachapuri,1,
+IE-176,something warm,Russian Potato Vareniki,1,
+IE-177,light lunch,Falafel Wrap,1,
+IE-178,light lunch,Chinese Mapo Tofu,0,Rich pork and tofu dinner
+IE-179,light lunch,Taiwanese Beef Noodle Soup,0,Hearty beef noodle soup
+IE-180,light lunch,Shrimp Ceviche,1,
+IE-181,light lunch,Singapore Hainanese Chicken Rice,0,Substantial chicken and rice dinner
+IE-182,comfort food,Roasted Tomato Soup,1,
+IE-183,comfort food,Hearty Lentil Soup,1,
+IE-184,comfort food,Roasted Pumpkin Soup,1,
+IE-185,comfort food,Minestrone Soup,1,
+IE-186,comfort food,Chicken Noodle Soup,1,
+IE-187,spicy,Trinidadian Doubles,1,
+IE-188,spicy,South African Chakalaka,1,
+IE-189,spicy,Chickpea Coconut Curry,1,
+IE-190,spicy,Nigerian Jollof Rice,1,
+IE-191,spicy,Malaysian Curry Laksa,1,
+IE-192,rice dish,Singapore Hainanese Chicken Rice,1,
+IE-193,rice dish,Kimchi Fried Rice,1,
+IE-194,rice dish,Egg Fried Rice,1,
+IE-195,rice dish,Teriyaki Salmon Bowl,1,
+IE-196,rice dish,Korean Bibimbap,1,
+IE-197,salad,Cobb Salad,1,
+IE-198,salad,Caprese Salad,1,
+IE-199,salad,Chicken Caesar Salad,1,
+IE-200,salad,Egg Salad Sandwich,0,Sandwich rather than standalone salad
+IE-201,salad,Thai Papaya Salad,1,
+IE-202,curry,Chickpea Coconut Curry,1,
+IE-203,curry,Thai Green Curry,1,
+IE-204,curry,South African Chakalaka,0,"Vegetable relish with curry powder, not a curry dish"
+IE-205,curry,Trinidadian Doubles,1,
+IE-206,curry,Malaysian Curry Laksa,1,
+IE-207,healthy dinner,Veggie Omelette,1,
+IE-208,healthy dinner,Classic Greek Salad,1,
+IE-209,healthy dinner,Salmon en Papillote,1,
+IE-210,healthy dinner,Thai Papaya Salad,1,
+IE-211,healthy dinner,Cobb Salad,1,
+IE-212,quick lunch,BBQ Chicken Wrap,1,
+IE-213,quick lunch,Basil Pesto Pasta,1,
+IE-214,quick lunch,Egg Salad Sandwich,1,
+IE-215,quick lunch,Caprese Salad,1,
+IE-216,quick lunch,Tuna Melt Sandwich,1,
+IE-217,egg dish,Egg Fried Rice,1,
+IE-218,egg dish,Fluffy Pancakes,0,"Egg is a batter ingredient, not the main focus"
+IE-219,egg dish,Kimchi Fried Rice,1,
+IE-220,egg dish,Egg Salad Sandwich,1,
+IE-221,egg dish,Cinnamon French Toast,1,
+IE-222,vegan chickpea curry,Ethiopian Shiro Wat,1,
+IE-223,vegan chickpea curry,Trinidadian Doubles,1,
+IE-224,vegan chickpea curry,Vegan Buddha Bowl,0,"Chickpea bowl, not curry"
+IE-225,vegan chickpea curry,Chickpea Coconut Curry,1,
+IE-226,vegan chickpea curry,Indian Chana Masala,1,
+IE-227,steamed dumplings,Cambodian Fish Amok,0,"Steamed fish custard, not dumplings"
+IE-228,steamed dumplings,Indian Chana Masala,0,"Chickpea curry, not dumplings"
+IE-229,steamed dumplings,Polish Potato and Cheese Pierogi,0,"Usually boiled, not steamed"
+IE-230,steamed dumplings,Nepali Chicken Momos,1,
+IE-231,steamed dumplings,Russian Potato Vareniki,0,"Usually boiled, not steamed"
+IE-232,spicy chicken stew,Butter Chicken,1,
+IE-233,spicy chicken stew,Chicken Stir Fry,0,Stir-fry rather than stew
+IE-234,spicy chicken stew,Ghanaian Groundnut Stew,1,
+IE-235,spicy chicken stew,Jamaican Jerk Chicken,0,Grilled chicken rather than stew
+IE-236,spicy chicken stew,Thai Green Curry,1,
+IE-237,bean stew,Malaysian Curry Laksa,0,"Noodle soup, not bean stew"
+IE-238,bean stew,Thai Vegetarian Pad Thai,0,"Noodle stir-fry, not stew"
+IE-239,bean stew,Black Bean Veggie Burger,0,"Burger, not stew"
+IE-240,bean stew,Pad Thai,0,"Noodle stir-fry, not stew"
+IE-241,bean stew,Beef Pho,0,"Beef noodle soup, not bean stew"
+IE-242,eggplant baked with tomato and cheese,Ratatouille,0,"No cheese, vegetable stew"
+IE-243,eggplant baked with tomato and cheese,Italian Eggplant Parmigiana,1,
+IE-244,eggplant baked with tomato and cheese,French Ratatouille,0,"No cheese, vegetable stew"
+IE-245,eggplant baked with tomato and cheese,Turkish Imam Bayildi,0,No cheese
+IE-246,eggplant baked with tomato and cheese,Japanese Vegetable Tempura,0,Fried vegetables rather than baked tomato and cheese
+IE-247,noodle stir fry,Chicken Stir Fry,0,"Rice accompaniment, no noodles"
+IE-248,noodle stir fry,Thai Vegetarian Pad Thai,1,
+IE-249,noodle stir fry,Peruvian Lomo Saltado,0,"Beef and fries, no noodles"
+IE-250,noodle stir fry,Korean Japchae,1,
+IE-251,noodle stir fry,Crispy Tofu Stir Fry,0,"Rice accompaniment, no noodles"
+IE-252,creamy salmon soup,Teriyaki Salmon Bowl,0,"Rice bowl, not soup"
+IE-253,creamy salmon soup,Finnish Salmon Soup,1,
+IE-254,creamy salmon soup,Salmon en Papillote,0,"Baked fish, not soup"
+IE-255,rice and beans,Black Bean Veggie Burger,0,"Burger, no rice"
+IE-256,rice and beans,Thai Vegetarian Pad Thai,0,"Rice noodles, not rice and beans"
+IE-257,rice and beans,Jamaican Rice and Peas,1,
+IE-258,rice and beans,Pad Thai,0,"Rice noodles, not rice and beans"
+IE-259,rice and beans,Beef Pho,0,"Noodle soup, not rice and beans"
+IE-260,cheesy baked bread,Avocado Toast,0,"Avocado toast, no cheese"
+IE-261,cheesy baked bread,Tuna Melt Sandwich,0,Grilled sandwich rather than baked cheese bread
+IE-262,cheesy baked bread,Egg Salad Sandwich,0,"Egg sandwich, no cheese"
+IE-263,cheesy baked bread,Georgian Cheese Khachapuri,1,
+IE-264,cheesy baked bread,Baked Mac and Cheese,0,Pasta rather than bread
+IE-265,vegan salad with peanuts,Indonesian Gado-Gado,1,
+IE-266,slow cooked beef stew,Beef Bourguignon,1,
+IE-267,slow cooked beef stew,Beef Tacos,0,Tacos rather than slow-cooked stew
+IE-268,slow cooked beef stew,Hungarian Beef Goulash,1,
+IE-269,slow cooked beef stew,Uzbek Beef Plov,0,Rice pilaf rather than stew
+IE-270,slow cooked beef stew,Indonesian Beef Rendang,1,
+IE-271,potato dumplings,Vegan Buddha Bowl,0,"Grain bowl, not dumplings"
+IE-272,potato dumplings,Polish Potato and Cheese Pierogi,1,
+IE-273,potato dumplings,Sheet Pan Roasted Vegetables,0,"Roasted vegetables, not dumplings"
+IE-274,potato dumplings,Japanese Vegetable Tempura,0,"Fried vegetables, not dumplings"
+IE-275,potato dumplings,Russian Potato Vareniki,1,
+IE-276,coconut fish curry,Cambodian Fish Amok,1,
+IE-277,coconut fish curry,Thai Green Curry,0,Chicken rather than fish
+IE-278,coconut fish curry,Malaysian Curry Laksa,0,Prawn noodle soup rather than fish curry
+IE-279,chili cheese dinner,Baked Mac and Cheese,1,
+IE-280,chili cheese dinner,Huevos Rancheros,1,
+IE-281,chili cheese dinner,Spinach & Feta Quiche,0,Quiche lacks chili
+IE-282,chili cheese dinner,Stuffed Bell Peppers,1,
+IE-283,chili cheese dinner,Georgian Cheese Khachapuri,0,Cheese bread lacks chili and is not a chili dinner
+IE-284,lentil and rice dinner,Dal Tadka,1,
+IE-285,lentil and rice dinner,Lebanese Mujadara,1,
+IE-286,lentil and rice dinner,Egyptian Koshari,1,
+IE-287,lentil and rice dinner,Hearty Lentil Soup,0,Lentil soup lacks rice
+IE-288,fermented tea leaf salad with peanuts,Thai Papaya Salad,0,No fermented tea leaves
+IE-289,fermented tea leaf salad with peanuts,Burmese Tea Leaf Salad,1,
+IE-290,fermented tea leaf salad with peanuts,Indonesian Gado-Gado,0,No fermented tea leaves
+IE-291,fermented tea leaf salad with peanuts,Thai Vegetarian Pad Thai,0,"Noodle dish, no tea leaves"
+IE-292,fermented tea leaf salad with peanuts,Pad Thai,0,"Noodle dish, no tea leaves"
+IE-293,sweet coconut rice dessert with mango,Thai Mango Sticky Rice,1,
+IE-294,sweet coconut rice dessert with mango,Jamaican Rice and Peas,0,"Savory rice, no mango"
+IE-295,sweet coconut rice dessert with mango,Chickpea Coconut Curry,0,"Savory curry, no mango"
+IE-296,sweet coconut rice dessert with mango,Thai Green Curry,0,"Savory curry, no mango"
+IE-297,sweet coconut rice dessert with mango,Filipino Laing,0,"Savory taro stew, no mango"
+IE-298,bean and greens stew with walnuts,Indonesian Gado-Gado,0,"Salad, not stew, no walnuts"
+IE-299,bean and greens stew with walnuts,Thai Vegetarian Pad Thai,0,"Noodles, no walnuts"
+IE-300,bean and greens stew with walnuts,Pad Thai,0,"Noodles, no walnuts"
+IE-301,bean and greens stew with walnuts,Beef Pho,0,"Beef noodle soup, no walnuts"
+IE-302,bean and greens stew with walnuts,Chinese Mapo Tofu,0,"Pork tofu dish, no walnuts or leafy greens"
+IE-303,potato and leafy greens side dish,Vegan Buddha Bowl,0,"Main grain bowl with sweet potato, not potato and greens side"
+IE-304,potato and leafy greens side dish,Polish Potato and Cheese Pierogi,0,Dumplings lack leafy greens
+IE-305,potato and leafy greens side dish,Japanese Vegetable Tempura,0,Fritters lack leafy greens and regular potato
+IE-306,potato and leafy greens side dish,Ghanaian Groundnut Stew,0,"Chicken stew, not side, no leafy greens"
+IE-307,potato and leafy greens side dish,Sheet Pan Roasted Vegetables,0,"Sweet potato and broccoli, no leafy greens"
+IE-308,spicy grilled chicken with lime,Chicken Stir Fry,0,"Stir-fried, not grilled, no lime"
+IE-309,spicy grilled chicken with lime,Butter Chicken,0,"Creamy curry, no lime"
+IE-310,spicy grilled chicken with lime,Singapore Hainanese Chicken Rice,0,"Poached chicken, not grilled"
+IE-311,spicy grilled chicken with lime,Senegalese Chicken Yassa,0,Braised chicken with lemon rather than grilled with lime
+IE-312,spicy grilled chicken with lime,Jamaican Jerk Chicken,1,
+IE-313,cheese pastry snack,Greek Spanakopita,1,
+IE-314,cheese pastry snack,Spinach & Feta Quiche,1,
+IE-315,cheese pastry snack,Baked Mac and Cheese,0,"Pasta, not pastry"
+IE-316,cheese pastry snack,Georgian Cheese Khachapuri,0,Yeasted cheese bread rather than pastry
+IE-317,cheese pastry snack,Colombian Cheese Arepas,0,Cornmeal griddle cake rather than pastry
+IE-318,vegan peanut sauce vegetables,Indonesian Gado-Gado,1,
+IE-319,beef and rice one pot with carrots,Beef Bourguignon,0,Beef stew lacks rice
+IE-320,beef and rice one pot with carrots,Korean Bibimbap,0,Assembled rice bowl rather than one-pot dish
+IE-321,beef and rice one pot with carrots,Beef Pho,0,"Noodle soup, not rice"
+IE-322,beef and rice one pot with carrots,Hungarian Beef Goulash,0,Stew lacks rice
+IE-323,beef and rice one pot with carrots,Uzbek Beef Plov,1,
+IE-324,fava bean breakfast with lemon,Black Bean Veggie Burger,0,Black beans rather than fava beans
+IE-325,fava bean breakfast with lemon,Pad Thai,0,"Noodles, no fava beans"
+IE-326,fava bean breakfast with lemon,Thai Vegetarian Pad Thai,0,"Noodles, no fava beans"
+IE-327,fava bean breakfast with lemon,Egyptian Ful Medames,1,
+IE-328,fava bean breakfast with lemon,Beef Pho,0,"Beef noodle soup, no fava beans"
+IE-329,fried vegetable fritters and tempura,Minestrone Soup,0,"Soup, not fritters"
+IE-330,fried vegetable fritters and tempura,Kimchi Fried Rice,0,"Fried rice, not fritters"
+IE-331,fried vegetable fritters and tempura,Japanese Vegetable Tempura,1,
+IE-332,fried vegetable fritters and tempura,Roasted Pumpkin Soup,0,"Soup, not fritters"
+IE-333,fried vegetable fritters and tempura,Egg Fried Rice,0,"Fried rice, not fritters"

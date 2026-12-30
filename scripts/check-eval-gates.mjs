@@ -47,6 +47,7 @@ const gates = [
   ['vision AICook strict precision', m.vision?.strictPrecision, 0.7],
   ['vision AICook recall', m.vision?.recall, 0.65],
   ['human agreement', m.human?.agreement, 0.75],
+  ['independent human agreement', m.independentHuman?.agreement, 0.7],
 ];
 // [label, actual, ceiling] — actual must be <= ceiling.
 const ceilings = [
@@ -75,6 +76,7 @@ const freshness = [
   ['verifier', m.verifier?.runDate, 90],
   ['variability', m.variability?.runDate, 90],
   ['human', m.human?.date, 180],
+  ['independent human', m.independentHuman?.date, 180],
 ];
 for (const [label, date, maxAgeDays] of freshness) {
   const at = typeof date === 'string' ? new Date(`${date}T00:00:00Z`) : null;

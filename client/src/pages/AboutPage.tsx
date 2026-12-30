@@ -64,8 +64,8 @@ const measured = [
     line: 'Hit@5 1.00 (a right answer in the top five for all 42 pantry cases), MRR 0.9484 (mean reciprocal rank — the first right answer was almost always first), precision@5 0.4333 (about 43 of every 100 shown recipes were labelled right), ceiling-normalized precision@5 0.7008 (raw precision@5 as a share of the highest score the labelled answers allow), recall@10 0.7878 (about 79 of every 100 labelled right answers were found in the first ten).',
   },
   {
-    title: 'Human rating check (233 results, 1 rater)',
-    line: 'Agreement 0.82 (human judgment matched the expected labels on 191 of 233 results), Cohen kappa 0.64 (agreement well above chance; 1 would be perfect), human precision@5 0.48 (about 48% of shown results judged relevant). Single rater, the project author, so this is a sanity check, not independent validation.',
+    title: 'Human rating checks (author + independent evaluator)',
+    line: 'Author (Dec 24, 2026, 233 results): agreement 0.82 (judgment matched the expected labels on 191 of 233), Cohen kappa 0.64 (agreement well above chance; 1 would be perfect), human precision@5 0.48 (about 48% of shown results judged relevant). Independent evaluator Binish Kunwar (Dec 30, 2026, 333 results, 75 searches, blind to labels and rank): agreement 0.7958 (matched expected labels on 265 of 333), kappa 0.5907 (agreement above chance), precision@5 0.5191 (mean per-query share judged relevant); on the 144 rows overlapping the author sheet the two humans agreed 0.8611 of the time (124 of 144), kappa 0.6965. One independent evaluator, not a panel.',
   },
   {
     title: 'Gemini answers (8 scenarios)',

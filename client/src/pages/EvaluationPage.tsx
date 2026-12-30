@@ -26,6 +26,7 @@ const {
   expanded,
   vision,
   human,
+  independentHuman,
   gemini,
   verifier,
   variability,
@@ -113,6 +114,14 @@ const sections: Array<{
     links: reportLinks('human_eval_results.md', 'human_eval_results.json'),
   },
   {
+    title: `Independent human rating (${independentHuman.ratedRows} results, ${independentHuman.queries} searches)`,
+    line: `Rated ${independentHuman.date} by ${independentHuman.evaluator}, independent of the author, blind to the expected labels, author ratings and result rank. Agreement ${fmt(independentHuman.agreement)} (independent judgment matched the expected labels on ${independentHuman.agreementCount} of ${independentHuman.ratedRows} results), Cohen kappa ${fmt(independentHuman.cohenKappa)} (agreement above chance; 1 would be perfect), independent precision@5 ${fmt(independentHuman.precisionAt5)} (mean per-query share of shown results judged relevant). On the ${independentHuman.authorOverlapRows} rows that overlap the author's sheet, the two humans agreed ${fmt(independentHuman.agreementWithAuthor)} of the time (${independentHuman.authorOverlapAgreementCount} of ${independentHuman.authorOverlapRows}), kappa ${fmt(independentHuman.cohenKappaVsAuthor)} (agreement above chance). One independent evaluator, not a panel, and the expected labels are still author-written.`,
+    links: reportLinks(
+      'independent_human_eval_results.md',
+      'independent_human_eval_results.json'
+    ),
+  },
+  {
     title: 'Test coverage (Dec 26, 2026 snapshot)',
     line: 'Client 85.90% lines (about 86 of every 100 lines of website code were run by tests), server 84.86% lines (about 85 of every 100 lines of server code were run by tests), excluding test files. This one is a dated snapshot from a coverage run, not generated from a report file. Coverage says code was exercised, not that every behaviour is correct, and it drifts as code changes.',
     links: [],
@@ -122,7 +131,7 @@ const sections: Array<{
 const limits = [
   `The labelled test sets (${tasks.search.cases} search, ${tasks.recommend.cases} recommendation and ${tasks.similar.cases} similar cases over a ${corpusSize}-recipe corpus) are still small and cleaner than the live library, and one person labelled the right answers. The new cases are harder than the earlier run, so these numbers are not comparable with the old ones.`,
   'No real user clicks or cooking outcomes are involved; these are regression checks (a way to spot if a change makes things worse), not live user results.',
-  'The expanded Gemini cases are synthetic and author-written, and the human rating has a single rater.',
+  'The expanded Gemini cases are synthetic and author-written; human rating is the author plus one independent evaluator (Binish Kunwar, Dec 30, 2026), not a panel or a user study.',
   `Pantry photo scanning headline is ${vision.images} real photos from one fridge (recall ${fmt(vision.recall)}); corrected Dec 29, 2026 runs: merged recall ${fmt(vision.fridgeMerged.recall)}, fridge-object recall only ${fmt(vision.fridgeObject.recall)}, and no multi-kitchen claim is made. It is ingredient classification, not object detection or a complete inventory.`,
   'Recipe checks have no comparable quality score yet, and AI answers can still be wrong. Nutrition and sustainability figures are estimates, not medical advice.',
 ];
@@ -160,9 +169,9 @@ const metricCards = [
     meaning: `(combined strict precision and recall on ${vision.images} real photos, one fridge; vocabulary-only F1 ${fmt(vision.f1)}; 1 would be perfect)`,
   },
   {
-    label: 'Human agreement',
-    value: fmt(human.agreement, 3),
-    meaning: `(human judgment matched the labels, ${human.ratedRows} results, single rater)`,
+    label: 'Independent human agreement',
+    value: fmt(independentHuman.agreement, 3),
+    meaning: `(independent judgment matched the labels, ${independentHuman.ratedRows} results; author agreement ${fmt(human.agreement, 3)} on ${human.ratedRows})`,
   },
   {
     label: 'Ranker comparison',

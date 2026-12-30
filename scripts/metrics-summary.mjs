@@ -128,6 +128,16 @@ ${evalSection('Human eval (single rater)', 'ai-service/eval/reports/human_eval_r
   'cohen_kappa',
   'human_precision_at_5',
 ])}
+${evalSection('Independent human eval (Binish Kunwar)', 'ai-service/eval/reports/independent_human_eval_results.json', [
+  'queries',
+  'rated_rows',
+  'agreement_with_expected_labels',
+  'cohen_kappa_vs_expected',
+  'independent_precision_at_5',
+  'author_overlap_rows',
+  'agreement_with_author_on_overlap',
+  'cohen_kappa_vs_author_on_overlap',
+])}
 ${evalSection('Live-library eval corpus', 'ai-service/eval/reports/live99_eval_results.json', [
   'corpus_recipes',
   'cuisines',

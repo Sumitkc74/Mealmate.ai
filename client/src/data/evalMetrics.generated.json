@@ -6,6 +6,7 @@
     "ai-service/eval/reports/expanded_eval_live_results.json",
     "ai-service/eval/reports/vision_eval_live_results.json",
     "ai-service/eval/reports/human_eval_results.json",
+    "ai-service/eval/reports/independent_human_eval_results.json",
     "ai-service/eval/reports/gemini_eval_results.json",
     "ai-service/eval/reports/gemini_verifier_eval_results.json",
     "ai-service/eval/reports/variability_eval_results.json"
@@ -158,6 +159,21 @@
     "agreement": 0.8197,
     "cohenKappa": 0.6363,
     "humanPrecisionAt5": 0.4823
+  },
+  "independentHuman": {
+    "evaluator": "Binish Kunwar",
+    "date": "2026-12-30",
+    "ratedRows": 333,
+    "totalRows": 333,
+    "queries": 75,
+    "agreementCount": 265,
+    "agreement": 0.7958,
+    "cohenKappa": 0.5907,
+    "precisionAt5": 0.5191,
+    "authorOverlapRows": 144,
+    "authorOverlapAgreementCount": 124,
+    "agreementWithAuthor": 0.8611,
+    "cohenKappaVsAuthor": 0.6965
   },
   "gemini": {
     "runDate": "2026-12-24",

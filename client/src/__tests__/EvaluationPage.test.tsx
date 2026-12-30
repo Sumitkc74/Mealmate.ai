@@ -43,10 +43,13 @@ describe('EvaluationPage', () => {
     expect(screen.getAllByText(/recall 0\.7357/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/strict F1 0\.7711 and vocabulary F1 0\.8249/)).toBeInTheDocument();
     expect(screen.getAllByText(/one fridge/).length).toBeGreaterThanOrEqual(2);
-    // Human eval: single rater, not independent validation.
+    // Human eval: author sheet plus independent evaluator (Dec 30).
     expect(screen.getByText(/Agreement 0\.820/)).toBeInTheDocument();
     expect(screen.getByText(/Cohen kappa 0\.64/)).toBeInTheDocument();
-    expect(screen.getAllByText(/single rater/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/Independent human rating \(333 results, 75 searches\)/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Binish Kunwar/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Agreement 0\.7958/)).toBeInTheDocument();
+    expect(screen.getByText(/kappa 0\.6965/)).toBeInTheDocument();
     // Coverage snapshot.
     expect(screen.getByText(/Client 85\.90% lines/)).toBeInTheDocument();
     expect(screen.getByText(/server 84\.86% lines/)).toBeInTheDocument();

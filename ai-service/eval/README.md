@@ -539,3 +539,12 @@ items named] / strict precision 0.8101 [share of all named items
 labelled]; fridge-object recall 0.3831 / strict precision 0.5563);
 revert if recall does not rise or strict precision falls
 materially.
+
+Independent human rating (Dec 30, 2026): Binish Kunwar, blind to
+expected labels/author ratings/rank, 333/333 rows over 75 searches —
+agreement 0.7958 (265/333) [share matching expected labels], kappa
+0.5907 [agreement above chance], precision@5 0.5191 [mean per-query
+share judged relevant]; vs author on 144 overlap rows agreement
+0.8611 (124/144), kappa 0.6965. Report + rated CSV:
+`reports/independent_human_eval_results.md`,
+`reports/independent_human_eval_rated.csv`. One evaluator, not a panel.

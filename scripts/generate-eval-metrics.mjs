@@ -319,6 +319,34 @@ function build(reportsDir) {
     fail(humanFile, 'agreement_count', 'cannot exceed rated_rows');
   }
 
+  // --- Independent human rating (Dec 30, 2026, Binish Kunwar) ---
+  const independentHumanFile = 'independent_human_eval_results.json';
+  const independentHumanRaw = readReport(reportsDir, independentHumanFile);
+  const independentHuman = independentHumanRaw
+    ? {
+        evaluator: str(independentHumanFile, independentHumanRaw, 'evaluator'),
+        date: str(independentHumanFile, independentHumanRaw, 'date'),
+        ratedRows: count(independentHumanFile, independentHumanRaw, 'rated_rows'),
+        totalRows: count(independentHumanFile, independentHumanRaw, 'total_rows'),
+        queries: count(independentHumanFile, independentHumanRaw, 'queries'),
+        agreementCount: count(independentHumanFile, independentHumanRaw, 'agreement_count'),
+        agreement: rate(independentHumanFile, independentHumanRaw, 'agreement_with_expected_labels'),
+        cohenKappa: num(independentHumanFile, independentHumanRaw, 'cohen_kappa_vs_expected', { min: -1, max: 1 }),
+        precisionAt5: rate(independentHumanFile, independentHumanRaw, 'independent_precision_at_5'),
+        authorOverlapRows: count(independentHumanFile, independentHumanRaw, 'author_overlap_rows'),
+        authorOverlapAgreementCount: count(independentHumanFile, independentHumanRaw, 'author_overlap_agreement_count'),
+        agreementWithAuthor: rate(independentHumanFile, independentHumanRaw, 'agreement_with_author_on_overlap'),
+        cohenKappaVsAuthor: num(independentHumanFile, independentHumanRaw, 'cohen_kappa_vs_author_on_overlap', { min: -1, max: 1 }),
+      }
+    : null;
+  if (
+    independentHuman &&
+    (independentHuman.agreementCount > independentHuman.ratedRows ||
+      independentHuman.authorOverlapAgreementCount > independentHuman.authorOverlapRows)
+  ) {
+    fail(independentHumanFile, 'agreement_count', 'cannot exceed rated rows');
+  }
+
   // --- Small Gemini grounding check ---
   const geminiFile = 'gemini_eval_results.json';
   const geminiRaw = readReport(reportsDir, geminiFile);
@@ -394,6 +422,7 @@ function build(reportsDir) {
       'ai-service/eval/reports/expanded_eval_live_results.json',
       'ai-service/eval/reports/vision_eval_live_results.json',
       'ai-service/eval/reports/human_eval_results.json',
+      'ai-service/eval/reports/independent_human_eval_results.json',
       'ai-service/eval/reports/gemini_eval_results.json',
       'ai-service/eval/reports/gemini_verifier_eval_results.json',
       'ai-service/eval/reports/variability_eval_results.json',
@@ -405,6 +434,7 @@ function build(reportsDir) {
     expanded,
     vision,
     human,
+    independentHuman,
     gemini,
     verifier,
     variability,
