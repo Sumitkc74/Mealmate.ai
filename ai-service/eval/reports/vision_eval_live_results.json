@@ -1,44 +1,44 @@
 {
   "mode": "live",
   "status": "measured_live",
-  "date": "2026-12-27",
+  "date": "2026-12-29",
   "model": "gemini-3.5-flash-lite",
   "dataset": "AICook v1 (MIT, Karel Cornelis, Roboflow Universe karel-cornelis-q2qqg/aicook-lcv4d)",
   "images": 120,
   "sample": "stratified by label count, seed 42; strata {'6+ labels': 120}",
   "counts": {
-    "true_positives": 1005,
-    "false_positives_strict": 342,
-    "false_positives_vocab": 51,
-    "false_negatives": 410
+    "true_positives": 1041,
+    "false_positives_strict": 244,
+    "false_positives_vocab": 68,
+    "false_negatives": 374
   },
   "micro_strict": {
-    "precision": 0.7461,
-    "recall": 0.7102,
-    "f1": 0.7277
+    "precision": 0.8101,
+    "recall": 0.7357,
+    "f1": 0.7711
   },
   "micro_vocab": {
-    "precision": 0.9517,
-    "recall": 0.7102,
-    "f1": 0.8134
+    "precision": 0.9387,
+    "recall": 0.7357,
+    "f1": 0.8249
   },
   "macro_strict": {
-    "precision": 0.7487,
-    "recall": 0.7119,
-    "f1": 0.7286
+    "precision": 0.8135,
+    "recall": 0.7355,
+    "f1": 0.7705
   },
   "macro_vocab": {
-    "precision": 0.9538,
-    "recall": 0.7119,
-    "f1": 0.811
+    "precision": 0.9392,
+    "recall": 0.7355,
+    "f1": 0.8217
   },
-  "median_latency_ms": 2831.88,
+  "median_latency_ms": 2314.2,
   "previous_30_image_run": {
     "precision": 0.9569,
     "recall": 0.7093,
     "f1": 0.8147
   },
-  "note": "Owner-reported summary; per-image rows local only. Strict counts every named item; micro_vocab filters named items to the 30 labelled classes, so correctly named items outside that vocabulary do not count against vocab precision. Strict figures re-scored Dec 27, 2026 from the resumed checkpoint of the same 120-image run (no new Gemini calls), so they describe the same predictions, not a new model run. Fresh category-checklist run Dec 27, 2026 was worse (see reverted_checklist_fresh_run) and reverted.",
+  "note": "Corrected dataset-vocabulary scorer + canonical-name prompt; resumed from 103/120 checkpoint then completed 120/120 Dec 29, 2026. Vocabulary now 31 classes as loaded from dataset (was described as 30). Vs Dec 27 headline strict precision 0.7461->0.8101, recall 0.7102->0.7357, vocab precision 0.9517->0.9387; prompt+scorer+resume confounded, one run, not proof of prompt gain. One fridge.",
   "reverted_checklist_fresh_run": {
     "date": "2026-12-27",
     "command": "eval/eval_vision.py --live --confirm-quota --limit 120 --stratified --fresh",
@@ -72,87 +72,210 @@
     "decision": "Worse than restored shelf-by-shelf prompt on every metric; category-checklist revision reverted. Headline figures above are the restored prompt's run."
   },
   "fridge_detection_merged_run": {
-    "date": "2026-12-28",
-    "dataset": "Fridge detection merged v1 (Roboflow Universe recipe-recomendation-app/fridge-detection-merged, CC BY 4.0 as stated; 1831 images, 1824 labelled, ~20 classes; provenance/multi-kitchen unproven)",
-    "command": "eval/eval_vision.py --dataset-dir eval/datasets/fridge-detection-merged --live --confirm-quota --limit 120 --stratified --fresh",
+    "date": "2026-12-29",
+    "dataset": "Fridge detection merged v1 (CC BY 4.0 as stated; provenance/multi-kitchen unproven)",
+    "classes": 23,
     "images": 120,
-    "sample": "stratified by label count, seed 42; strata {'1-2 labels': 15, '3-5 labels': 45, '6+ labels': 60}",
-    "sha256_duplicates_vs_aicook": 0,
     "counts": {
-      "true_positives": 544,
-      "false_positives_strict": 1240,
-      "false_positives_vocab": 236,
-      "false_negatives": 258
+      "true_positives": 586,
+      "false_positives_strict": 1065,
+      "false_positives_vocab": 116,
+      "false_negatives": 216
     },
     "micro_strict": {
-      "precision": 0.3049,
-      "recall": 0.6783,
-      "f1": 0.4207
+      "precision": 0.3549,
+      "recall": 0.7307,
+      "f1": 0.4778
     },
     "micro_vocab": {
-      "precision": 0.6974,
-      "recall": 0.6783,
-      "f1": 0.6877
+      "precision": 0.8348,
+      "recall": 0.7307,
+      "f1": 0.7793
     },
     "macro_strict": {
-      "precision": 0.3355,
-      "recall": 0.7013,
-      "f1": 0.4215
+      "precision": 0.373,
+      "recall": 0.746,
+      "f1": 0.4674
     },
     "macro_vocab": {
-      "precision": 0.9124,
-      "recall": 0.7013,
-      "f1": 0.7185
+      "precision": 0.8135,
+      "recall": 0.746,
+      "f1": 0.7623
     },
-    "median_latency_ms": 2536.17,
-    "note": "Sparse labels: 6.7 labelled items/image (802/120) vs AICook 11.8, model named 14.9/image; 1004 of 1240 strict false positives outside this dataset's classes, so strict precision mostly measures label completeness and is not comparable with AICook strict 0.7461. Vocab precision 0.6974 vs AICook 0.9517 is genuinely lower (or label definitions differ). Recall 0.6783 vs AICook 0.7102. Headline figures remain the AICook run's.",
-    "scorer_bug": true,
-    "vocabulary_metrics_status": "invalid: scored against AICook vocabulary, not this dataset vocabulary; withdrawn; re-scoring impossible (shared checkpoint overwritten by later --fresh runs, no per-case rows survive), fresh live run needed",
-    "strict_recall_status": "provisional: AICook name folding could change true-positive matching; re-scoring impossible (checkpoint overwritten), fresh live run needed"
+    "median_latency_ms": 2579.14,
+    "scorer_bug": false,
+    "note": "Fresh corrected-vocabulary run Dec 29, 2026, canonical prompt. Sparse labels still make strict precision mostly label completeness; vocab precision now valid for this dataset 23 classes. Recall 0.7307 close to AICook 0.7357.",
+    "previous_scorer_bug_run": {
+      "date": "2026-12-28",
+      "dataset": "Fridge detection merged v1 (Roboflow Universe recipe-recomendation-app/fridge-detection-merged, CC BY 4.0 as stated; 1831 images, 1824 labelled, ~20 classes; provenance/multi-kitchen unproven)",
+      "command": "eval/eval_vision.py --dataset-dir eval/datasets/fridge-detection-merged --live --confirm-quota --limit 120 --stratified --fresh",
+      "images": 120,
+      "sample": "stratified by label count, seed 42; strata {'1-2 labels': 15, '3-5 labels': 45, '6+ labels': 60}",
+      "sha256_duplicates_vs_aicook": 0,
+      "counts": {
+        "true_positives": 544,
+        "false_positives_strict": 1240,
+        "false_positives_vocab": 236,
+        "false_negatives": 258
+      },
+      "micro_strict": {
+        "precision": 0.3049,
+        "recall": 0.6783,
+        "f1": 0.4207
+      },
+      "micro_vocab": {
+        "precision": 0.6974,
+        "recall": 0.6783,
+        "f1": 0.6877
+      },
+      "macro_strict": {
+        "precision": 0.3355,
+        "recall": 0.7013,
+        "f1": 0.4215
+      },
+      "macro_vocab": {
+        "precision": 0.9124,
+        "recall": 0.7013,
+        "f1": 0.7185
+      },
+      "median_latency_ms": 2536.17,
+      "note": "Sparse labels: 6.7 labelled items/image (802/120) vs AICook 11.8, model named 14.9/image; 1004 of 1240 strict false positives outside this dataset's classes, so strict precision mostly measures label completeness and is not comparable with AICook strict 0.7461. Vocab precision 0.6974 vs AICook 0.9517 is genuinely lower (or label definitions differ). Recall 0.6783 vs AICook 0.7102. Headline figures remain the AICook run's.",
+      "scorer_bug": true,
+      "vocabulary_metrics_status": "invalid: scored against AICook vocabulary, not this dataset vocabulary; withdrawn; re-scoring impossible (shared checkpoint overwritten by later --fresh runs, no per-case rows survive), fresh live run needed",
+      "strict_recall_status": "provisional: AICook name folding could change true-positive matching; re-scoring impossible (checkpoint overwritten), fresh live run needed"
+    }
   },
   "fridge_object_run": {
-    "date": "2026-12-28",
-    "dataset": "fridge-object v1 (Roboflow Universe fridgeingredients/fridge-object, CC BY 4.0; 7358 images, 76800 annotations, avg 10.44 annotations/image; provenance/multi-kitchen unproven)",
-    "command": "eval/eval_vision.py --dataset-dir eval/datasets/fridge-object --live --confirm-quota --limit 120 --stratified --fresh",
+    "date": "2026-12-29",
+    "dataset": "fridge-object v1 (CC BY 4.0; provenance/multi-kitchen unproven)",
+    "classes": 62,
     "images": 120,
-    "sample": "stratified by label count, seed 42; strata {'1-2 labels': 4, '3-5 labels': 24, '6+ labels': 92}",
-    "sha256_duplicates_vs_aicook_and_fridge_detection_merged": 0,
     "counts": {
-      "true_positives": 373,
-      "false_positives_strict": 393,
-      "false_positives_vocab": 78,
-      "false_negatives": 658
+      "true_positives": 395,
+      "false_positives_strict": 315,
+      "false_positives_vocab": 153,
+      "false_negatives": 636
     },
     "micro_strict": {
-      "precision": 0.4869,
-      "recall": 0.3618,
-      "f1": 0.4151
+      "precision": 0.5563,
+      "recall": 0.3831,
+      "f1": 0.4538
     },
     "micro_vocab": {
-      "precision": 0.8271,
-      "recall": 0.3618,
-      "f1": 0.5034
+      "precision": 0.7208,
+      "recall": 0.3831,
+      "f1": 0.5003
     },
     "macro_strict": {
-      "precision": 0.483,
-      "recall": 0.3473,
-      "f1": 0.3747
+      "precision": 0.5351,
+      "recall": 0.375,
+      "f1": 0.4114
     },
     "macro_vocab": {
-      "precision": 0.7816,
-      "recall": 0.3473,
-      "f1": 0.4531
+      "precision": 0.6843,
+      "recall": 0.375,
+      "f1": 0.4671
     },
-    "median_latency_ms": 2468.23,
-    "note": "Dense labels (10.44 annotations/image dataset-wide; 8.6 scored labelled items/image in sample vs merged 6.7, AICook 11.8), so sparse labels do not explain recall 0.3618 (658 of 1031 labelled items missed, ~64%) vs AICook 0.7102 and merged 0.6783. Model named only 6.4 items/image vs 11.2 AICook / 14.9 merged. Label granularity/definitions may differ and cannot be separated from model performance from the summary alone; either way no generalization claim survives. Strict precision 0.4869 between merged 0.3049 and AICook 0.7461; 315 of 393 strict false positives outside vocabulary; vocab precision 0.8271 vs AICook 0.9517 / merged 0.6974. Headline figures remain the AICook run's.",
-    "scorer_bug": true,
-    "vocabulary_metrics_status": "invalid: scored against AICook vocabulary, not this dataset vocabulary; withdrawn; re-scoring impossible (shared checkpoint overwritten by later --fresh runs, no per-case rows survive), fresh live run needed",
-    "strict_recall_status": "provisional: AICook name folding could change true-positive matching; re-scoring impossible (checkpoint overwritten), fresh live run needed"
+    "median_latency_ms": 1692.16,
+    "scorer_bug": false,
+    "note": "Fresh corrected-vocabulary run Dec 29, 2026, canonical prompt, 62 classes. Recall 0.3831 still collapses vs AICook 0.7357; dense labels, no generalization claim.",
+    "previous_scorer_bug_run": {
+      "date": "2026-12-28",
+      "dataset": "fridge-object v1 (Roboflow Universe fridgeingredients/fridge-object, CC BY 4.0; 7358 images, 76800 annotations, avg 10.44 annotations/image; provenance/multi-kitchen unproven)",
+      "command": "eval/eval_vision.py --dataset-dir eval/datasets/fridge-object --live --confirm-quota --limit 120 --stratified --fresh",
+      "images": 120,
+      "sample": "stratified by label count, seed 42; strata {'1-2 labels': 4, '3-5 labels': 24, '6+ labels': 92}",
+      "sha256_duplicates_vs_aicook_and_fridge_detection_merged": 0,
+      "counts": {
+        "true_positives": 373,
+        "false_positives_strict": 393,
+        "false_positives_vocab": 78,
+        "false_negatives": 658
+      },
+      "micro_strict": {
+        "precision": 0.4869,
+        "recall": 0.3618,
+        "f1": 0.4151
+      },
+      "micro_vocab": {
+        "precision": 0.8271,
+        "recall": 0.3618,
+        "f1": 0.5034
+      },
+      "macro_strict": {
+        "precision": 0.483,
+        "recall": 0.3473,
+        "f1": 0.3747
+      },
+      "macro_vocab": {
+        "precision": 0.7816,
+        "recall": 0.3473,
+        "f1": 0.4531
+      },
+      "median_latency_ms": 2468.23,
+      "note": "Dense labels (10.44 annotations/image dataset-wide; 8.6 scored labelled items/image in sample vs merged 6.7, AICook 11.8), so sparse labels do not explain recall 0.3618 (658 of 1031 labelled items missed, ~64%) vs AICook 0.7102 and merged 0.6783. Model named only 6.4 items/image vs 11.2 AICook / 14.9 merged. Label granularity/definitions may differ and cannot be separated from model performance from the summary alone; either way no generalization claim survives. Strict precision 0.4869 between merged 0.3049 and AICook 0.7461; 315 of 393 strict false positives outside vocabulary; vocab precision 0.8271 vs AICook 0.9517 / merged 0.6974. Headline figures remain the AICook run's.",
+      "scorer_bug": true,
+      "vocabulary_metrics_status": "invalid: scored against AICook vocabulary, not this dataset vocabulary; withdrawn; re-scoring impossible (shared checkpoint overwritten by later --fresh runs, no per-case rows survive), fresh live run needed",
+      "strict_recall_status": "provisional: AICook name folding could change true-positive matching; re-scoring impossible (checkpoint overwritten), fresh live run needed"
+    }
   },
   "canonical_name_prompt_rerun": {
-    "date": "2026-12-28",
+    "date": "2026-12-29",
     "prompt_change": "VISION_SYSTEM_PROMPT encourages simple canonical ingredient names (plainest common food name; drop brand/packaging/colour/descriptive adjectives unless distinguishing; do not merge distinct foods)",
     "fridge_object": {
+      "images": 120,
+      "counts": {
+        "true_positives": 395,
+        "false_positives_strict": 315,
+        "false_positives_vocab": 153,
+        "false_negatives": 636
+      },
+      "micro_strict": {
+        "precision": 0.5563,
+        "recall": 0.3831,
+        "f1": 0.4538
+      },
+      "micro_vocab": {
+        "precision": 0.7208,
+        "recall": 0.3831,
+        "f1": 0.5003
+      },
+      "macro_strict": {
+        "precision": 0.5351,
+        "recall": 0.375,
+        "f1": 0.4114
+      },
+      "macro_vocab": {
+        "precision": 0.6843,
+        "recall": 0.375,
+        "f1": 0.4671
+      },
+      "median_latency_ms": 1692.16,
+      "scorer_bug": false
+    },
+    "aicook": {
+      "status": "complete",
+      "completed": 120,
+      "planned": 120,
+      "counts": {
+        "true_positives": 1041,
+        "false_positives_strict": 244,
+        "false_positives_vocab": 68,
+        "false_negatives": 374
+      },
+      "micro_strict": {
+        "precision": 0.8101,
+        "recall": 0.7357,
+        "f1": 0.7711
+      },
+      "micro_vocab": {
+        "precision": 0.9387,
+        "recall": 0.7357,
+        "f1": 0.8249
+      }
+    },
+    "note": "Completed Dec 29, 2026 with corrected scorer. AICook improved vs Dec 27 but prompt/scorer/resume confounded; fridge-object recall still 0.3831. Prompt kept, gain not proven.",
+    "fridge_object_previous_scorer_bug": {
       "images": 120,
       "counts": {
         "true_positives": 375,
@@ -185,14 +308,7 @@
       "scorer_bug": true,
       "vocabulary_metrics_status": "invalid re-scoring impossible (checkpoint overwritten), fresh live run needed (AICook vocabulary bug)",
       "strict_recall_status": "provisional re-scoring impossible (checkpoint overwritten), fresh live run needed"
-    },
-    "aicook": {
-      "status": "incomplete",
-      "completed": 103,
-      "planned": 120,
-      "error": "RuntimeError: vision unavailable (no key / API error); checkpoint saved owner-local, no final report"
-    },
-    "note": "Prompt kept pending AICook re-run; headline figures remain earlier AICook run's."
+    }
   },
   "task_type": "image_level_ingredient_classification",
   "task_note": "Set of ingredient names per image; not object detection, quantity estimation, or complete inventory accuracy.",
@@ -207,6 +323,41 @@
       "canonical_name_prompt_rerun.fridge_object"
     ],
     "unaffected": "AICook headline and reverted-checklist runs (vocabulary really was AICook 30 classes).",
-    "status": "Cross-dataset vocabulary precision/F1 invalid and withdrawn as comparable figures; strict precision/recall provisional because AICook folding could also change true-positive matching. Historical numbers kept below only as as-run record, labelled scorer_bug."
+    "status": "Historical Dec 28 cross-dataset vocabulary figures invalid/withdrawn; superseded Dec 29, 2026 by fresh corrected-vocabulary runs above (merged 23 classes, fridge-object 62, AICook 31)."
+  },
+  "previous_aicook_headline_dec27": {
+    "date": "2026-12-27",
+    "counts": {
+      "true_positives": 1005,
+      "false_positives_strict": 342,
+      "false_positives_vocab": 51,
+      "false_negatives": 410
+    },
+    "micro_strict": {
+      "precision": 0.7461,
+      "recall": 0.7102,
+      "f1": 0.7277
+    },
+    "micro_vocab": {
+      "precision": 0.9517,
+      "recall": 0.7102,
+      "f1": 0.8134
+    },
+    "macro_strict": {
+      "precision": 0.7487,
+      "recall": 0.7119,
+      "f1": 0.7286
+    },
+    "macro_vocab": {
+      "precision": 0.9538,
+      "recall": 0.7119,
+      "f1": 0.811
+    },
+    "median_latency_ms": 2831.88
+  },
+  "classes": 31,
+  "ai_probe_dec29": {
+    "result": "failed HTTP 503 in 607ms, 1-call cap",
+    "note": "Run against local server not running; not a live/production probe, proves nothing about production AI availability."
   }
 }

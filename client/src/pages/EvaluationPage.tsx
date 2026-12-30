@@ -101,7 +101,7 @@ const sections: Array<{
   },
   {
     title: `Pantry photo scanning on real photos (${vision.images} images, one fridge)`,
-    line: `Strict precision ${fmt(vision.strictPrecision)} (share of all named items that were actually labelled; items named outside the 30 labelled classes count against it, even if correctly named but unlabelled), vocabulary precision ${fmt(vision.precision)} (named items within the 30 labelled classes that were actually labelled), recall ${fmt(vision.recall)} (labelled items that were named, so about ${100 - per100(vision.recall)} of every 100 labelled items were missed), strict F1 ${fmt(vision.strictF1)} and vocabulary F1 ${fmt(vision.f1)} (one combined precision-and-recall score each; 1 would be perfect). Counts: ${vision.counts.truePositives} correctly named, ${vision.counts.falsePositivesStrict} named but not labelled (${vision.counts.falsePositivesVocab} of those inside the 30 classes), ${vision.counts.falseNegatives} labelled but missed. Measured ${vision.date} on a ${vision.images}-image stratified sample of AICook fridge photos (MIT licence; every sampled photo had 6+ labelled items) from one fridge with a fixed camera, in one run — a regression signal only, not proof for other kitchens, lighting, or cameras. This is image-level ingredient classification (a set of names per image), not object detection, quantity estimation, or complete inventory accuracy. Later datasets scored worse and are provisional: Fridge detection merged strict precision ${fmt(vision.fridgeMerged.strictPrecision)} / recall ${fmt(vision.fridgeMerged.recall)} and fridge-object strict precision ${fmt(vision.fridgeObject.strictPrecision)} / recall ${fmt(vision.fridgeObject.recall)} (${vision.fridgeObject.images} images each, ${vision.fridgeObject.date}), canonical-name prompt fridge-object strict precision ${fmt(vision.canonicalFridgeObject.strictPrecision)} / recall ${fmt(vision.canonicalFridgeObject.recall)}, with its AICook rerun incomplete at ${vision.canonicalFridgeObject.aicookCompleted} of ${vision.canonicalFridgeObject.aicookPlanned}. Those cross-dataset vocabulary figures were scored against the wrong (AICook) vocabulary, are withdrawn pending re-score, and strict/recall are provisional for the same reason.`,
+    line: `Strict precision ${fmt(vision.strictPrecision)} (share of all named items that were actually labelled; items named outside the ${vision.classes} labelled classes count against it, even if correctly named but unlabelled), vocabulary precision ${fmt(vision.precision)} (named items within the ${vision.classes} labelled classes that were actually labelled), recall ${fmt(vision.recall)} (labelled items that were named, so about ${100 - per100(vision.recall)} of every 100 labelled items were missed), strict F1 ${fmt(vision.strictF1)} and vocabulary F1 ${fmt(vision.f1)} (one combined precision-and-recall score each; 1 would be perfect). Counts: ${vision.counts.truePositives} correctly named, ${vision.counts.falsePositivesStrict} named but not labelled (${vision.counts.falsePositivesVocab} of those inside the ${vision.classes} classes), ${vision.counts.falseNegatives} labelled but missed. Measured ${vision.date} on a ${vision.images}-image stratified sample of AICook fridge photos (MIT licence; every sampled photo had 6+ labelled items) from one fridge with a fixed camera, in one run — a regression signal only, not proof for other kitchens, lighting, or cameras. This is image-level ingredient classification (a set of names per image), not object detection, quantity estimation, or complete inventory accuracy. Corrected-vocabulary fresh runs Dec 29, 2026: Fridge detection merged (${vision.fridgeMerged.classes} classes) strict precision ${fmt(vision.fridgeMerged.strictPrecision)} / vocabulary precision ${fmt(vision.fridgeMerged.vocabPrecision)} / recall ${fmt(vision.fridgeMerged.recall)} (sparse labels, so strict precision mostly measures label completeness), and fridge-object (${vision.fridgeObject.classes} classes) strict precision ${fmt(vision.fridgeObject.strictPrecision)} / vocabulary precision ${fmt(vision.fridgeObject.vocabPrecision)} / recall ${fmt(vision.fridgeObject.recall)} — recall still collapses there, so no generalization claim. Historical Dec 28 cross-dataset vocabulary figures were scored against the wrong vocabulary and remain withdrawn; these Dec 29 figures supersede them.`,
     links: reportLinks(
       'vision_eval_live_report.md',
       'vision_eval_live_results.json'
@@ -123,7 +123,7 @@ const limits = [
   `The labelled test sets (${tasks.search.cases} search, ${tasks.recommend.cases} recommendation and ${tasks.similar.cases} similar cases over a ${corpusSize}-recipe corpus) are still small and cleaner than the live library, and one person labelled the right answers. The new cases are harder than the earlier run, so these numbers are not comparable with the old ones.`,
   'No real user clicks or cooking outcomes are involved; these are regression checks (a way to spot if a change makes things worse), not live user results.',
   'The expanded Gemini cases are synthetic and author-written, and the human rating has a single rater.',
-  `Pantry photo scanning headline is ${vision.images} real photos from one fridge (recall ${fmt(vision.recall)}); later datasets scored worse, their vocabulary figures are withdrawn pending re-score after a scorer vocabulary bug, and no multi-kitchen claim is made. It is ingredient classification, not object detection or a complete inventory.`,
+  `Pantry photo scanning headline is ${vision.images} real photos from one fridge (recall ${fmt(vision.recall)}); corrected Dec 29, 2026 runs: merged recall ${fmt(vision.fridgeMerged.recall)}, fridge-object recall only ${fmt(vision.fridgeObject.recall)}, and no multi-kitchen claim is made. It is ingredient classification, not object detection or a complete inventory.`,
   'Recipe checks have no comparable quality score yet, and AI answers can still be wrong. Nutrition and sustainability figures are estimates, not medical advice.',
 ];
 
@@ -338,7 +338,7 @@ const visionSeries: BarSeries[] = [
     ],
   },
   {
-    label: 'Fridge merged (provisional)',
+    label: 'Fridge merged',
     color: '#cc8662',
     values: [
       { metric: 'Strict precision (all named items that were labelled)', value: vision.fridgeMerged.strictPrecision },
@@ -347,7 +347,7 @@ const visionSeries: BarSeries[] = [
     ],
   },
   {
-    label: 'Fridge-object (provisional)',
+    label: 'Fridge-object',
     color: '#5f7752',
     values: [
       { metric: 'Strict precision (all named items that were labelled)', value: vision.fridgeObject.strictPrecision },
@@ -430,7 +430,7 @@ export function EvaluationPage() {
           />
           <ComparisonChart
             title={`Pantry photo scanning by dataset (${vision.images} images each)`}
-            description="Image-level ingredient classification, not object detection. AICook is one fridge; the later datasets are provisional pending re-score after a scorer vocabulary bug (their vocabulary figures are withdrawn), and recall there is far worse — treat the scan as a starting list to correct, not a complete inventory."
+            description="Image-level ingredient classification, not object detection. AICook is one fridge; Dec 29, 2026 corrected-vocabulary runs show merged recall close to AICook but fridge-object recall far worse — treat the scan as a starting list to correct, not a complete inventory."
             series={visionSeries}
             links={reportLinks(
               'vision_eval_live_report.md',

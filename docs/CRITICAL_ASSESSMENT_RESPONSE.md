@@ -116,3 +116,17 @@ legacy filename kept) with a regression test.
 Blocked: independent annotators/evaluators, genuinely different
 kitchen/camera/lighting photos with documented provenance,
 real-user usability, complete prompt regression until quota resets.
+
+## Dec 29, 2026 update
+Corrected-vocabulary fresh runs completed 120/120 all datasets:
+AICook strict 0.8101 / vocab 0.9387 / recall 0.7357 (31 classes);
+merged strict 0.3549 / vocab 0.8348 / recall 0.7307 (23 classes,
+sparse labels); fridge-object strict 0.5563 / vocab 0.7208 /
+recall 0.3831 (62 classes, recall collapse remains). Canonical
+prompt AICook regression now complete but confounded with scorer
+change; gain not proven. Historical Dec 28 vocab figures remain
+withdrawn, superseded. AI probe Dec 29 failed HTTP 503 against a
+local server that was not running — not a live probe, production
+availability still unproven by probe.
+Partial: prompt gain confounded, fridge-object recall, probe live.
+Blocked: proven multi-kitchen provenance, people-dependent items.

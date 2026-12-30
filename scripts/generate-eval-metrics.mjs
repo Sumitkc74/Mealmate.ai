@@ -212,9 +212,11 @@ function build(reportsDir) {
           strictPrecision: rate(visionFile, visionRaw, `${base}.micro_strict.precision`),
           recall: rate(visionFile, visionRaw, `${base}.micro_strict.recall`),
           strictF1: rate(visionFile, visionRaw, `${base}.micro_strict.f1`),
-          // Vocabulary figures for non-AICook datasets were scored
-          // against AICook's vocabulary (Dec 28, 2026 correction) and
-          // are deliberately NOT copied: invalid pending re-score.
+          // Dec 29, 2026 fresh runs use each dataset's own vocabulary,
+          // so vocabulary figures are valid and copied.
+          vocabPrecision: rate(visionFile, visionRaw, `${base}.micro_vocab.precision`),
+          vocabF1: rate(visionFile, visionRaw, `${base}.micro_vocab.f1`),
+          classes: count(visionFile, visionRaw, `${base}.classes`),
           scorerBug: get(visionRaw, `${base}.scorer_bug`) === true,
         }
       : null;
@@ -240,10 +242,9 @@ function build(reportsDir) {
           recall: rate(visionFile, visionRaw, 'previous_30_image_run.recall'),
           f1: rate(visionFile, visionRaw, 'previous_30_image_run.f1'),
         },
-        // Latest comparable evidence beyond the AICook headline:
-        // second/third datasets + canonical-prompt rerun (strict /
-        // recall provisional, vocabulary invalid — see above) and
-        // the incomplete AICook rerun.
+        classes: count(visionFile, visionRaw, 'classes'),
+        // Latest comparable evidence: Dec 29, 2026 corrected-vocabulary
+        // fresh runs on all three datasets (canonical prompt).
         fridgeMerged: visionDataset('fridge_detection_merged_run'),
         fridgeObject: visionDataset('fridge_object_run'),
         canonicalFridgeObject: visionRaw.canonical_name_prompt_rerun
@@ -269,6 +270,7 @@ function build(reportsDir) {
                 visionRaw,
                 'canonical_name_prompt_rerun.fridge_object.micro_strict.f1'
               ),
+              vocabPrecision: rate(visionFile, visionRaw, 'canonical_name_prompt_rerun.fridge_object.micro_vocab.precision'),
               scorerBug:
                 get(
                   visionRaw,

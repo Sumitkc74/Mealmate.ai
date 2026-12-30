@@ -94,50 +94,58 @@
     }
   },
   "vision": {
-    "date": "2026-12-27",
+    "date": "2026-12-29",
     "model": "gemini-3.5-flash-lite",
     "images": 120,
-    "strictPrecision": 0.7461,
-    "strictRecall": 0.7102,
-    "strictF1": 0.7277,
+    "strictPrecision": 0.8101,
+    "strictRecall": 0.7357,
+    "strictF1": 0.7711,
     "counts": {
-      "truePositives": 1005,
-      "falsePositivesStrict": 342,
-      "falsePositivesVocab": 51,
-      "falseNegatives": 410
+      "truePositives": 1041,
+      "falsePositivesStrict": 244,
+      "falsePositivesVocab": 68,
+      "falseNegatives": 374
     },
-    "precision": 0.9517,
-    "recall": 0.7102,
-    "f1": 0.8134,
+    "precision": 0.9387,
+    "recall": 0.7357,
+    "f1": 0.8249,
     "previous": {
       "precision": 0.9569,
       "recall": 0.7093,
       "f1": 0.8147
     },
+    "classes": 31,
     "fridgeMerged": {
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "images": 120,
-      "strictPrecision": 0.3049,
-      "recall": 0.6783,
-      "strictF1": 0.4207,
-      "scorerBug": true
+      "strictPrecision": 0.3549,
+      "recall": 0.7307,
+      "strictF1": 0.4778,
+      "vocabPrecision": 0.8348,
+      "vocabF1": 0.7793,
+      "classes": 23,
+      "scorerBug": false
     },
     "fridgeObject": {
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "images": 120,
-      "strictPrecision": 0.4869,
-      "recall": 0.3618,
-      "strictF1": 0.4151,
-      "scorerBug": true
+      "strictPrecision": 0.5563,
+      "recall": 0.3831,
+      "strictF1": 0.4538,
+      "vocabPrecision": 0.7208,
+      "vocabF1": 0.5003,
+      "classes": 62,
+      "scorerBug": false
     },
     "canonicalFridgeObject": {
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "images": 120,
-      "strictPrecision": 0.5013,
-      "recall": 0.3637,
-      "strictF1": 0.4216,
-      "scorerBug": true,
-      "aicookCompleted": 103,
+      "strictPrecision": 0.5563,
+      "recall": 0.3831,
+      "strictF1": 0.4538,
+      "vocabPrecision": 0.7208,
+      "scorerBug": false,
+      "aicookCompleted": 120,
       "aicookPlanned": 120
     }
   },

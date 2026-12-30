@@ -165,4 +165,7 @@ Hard cap 1 call/run, no retries; server guest-demo caps
 nothing. Schedule at most once daily alongside the existing
 health check, never looped; each run spends quota, so enabling
 the schedule is the owner's decision. Not run against production
-when added (daily quota exhausted that day).
+when added (daily quota exhausted that day). Dec 29, 2026 attempt
+failed HTTP 503 in 607 ms against a local server that was not
+running — that is not a live probe and proves nothing about
+production AI availability; a production run is still needed.

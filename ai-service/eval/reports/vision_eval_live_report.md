@@ -213,3 +213,33 @@ and within one-run noise; it does not fix the recall collapse
 (0.3637 vs AICook headline 0.7102). The prompt is kept locally
 pending the AICook re-run to check it does not regress the headline
 dataset; headline figures remain the earlier AICook run's.
+
+## Corrected-vocabulary fresh runs (Dec 29, 2026) — current figures
+
+All three datasets re-run 120/120 with each dataset's own vocabulary
+and the canonical-name prompt; arithmetic recomputed from counts.
+AICook (31 classes, resumed from 103/120 checkpoint): tp=1041,
+fp strict=244 / fp vocab=68, fn=374; strict precision 0.8101
+[share of all named items labelled], vocabulary precision 0.9387
+[share within vocabulary labelled], recall 0.7357 [share of labelled
+items named], strict/vocab F1 0.7711/0.8249 [combined scores]; macro
+strict 0.8135/0.7355/0.7705, macro vocab 0.9392/0.7355/0.8217;
+median latency 2314.2 ms [typical call time]. Vs Dec 27 headline
+(0.7461/0.9517/0.7102) strict precision and recall are higher but
+prompt, scorer vocabulary (31 vs 30 classes) and resume are
+confounded in one run — not proof the prompt caused a gain.
+Fridge detection merged (23 classes): tp=586, fp strict=1065 /
+fp vocab=116, fn=216; strict precision 0.3549, vocabulary precision
+0.8348, recall 0.7307, strict/vocab F1 0.4778/0.7793; macro strict
+0.3730/0.7460/0.4674, macro vocab 0.8135/0.7460/0.7623; median
+2579.14 ms. Sparse labels still make strict precision mostly label
+completeness; vocabulary figure is now valid for this dataset.
+fridge-object (62 classes): tp=395, fp strict=315 / fp vocab=153,
+fn=636; strict precision 0.5563, vocabulary precision 0.7208,
+recall 0.3831, strict/vocab F1 0.4538/0.5003; macro strict
+0.5351/0.3750/0.4114, macro vocab 0.6843/0.3750/0.4671; median
+1692.16 ms. Recall still collapses vs AICook — no generalization
+claim, provenance/multi-kitchen still unproven for both later sets.
+Historical Dec 28 cross-dataset vocabulary figures above remain
+invalid/withdrawn; Dec 29 figures supersede them. Per-image rows
+owner-local.

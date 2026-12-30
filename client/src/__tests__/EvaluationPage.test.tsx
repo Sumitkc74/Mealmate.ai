@@ -36,12 +36,12 @@ describe('EvaluationPage', () => {
     expect(screen.getByText(/five cases failed both repeats/)).toBeInTheDocument();
     expect(screen.getAllByText(/image-level ingredient classification/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/not object detection/).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/withdrawn pending re-score/).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/fridge-object strict precision 0\.4869 \/ recall 0\.3618/)).toBeInTheDocument();
-    expect(screen.getByText(/Strict precision 0\.7461/)).toBeInTheDocument();
-    expect(screen.getByText(/vocabulary precision 0\.9517/)).toBeInTheDocument();
-    expect(screen.getAllByText(/recall 0\.7102/).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/strict F1 0\.7277 and vocabulary F1 0\.8134/)).toBeInTheDocument();
+    expect(screen.getAllByText(/remain withdrawn/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/fridge-object \(62 classes\) strict precision 0\.5563/)).toBeInTheDocument();
+    expect(screen.getByText(/Strict precision 0\.8101/)).toBeInTheDocument();
+    expect(screen.getByText(/vocabulary precision 0\.9387/)).toBeInTheDocument();
+    expect(screen.getAllByText(/recall 0\.7357/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/strict F1 0\.7711 and vocabulary F1 0\.8249/)).toBeInTheDocument();
     expect(screen.getAllByText(/one fridge/).length).toBeGreaterThanOrEqual(2);
     // Human eval: single rater, not independent validation.
     expect(screen.getByText(/Agreement 0\.820/)).toBeInTheDocument();
