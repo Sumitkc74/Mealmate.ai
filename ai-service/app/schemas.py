@@ -421,6 +421,10 @@ class ParsedPantryItem(BaseModel):
     ingredient: str
     quantity: str | None = None
     unit: str | None = None
+    # Model-reported, uncalibrated confidence (vision only; text parsing
+    # leaves it null). It is a review signal, not a probability.
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    uncertain: bool = False
 
 
 class PantryParseResponse(BaseModel):

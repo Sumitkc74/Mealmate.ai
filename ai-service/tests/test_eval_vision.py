@@ -429,3 +429,17 @@ def test_checkpoint_from_other_prompt_is_not_resumed(tmp_path):
     # The rewritten checkpoint now records the current prompt hash.
     saved = json.loads(checkpoint.read_text(encoding="utf-8"))
     assert saved["prompt_sha256"] == ev._prompt_sha256()
+
+
+def test_confidence_calibration_bins():
+    row = ev.score_case(
+        {"id": "a.jpg", "expected_items": ["eggs", "milk"]},
+        [{"ingredient": "egg", "confidence": 0.9},
+         {"ingredient": "cheese", "confidence": 0.4},
+         {"ingredient": "milk", "confidence": 0.5}])
+    assert row["predicted_confidences"]["eggs"] == 0.9
+    calibration = ev.aggregate([row])["confidence_calibration"]
+    assert calibration["scored_predictions"] == 3
+    assert calibration["bins"]["0.8-1.0"]["labelled_share"] == 1.0
+    assert calibration["bins"]["0.3-0.6"] == {
+        "predictions": 2, "labelled": 1, "labelled_share": 0.5}

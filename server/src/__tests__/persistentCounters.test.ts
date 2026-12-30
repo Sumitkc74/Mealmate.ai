@@ -1,0 +1,63 @@
+import { MongoGuestGenDemoCounterStore } from '../services/guestGenDemo';
+import { PersistentRateLimitStore } from '../services/persistentRateLimitStore';
+import { AiUsageCounter } from '../models/AiUsageCounter';
+import {
+  connectInMemoryDB,
+  clearDB,
+  disconnectInMemoryDB,
+} from '../test/db';
+
+beforeAll(async () => {
+  await connectInMemoryDB();
+});
+afterEach(async () => {
+  await clearDB();
+});
+afterAll(async () => {
+  await disconnectInMemoryDB();
+});
+
+describe('persistent AI counters', () => {
+  it('guest-demo caps survive a new store instance (restart)', async () => {
+    const first = new MongoGuestGenDemoCounterStore();
+    await expect(
+      first.reserve('2026-12-30', '1.2.3.4', { perIp: 1, global: 2 })
+    ).resolves.toMatchObject({ ok: true, perIp: 1, global: 1 });
+
+    // A fresh instance stands in for a restarted/second server.
+    const second = new MongoGuestGenDemoCounterStore();
+    await expect(
+      second.reserve('2026-12-30', '1.2.3.4', { perIp: 1, global: 2 })
+    ).resolves.toEqual({ ok: false, reason: 'cappedIp' });
+    await expect(second.counts('2026-12-30', '1.2.3.4')).resolves.toEqual({
+      global: 1,
+      perIp: 1,
+    });
+    // IPs are hashed at rest.
+    const keys = (await AiUsageCounter.find().lean()).map((d) => d.key);
+    expect(keys.join(' ')).not.toContain('1.2.3.4');
+  });
+
+  it('rolls back the per-IP count when the global cap is full', async () => {
+    const store = new MongoGuestGenDemoCounterStore();
+    await store.reserve('2026-12-30', 'a', { perIp: 3, global: 1 });
+    await expect(
+      store.reserve('2026-12-30', 'b', { perIp: 3, global: 1 })
+    ).resolves.toEqual({ ok: false, reason: 'cappedGlobal' });
+    await expect(store.counts('2026-12-30', 'b')).resolves.toEqual({
+      global: 1,
+      perIp: 0,
+    });
+  });
+
+  it('rate-limit store counts across instances in one window', async () => {
+    const a = new PersistentRateLimitStore('test-ai-cost');
+    const b = new PersistentRateLimitStore('test-ai-cost');
+    a.init({ windowMs: 15 * 60 * 1000 } as never);
+    b.init({ windowMs: 15 * 60 * 1000 } as never);
+    await expect(a.increment('user:123')).resolves.toMatchObject({ totalHits: 1 });
+    await expect(b.increment('user:123')).resolves.toMatchObject({ totalHits: 2 });
+    const keys = (await AiUsageCounter.find().lean()).map((d) => d.key);
+    expect(keys.join(' ')).not.toContain('user:123');
+  });
+});

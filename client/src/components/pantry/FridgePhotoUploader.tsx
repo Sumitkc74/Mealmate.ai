@@ -30,6 +30,7 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [hint, setHint] = useState('');
   const [preview, setPreview] = useState<ParsedPantryItem[]>([]);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
   const [available, setAvailable] = useState<boolean | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +44,7 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
   async function handleFile(file: File) {
     setError(null);
     setPreview([]);
+    setSelected(new Set());
     setAvailable(null);
     setMessage(null);
     if (!['image/jpeg', 'image/png', 'image/webp', 'image/heic'].includes(file.type)) {
@@ -63,6 +65,9 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
         setAvailable(res.available);
         setMessage(res.message ?? null);
         setPreview(res.items);
+        // Uncertain identifications start unchecked: the user
+        // confirms them explicitly instead of bulk-adding guesses.
+        setSelected(new Set(res.items.flatMap((item, idx) => item.uncertain ? [] : [idx])));
       } catch (err) {
         setError(extractErrorMessage(err, 'Could not read that photo. Please try again.'));
       }
@@ -76,7 +81,8 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
     try {
       const have = new Set(existing.map((p) => p.ingredient.toLowerCase()));
       const merged: PantryItem[] = [...existing];
-      for (const p of preview) {
+      for (const [idx, p] of preview.entries()) {
+        if (!selected.has(idx)) continue;
         const name = p.ingredient.trim().toLowerCase();
         if (!name || have.has(name)) continue;
         have.add(name);
@@ -84,6 +90,7 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
       }
       await onAdd(merged);
       setPreview([]);
+      setSelected(new Set());
       setImagePreview(null);
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not save'));
@@ -175,20 +182,32 @@ export function FridgePhotoUploader({ existing, onAdd }: Props) {
       {preview.length > 0 && (
         <div className="mt-4">
           <h3 className="text-sm font-medium text-gray-900">Items found</h3>
+          <p className="mt-1 text-xs text-ink-soft">
+            Items marked “check this one” were less clear in the photo. They start unticked — tick only the ones you can confirm.
+          </p>
           <ul className="mt-3 flex flex-wrap gap-2.5">
             {preview.map((item, idx) => (
-              <li
-                key={`${item.ingredient}-${idx}`}
-                className="rounded-full bg-white px-3.5 py-1.5 text-xs text-gray-800 ring-1 ring-emerald-200"
-              >
-                {item.ingredient}
-                {item.quantity ? ` · ${item.quantity}${item.unit ? ' ' + item.unit : ''}` : ''}
+              <li key={`${item.ingredient}-${idx}`}>
+                <label className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs text-gray-800 ring-1 ${item.uncertain ? 'bg-amber-50 ring-amber-300' : 'bg-white ring-emerald-200'}`}>
+                  <input
+                    type="checkbox"
+                    checked={selected.has(idx)}
+                    onChange={(e) => setSelected((prev) => {
+                      const next = new Set(prev);
+                      if (e.target.checked) next.add(idx); else next.delete(idx);
+                      return next;
+                    })}
+                  />
+                  {item.ingredient}
+                  {item.quantity ? ` · ${item.quantity}${item.unit ? ' ' + item.unit : ''}` : ''}
+                  {item.uncertain ? ' · check this one' : ''}
+                </label>
               </li>
             ))}
           </ul>
           <div className="mt-3">
-            <Button onClick={handleAdd} loading={adding}>
-              Add to pantry ({preview.length})
+            <Button onClick={handleAdd} loading={adding} disabled={selected.size === 0}>
+              Add to pantry ({selected.size})
             </Button>
           </div>
         </div>

@@ -35,7 +35,7 @@ describe('guest generative demo (flag-gated, off by default)', () => {
 
   it('while off, status hides prompts and run never calls the generator', async () => {
     const { demo, generate } = runner({ ...ON, enabled: false });
-    expect(demo.status('1.2.3.4')).toMatchObject({ enabled: false, prompts: [] });
+    expect(await demo.status('1.2.3.4')).toMatchObject({ enabled: false, prompts: [] });
     const outcome = await demo.run({ ip: '1.2.3.4', promptId: 'pantry-dinner' });
     expect(outcome.ok).toBe(false);
     if (!outcome.ok) expect(outcome.message).toMatch(/not turned on/);
@@ -44,7 +44,7 @@ describe('guest generative demo (flag-gated, off by default)', () => {
 
   it('runs a fixed prompt, labels it, and counts down remaining', async () => {
     const { demo, generate } = runner(ON);
-    expect(demo.status('1.2.3.4').prompts).toHaveLength(3);
+    expect((await demo.status('1.2.3.4')).prompts).toHaveLength(3);
     const outcome = await demo.run({
       ip: '1.2.3.4',
       promptId: 'pantry-dinner',
@@ -63,7 +63,7 @@ describe('guest generative demo (flag-gated, off by default)', () => {
     const outcome = await demo.run({ ip: '1.2.3.4', promptId: 'write my essay' });
     expect(outcome.ok).toBe(false);
     expect(generate).not.toHaveBeenCalled();
-    expect(demo.status('1.2.3.4').remainingToday).toBe(2);
+    expect((await demo.status('1.2.3.4')).remainingToday).toBe(2);
   });
 
   it('enforces per-IP and global daily caps', async () => {
@@ -88,7 +88,7 @@ describe('guest generative demo (flag-gated, off by default)', () => {
     const outcome = await demo.run({ ip: 'a', promptId: 'high-protein' });
     expect(outcome.ok).toBe(false);
     if (!outcome.ok) expect(outcome.message).toMatch(/free demo questions/);
-    expect(demo.status('a').remainingToday).toBe(1);
+    expect((await demo.status('a')).remainingToday).toBe(1);
   });
 
   it('allows only one concurrent generation', async () => {
@@ -122,9 +122,9 @@ describe('guest generative demo (flag-gated, off by default)', () => {
     const { demo } = runner(ON, undefined, () => now);
     await demo.run({ ip: 'a', promptId: 'high-protein' });
     await demo.run({ ip: 'a', promptId: 'high-protein' });
-    expect(demo.status('a').remainingToday).toBe(0);
+    expect((await demo.status('a')).remainingToday).toBe(0);
     now = new Date('2026-12-26T00:01:00Z');
-    expect(demo.status('a').remainingToday).toBe(2);
+    expect((await demo.status('a')).remainingToday).toBe(2);
   });
 
   it('filterDemoPantry dedupes, caps, and drops non-allowlisted names', () => {

@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import { skipAdminRateLimit } from './rateLimitSkip';
+import { PersistentRateLimitStore } from '../services/persistentRateLimitStore';
 
 /**
  * Key the AI cost limit per account, not per IP: production traffic
@@ -34,6 +35,10 @@ export const aiCostLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: aiCostLimitKey,
+  // Mongo-backed so restarts/instances share counts; memory
+  // fallback only while Mongo is briefly unreachable.
+  store: new PersistentRateLimitStore('ai-cost'),
+  passOnStoreError: true,
   skip: skipAdminRateLimit,
   message: {
     success: false,

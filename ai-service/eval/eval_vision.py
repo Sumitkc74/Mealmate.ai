@@ -443,7 +443,7 @@ def download_aicook(dest: Path, api_key: str | None,
 
 # --- scoring --------------------------------------------------------------
 
-def score_case(case: dict[str, Any], predicted: list[str],
+def score_case(case: dict[str, Any], predicted: list[Any],
                vocabulary: Any = None) -> dict[str, Any]:
     """Score one image as a set of ingredient names (classification).
 
@@ -457,7 +457,25 @@ def score_case(case: dict[str, Any], predicted: list[str],
         vocabulary if vocabulary is not None
         else case.get("vocabulary") or AICOOK_CLASSES)
     expected = {normalize(i, vocab) for i in case["expected_items"]}
-    named = {normalize(p, vocab) for p in predicted if str(p).strip()}
+    confidences: dict[str, float] = {}
+    named: set[str] = set()
+    for entry in predicted:
+        if isinstance(entry, dict):
+            raw_name = entry.get("ingredient", "")
+            raw_confidence = entry.get("confidence")
+        else:
+            raw_name, raw_confidence = entry, None
+        if not str(raw_name).strip():
+            continue
+        name = normalize(str(raw_name), vocab)
+        named.add(name)
+        try:
+            confidence = float(raw_confidence)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            continue
+        if confidence == confidence:
+            confidences[name] = max(
+                confidences.get(name, 0.0), min(1.0, max(0.0, confidence)))
     named_vocab = named & vocab
     tp = len(expected & named)
     tp_vocab = len(expected & named_vocab)
@@ -467,6 +485,9 @@ def score_case(case: dict[str, Any], predicted: list[str],
         "vocabulary_size": len(vocab),
         "expected_items": sorted(expected),
         "predicted_items": sorted(named),
+        # Model-reported, uncalibrated; kept so calibration against
+        # strict correctness can be measured on live runs.
+        "predicted_confidences": confidences,
         "missed_items": sorted(expected - named),
         "extra_items": sorted(named - expected),
         "extra_outside_vocabulary": sorted(named - expected - vocab),
@@ -514,9 +535,13 @@ def _migrate_row(row: dict[str, Any],
     expected = row.get("expected_items")
     predicted = row.get("predicted_items")
     if isinstance(expected, list) and isinstance(predicted, list):
+        saved_confidences = row.get("predicted_confidences") or {}
         return score_case(
             {"id": row.get("id", ""), "expected_items": expected},
-            [str(p) for p in predicted],
+            [{"ingredient": str(p),
+              "confidence": saved_confidences.get(str(p))}
+             if isinstance(saved_confidences, dict) else str(p)
+             for p in predicted],
             vocabulary=vocabulary if vocabulary is not None
             else row.get("vocabulary"))
     migrated = dict(row)
@@ -542,6 +567,7 @@ def _migrate_row(row: dict[str, Any],
     for key in ("expected_items", "predicted_items", "missed_items",
                 "extra_items", "extra_outside_vocabulary"):
         migrated.setdefault(key, [])
+    migrated.setdefault("predicted_confidences", {})
     for key in ("recall", "precision_strict", "precision_vocab",
                 "f1_strict", "f1_vocab"):
         migrated.setdefault(key, 0.0)
@@ -590,6 +616,33 @@ def _bootstrap_ci(rows: list[dict[str, Any]], resamples: int = 1000,
         values.sort()
         out[key] = [round(values[int(0.025 * (len(values) - 1))], 4),
                     round(values[int(0.975 * (len(values) - 1))], 4)]
+    return out
+
+
+def _confidence_calibration(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Correctness by model-reported confidence bin (strict labels).
+
+    Confidence is uncalibrated; this measures whether higher values
+    are actually more often labelled, without presenting the raw
+    score as a probability.
+    """
+    bins = [(0.0, 0.3), (0.3, 0.6), (0.6, 0.8), (0.8, 1.01)]
+    out: dict[str, Any] = {"scored_predictions": 0, "bins": {}}
+    for low, high in bins:
+        label = f"{low:.1f}-{min(high, 1.0):.1f}"
+        total = correct = 0
+        for row in rows:
+            expected = set(row.get("expected_items") or [])
+            for name, confidence in (
+                    row.get("predicted_confidences") or {}).items():
+                if low <= float(confidence) < high:
+                    total += 1
+                    correct += name in expected
+        out["scored_predictions"] += total
+        out["bins"][label] = {
+            "predictions": total, "labelled": correct,
+            "labelled_share": round(correct / total, 4) if total else None,
+        }
     return out
 
 
@@ -645,6 +698,7 @@ def aggregate(rows: list[dict[str, Any]],
             statistics.fmean(r["f1_vocab"] for r in vocab_rows), 4)
         if vocab_rows else 0.0,
         "confidence_intervals_95": _bootstrap_ci(rows),
+        "confidence_calibration": _confidence_calibration(rows),
     }
 
 
@@ -681,14 +735,21 @@ def mock_provider(case: dict[str, Any]) -> list[str]:
     return list(case["expected_items"])
 
 
-def live_provider(case: dict[str, Any]) -> list[str]:  # pragma: no cover
-    """Same logic as POST /pantry/vision (app.vision.parse_image)."""
+def live_provider(case: dict[str, Any]) -> list[dict[str, Any]]:  # pragma: no cover
+    """Same logic as POST /pantry/vision, with cache bypassed.
+
+    Every benchmark image must be a real inference; a cache hit
+    would report another configuration's prediction and fake the
+    latency. Confidence rides along for calibration scoring.
+    """
     from app import vision
     data = Path(case["path"]).read_bytes()
-    items = vision.parse_image(base64.b64encode(data).decode())
+    items = vision.parse_image(
+        base64.b64encode(data).decode(), use_cache=False)
     if items is None:
         raise RuntimeError("vision unavailable (no key / API error)")
-    return [i.ingredient for i in items]
+    return [{"ingredient": i.ingredient, "confidence": i.confidence}
+            for i in items]
 
 
 def is_quota_error(exc: BaseException) -> bool:
@@ -799,10 +860,13 @@ def reproducibility_metadata(mode: str,
                           "is in this dataset's vocabulary"),
         "confidence_intervals": ("per-image bootstrap 95% CI in "
                                  "aggregate.confidence_intervals_95"),
+        "inference_cache": ("bypassed on live runs; every image is "
+                            "a real inference" if mode == "live"
+                            else "not applicable (mock)"),
     }
 
 
-def run(provider: Callable[[dict[str, Any]], list[str]],
+def run(provider: Callable[[dict[str, Any]], list[Any]],
         cases: list[dict[str, Any]], mode: str, delay_seconds: float = 0.0,
         checkpoint_path: Path | None = None,
         quota_retry_seconds: float = 35.0,
@@ -968,6 +1032,9 @@ def build_report(results: dict[str, Any]) -> str:
         f"vocabulary {agg['macro_precision_vocab']} [per-image means], "
         f"macro recall {agg['macro_recall']}, macro F1 strict "
         f"{agg['macro_f1_strict']} / vocabulary {agg['macro_f1_vocab']}",
+        f"- Confidence calibration [labelled share by model-reported "
+        f"confidence bin; uncalibrated, not a probability]: "
+        f"{agg.get('confidence_calibration', {})}",
         f"- Median latency {results['median_latency_ms']} ms"
         + (" [mock echo, not a model]" if results["mode"] == "mock" else ""),
         "- Per-image tp/fp/fn counts (hashed image ids, no filenames) "

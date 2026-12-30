@@ -56,19 +56,22 @@ tombstones so deleted accounts/recipes never revive; there is no
 point-in-time or per-user restore. Both favour "never silently
 undo a human's change" over convenience.
 
-## Free-tier hosting, caps in memory
+## Free-tier hosting, persistent caps
 
 Everything runs on free tiers, so services sleep when idle and the
 client wakes them on load. Abuse caps (guest generative demo
-30/day global, 3/day per IP) are in-memory counters: a restart
-resets the day's count. That is acceptable as a quota guardrail,
-not a hard guarantee; moving counters to the database is the known
-next step if the demo's quota ever matters commercially.
+30/day global, 3/day per IP; AI cost limiter 30/15 min per
+account) are Mongo-backed counters, so restarts and extra
+instances share counts. The guest demo fails closed if Mongo is
+unreachable; the AI limiter falls back to in-process counting
+while Mongo is briefly down rather than failing every AI request,
+so that window is a guardrail, not a hard guarantee. Guest-demo
+single concurrency remains per process.
 
 ## What would change first at real scale
 
-1. Persistent job/counter store (caps, rate limits) instead of
-   in-memory state.
+1. Persistent job store and distributed concurrency for the
+   guest demo (caps/rate limits are already Mongo-backed).
 2. Embedding-based retrieval behind the same allergen screen,
    measured against the current TF-IDF eval before switching.
 3. Point-in-time backups and a staging environment that mirrors

@@ -420,6 +420,10 @@ export interface ParsedPantryItem {
   ingredient: string;
   quantity?: string | null;
   unit?: string | null;
+  /** Model-reported, uncalibrated (vision only); not a probability. */
+  confidence?: number | null;
+  /** True when confidence is low/missing: check before adding. */
+  uncertain?: boolean;
 }
 
 export interface PantryParseResponse {

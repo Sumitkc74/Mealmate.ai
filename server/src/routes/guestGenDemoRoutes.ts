@@ -5,6 +5,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { getAssistantReply } from '../services/aiClient';
 import {
   GuestGenDemoRunner,
+  MongoGuestGenDemoCounterStore,
   guestGenDemoConfig,
 } from '../services/guestGenDemo';
 
@@ -39,7 +40,9 @@ const runner = new GuestGenDemoRunner(
     // A fallback (non-LLM) reply is not a generative demo answer.
     if (reply.strategy !== 'llm') throw new Error('demo generator unavailable');
     return reply.reply;
-  }
+  },
+  () => new Date(),
+  new MongoGuestGenDemoCounterStore()
 );
 
 const runSchema = z.object({
@@ -54,10 +57,13 @@ const runSchema = z.object({
 
 const router = Router();
 
-router.get('/status', (req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
-  res.json({ success: true, demo: runner.status(req.ip ?? 'unknown') });
-});
+router.get(
+  '/status',
+  asyncHandler(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ success: true, demo: await runner.status(req.ip ?? 'unknown') });
+  })
+);
 
 router.post(
   '/run',

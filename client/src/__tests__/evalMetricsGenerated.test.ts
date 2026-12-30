@@ -64,6 +64,17 @@ describe('generated eval metrics vs source reports', () => {
     expect(result.stdout).toContain('Eval gates passed');
   });
 
+  it('fails when a dated benchmark artifact is stale', () => {
+    const result = spawnSync(
+      process.execPath,
+      [join(repoRoot, 'scripts', 'check-eval-gates.mjs'), '--now', '2027-06-01'],
+      { cwd: repoRoot, encoding: 'utf-8' }
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('vision benchmark date');
+    expect(result.stderr).toContain('stale');
+  });
+
   it('fails when the generated file is missing', () => {
     const result = runCheck(['--out', join(tmpdir(), 'no-such-eval-metrics.json')]);
     expect(result.status).toBe(1);

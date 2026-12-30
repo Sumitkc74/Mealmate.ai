@@ -210,7 +210,16 @@ def _call_gemini_vision_uncached(
     return data_obj  # type: ignore[return-value]
 
 
-def _call_gemini_vision(image_b64: str, hint: str | None) -> list[dict[str, Any]] | None:
+UNCERTAIN_CONFIDENCE_THRESHOLD = 0.6
+
+
+def vision_prompt_sha256() -> str:
+    return hashlib.sha256(VISION_SYSTEM_PROMPT.encode("utf-8")).hexdigest()
+
+
+def _call_gemini_vision(
+    image_b64: str, hint: str | None, *, use_cache: bool = True
+) -> list[dict[str, Any]] | None:
     decoded = _decode(image_b64)
     if decoded is None:
         return None
@@ -220,20 +229,42 @@ def _call_gemini_vision(image_b64: str, hint: str | None) -> list[dict[str, Any]
     # so we fingerprint them with SHA-256 and use that as the cache discriminator.
     fingerprint = hashlib.sha256(data).hexdigest()
     cache = get_cache("vision_pantry")
-    key = make_key("vision", fingerprint, mime, hint)
-    cached = cache.get(key)
-    if cached is not None:
-        return cached  # type: ignore[no-any-return]
+    # Model + prompt are part of identity: a prompt/model A/B in one
+    # process must never reuse the other configuration's prediction.
+    key = make_key(
+        "vision", fingerprint, mime, hint,
+        _vision_model_name(), vision_prompt_sha256(),
+    )
+    if use_cache:
+        cached = cache.get(key)
+        if cached is not None:
+            return cached  # type: ignore[no-any-return]
 
     result = _call_gemini_vision_uncached(data, mime, hint)
-    if result is not None:
+    if result is not None and use_cache:
         cache.set(key, result)
     return result
 
 
-def parse_image(image_b64: str, hint: str | None = None) -> list[ParsedPantryItem] | None:
-    """Return parsed pantry items, or ``None`` when vision is unavailable / failed."""
-    raw = _call_gemini_vision(image_b64, hint)
+def _confidence(value: Any) -> float | None:
+    try:
+        confidence = float(value)
+    except (TypeError, ValueError):
+        return None
+    if confidence != confidence:  # NaN
+        return None
+    return min(1.0, max(0.0, confidence))
+
+
+def parse_image(
+    image_b64: str, hint: str | None = None, *, use_cache: bool = True
+) -> list[ParsedPantryItem] | None:
+    """Return parsed pantry items, or ``None`` when vision is unavailable / failed.
+
+    Benchmarks pass ``use_cache=False`` so every measured image is a
+    real inference, never a cache hit.
+    """
+    raw = _call_gemini_vision(image_b64, hint, use_cache=use_cache)
     if raw is None:
         return None
 
@@ -250,5 +281,13 @@ def parse_image(image_b64: str, hint: str | None = None) -> list[ParsedPantryIte
         unit_raw = entry.get("unit")
         quantity = str(qty_raw).strip() if qty_raw not in (None, "", "null") else None
         unit = str(unit_raw).strip() if unit_raw not in (None, "", "null") else None
-        items.append(ParsedPantryItem(ingredient=name, quantity=quantity, unit=unit))
+        confidence = _confidence(entry.get("confidence"))
+        items.append(ParsedPantryItem(
+            ingredient=name, quantity=quantity, unit=unit,
+            confidence=confidence,
+            # Missing confidence is also a review signal: the prompt
+            # asks for one on every item.
+            uncertain=confidence is None
+            or confidence < UNCERTAIN_CONFIDENCE_THRESHOLD,
+        ))
     return items

@@ -57,10 +57,10 @@ never called.
 - Tests: `server/src/__tests__/guestGenDemo.test.ts`,
   `client/src/__tests__/guestGenDemo.test.ts` (generator injected;
   no live quota in tests).
-- Known limit: caps are in-memory per server process, so a restart
-  resets the day's counts. The per-IP cap and kill switch still
-  bound abuse; move counters to the database before relying on the
-  global cap as a hard quota guarantee.
+- Caps are Mongo-backed (hashed IPs, conditional increments), so
+  restarts/instances share the day's counts and the demo fails
+  closed if Mongo is unreachable. Single concurrency remains
+  per process.
 
 ## Decision record
 

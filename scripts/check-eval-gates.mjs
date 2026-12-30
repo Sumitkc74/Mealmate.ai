@@ -12,6 +12,10 @@
  * vision vocabulary figures are excluded on purpose: they were
  * scored against the wrong vocabulary (Dec 28, 2026) and are
  * withdrawn pending re-score, so gating on them would lock in a bug.
+ *
+ * Freshness: dated live-AI artifacts older than 90 days (human
+ * rating 180) fail, so stale results cannot keep satisfying the
+ * gates forever. `--now YYYY-MM-DD` pins the clock for tests.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,6 +29,10 @@ const metricsPath =
     : join(root, 'client', 'src', 'data', 'evalMetrics.generated.json');
 
 const m = JSON.parse(readFileSync(metricsPath, 'utf-8'));
+const nowIdx = process.argv.indexOf('--now');
+const now = nowIdx >= 0 && process.argv[nowIdx + 1]
+  ? new Date(`${process.argv[nowIdx + 1]}T00:00:00Z`)
+  : new Date();
 
 // [label, actual, floor] — actual must be >= floor.
 const gates = [
@@ -60,12 +68,37 @@ for (const [label, actual, ceiling] of ceilings) {
   }
 }
 
+const freshness = [
+  ['vision', m.vision?.date, 90],
+  ['expanded', m.expanded?.runDate, 90],
+  ['gemini', m.gemini?.runDate, 90],
+  ['verifier', m.verifier?.runDate, 90],
+  ['variability', m.variability?.runDate, 90],
+  ['human', m.human?.date, 180],
+];
+for (const [label, date, maxAgeDays] of freshness) {
+  const at = typeof date === 'string' ? new Date(`${date}T00:00:00Z`) : null;
+  const ageDays = at && !Number.isNaN(at.getTime())
+    ? Math.floor((now - at) / 86_400_000)
+    : null;
+  if (ageDays === null || ageDays < 0 || ageDays > maxAgeDays) {
+    failures.push(
+      `${label} benchmark date ${date} is stale/invalid ` +
+      `(age ${ageDays} days, max ${maxAgeDays}); re-run it`
+    );
+  }
+}
+for (const [label, model] of [['vision', m.vision?.model], ['gemini', m.gemini?.model]]) {
+  if (!model) failures.push(`${label} benchmark has no model recorded`);
+}
+
 if (failures.length > 0) {
   console.error('Eval gates FAILED:');
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exit(1);
 }
 console.log(
-  `Eval gates passed — ${gates.length} floors and ${ceilings.length} ceilings ` +
+  `Eval gates passed — ${gates.length} floors, ${ceilings.length} ceilings, ` +
+    `${freshness.length} freshness checks ` +
     `checked against ${metricsPath}.`
 );

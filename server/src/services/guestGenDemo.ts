@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import mongoose from 'mongoose';
+import { AiUsageCounter } from '../models/AiUsageCounter';
 import { findAllergyConflict } from '../utils/allergens';
 import { findDietaryConflict } from '../utils/dietary';
 
@@ -173,57 +176,151 @@ export function cleanDemoAnswer(raw: string): string {
     .trim();
 }
 
-interface DayCounters {
-  day: string;
-  global: number;
-  perIp: Map<string, number>;
-}
-
 function utcDay(now: Date): string {
   return now.toISOString().slice(0, 10);
 }
 
+/** Daily cap storage. Production uses Mongo; tests use memory. */
+export interface GuestGenDemoCounterStore {
+  counts(day: string, ip: string): Promise<{ global: number; perIp: number }>;
+  reserve(
+    day: string,
+    ip: string,
+    limits: { perIp: number; global: number }
+  ): Promise<
+    | { ok: true; global: number; perIp: number }
+    | { ok: false; reason: 'cappedIp' | 'cappedGlobal' }
+  >;
+}
+
+export class MemoryGuestGenDemoCounterStore implements GuestGenDemoCounterStore {
+  private day = '';
+  private global = 0;
+  private perIp = new Map<string, number>();
+
+  private roll(day: string): void {
+    if (this.day !== day) {
+      this.day = day;
+      this.global = 0;
+      this.perIp = new Map();
+    }
+  }
+
+  async counts(day: string, ip: string) {
+    this.roll(day);
+    return { global: this.global, perIp: this.perIp.get(ip) ?? 0 };
+  }
+
+  async reserve(day: string, ip: string, limits: { perIp: number; global: number }) {
+    this.roll(day);
+    const perIp = this.perIp.get(ip) ?? 0;
+    if (perIp >= limits.perIp) return { ok: false as const, reason: 'cappedIp' as const };
+    if (this.global >= limits.global) return { ok: false as const, reason: 'cappedGlobal' as const };
+    this.perIp.set(ip, perIp + 1);
+    this.global += 1;
+    return { ok: true as const, global: this.global, perIp: perIp + 1 };
+  }
+}
+
 /**
- * Stateful runner: daily caps + single concurrency. One instance per
- * server process (in-memory; a restart resets the day, which only
- * ever errs toward the global cap being re-counted from zero — the
- * per-IP cap and the kill switch still bound abuse, and the owner
- * can flip the switch off at any time).
+ * Mongo-backed caps: restarts and extra instances share the same
+ * daily counts. IPs are hashed, never stored plain. Reservation is
+ * conditional-increment on both counters (per-IP first, rolled
+ * back if the global cap is full), so concurrent instances cannot
+ * both slip past a cap. Fail-closed: if Mongo is unreachable the
+ * reservation throws and the runner answers plainly without
+ * spending quota.
+ */
+export class MongoGuestGenDemoCounterStore implements GuestGenDemoCounterStore {
+  private keys(day: string, ip: string) {
+    const hash = createHash('sha256').update(ip).digest('hex');
+    return {
+      global: `guest-demo:${day}:global`,
+      perIp: `guest-demo:${day}:ip:${hash}`,
+      expiresAt: new Date(`${day}T00:00:00Z`).getTime() + 2 * 86_400_000,
+    };
+  }
+
+  private assertConnected(): void {
+    if (mongoose.connection.readyState !== 1) throw new Error('counter store unavailable');
+  }
+
+  async counts(day: string, ip: string) {
+    this.assertConnected();
+    const keys = this.keys(day, ip);
+    const docs = await AiUsageCounter.find({ key: { $in: [keys.global, keys.perIp] } }).lean();
+    const byKey = new Map(docs.map((d) => [d.key, d.count]));
+    return { global: byKey.get(keys.global) ?? 0, perIp: byKey.get(keys.perIp) ?? 0 };
+  }
+
+  private async reserveOne(key: string, limit: number, expiresAt: number): Promise<number | null> {
+    await AiUsageCounter.updateOne(
+      { key },
+      { $setOnInsert: { count: 0, expiresAt: new Date(expiresAt) } },
+      { upsert: true }
+    );
+    const doc = await AiUsageCounter.findOneAndUpdate(
+      { key, count: { $lt: limit } },
+      { $inc: { count: 1 } },
+      { new: true }
+    ).lean();
+    return doc?.count ?? null;
+  }
+
+  async reserve(day: string, ip: string, limits: { perIp: number; global: number }) {
+    this.assertConnected();
+    const keys = this.keys(day, ip);
+    const perIp = await this.reserveOne(keys.perIp, limits.perIp, keys.expiresAt);
+    if (perIp === null) return { ok: false as const, reason: 'cappedIp' as const };
+    const global = await this.reserveOne(keys.global, limits.global, keys.expiresAt);
+    if (global === null) {
+      await AiUsageCounter.updateOne(
+        { key: keys.perIp, count: { $gt: 0 } },
+        { $inc: { count: -1 } }
+      );
+      return { ok: false as const, reason: 'cappedGlobal' as const };
+    }
+    return { ok: true as const, global, perIp };
+  }
+}
+
+/**
+ * Runner: daily caps (persistent in production) + single
+ * concurrency per process. Concurrency stays in-process; with
+ * multiple instances each allows one, which the shared caps
+ * still bound in total.
  */
 export class GuestGenDemoRunner {
-  private counters: DayCounters = { day: '', global: 0, perIp: new Map() };
   private inFlight = false;
 
   constructor(
     private readonly config: () => GuestGenDemoConfig,
     private readonly generate: GuestGenDemoGenerator,
-    private readonly now: () => Date = () => new Date()
+    private readonly now: () => Date = () => new Date(),
+    private readonly store: GuestGenDemoCounterStore = new MemoryGuestGenDemoCounterStore()
   ) {}
 
-  status(ip: string): {
+  async status(ip: string): Promise<{
     enabled: boolean;
     prompts: Array<{ id: string; label: string }>;
     remainingToday: number;
     message?: string;
-  } {
+  }> {
     const config = this.config();
-    this.rollDay();
-    const used = this.counters.perIp.get(ip) ?? 0;
+    if (!config.enabled) {
+      return { enabled: false, prompts: [], remainingToday: 0, message: GUEST_GEN_DEMO_MESSAGES.disabled };
+    }
+    let remainingToday = 0;
+    try {
+      const counts = await this.store.counts(utcDay(this.now()), ip);
+      remainingToday = Math.max(0, Math.min(config.perIpDailyLimit - counts.perIp, config.globalDailyLimit - counts.global));
+    } catch {
+      remainingToday = 0;
+    }
     return {
-      enabled: config.enabled,
-      prompts: config.enabled
-        ? GUEST_GEN_DEMO_PROMPTS.map(({ id, label }) => ({ id, label }))
-        : [],
-      remainingToday: config.enabled
-        ? Math.max(
-            0,
-            Math.min(
-              config.perIpDailyLimit - used,
-              config.globalDailyLimit - this.counters.global
-            )
-          )
-        : 0,
-      ...(config.enabled ? {} : { message: GUEST_GEN_DEMO_MESSAGES.disabled }),
+      enabled: true,
+      prompts: GUEST_GEN_DEMO_PROMPTS.map(({ id, label }) => ({ id, label })),
+      remainingToday,
     };
   }
 
@@ -238,31 +335,25 @@ export class GuestGenDemoRunner {
     if (!config.enabled) return fail('disabled');
     const prompt = GUEST_GEN_DEMO_PROMPTS.find((p) => p.id === input.promptId);
     if (!prompt) return fail('unknownPrompt');
-    this.rollDay();
-    const usedByIp = this.counters.perIp.get(input.ip) ?? 0;
-    if (usedByIp >= config.perIpDailyLimit) return fail('cappedIp');
-    if (this.counters.global >= config.globalDailyLimit) {
-      return fail('cappedGlobal');
-    }
     if (this.inFlight) return fail('busy');
 
     const pantry = prompt.usesPantry ? filterDemoPantry(input.pantry ?? []) : [];
     const allergies = [...(input.allergies ?? [])].slice(0, 20);
     const dietaryPreferences = [...(input.dietaryPreferences ?? [])].slice(0, 20);
 
-    // Count before generating: a failed/slow call still spent quota,
-    // so it still counts against both caps (fail-closed).
-    this.counters.perIp.set(input.ip, usedByIp + 1);
-    this.counters.global += 1;
+    // Claim the single slot before the async reservation, or two
+    // concurrent runs could both pass the busy check.
     this.inFlight = true;
+    let reserved: Awaited<ReturnType<GuestGenDemoCounterStore['reserve']>>;
     let raw: string;
     try {
-      raw = await this.generate({
-        instruction: prompt.instruction,
-        pantry,
-        allergies,
-        dietaryPreferences,
+      // Count before generating: a failed/slow call still spent quota.
+      reserved = await this.store.reserve(utcDay(this.now()), input.ip, {
+        perIp: config.perIpDailyLimit,
+        global: config.globalDailyLimit,
       });
+      if (!reserved.ok) return fail(reserved.reason);
+      raw = await this.generate({ instruction: prompt.instruction, pantry, allergies, dietaryPreferences });
     } catch {
       return fail('failed');
     } finally {
@@ -271,34 +362,16 @@ export class GuestGenDemoRunner {
 
     const answer = cleanDemoAnswer(raw ?? '');
     if (!answer) return fail('failed');
-    // Same screening as authenticated generation: never show an answer
-    // that names a conflicting allergen/diet ingredient.
-    if (
-      findAllergyConflict([answer], allergies) ||
-      findDietaryConflict([answer], dietaryPreferences)
-    ) {
+    if (findAllergyConflict([answer], allergies) || findDietaryConflict([answer], dietaryPreferences)) {
       return fail('screened');
     }
     return {
       ok: true,
       promptId: prompt.id,
       answer,
-      label: 'Demo \u00b7 live Gemini answer, limited daily',
-      remainingToday: Math.max(
-        0,
-        Math.min(
-          config.perIpDailyLimit - (usedByIp + 1),
-          config.globalDailyLimit - this.counters.global
-        )
-      ),
+      label: 'Demo · live Gemini answer, limited daily',
+      remainingToday: Math.max(0, Math.min(config.perIpDailyLimit - reserved.perIp, config.globalDailyLimit - reserved.global)),
     };
-  }
-
-  private rollDay(): void {
-    const day = utcDay(this.now());
-    if (this.counters.day !== day) {
-      this.counters = { day, global: 0, perIp: new Map() };
-    }
   }
 }
 

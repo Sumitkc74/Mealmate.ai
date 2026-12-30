@@ -349,3 +349,45 @@ def test_vision_records_prompt_and_output_chars(monkeypatch):
     # System prompt + hint text; image bytes are not counted as chars.
     assert deltas[1] > len(hint) / 4
     assert deltas[2] == len(reply) / 4
+
+
+def test_vision_preserves_confidence_and_flags_uncertain(monkeypatch):
+    monkeypatch.setattr(
+        vision, "_call_gemini_vision_uncached",
+        lambda data, mime, hint: [
+            {"ingredient": "egg", "confidence": 0.9},
+            {"ingredient": "cheese", "confidence": 0.4},
+            {"ingredient": "milk"},
+            {"ingredient": "rice", "confidence": 7},
+        ])
+    image_b64 = base64.b64encode(b"\xff\xd8confidence-test").decode()
+    items = vision.parse_image(image_b64, hint=_uniq("conf"), use_cache=False)
+    assert [(i.ingredient, i.confidence, i.uncertain) for i in items] == [
+        ("egg", 0.9, False),
+        ("cheese", 0.4, True),
+        ("milk", None, True),
+        ("rice", 1.0, False),
+    ]
+
+
+def test_vision_cache_is_model_prompt_aware_and_bypassable(monkeypatch):
+    calls = []
+
+    def fake_uncached(data, mime, hint):
+        calls.append(1)
+        return [{"ingredient": "egg", "confidence": 0.9}]
+
+    monkeypatch.setattr(vision, "_call_gemini_vision_uncached", fake_uncached)
+    image_b64 = base64.b64encode(b"\xff\xd8cache-test-unique").decode()
+    hint = _uniq("cache")
+    vision.parse_image(image_b64, hint=hint)
+    vision.parse_image(image_b64, hint=hint)
+    assert len(calls) == 1  # second is a cache hit
+    vision.parse_image(image_b64, hint=hint, use_cache=False)
+    assert len(calls) == 2  # benchmark bypass always infers
+    monkeypatch.setenv("GEMINI_VISION_MODEL", "another-model")
+    vision.parse_image(image_b64, hint=hint)
+    assert len(calls) == 3  # model change misses the cache
+    monkeypatch.setattr(vision, "VISION_SYSTEM_PROMPT", "changed prompt")
+    vision.parse_image(image_b64, hint=hint)
+    assert len(calls) == 4  # prompt change misses the cache
