@@ -14,6 +14,7 @@ import { csrfOriginCheck } from './middleware/csrfOrigin';
 import { metricsHandler, metricsMiddleware } from './middleware/metrics';
 import { installSwagger } from './utils/swagger';
 import { getDeepHealth } from './services/healthCheck';
+import { PersistentRateLimitStore } from './services/persistentRateLimitStore';
 import authRoutes from './routes/authRoutes';
 import recipeRoutes from './routes/recipeRoutes';
 import mealPlanRoutes from './routes/mealPlanRoutes';
@@ -89,6 +90,10 @@ export function createApp(): Express {
       max: env.RATE_LIMIT_MAX,
       standardHeaders: true,
       legacyHeaders: false,
+      // Mongo-backed so restarts/instances share counts; memory
+      // fallback only while Mongo is briefly unreachable.
+      store: new PersistentRateLimitStore('global-api'),
+      passOnStoreError: true,
       // Read-only browsing must not 429: behind the Vercel rewrite many
       // visitors can share a proxy IP, and one recipes page load makes
       // several GETs. Writes/AI/auth keep their own stricter limiters.

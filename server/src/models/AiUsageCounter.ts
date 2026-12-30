@@ -1,8 +1,8 @@
 import mongoose, { Schema, Model, HydratedDocument } from 'mongoose';
 
 /**
- * Durable AI usage counters (guest-demo daily caps and the AI cost
- * rate limiter), so restarts and multiple server instances share
+ * Durable usage counters (guest-demo daily caps and the global,
+ * auth, and AI cost rate limiters), so restarts and multiple server instances share
  * the same counts instead of each resetting to zero. Keys are
  * hashed by callers where they contain an IP or account id.
  * TTL expiry removes each fixed-window bucket after it ends.

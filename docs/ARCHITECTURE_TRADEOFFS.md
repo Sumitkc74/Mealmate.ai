@@ -61,11 +61,13 @@ undo a human's change" over convenience.
 Everything runs on free tiers, so services sleep when idle and the
 client wakes them on load. Abuse caps (guest generative demo
 30/day global, 3/day per IP; AI cost limiter 30/15 min per
-account) are Mongo-backed counters, so restarts and extra
-instances share counts. The guest demo fails closed if Mongo is
-unreachable; the AI limiter falls back to in-process counting
-while Mongo is briefly down rather than failing every AI request,
-so that window is a guardrail, not a hard guarantee. Guest-demo
+account; global write limiter; auth limiter 20/15 min) are
+Mongo-backed counters, so restarts and extra instances share
+counts and a restart cannot reset the brute-force count. The
+guest demo fails closed if Mongo is unreachable; the rate
+limiters fall back to in-process counting while Mongo is briefly
+down rather than failing every request, so that window is a
+guardrail, not a hard guarantee. Guest-demo
 single concurrency remains per process.
 
 ## What would change first at real scale

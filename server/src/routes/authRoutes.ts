@@ -15,6 +15,7 @@ import {
 import { validate } from '../middleware/validate';
 import { optionalProtect, protect } from '../middleware/authMiddleware';
 import { skipAdminRateLimit } from '../middleware/rateLimitSkip';
+import { PersistentRateLimitStore } from '../services/persistentRateLimitStore';
 import { getDeletionPolicy } from '../controllers/deletionSettingsController';
 import { env } from '../config/env';
 import {
@@ -44,6 +45,10 @@ export const authLimiter = rateLimit({
   max: env.NODE_ENV === 'test' ? 1000 : 20,
   standardHeaders: true,
   legacyHeaders: false,
+  // Mongo-backed so a restart cannot reset the brute-force count;
+  // memory fallback only while Mongo is briefly unreachable.
+  store: new PersistentRateLimitStore('auth'),
+  passOnStoreError: true,
   skip: skipAdminRateLimit,
   message: { success: false, message: 'Too many tries. Please wait a few minutes and try again.' },
 });

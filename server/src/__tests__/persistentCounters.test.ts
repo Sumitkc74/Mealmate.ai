@@ -60,4 +60,17 @@ describe('persistent AI counters', () => {
     const keys = (await AiUsageCounter.find().lean()).map((d) => d.key);
     expect(keys.join(' ')).not.toContain('user:123');
   });
+
+  it('global and auth stores count independently for the same key', async () => {
+    const globalStore = new PersistentRateLimitStore('global-api');
+    const authStore = new PersistentRateLimitStore('auth');
+    globalStore.init({ windowMs: 15 * 60 * 1000 } as never);
+    authStore.init({ windowMs: 15 * 60 * 1000 } as never);
+    await expect(globalStore.increment('1.2.3.4')).resolves.toMatchObject({ totalHits: 1 });
+    await expect(globalStore.increment('1.2.3.4')).resolves.toMatchObject({ totalHits: 2 });
+    // Same caller key, different limiter: its own count, not the global one.
+    await expect(authStore.increment('1.2.3.4')).resolves.toMatchObject({ totalHits: 1 });
+    const keys = (await AiUsageCounter.find().lean()).map((d) => d.key);
+    expect(keys.join(' ')).not.toContain('1.2.3.4');
+  });
 });
