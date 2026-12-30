@@ -732,6 +732,16 @@ def checkpoint_path_for(dataset_dir: Path,
     return reports_dir / f"vision_eval_live_{slug}_checkpoint.json"
 
 
+def _prompt_sha256() -> str | None:
+    """Hash of the live vision prompt, or None if app deps absent."""
+    try:
+        from app.vision import VISION_SYSTEM_PROMPT
+    except Exception:  # pragma: no cover - app deps absent in eval-only env
+        return None
+    return hashlib.sha256(
+        VISION_SYSTEM_PROMPT.encode("utf-8")).hexdigest()
+
+
 def _write_checkpoint(checkpoint_path: Path, mode: str,
                       cases: list[dict[str, Any]],
                       rows: list[dict[str, Any]],
@@ -742,6 +752,9 @@ def _write_checkpoint(checkpoint_path: Path, mode: str,
         "mode": mode,
         "schema_version": CHECKPOINT_SCHEMA_VERSION,
         "fingerprint": _fingerprint(cases),
+        # Prompt identity: rows predicted under a different prompt
+        # must never resume into a prompt A/B measurement.
+        "prompt_sha256": _prompt_sha256(),
         "per_case": rows, "latencies_ms": latencies,
     }, indent=2) + "\n", encoding="utf-8")
     tmp.replace(checkpoint_path)
@@ -755,13 +768,7 @@ def reproducibility_metadata(mode: str,
     commit identifies the scorer. Anything unavailable locally is
     recorded as such rather than guessed.
     """
-    prompt_hash = None
-    try:
-        from app.vision import VISION_SYSTEM_PROMPT
-        prompt_hash = hashlib.sha256(
-            VISION_SYSTEM_PROMPT.encode("utf-8")).hexdigest()
-    except Exception:  # pragma: no cover - app deps absent in eval-only env
-        prompt_hash = None
+    prompt_hash = _prompt_sha256()
     commit = None
     try:
         commit = subprocess.check_output(
@@ -816,7 +823,16 @@ def run(provider: Callable[[dict[str, Any]], list[str]],
             # vocabulary; anything else (unknown future schema,
             # different sample) is ignored rather than resumed.
             version = saved.get("schema_version", 1)
-            if saved.get("mode") == mode and version in (
+            # A checkpoint recorded under a different prompt holds
+            # predictions from that prompt; resuming it would mix two
+            # prompts in one measurement, so ignore it (the caller
+            # re-runs fresh). Legacy checkpoints predate the field
+            # and are still accepted for scorer re-scoring -- a live
+            # prompt A/B must pass --fresh against those.
+            saved_prompt = saved.get("prompt_sha256")
+            prompt_matches = saved_prompt is None or \
+                saved_prompt == _prompt_sha256()
+            if prompt_matches and saved.get("mode") == mode and version in (
                     1, 2, CHECKPOINT_SCHEMA_VERSION) and \
                     saved.get("fingerprint") == _fingerprint(cases, version):
                 ids = {c["id"] for c in cases}

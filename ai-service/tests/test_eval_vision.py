@@ -263,8 +263,18 @@ def test_vision_prompt_systematic_scan_with_precision_guard():
     assert "door compartments" in prompt
     assert "partially visible" in prompt
     assert "second pass" in prompt
+    # Dec 29, 2026 recall revision (unmeasured, mock only): spatial
+    # region accounting, distinct foods separately, packaged form
+    # plus label fragment, confidence is not a filter.
+    assert "region to account for" in prompt
+    assert "re-examine any region you listed nothing from" in prompt
+    assert "list each distinct food separately" in prompt
+    assert "label words plus container form" in prompt
+    assert "confidence is not a filter" in prompt
+    assert "more likely than the alternatives" in prompt
     # Precision guard: no guessing from packaging/context.
     assert "do not guess" in prompt
+    assert "packaging colour alone" in prompt
     assert "merely likely" in prompt
     assert "omit anything you cannot identify" in prompt
     # Category-checklist revision measured worse fresh Dec 27, 2026
@@ -393,3 +403,29 @@ def test_checkpoint_path_is_per_dataset(tmp_path):
         Path("eval/datasets/whatever"), "Fridge Object v1",
         reports_dir=tmp_path)
     assert named.name == "vision_eval_live_fridge-object-v1_checkpoint.json"
+
+
+def test_checkpoint_from_other_prompt_is_not_resumed(tmp_path):
+    # Regression guard for prompt A/B runs: predictions made under a
+    # different prompt must not resume into the new prompt's
+    # measurement (checkpoint fingerprint alone did not cover this).
+    cases = [{"id": "a.jpg", "expected_items": ["eggs"]}]
+    checkpoint = tmp_path / "ckpt.json"
+    checkpoint.write_text(json.dumps({
+        "mode": "live", "schema_version": ev.CHECKPOINT_SCHEMA_VERSION,
+        "fingerprint": ev._fingerprint(cases),
+        "prompt_sha256": "0" * 64,  # some other prompt
+        "per_case": [_legacy_row()], "latencies_ms": [1.0],
+    }), encoding="utf-8")
+    calls = []
+
+    def provider(case):
+        calls.append(case["id"])
+        return ["eggs"]
+
+    results = ev.run(provider, cases, "live", checkpoint_path=checkpoint)
+    assert results["resumed_cases"] == 0
+    assert calls == ["a.jpg"]
+    # The rewritten checkpoint now records the current prompt hash.
+    saved = json.loads(checkpoint.read_text(encoding="utf-8"))
+    assert saved["prompt_sha256"] == ev._prompt_sha256()

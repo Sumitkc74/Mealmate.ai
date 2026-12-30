@@ -520,3 +520,22 @@ claim, provenance/multi-kitchen still unproven for both later sets.
 Historical Dec 28 cross-dataset vocabulary figures above remain
 invalid/withdrawn; Dec 29 figures supersede them. Per-image rows
 owner-local.
+
+Recall prompt revision Dec 29, 2026 (UNMEASURED, mock only, no
+quota spent): region accounting (re-examine any shelf/door/drawer/
+countertop region listed nothing from), distinct foods listed
+separately even when similar or sharing a bag/bowl/crisper,
+packaged form plus label fragment is enough to name the food type,
+and confidence is not a filter (include a specific identification
+judged more likely than the alternatives at about 0.3-0.5
+confidence; omit only near-ties). Deliberately not the reverted
+category checklist. Checkpoints now record `prompt_sha256` and a
+checkpoint from a different prompt is not resumed; legacy
+checkpoints without the field still resume for scorer re-scoring,
+so a live prompt A/B must use `--fresh`. No gain is claimed until
+fresh live runs on the same stratified 120-image samples beat the
+Dec 29 figures above (AICook recall 0.7357 [share of labelled
+items named] / strict precision 0.8101 [share of all named items
+labelled]; fridge-object recall 0.3831 / strict precision 0.5563);
+revert if recall does not rise or strict precision falls
+materially.

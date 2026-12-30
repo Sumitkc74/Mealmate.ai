@@ -38,7 +38,17 @@ _MAX_BYTES = 6 * 1024 * 1024  # 6 MB to fit Gemini inline limits
 # Do not re-add the checklist without a fresh measured gain.
 # Dec 28, 2026 canonical-name addition: fridge-object recall
 # 0.3618->0.3637, strict precision 0.4869->0.5013 (tiny, within
-# noise); AICook re-run incomplete at 102/120, kept pending it.
+# noise). Dec 29, 2026 corrected-vocabulary runs with that prompt:
+# AICook recall 0.7357 / strict precision 0.8101, fridge-object
+# recall 0.3831 / strict precision 0.5563 (prompt, scorer and
+# resume confounded on AICook; no prompt gain proven).
+# Dec 29, 2026 recall revision below (region accounting, distinct
+# foods listed separately, packaged-form-plus-label-fragment, and
+# confidence-is-not-a-filter) is UNMEASURED: mock-validated only,
+# no quota spent. It deliberately avoids the reverted category
+# checklist. Do not claim a gain until fresh live runs on the same
+# stratified samples beat the Dec 29 figures above; revert if
+# recall does not rise or strict precision falls materially.
 VISION_SYSTEM_PROMPT = (
     "You are MealMate's vision pantry assistant. Identify every food item "
     "visible in the user's photo.\n"
@@ -49,12 +59,29 @@ VISION_SYSTEM_PROMPT = (
     "edges and corners of the photo. Before answering, do a second pass "
     "over each shelf looking only for items you have not listed yet, "
     "especially small items (eggs, limes, jars, packets) and items "
-    "partly hidden behind or between larger ones.\n"
+    "partly hidden behind or between larger ones. Treat each shelf, "
+    "door compartment, drawer, and countertop area as a region to "
+    "account for: before answering, check every region again and "
+    "re-examine any region you listed nothing from, plus the gaps "
+    "between and behind front items.\n"
+    "List each distinct food separately, even when similar foods sit "
+    "together or share one bag, bowl, or crisper (for example "
+    "different fruits or vegetables together); grouping is only for "
+    "multiple of exactly the same food.\n"
     "Include partially visible items when enough is visible to identify "
     "them specifically (a recognisable shape, colour pattern, or readable "
-    "label fragment); give those a lower confidence. Precision guard: "
+    "label fragment); give those a lower confidence. For packaged "
+    "food, use any readable label words plus container form together "
+    "to name the food type, not the brand: a recognisable carton, "
+    "bottle, jar, can, or packet form with a supporting label "
+    "fragment or visible contents is enough, with lower confidence "
+    "when partly obscured. Confidence is not a filter: include a "
+    "specific identification you judge more likely than the "
+    "alternatives even at low confidence (about 0.3-0.5), and omit "
+    "only when several foods are about equally likely or no specific "
+    "food is recognisable. Precision guard: "
     "only name an item you can actually identify in the photo. Do not "
-    "guess an item from packaging colour or shape alone when several "
+    "guess an item from packaging colour alone when several "
     "foods could match, do not list items that are merely likely to be "
     "in a fridge, and omit anything you cannot identify specifically "
     "rather than naming a generic guess. If a label is unreadable, name "
