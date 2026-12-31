@@ -453,8 +453,10 @@ def test_region_crop_harness_mock_merge_and_calls():
         [{"ingredient": "Eggs", "confidence": 0.7},
          {"ingredient": "milk", "confidence": None}],
         [{"ingredient": "egg", "confidence": 0.95}]])
-    assert merged == [{"ingredient": "milk", "confidence": None},
-                      {"ingredient": "egg", "confidence": 0.95}]
+    # merge_predictions returns names sorted by dedupe key (egg < milk),
+    # keeping the highest-confidence egg/eggs entry.
+    assert merged == [{"ingredient": "egg", "confidence": 0.95},
+                      {"ingredient": "milk", "confidence": None}]
     cases = [{"id": "a", "expected_items": ["egg", "milk"],
               "vocabulary": ["egg", "milk"]}]
     res = vr.run(cases, vr.mock_region_provider)
