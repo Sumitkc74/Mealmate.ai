@@ -292,3 +292,44 @@ poorly calibrated, especially in the middle bins, and strict
 labelled share also counts correctly named but unlabelled items
 against it; confidence stays an uncalibrated uncertain flag, not a
 probability. AI probe still pending Render resume Jan 1, 2027.
+
+## Retained-prompt calibration run (Dec 31, 2026)
+
+Owner pulled `d941393` and ran AICook fresh:
+`eval/eval_vision.py --live --confirm-quota --limit 120
+--stratified --fresh`, 120/120 completed, failed/incomplete 0,
+prompt sha256
+`401f7908bc74badb72e90ab671a82c04ba63ecc0ffd910f9fc0157629260c023`
+(the retained Dec 29 prompt). Arithmetic recomputed from counts.
+
+Counts tp=1039, fp strict=267 / fp vocab=75, fn=376; strict
+precision 0.7956 [share of all named items labelled], vocabulary
+precision 0.9327 [share within the 31-class vocabulary labelled],
+recall 0.7343 [share of labelled items named], strict/vocab F1
+0.7637/0.8217 [combined scores]; macro strict 0.7981/0.7335/0.7621,
+macro vocab 0.9336/0.7335/0.8187; median latency 2984.18 ms
+[typical call time]. This repeat of the retained prompt sits close
+to the Dec 29 headline (strict 0.8101, recall 0.7357) — run-to-run
+variation, not a prompt change — and the Dec 29 figures remain the
+headline; this run's purpose was calibration.
+
+Calibration (model-reported confidence vs strict labelled share),
+1306 scored predictions: 0.0-0.3: 0 predictions; 0.3-0.6:
+1 prediction, 0 labelled (0.0); 0.6-0.8: 15 predictions,
+5 labelled (0.3333); 0.8-1.0: 1290 predictions, 1034 labelled
+(0.8016). This matches the reverted-prompt calibration (0.6-0.8
+bin 0.3692), so `UNCERTAIN_CONFIDENCE_THRESHOLD` in
+`ai-service/app/vision.py` is raised 0.6 -> 0.8: predictions below
+0.8 (or with missing confidence) start unticked as "check this
+one". Only 16/1306 predictions fell below 0.8, so the extra review
+burden is small; the sub-0.8 evidence is thin (16 predictions),
+strict labelled share also counts correctly named but unlabelled
+items against it, and confidence stays an uncalibrated flag, not a
+probability. Every prediction remains user-editable.
+
+Per-image anonymized file `vision_eval_live_per_image_anonymized.json`
+was written on the owner's machine and is **not committed** in this
+batch (owner-local, like the earlier per-image rows), so per-image
+bootstrap CIs from this run are not published here; only the
+aggregate counts/bins above are recorded. AI probe still pending
+Render resume Jan 1, 2027.

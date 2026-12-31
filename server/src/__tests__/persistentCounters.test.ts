@@ -74,3 +74,39 @@ describe('persistent AI counters', () => {
     expect(keys.join(' ')).not.toContain('1.2.3.4');
   });
 });
+
+describe('persistent rate-limit fallback recovery', () => {
+  it('reconciles outage hits into Mongo once, then clears them', async () => {
+    const store = new PersistentRateLimitStore('test-reconcile');
+    store.init({ windowMs: 15 * 60 * 1000 } as never);
+    // Simulate two hits counted in memory while Mongo was down.
+    const bucket = (store as never as { bucket(k: string): { key: string; resetTime: Date } })
+      .bucket('user:9');
+    const fallback = (store as never as { fallback: Map<string, unknown> }).fallback;
+    fallback.set(bucket.key, { count: 2, resetTime: bucket.resetTime });
+    // First successful write: 2 pending + 1 new = 3, fallback cleared.
+    await expect(store.increment('user:9')).resolves.toMatchObject({ totalHits: 3 });
+    expect(fallback.size).toBe(0);
+    // Next hit counts once, not the pending hits again.
+    await expect(store.increment('user:9')).resolves.toMatchObject({ totalHits: 4 });
+  });
+
+  it('prunes expired fallback buckets instead of growing forever', async () => {
+    const store = new PersistentRateLimitStore('test-prune');
+    store.init({ windowMs: 15 * 60 * 1000 } as never);
+    const fallback = (store as never as { fallback: Map<string, unknown> }).fallback;
+    fallback.set('old:1', { count: 5, resetTime: new Date(Date.now() - 1000) });
+    await store.increment('user:1');
+    expect(fallback.has('old:1')).toBe(false);
+  });
+
+  it('counts concurrent increments atomically', async () => {
+    const store = new PersistentRateLimitStore('test-concurrent');
+    store.init({ windowMs: 15 * 60 * 1000 } as never);
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () => store.increment('user:7'))
+    );
+    const hits = results.map((r) => r.totalHits).sort((a, b) => a - b);
+    expect(hits).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+  });
+});

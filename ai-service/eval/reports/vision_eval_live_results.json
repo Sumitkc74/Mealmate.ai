@@ -500,5 +500,127 @@
       }
     },
     "note": "Recall rose on both datasets but strict precision fell materially on fridge-object and strict F1 fell on both, so the recall revision was reverted Dec 30, 2026 and the Dec 29 prompt restored. One run per dataset; per-image rows owner-local. AI probe still pending Render resume Jan 1, 2027."
+  },
+  "prompt_sha256": "401f7908bc74badb72e90ab671a82c04ba63ecc0ffd910f9fc0157629260c023",
+  "prompt_source_sha256": "49df9dd23e3b7889d1b457ad11e334e3761a3f8cb83ee0dd71835c5eae0b2056",
+  "scorer_version": "dataset-vocabulary-checkpoint-v3",
+  "dataset_manifest": {
+    "name": "AICook v1",
+    "images_total": 516,
+    "sample_images": 120,
+    "classes": 31,
+    "seed": 42,
+    "sample": "stratified by label count"
+  },
+  "aggregate_wilson_ci_95": {
+    "note": "Wilson intervals from aggregate counts (items treated as independent; understates per-image clustering). Per-image rows are owner-local and not published, including the Dec 31, 2026 vision_eval_live_per_image_anonymized.json (not committed); harness writes *_per_image_anonymized.json for future runs to commit.",
+    "aicook": {
+      "strict_precision": [
+        0.7878,
+        0.8306
+      ],
+      "recall": [
+        0.7121,
+        0.758
+      ]
+    },
+    "fridge_detection_merged": {
+      "strict_precision": [
+        0.3322,
+        0.3783
+      ],
+      "recall": [
+        0.6989,
+        0.7602
+      ]
+    },
+    "fridge_object": {
+      "strict_precision": [
+        0.5196,
+        0.5925
+      ],
+      "recall": [
+        0.3539,
+        0.4132
+      ]
+    }
+  },
+  "retained_prompt_calibration_dec31": {
+    "date": "2026-12-31",
+    "dataset": "AICook v1",
+    "classes": 31,
+    "images": 120,
+    "completed": 120,
+    "failed_incomplete": 0,
+    "run_note": "Fresh stratified run on retained Dec 29 prompt (owner pulled d941393); calibration run, Dec 29 figures remain headline.",
+    "prompt_sha256": "401f7908bc74badb72e90ab671a82c04ba63ecc0ffd910f9fc0157629260c023",
+    "counts": {
+      "true_positives": 1039,
+      "false_positives_strict": 267,
+      "false_positives_vocab": 75,
+      "false_negatives": 376
+    },
+    "micro_strict": {
+      "precision": 0.7956,
+      "recall": 0.7343,
+      "f1": 0.7637
+    },
+    "micro_vocab": {
+      "precision": 0.9327,
+      "recall": 0.7343,
+      "f1": 0.8217
+    },
+    "macro_strict": {
+      "precision": 0.7981,
+      "recall": 0.7335,
+      "f1": 0.7621
+    },
+    "macro_vocab": {
+      "precision": 0.9336,
+      "recall": 0.7335,
+      "f1": 0.8187
+    },
+    "median_latency_ms": 2984.18,
+    "vs_dec29_headline": "strict precision 0.8101->0.7956, recall 0.7357->0.7343; same prompt, run-to-run variation",
+    "calibration": {
+      "scored_predictions": 1306,
+      "bins": [
+        {
+          "range": "0.0-0.3",
+          "predictions": 0,
+          "labelled": 0,
+          "labelled_share": null
+        },
+        {
+          "range": "0.3-0.6",
+          "predictions": 1,
+          "labelled": 0,
+          "labelled_share": 0.0
+        },
+        {
+          "range": "0.6-0.8",
+          "predictions": 15,
+          "labelled": 5,
+          "labelled_share": 0.3333
+        },
+        {
+          "range": "0.8-1.0",
+          "predictions": 1290,
+          "labelled": 1034,
+          "labelled_share": 0.8016
+        }
+      ],
+      "note": "Matches reverted-prompt calibration (0.6-0.8 bin 0.3692). Uncertain threshold raised 0.6->0.8; only 16/1306 predictions below 0.8, sub-0.8 evidence thin, strict labelled share undercounts correctly named but unlabelled items. Confidence is an uncalibrated flag, not a probability."
+    },
+    "uncertain_threshold": {
+      "before": 0.6,
+      "after": 0.8,
+      "basis": "0.6-0.8 bin labelled share 0.3333 retained prompt, 0.3692 reverted prompt"
+    },
+    "per_image_anonymized": {
+      "file": "vision_eval_live_per_image_anonymized.json",
+      "committed": false,
+      "note": "Written on owner's machine, owner-local and not committed in this batch; per-image bootstrap CIs not published, aggregate only."
+    }
   }
 }

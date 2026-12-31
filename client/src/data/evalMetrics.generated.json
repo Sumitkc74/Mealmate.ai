@@ -97,6 +97,17 @@
   "vision": {
     "date": "2026-12-29",
     "model": "gemini-3.5-flash-lite",
+    "promptSha256": "401f7908bc74badb72e90ab671a82c04ba63ecc0ffd910f9fc0157629260c023",
+    "promptSourceSha256": "49df9dd23e3b7889d1b457ad11e334e3761a3f8cb83ee0dd71835c5eae0b2056",
+    "scorerVersion": "dataset-vocabulary-checkpoint-v3",
+    "datasetManifest": {
+      "name": "AICook v1",
+      "images_total": 516,
+      "sample_images": 120,
+      "classes": 31,
+      "seed": 42,
+      "sample": "stratified by label count"
+    },
     "images": 120,
     "strictPrecision": 0.8101,
     "strictRecall": 0.7357,

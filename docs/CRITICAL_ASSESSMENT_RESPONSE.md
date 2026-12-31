@@ -157,3 +157,44 @@ labelled, 0.8-1.0 bin 0.8193; fridge-object partial 23/120 rows) —
 uncalibrated flag only, not a probability.
 Partial: fridge-object recall collapse, live AI probe (Render Jan 1).
 Blocked: proven multi-kitchen provenance, usability/audits (people).
+
+## Dec 30, 2026 update — review batch (8.9/10)
+
+- Rate limiter: fallback buckets now expire/prune and are capped
+  (10,000); outage hits reconcile into Mongo once on recovery;
+  concurrency + recovery tests added. Mongo-backed global limiting
+  still adds a DB write per API write request — latency not yet
+  measured against production (Render suspended until Jan 1, 2027).
+- Gates version-bound: model, prompt sha256 + prompt source hash
+  recomputed from vision.py, scorer version, dataset manifest;
+  cross-dataset vision floors added (merged + fridge-object
+  strict/recall/vocab). Prompt edit now fails gates until re-run.
+- 68 independent disagreements analysed
+  (`independent_disagreement_analysis.md`): 45 narrow-label/vague
+  query, 23 strict dish-form. No ranking change — would overfit
+  one evaluator; labelling guideline is the fixable item.
+- Per-image anonymized rows + bootstrap CIs: harness writes them,
+  Dec 29 rows are owner-local and not published (not fabricated);
+  aggregate Wilson CIs recorded in vision results JSON instead.
+Partial: limiter DB latency (Render Jan 1), per-image publish
+(owner-local file not committed).
+Blocked: Render Jan 1 probe, quota, people (2nd evaluator,
+usability, audits, multi-kitchen provenance).
+
+## Dec 31, 2026 update — retained-prompt calibration
+
+AICook fresh 120/120 on the retained Dec 29 prompt (sha256
+401f7908...): strict precision 0.7956, recall 0.7343, counts
+tp=1039 fp strict=267/fp vocab=75 fn=376 — close to the Dec 29
+headline, which stays. Calibration bins: 0.3-0.6: 0/1 labelled,
+0.6-0.8: 5/15 (0.3333), 0.8-1.0: 1034/1290 (0.8016), matching the
+reverted-prompt bins, so the uncertain threshold is raised
+0.6 -> 0.8 (only 16/1306 predictions below it; sub-0.8 evidence
+thin; confidence still an uncalibrated flag). Per-image anonymized
+file `vision_eval_live_per_image_anonymized.json` was written
+owner-local and is not committed, so per-image CIs remain
+unpublished.
+Partial: limiter DB latency / live AI probe (Render Jan 1),
+per-image publish.
+Blocked: Render Jan 1 probe, people (2nd evaluator, usability,
+audits, multi-kitchen provenance).

@@ -357,6 +357,8 @@ def test_vision_preserves_confidence_and_flags_uncertain(monkeypatch):
         lambda data, mime, hint: [
             {"ingredient": "egg", "confidence": 0.9},
             {"ingredient": "cheese", "confidence": 0.4},
+            {"ingredient": "yogurt", "confidence": 0.7},
+            {"ingredient": "butter", "confidence": 0.8},
             {"ingredient": "milk"},
             {"ingredient": "rice", "confidence": 7},
         ])
@@ -365,6 +367,10 @@ def test_vision_preserves_confidence_and_flags_uncertain(monkeypatch):
     assert [(i.ingredient, i.confidence, i.uncertain) for i in items] == [
         ("egg", 0.9, False),
         ("cheese", 0.4, True),
+        # 0.6-0.8 bin was only ~1/3 labelled in calibration runs,
+        # so the uncertain threshold is 0.8 (0.8 itself is not).
+        ("yogurt", 0.7, True),
+        ("butter", 0.8, False),
         ("milk", None, True),
         ("rice", 1.0, False),
     ]

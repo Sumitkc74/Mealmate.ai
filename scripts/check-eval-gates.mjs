@@ -11,13 +11,17 @@
  * they catch regressions, they are not quality claims. Cross-dataset
  * vision vocabulary figures are excluded on purpose: they were
  * scored against the wrong vocabulary (Dec 28, 2026) and are
- * withdrawn pending re-score, so gating on them would lock in a bug.
+ * Dec 29, 2026 corrected-vocabulary runs superseded those, so
+ * cross-dataset strict/recall/vocab floors are gated too.
+ * Version binding: model, prompt hash (recomputed from
+ * vision.py), scorer version and dataset manifest must match.
  *
  * Freshness: dated live-AI artifacts older than 90 days (human
  * rating 180) fail, so stale results cannot keep satisfying the
  * gates forever. `--now YYYY-MM-DD` pins the clock for tests.
  */
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -46,6 +50,12 @@ const gates = [
   ['verifier flag recall', m.verifier?.recall, 0.95],
   ['vision AICook strict precision', m.vision?.strictPrecision, 0.7],
   ['vision AICook recall', m.vision?.recall, 0.65],
+  ['vision merged strict precision', m.vision?.fridgeMerged?.strictPrecision, 0.3],
+  ['vision merged recall', m.vision?.fridgeMerged?.recall, 0.65],
+  ['vision merged vocab precision', m.vision?.fridgeMerged?.vocabPrecision, 0.75],
+  ['vision fridge-object strict precision', m.vision?.fridgeObject?.strictPrecision, 0.45],
+  ['vision fridge-object recall', m.vision?.fridgeObject?.recall, 0.3],
+  ['vision fridge-object vocab precision', m.vision?.fridgeObject?.vocabPrecision, 0.6],
   ['human agreement', m.human?.agreement, 0.75],
   ['independent human agreement', m.independentHuman?.agreement, 0.7],
 ];
@@ -92,6 +102,32 @@ for (const [label, date, maxAgeDays] of freshness) {
 }
 for (const [label, model] of [['vision', m.vision?.model], ['gemini', m.gemini?.model]]) {
   if (!model) failures.push(`${label} benchmark has no model recorded`);
+}
+// Version binding: a recent benchmark must not satisfy the gates
+// after the production prompt changes. The recorded source hash is
+// recomputed from ai-service/app/vision.py; any prompt edit fails
+// here until the vision benchmark is re-run and re-recorded.
+try {
+  const visionPy = readFileSync(join(root, 'ai-service', 'app', 'vision.py'), 'utf-8');
+  const seg = visionPy.match(/VISION_SYSTEM_PROMPT = \([\s\S]*?\n\)\n/)?.[0];
+  const current = seg ? createHash('sha256').update(seg).digest('hex') : null;
+  if (!current || current !== m.vision?.promptSourceSha256) {
+    failures.push(
+      'vision prompt changed since benchmark (source hash mismatch); re-run vision eval'
+    );
+  }
+} catch {
+  failures.push('vision prompt source unreadable; cannot verify benchmark binding');
+}
+if (!/^[0-9a-f]{64}$/.test(m.vision?.promptSha256 ?? '')) {
+  failures.push('vision benchmark has no valid prompt sha256 recorded');
+}
+if (m.vision?.scorerVersion !== 'dataset-vocabulary-checkpoint-v3') {
+  failures.push(`vision scorer version ${m.vision?.scorerVersion} is not the gated version`);
+}
+const manifest = m.vision?.datasetManifest;
+if (!manifest?.name || !manifest?.sample_images || !manifest?.classes || manifest?.seed === undefined) {
+  failures.push('vision benchmark dataset manifest incomplete');
 }
 
 if (failures.length > 0) {

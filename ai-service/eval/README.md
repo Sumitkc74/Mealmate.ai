@@ -533,7 +533,16 @@ and Dec 29 figures remain the headline. Calibration showed
 model-reported confidence is overconfident / poorly calibrated
 (AICook 0.6-0.8 bin only 0.3692 labelled, 0.8-1.0 bin 0.8193;
 fridge-object calibration partial, 23/120 rows), so confidence is
-an uncalibrated flag, not a probability.
+an uncalibrated flag, not a probability. Retained-prompt
+calibration Dec 31, 2026 (AICook fresh 120/120, prompt sha256
+401f7908...): strict precision 0.7956 [share of all named items
+labelled], recall 0.7343 [share of labelled items named], counts
+tp=1039 fp strict=267/fp vocab=75 fn=376; bins 0.3-0.6: 0/1,
+0.6-0.8: 5/15 labelled (0.3333), 0.8-1.0: 1034/1290 (0.8016).
+Uncertain threshold raised 0.6 -> 0.8 on that basis (only 16/1306
+predictions below 0.8). Per-image anonymized file
+`vision_eval_live_per_image_anonymized.json` is owner-local, not
+committed. Dec 29 figures remain the headline.
 
 Independent human rating (Dec 30, 2026): Binish Kunwar, blind to
 expected labels/author ratings/rank, 333/333 rows over 75 searches —

@@ -53,10 +53,16 @@ _MAX_BYTES = 6 * 1024 * 1024  # 6 MB to fit Gemini inline limits
 # 0.8101->0.7892 and strict F1 0.7711->0.7697. The Dec 29 prompt
 # below is therefore restored and its figures remain the headline.
 # Do not re-add the recall revision without a fresh measured gain
-# that holds strict precision. Dec 30 calibration also showed
-# model-reported confidence is overconfident / poorly calibrated
-# (AICook 0.6-0.8 bin only 0.3692 labelled; 0.8-1.0 bin 0.8193),
-# so confidence must stay an uncalibrated flag, not a probability.
+# that holds strict precision. Calibration on the reverted prompt
+# (Dec 30, 2026) and on this retained prompt (Dec 31, 2026, fresh
+# AICook 120/120, prompt sha256 401f7908...) both showed
+# model-reported confidence is overconfident / poorly calibrated:
+# retained-prompt bins were 0.3-0.6: 0/1 labelled, 0.6-0.8: 5/15
+# (0.3333), 0.8-1.0: 1034/1290 (0.8016). The uncertain threshold
+# below is therefore 0.8, not 0.6; only 16/1306 predictions fell
+# below it, so the extra review burden is small, but the sub-0.8
+# evidence is thin and confidence must stay an uncalibrated flag,
+# not a probability.
 VISION_SYSTEM_PROMPT = (
     "You are MealMate's vision pantry assistant. Identify every food item "
     "visible in the user's photo.\n"
@@ -201,7 +207,7 @@ def _call_gemini_vision_uncached(
     return data_obj  # type: ignore[return-value]
 
 
-UNCERTAIN_CONFIDENCE_THRESHOLD = 0.6
+UNCERTAIN_CONFIDENCE_THRESHOLD = 0.8
 
 
 def vision_prompt_sha256() -> str:

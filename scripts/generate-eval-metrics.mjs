@@ -224,6 +224,10 @@ function build(reportsDir) {
     ? {
         date: str(visionFile, visionRaw, 'date'),
         model: str(visionFile, visionRaw, 'model'),
+        promptSha256: str(visionFile, visionRaw, 'prompt_sha256'),
+        promptSourceSha256: str(visionFile, visionRaw, 'prompt_source_sha256'),
+        scorerVersion: str(visionFile, visionRaw, 'scorer_version'),
+        datasetManifest: visionRaw.dataset_manifest ?? null,
         images: count(visionFile, visionRaw, 'images'),
         strictPrecision: rate(visionFile, visionRaw, 'micro_strict.precision'),
         strictRecall: rate(visionFile, visionRaw, 'micro_strict.recall'),

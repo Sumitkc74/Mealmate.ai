@@ -11,9 +11,15 @@ import { logger } from '../config/logger';
  * Mongo is briefly unreachable the store falls back to an
  * in-process counter for that window rather than failing every AI
  * request (reliability first); the fallback is logged and the
- * persistent count resumes on the next successful write. Keys are
+ * persistent count resumes on the next successful write, folding
+ * the in-memory outage hits into Mongo (reconciled once, then
+ * cleared). Fallback buckets expire with their window and are
+ * capped, so a long outage cannot grow memory without bound.
+ * Keys are
  * hashed so account ids / IPs are not stored in plain text.
  */
+const MAX_FALLBACK_BUCKETS = 10_000;
+
 export class PersistentRateLimitStore implements Store {
   private windowMs = 15 * 60 * 1000;
   private readonly fallback = new Map<string, { count: number; resetTime: Date }>();
@@ -33,10 +39,29 @@ export class PersistentRateLimitStore implements Store {
     };
   }
 
+  /** Drop expired fallback buckets; bound memory during a long outage. */
+  private pruneFallback(now = Date.now()): void {
+    for (const [key, entry] of this.fallback) {
+      if (entry.resetTime.getTime() <= now) this.fallback.delete(key);
+    }
+    // Still oversized (many live keys in one window): evict oldest
+    // first. Evicted counts are lost, which only loosens limiting
+    // during an outage -- preferable to unbounded memory growth.
+    while (this.fallback.size > MAX_FALLBACK_BUCKETS) {
+      const oldest = this.fallback.keys().next().value;
+      if (oldest === undefined) break;
+      this.fallback.delete(oldest);
+    }
+  }
+
   private fallbackIncrement(bucketKey: string, resetTime: Date) {
+    this.pruneFallback();
     const current = this.fallback.get(bucketKey);
     const count = (current?.count ?? 0) + 1;
+    // Re-insert so Map order tracks recency for eviction.
+    this.fallback.delete(bucketKey);
     this.fallback.set(bucketKey, { count, resetTime });
+    this.pruneFallback();
     return { totalHits: count, resetTime };
   }
 
@@ -46,15 +71,21 @@ export class PersistentRateLimitStore implements Store {
       return this.fallbackIncrement(bucketKey, resetTime);
     }
     try {
+      // Reconcile: hits counted in memory while Mongo was down are
+      // folded into the persistent count on the first successful
+      // write for this bucket, then cleared so they count once.
+      this.pruneFallback();
+      const pending = this.fallback.get(bucketKey)?.count ?? 0;
       const doc = await AiUsageCounter.findOneAndUpdate(
         { key: bucketKey },
         {
-          $inc: { count: 1 },
+          $inc: { count: 1 + pending },
           $setOnInsert: { expiresAt: new Date(resetTime.getTime() + 60_000) },
         },
         { upsert: true, new: true }
       ).lean();
-      return { totalHits: doc?.count ?? 1, resetTime };
+      if (pending > 0) this.fallback.delete(bucketKey);
+      return { totalHits: doc?.count ?? 1 + pending, resetTime };
     } catch (err) {
       logger.warn({ err }, 'Persistent rate-limit store unavailable; using memory fallback');
       return this.fallbackIncrement(bucketKey, resetTime);
