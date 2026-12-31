@@ -41,3 +41,10 @@ Search precision therefore stays as measured: independent
 precision@5 0.5191 [mean per-query share judged relevant],
 agreement 0.7958 [share matching expected labels], kappa 0.5907
 [agreement above chance]. One evaluator, author-written labels.
+
+## Guideline adopted (Dec 31, 2026)
+
+Vague/property queries: relevant = any recipe satisfying the stated
+property. Specific dish-form queries: relevant only when main
+ingredient and dish form both match. Recorded in
+`docs/EVALUATION_METHODOLOGY.md`; existing labels unchanged.

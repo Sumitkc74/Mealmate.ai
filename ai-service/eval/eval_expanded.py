@@ -1032,10 +1032,21 @@ def build_live_prompt(case: dict[str, Any]) -> str:
     if case["kind"] == "meal_plan":
         prompt += (f"\nWrite exactly {case['days']} days, one line per meal, "
                    "format 'Day N Breakfast: <dish>' (likewise Lunch, Dinner). "
-                   "Dish names only, no introduction or extra text.")
+                   "Dish names only, no introduction or extra text. "
+                   "Before answering, check every dish name against the "
+                   "dietary/allergy rules below and replace any dish that "
+                   "names or implies a forbidden food (e.g. a pasta, noodle "
+                   "or bread dish is not gluten-free; an omelette or honey "
+                   "dish is not vegan).")
     if case["kind"] == "recipe_generation":
         prompt += ("\nUse ONLY these ingredients (plus salt, water, oil, pepper): "
                    + ", ".join(case.get("allowed_ingredients", []))
+                   + "\nNo other food anywhere: no garnish, herbs, spices, "
+                     "sauces, cheese, lemon or substitutions beyond that "
+                     "list, in the title, ingredient lines or instructions. "
+                     "Before answering, check every ingredient line and "
+                     "instruction against the list and delete anything not "
+                     "on it."
                    + "\nFormat: 'Ingredients:' bulleted lines with quantities, "
                      "'Instructions:' numbered steps, then one "
                      "'Nutrition per serving:' line with kcal and protein/carbs/fat grams.")

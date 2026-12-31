@@ -145,6 +145,14 @@ does and does not mean. Per-harness detail lives in
   0.6965, on the 144-row overlap). One independent evaluator, not
   a panel; expected labels remain author-written. Reports:
   `human_eval_results.md`, `independent_human_eval_results.md`.
+- **Labelling guideline (Dec 31, 2026, from the 68 disagreements)**:
+  vague/property queries ("something warm", "comfort food", "spicy",
+  "healthy dinner") label relevant = any recipe satisfying the stated
+  property, not the author's shortlist; specific dish-form queries
+  ("chickpea wrap", "steamed dumplings") label relevant only when the
+  main ingredient AND dish form match. Future expected labels follow
+  this guideline; existing labels are not rewritten after seeing
+  ratings, so precision@5 0.5191 stands as measured.
 
 ## Expanded harness live run (Dec 26, 2026, scorer-fixed harness)
 

@@ -107,6 +107,11 @@ Rules:
 - If the user query lists specific available ingredients (e.g. "using only ...",
   "with ...", or a pantry list), use ONLY those ingredients and do NOT invent
   unlisted ingredients (not even water, salt, pepper, or extra vegetables).
+- Before answering, check the title, every ingredient and every step
+  against the allergies and dietary preferences above; replace anything
+  that names or implies a forbidden food (e.g. pasta/noodles/bread are
+  not gluten-free, omelette/honey are not vegan). Do not add garnish,
+  herbs, spices or sauces that break those rules.
 - Return ONLY the single valid JSON object matching the schema above.
 """
 

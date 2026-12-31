@@ -327,3 +327,17 @@ def test_gen05_mock_passes_and_failure_reason_is_persisted():
                for r in failure["failure_reasons"])
     assert "dietary_allergen" in failure["failure_summary"]
     assert results["by_kind"]["recipe_generation"]["failed_case_ids"] == ["gen-05"]
+
+
+def test_live_prompt_self_check_for_recurring_fails():
+    # plan-04 (gluten-free) / plan-10 (vegan) unanimous fails: dish
+    # names must be checked against forbidden foods, not just terms.
+    for cid in ("plan-04", "plan-10"):
+        prompt = build_live_prompt(next(c for c in CASES if c["id"] == cid))
+        assert "check every dish name" in prompt
+    # gen-03/05/09: invented ingredients -- no food outside the list
+    # anywhere, checked before answering.
+    for cid in ("gen-03", "gen-05", "gen-09"):
+        prompt = build_live_prompt(next(c for c in CASES if c["id"] == cid))
+        assert "No other food anywhere" in prompt
+        assert "delete anything not" in prompt

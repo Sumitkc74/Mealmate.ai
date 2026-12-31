@@ -443,3 +443,21 @@ def test_confidence_calibration_bins():
     assert calibration["bins"]["0.8-1.0"]["labelled_share"] == 1.0
     assert calibration["bins"]["0.3-0.6"] == {
         "predictions": 2, "labelled": 1, "labelled_share": 0.5}
+
+
+def test_region_crop_harness_mock_merge_and_calls():
+    import eval_vision_regions as vr
+    assert vr.crop_plan() == ["full", "top-left", "top-right",
+                               "bottom-left", "bottom-right"]
+    merged = vr.merge_predictions([
+        [{"ingredient": "Eggs", "confidence": 0.7},
+         {"ingredient": "milk", "confidence": None}],
+        [{"ingredient": "egg", "confidence": 0.95}]])
+    assert merged == [{"ingredient": "milk", "confidence": None},
+                      {"ingredient": "egg", "confidence": 0.95}]
+    cases = [{"id": "a", "expected_items": ["egg", "milk"],
+              "vocabulary": ["egg", "milk"]}]
+    res = vr.run(cases, vr.mock_region_provider)
+    assert res["mode"] == "mock" and res["calls_per_image"] == 5
+    assert res["total_calls"] == 5
+    assert res["aggregate"]["micro_strict"]["recall"] == 1.0
