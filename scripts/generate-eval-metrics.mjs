@@ -247,6 +247,18 @@ function build(reportsDir) {
         // fresh runs on all three datasets (canonical prompt).
         fridgeMerged: visionDataset('fridge_detection_merged_run'),
         fridgeObject: visionDataset('fridge_object_run'),
+        // Dec 30, 2026 recall-prompt A/B: measured and reverted, so
+        // headline figures above stay the Dec 29 baseline prompt's.
+        recallPromptAb: visionRaw.recall_prompt_ab_dec30
+          ? {
+              date: str(visionFile, visionRaw, 'recall_prompt_ab_dec30.date'),
+              decision: str(visionFile, visionRaw, 'recall_prompt_ab_dec30.decision'),
+              fridgeObjectStrictPrecision: rate(visionFile, visionRaw, 'recall_prompt_ab_dec30.fridge_object.micro_strict.precision'),
+              fridgeObjectRecall: rate(visionFile, visionRaw, 'recall_prompt_ab_dec30.fridge_object.micro_strict.recall'),
+              aicookStrictPrecision: rate(visionFile, visionRaw, 'recall_prompt_ab_dec30.aicook.micro_strict.precision'),
+              aicookRecall: rate(visionFile, visionRaw, 'recall_prompt_ab_dec30.aicook.micro_strict.recall'),
+            }
+          : null,
         canonicalFridgeObject: visionRaw.canonical_name_prompt_rerun
           ? {
               date: str(visionFile, visionRaw, 'canonical_name_prompt_rerun.date'),

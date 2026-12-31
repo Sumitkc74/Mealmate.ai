@@ -425,3 +425,52 @@ claim, provenance/multi-kitchen still unproven for both later sets.
 Historical Dec 28 cross-dataset vocabulary figures above remain
 invalid/withdrawn; Dec 29 figures supersede them. Per-image rows
 owner-local.
+
+## Recall-prompt A/B (Dec 30, 2026) — measured, reverted
+
+The Dec 29, 2026 recall revision (region accounting, distinct foods
+listed separately, packaged form plus label fragment, confidence is
+not a filter; prompt sha256
+`cfc846d3ae787f165a699f21914340f9ea09b574bfec1f60cd8d98768eb03bff`)
+was measured on the same stratified 120-image samples, 120/120 each,
+failed/incomplete 0. Arithmetic recomputed from counts.
+
+fridge-object (62 classes, resumed without `--fresh` from the 97/120
+checkpoint, same prompt): tp=413, fp strict=398 / fp vocab=179,
+fn=618; strict precision 0.5092 [share of all named items labelled]
+(baseline 0.5563), vocabulary precision 0.6976 [share within
+vocabulary labelled] (baseline 0.7208), recall 0.4006 [share of
+labelled items named] (baseline 0.3831), strict/vocab F1
+0.4484/0.5003->0.5089 [combined scores]; macro strict
+0.5116/0.3969/0.4153, macro vocab 0.6802/0.3969/0.4795; median
+latency 2593.07 ms [typical call time].
+
+AICook (31 classes, fresh): tp=1063, fp strict=284 / fp vocab=76,
+fn=352; strict precision 0.7892 (baseline 0.8101), vocabulary
+precision 0.9333 (baseline 0.9387), recall 0.7512 (baseline 0.7357),
+strict/vocab F1 0.7697/0.8324 (baseline 0.7711/0.8249); macro strict
+0.7926/0.7526/0.7708, macro vocab 0.9344/0.7526/0.8310; median
+latency 2857.82 ms.
+
+Decision, per the pre-set rule (keep only if fridge-object recall
+rises without strict precision falling materially and AICook does
+not regress): **reverted**. Recall rose on both (+0.0175 and
++0.0155) but fridge-object strict precision fell -0.0471 and strict
+F1 fell on both datasets, so `vision.py` is restored to the Dec 29
+prompt and the Dec 29 figures above remain the headline everywhere,
+including the Evaluation dashboard. One run per dataset; per-image
+rows owner-local.
+
+Calibration (model-reported confidence vs strict labelled share):
+AICook, 1347 scored predictions — 0.0-0.3: 0 predictions; 0.3-0.6:
+15 predictions, 1 labelled (0.0667); 0.6-0.8: 65 predictions, 24
+labelled (0.3692); 0.8-1.0: 1267 predictions, 1038 labelled
+(0.8193). fridge-object, only 143 scored predictions from the 23
+rows run after confidence preservation landed (97 checkpointed rows
+lack confidence) — 0.3-0.6: 10 predictions, 1 labelled (0.1);
+0.6-0.8: 21 predictions, 4 labelled (0.1905); 0.8-1.0: 112
+predictions, 50 labelled (0.4464). Confidence is overconfident /
+poorly calibrated, especially in the middle bins, and strict
+labelled share also counts correctly named but unlabelled items
+against it; confidence stays an uncalibrated uncertain flag, not a
+probability. AI probe still pending Render resume Jan 1, 2027.

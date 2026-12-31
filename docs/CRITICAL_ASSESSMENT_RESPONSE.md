@@ -142,3 +142,18 @@ with the author 0.8611 (124/144 overlap rows), kappa 0.6965. See
 partial: one evaluator, not a panel, expected labels author-written.
 Real-user usability testing and independent security/accessibility
 audits remain blocked on people.
+
+## Dec 30, 2026 update — recall-prompt A/B reverted
+
+Recall revision measured 120/120 on fridge-object (resumed 97/120)
+and AICook (fresh), prompt sha256 cfc846d3...: fridge-object recall
+0.3831->0.4006 but strict precision 0.5563->0.5092 (-0.0471) and
+strict F1 0.4538->0.4484; AICook recall 0.7357->0.7512 but strict
+precision 0.8101->0.7892 and strict F1 0.7711->0.7697. Per the
+pre-set decision rule the prompt was reverted to the Dec 29 baseline
+and Dec 29 figures remain the headline. Calibration: confidence is
+overconfident / poorly calibrated (AICook 0.6-0.8 bin 0.3692
+labelled, 0.8-1.0 bin 0.8193; fridge-object partial 23/120 rows) —
+uncalibrated flag only, not a probability.
+Partial: fridge-object recall collapse, live AI probe (Render Jan 1).
+Blocked: proven multi-kitchen provenance, usability/audits (people).

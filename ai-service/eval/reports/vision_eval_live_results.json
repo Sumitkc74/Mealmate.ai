@@ -359,5 +359,146 @@
   "ai_probe_dec29": {
     "result": "failed HTTP 503 in 607ms, 1-call cap",
     "note": "Run against local server not running; not a live/production probe, proves nothing about production AI availability."
+  },
+  "recall_prompt_ab_dec30": {
+    "date": "2026-12-30",
+    "prompt_change": "Dec 29, 2026 recall revision: region accounting, distinct foods listed separately, packaged form plus label fragment, confidence is not a filter (include specific identification at about 0.3-0.5 confidence)",
+    "prompt_sha256": "cfc846d3ae787f165a699f21914340f9ea09b574bfec1f60cd8d98768eb03bff",
+    "decision": "reverted",
+    "decision_rule": "Keep only if fridge-object recall rises without strict precision falling materially and AICook does not regress; otherwise revert to Dec 29 prompt.",
+    "headline_status": "Dec 29, 2026 baseline figures above remain the headline; this A/B is recorded as a reverted experiment, not the current prompt.",
+    "fridge_object": {
+      "images": 120,
+      "completed": 120,
+      "failed_incomplete": 0,
+      "classes": 62,
+      "run_note": "Resumed without --fresh from 97/120 checkpoint (same prompt sha256); 97 pre-confidence-preservation rows lack confidence, so calibration covers only the 23 later rows.",
+      "counts": {
+        "true_positives": 413,
+        "false_positives_strict": 398,
+        "false_positives_vocab": 179,
+        "false_negatives": 618
+      },
+      "micro_strict": {
+        "precision": 0.5092,
+        "recall": 0.4006,
+        "f1": 0.4484
+      },
+      "micro_vocab": {
+        "precision": 0.6976,
+        "recall": 0.4006,
+        "f1": 0.5089
+      },
+      "macro_strict": {
+        "precision": 0.5116,
+        "recall": 0.3969,
+        "f1": 0.4153
+      },
+      "macro_vocab": {
+        "precision": 0.6802,
+        "recall": 0.3969,
+        "f1": 0.4795
+      },
+      "median_latency_ms": 2593.07,
+      "vs_dec29_baseline": "recall 0.3831->0.4006 (+0.0175), strict precision 0.5563->0.5092 (-0.0471, material), strict F1 0.4538->0.4484, vocab precision 0.7208->0.6976, vocab F1 0.5003->0.5089",
+      "calibration": {
+        "scored_predictions": 143,
+        "rows_with_confidence": 23,
+        "rows_without_confidence": 97,
+        "bins": [
+          {
+            "range": "0.0-0.3",
+            "predictions": 0,
+            "labelled": 0,
+            "labelled_share": null
+          },
+          {
+            "range": "0.3-0.6",
+            "predictions": 10,
+            "labelled": 1,
+            "labelled_share": 0.1
+          },
+          {
+            "range": "0.6-0.8",
+            "predictions": 21,
+            "labelled": 4,
+            "labelled_share": 0.1905
+          },
+          {
+            "range": "0.8-1.0",
+            "predictions": 112,
+            "labelled": 50,
+            "labelled_share": 0.4464
+          }
+        ],
+        "note": "Partial (23/120 rows) and strict labelled share undercounts correctly named but unlabelled items on this dataset; still far below the stated confidence ranges, consistent with overconfidence."
+      }
+    },
+    "aicook": {
+      "images": 120,
+      "completed": 120,
+      "failed_incomplete": 0,
+      "classes": 31,
+      "run_note": "Fresh 120/120 stratified run.",
+      "counts": {
+        "true_positives": 1063,
+        "false_positives_strict": 284,
+        "false_positives_vocab": 76,
+        "false_negatives": 352
+      },
+      "micro_strict": {
+        "precision": 0.7892,
+        "recall": 0.7512,
+        "f1": 0.7697
+      },
+      "micro_vocab": {
+        "precision": 0.9333,
+        "recall": 0.7512,
+        "f1": 0.8324
+      },
+      "macro_strict": {
+        "precision": 0.7926,
+        "recall": 0.7526,
+        "f1": 0.7708
+      },
+      "macro_vocab": {
+        "precision": 0.9344,
+        "recall": 0.7526,
+        "f1": 0.831
+      },
+      "median_latency_ms": 2857.82,
+      "vs_dec29_baseline": "recall 0.7357->0.7512 (+0.0155), strict precision 0.8101->0.7892 (-0.0209), strict F1 0.7711->0.7697, vocab precision 0.9387->0.9333, vocab F1 0.8249->0.8324",
+      "calibration": {
+        "scored_predictions": 1347,
+        "bins": [
+          {
+            "range": "0.0-0.3",
+            "predictions": 0,
+            "labelled": 0,
+            "labelled_share": null
+          },
+          {
+            "range": "0.3-0.6",
+            "predictions": 15,
+            "labelled": 1,
+            "labelled_share": 0.0667
+          },
+          {
+            "range": "0.6-0.8",
+            "predictions": 65,
+            "labelled": 24,
+            "labelled_share": 0.3692
+          },
+          {
+            "range": "0.8-1.0",
+            "predictions": 1267,
+            "labelled": 1038,
+            "labelled_share": 0.8193
+          }
+        ],
+        "note": "Model-reported confidence is overconfident / poorly calibrated: the 0.6-0.8 bin was labelled only 0.3692 of the time and the 0.3-0.6 bin 0.0667; even 0.8-1.0 was 0.8193. Confidence is an uncalibrated flag, not a probability. Strict labelled share also counts correctly named but unlabelled items against it."
+      }
+    },
+    "note": "Recall rose on both datasets but strict precision fell materially on fridge-object and strict F1 fell on both, so the recall revision was reverted Dec 30, 2026 and the Dec 29 prompt restored. One run per dataset; per-image rows owner-local. AI probe still pending Render resume Jan 1, 2027."
   }
 }

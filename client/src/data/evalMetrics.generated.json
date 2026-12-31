@@ -138,6 +138,14 @@
       "classes": 62,
       "scorerBug": false
     },
+    "recallPromptAb": {
+      "date": "2026-12-30",
+      "decision": "reverted",
+      "fridgeObjectStrictPrecision": 0.5092,
+      "fridgeObjectRecall": 0.4006,
+      "aicookStrictPrecision": 0.7892,
+      "aicookRecall": 0.7512
+    },
     "canonicalFridgeObject": {
       "date": "2026-12-29",
       "images": 120,

@@ -263,18 +263,18 @@ def test_vision_prompt_systematic_scan_with_precision_guard():
     assert "door compartments" in prompt
     assert "partially visible" in prompt
     assert "second pass" in prompt
-    # Dec 29, 2026 recall revision (unmeasured, mock only): spatial
-    # region accounting, distinct foods separately, packaged form
-    # plus label fragment, confidence is not a filter.
-    assert "region to account for" in prompt
-    assert "re-examine any region you listed nothing from" in prompt
-    assert "list each distinct food separately" in prompt
-    assert "label words plus container form" in prompt
-    assert "confidence is not a filter" in prompt
-    assert "more likely than the alternatives" in prompt
+    # Dec 29, 2026 recall revision was measured Dec 30, 2026 and
+    # reverted (recall up, strict precision down materially on
+    # fridge-object); the Dec 29 baseline prompt is restored.
+    assert "region to account for" not in prompt
+    assert "re-examine any region you listed nothing from" not in prompt
+    assert "list each distinct food separately" not in prompt
+    assert "label words plus container form" not in prompt
+    assert "confidence is not a filter" not in prompt
+    assert "more likely than the alternatives" not in prompt
     # Precision guard: no guessing from packaging/context.
     assert "do not guess" in prompt
-    assert "packaging colour alone" in prompt
+    assert "packaging colour or shape alone" in prompt
     assert "merely likely" in prompt
     assert "omit anything you cannot identify" in prompt
     # Category-checklist revision measured worse fresh Dec 27, 2026

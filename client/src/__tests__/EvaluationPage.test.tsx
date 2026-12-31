@@ -39,6 +39,7 @@ describe('EvaluationPage', () => {
     expect(screen.getAllByText(/remain withdrawn/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/fridge-object \(62 classes\) strict precision 0\.5563/)).toBeInTheDocument();
     expect(screen.getByText(/Strict precision 0\.8101/)).toBeInTheDocument();
+    expect(screen.getByText(/recall-prompt A\/B was measured and reverted/)).toBeInTheDocument();
     expect(screen.getByText(/vocabulary precision 0\.9387/)).toBeInTheDocument();
     expect(screen.getAllByText(/recall 0\.7357/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/strict F1 0\.7711 and vocabulary F1 0\.8249/)).toBeInTheDocument();
