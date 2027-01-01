@@ -215,23 +215,21 @@
     "recall": 1
   },
   "variability": {
-    "runDate": "2026-12-27",
+    "runDate": "2026-12-31",
     "repeats": 2,
     "casesPerRepeat": 48,
     "calls": 96,
     "passedPerRepeat": [
-      43,
-      43
+      45,
+      45
     ],
-    "meanPassRate": 0.8958,
+    "meanPassRate": 0.9375,
     "stdev": 0,
     "flippingCases": 0,
     "unanimousFail": [
-      "plan-04",
-      "plan-10",
-      "gen-03",
-      "gen-05",
-      "gen-09"
+      "plan-05",
+      "plan-09",
+      "gen-01"
     ]
   }
 }

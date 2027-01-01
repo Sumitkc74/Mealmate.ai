@@ -192,9 +192,35 @@ reverted-prompt bins, so the uncertain threshold is raised
 0.6 -> 0.8 (only 16/1306 predictions below it; sub-0.8 evidence
 thin; confidence still an uncalibrated flag). Per-image anonymized
 file `vision_eval_live_per_image_anonymized.json` was written
-owner-local and is not committed, so per-image CIs remain
-unpublished.
-Partial: limiter DB latency / live AI probe (Render Jan 1),
-per-image publish.
+owner-local and was not committed in that batch (received and
+committed later Dec 31, 2026 — see variability update below).
+Partial: limiter DB latency / live AI probe (Render Jan 1).
 Blocked: Render Jan 1 probe, people (2nd evaluator, usability,
 audits, multi-kitchen provenance).
+
+## Dec 31, 2026 update — assistant variability re-run
+
+Live variability on 71407a7 (after assistant self-checks df1e3db):
+2x48, 96 calls, 45/48 each repeat, mean 0.9375 [average share
+passing per repeat], stdev 0.0, flipping 0; unanimous fails
+plan-05, plan-09, gen-01 (dietary_allergen 4,
+invented_ingredients 2). Up from 43/48 (mean 0.8958) Dec 27, 2026,
+but the failing set changed entirely — directional stability
+signal, not proof of improvement; author-labelled, temperature 0,
+2 repeats only.
+Region/crop fridge-object run started Dec 31, 2026, stopped after
+36s on exhausted Gemini quota (after the 96 variability calls) —
+no region result; fridge-object recall 0.3831 unchanged.
+Per-image anonymized file received and committed locally
+(`vision_eval_live_per_image_anonymized.json`, 120 rows; sums
+1039/267/75/376 validate against the Dec 31 calibration run, not
+the Dec 29 headline; hash+counts only, no filenames/items).
+Bootstrap 95% CIs: strict precision [0.7755, 0.8134], vocabulary
+precision [0.9164, 0.9465], recall [0.7160, 0.7519], strict F1
+[0.7456, 0.7800]. Dec 29 headline per-image rows remain
+owner-local.
+Partial: region/crop measurement (quota), Dec 29 per-image rows,
+limiter DB latency / live AI probe (Render Jan 1).
+Blocked: Gemini quota (region run), Render Jan 1, 2027 probe,
+people (2nd evaluator, usability, audits, multi-kitchen
+provenance).

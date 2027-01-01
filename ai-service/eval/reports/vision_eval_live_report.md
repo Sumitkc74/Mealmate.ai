@@ -328,8 +328,21 @@ items against it, and confidence stays an uncalibrated flag, not a
 probability. Every prediction remains user-editable.
 
 Per-image anonymized file `vision_eval_live_per_image_anonymized.json`
-was written on the owner's machine and is **not committed** in this
-batch (owner-local, like the earlier per-image rows), so per-image
-bootstrap CIs from this run are not published here; only the
-aggregate counts/bins above are recorded. AI probe still pending
+is now committed in this reports folder (received Dec 31, 2026;
+1,226 lines, 120 rows). Validated before committing: row sums
+tp=1039, fp strict=267, fp vocab=75, fn=376 match this Dec 31
+calibration run exactly (not the Dec 29 headline counts
+1041/244/68/374, whose per-image rows remain owner-local); rows
+carry only a truncated SHA-256 image-id hash plus tp/fp/fn and
+expected/predicted counts -- no filenames, no item names
+(pseudonymous: a dataset holder could hash known filenames and
+match rows back). Per-image bootstrap 95% cis (1,000 resamples, seed 42, embedded in the file): strict precision [0.7755, 0.8134], vocabulary precision [0.9164, 0.9465], recall [0.7160, 0.7519], strict f1 [0.7456, 0.7800], vocabulary f1 [0.8051, 0.8355]. An independent 10,000-resample
+recompute gave near-identical intervals. AI probe still pending
 Render resume Jan 1, 2027.
+
+Region/crop experiment (`eval_vision_regions.py`, fridge-object,
+120 images) was started Dec 31, 2026 and stopped after 36s with
+`vision unavailable` — Gemini quota exhausted by the preceding
+96-call variability run. No region result exists; single-image
+figures above stand, and fridge-object recall 0.3831 is unchanged
+until a quota-available region run completes.

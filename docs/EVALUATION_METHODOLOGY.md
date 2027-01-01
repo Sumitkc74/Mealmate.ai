@@ -131,7 +131,13 @@ does and does not mean. Per-harness detail lives in
   dietary_allergen 4 across repeats). Author-labelled,
   temperature 0, spread from 2 repeats — regression/stability
   signals, not quality rates. Supersedes the 14/60 and 3x12
-  subsets.
+  subsets. **Update Dec 31, 2026:** variability re-run live on
+  71407a7 after assistant self-checks (df1e3db): 45/48 each repeat,
+  mean 0.9375 [average share passing per repeat], stdev 0.0,
+  flipping 0; unanimous fails plan-05, plan-09, gen-01 (failed
+  checks dietary_allergen 4, invented_ingredients 2). Up from
+  43/48 but the failing set changed entirely — directional
+  stability signal, not proof of improvement.
 - **Complete live library** (`eval/eval_live_library.py`, 99 recipes,
   programmatic cases, no human labels claimed) and **RAG grounding**
   (`eval/eval_rag.py`, 8 scenarios, local fallback text — not
@@ -377,7 +383,7 @@ does and does not mean. Per-harness detail lives in
   Dec 28 cross-dataset runs is blocked on the owner's local rows.
 - Dashboard sync: `scripts/generate-eval-metrics.mjs` now also
   copies the live verifier summary, repeated-run variability
-  (43/48), and cross-dataset vision strict/recall (labelled
+  (45/48, Dec 31, 2026), and cross-dataset vision strict/recall (labelled
   provisional; invalid vocabulary figures are not copied) into
   `client/src/data/evalMetrics.generated.json`; the Evaluation page
   renders those, so it shows the latest comparable evidence rather
@@ -523,8 +529,13 @@ items against it, and confidence stays an uncalibrated flag, not a
 probability. Every prediction remains user-editable.
 
 Per-image anonymized file `vision_eval_live_per_image_anonymized.json`
-was written on the owner's machine and is **not committed** in this
-batch (owner-local, like the earlier per-image rows), so per-image
+is committed in `ai-service/eval/reports/` (received Dec 31, 2026;
+120 rows validated: sums tp=1039/fp strict=267/fp vocab=75/fn=376
+match the Dec 31 calibration run, not the Dec 29 headline; hash +
+counts only, no filenames/items). It carries per-image bootstrap
+95% CIs: strict precision [0.7755, 0.8134], recall
+[0.7160, 0.7519]. Dec 29 headline per-image rows remain
+owner-local, so per-image
 bootstrap CIs from this run are not published here; only the
 aggregate counts/bins above are recorded. AI probe still pending
 Render resume Jan 1, 2027.

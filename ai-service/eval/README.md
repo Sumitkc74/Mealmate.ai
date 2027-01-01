@@ -479,16 +479,18 @@ Author-labelled, regression signal only; supersedes the
 earlier 14/60 subset (1.0/1.0). Report:
 `reports/gemini_verifier_eval_report.md`.
 `eval/eval_variability.py`: mock 3x48 harness validation, then
-live Dec 27, 2026 (owner, `--live --confirm-quota --repeats 2
---cases 48 --max-calls 96`, on 0c08411): 2 repeats x 48 cases
-(96 calls), 43/48 passing each repeat, pass-rate mean 0.8958
-[average share passing per repeat], stdev 0.0 [spread across
-repeats], flipping 0 [no case changed outcome between repeats].
-Unanimous fails plan-04, plan-10, gen-03, gen-05, gen-09;
-failed-check frequency invented_ingredients 6,
-dietary_allergen 4. Temperature 0, author-labelled, spread from
-2 repeats only — stability signal only; supersedes the earlier
-3x12 subset (mean 0.9167). Report:
+live Dec 31, 2026 (owner, `--live --confirm-quota --repeats 2
+--cases 48 --max-calls 96`, on 71407a7, after assistant
+self-checks df1e3db): 2 repeats x 48 cases (96 calls), 45/48
+passing each repeat, pass-rate mean 0.9375 [average share passing
+per repeat], stdev 0.0 [spread across repeats], flipping 0 [no
+case changed outcome between repeats]. Unanimous fails plan-05,
+plan-09, gen-01; failed-check frequency dietary_allergen 4,
+invented_ingredients 2. Up from 43/48 (mean 0.8958, fails
+plan-04/plan-10/gen-03/gen-05/gen-09) on Dec 27, 2026, but the
+failing set changed entirely — directional stability signal only,
+not proof of improvement. Temperature 0, author-labelled, spread
+from 2 repeats only. Report:
 `reports/variability_eval_report.md`.
 
 ## Corrected-vocabulary fresh runs (Dec 29, 2026) — current figures

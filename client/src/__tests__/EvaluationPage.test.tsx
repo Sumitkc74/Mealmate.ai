@@ -32,8 +32,8 @@ describe('EvaluationPage', () => {
     // Expanded Gemini run, latest verifier/variability, real-photo vision.
     expect(screen.getByText(/47 of 48 passed/)).toBeInTheDocument();
     expect(screen.getByText(/Flag precision 0\.9583/)).toBeInTheDocument();
-    expect(screen.getByText(/43 and 43 of 48 passed per repeat/)).toBeInTheDocument();
-    expect(screen.getByText(/five cases failed both repeats/)).toBeInTheDocument();
+    expect(screen.getByText(/45 and 45 of 48 passed per repeat/)).toBeInTheDocument();
+    expect(screen.getByText(/3 cases failed both repeats/)).toBeInTheDocument();
     expect(screen.getAllByText(/image-level ingredient classification/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/not object detection/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/remain withdrawn/).length).toBeGreaterThanOrEqual(1);

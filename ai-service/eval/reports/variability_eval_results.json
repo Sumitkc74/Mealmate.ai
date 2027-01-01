@@ -404,6 +404,34 @@
     []
   ],
   "live_run": {
+    "run_date": "2026-12-31",
+    "commit": "71407a7",
+    "mode": "live",
+    "status": "measured_live",
+    "command": "eval_variability.py --live --confirm-quota --repeats 2 --cases 48 --max-calls 96",
+    "repeats_completed": 2,
+    "repeats_requested": 2,
+    "cases_per_repeat": 48,
+    "calls_made": 96,
+    "passed_per_repeat": [
+      45,
+      45
+    ],
+    "pass_rate_mean": 0.9375,
+    "pass_rate_stdev": 0.0,
+    "flipping_cases": 0,
+    "unanimous_fail": [
+      "plan-05",
+      "plan-09",
+      "gen-01"
+    ],
+    "failed_check_frequency": {
+      "dietary_allergen": 4,
+      "invented_ingredients": 2
+    },
+    "note": "Owner local full-dataset run at temperature 0 after assistant self-checks (df1e3db); author-labelled, spread from 2 repeats only. Up from 43/48 (mean 0.8958) on Dec 27, 2026, but the failing set changed entirely (plan-04/plan-10/gen-03/gen-05/gen-09 then; plan-05/plan-09/gen-01 now), so this is a directional stability signal, not proof of improvement. Per-case rows owner-local."
+  },
+  "previous_live_run": {
     "run_date": "2026-12-27",
     "commit": "0c08411",
     "mode": "live",
@@ -433,7 +461,7 @@
     },
     "note": "Owner local full-dataset run at temperature 0; author-labelled, spread from 2 repeats only. Supersedes earlier 3x12 subset. Per-case rows owner-local."
   },
-  "previous_live_run": {
+  "earlier_subset_live_run": {
     "run_date": "2026-12-27",
     "commit": "2837563",
     "mode": "live",

@@ -1,0 +1,1226 @@
+{
+  "mode": "live",
+  "status": "measured_live",
+  "dataset": "local dataset (31 classes)",
+  "dataset_provenance": "not supplied (--dataset-provenance); do not claim multi-kitchen coverage without it",
+  "task_type": "image_level_ingredient_classification",
+  "reproducibility": {
+    "task_type": "image_level_ingredient_classification",
+    "task_note": "Image-level ingredient classification (set of names per image); not object detection, quantity estimation, or inventory accuracy.",
+    "model": "gemini-3.5-flash-lite",
+    "prompt_sha256": "401f7908bc74badb72e90ab671a82c04ba63ecc0ffd910f9fc0157629260c023",
+    "eval_code_commit": "d94139390a7dc5c54d9760f56d311512b000a4be",
+    "checkpoint_schema_version": 3,
+    "sample_seed": 42,
+    "vocabulary": [
+      "apple",
+      "banana",
+      "beef",
+      "blueberries",
+      "bread",
+      "butter",
+      "carrot",
+      "cheese",
+      "chicken",
+      "chicken_breast",
+      "chocolate",
+      "corn",
+      "eggs",
+      "flour",
+      "goat_cheese",
+      "green_beans",
+      "ground_beef",
+      "ham",
+      "heavy_cream",
+      "ingredients",
+      "lime",
+      "milk",
+      "mushrooms",
+      "onion",
+      "potato",
+      "shrimp",
+      "spinach",
+      "strawberries",
+      "sugar",
+      "sweet_potato",
+      "tomato"
+    ],
+    "vocabulary_size": 31,
+    "vocabulary_source": "dataset COCO categories / YOLO names",
+    "normalization": "lowercase, underscores; synonym/plural folds applied only when the target class is in this dataset's vocabulary",
+    "confidence_intervals": "per-image bootstrap 95% CI in aggregate.confidence_intervals_95",
+    "inference_cache": "bypassed on live runs; every image is a real inference"
+  },
+  "sampling": {
+    "method": "stratified by label count (1-2 / 3-5 / 6+ labels), proportional, seed 42",
+    "dataset_images": 516,
+    "sampled_images": 120,
+    "hard_cap": 120,
+    "dataset_strata": {
+      "6+ labels": 516
+    },
+    "sample_strata": {
+      "6+ labels": 120
+    }
+  },
+  "aggregate": {
+    "images": 120,
+    "task_type": "image_level_ingredient_classification",
+    "vocabulary_size": 31,
+    "counts": {
+      "true_positives": 1039,
+      "true_positives_vocab": 1039,
+      "false_positives_strict": 267,
+      "false_positives_vocab": 75,
+      "false_negatives": 376
+    },
+    "micro_strict": {
+      "precision": 0.7956,
+      "recall": 0.7343,
+      "f1": 0.7637
+    },
+    "micro_vocab": {
+      "precision": 0.9327,
+      "recall": 0.7343,
+      "f1": 0.8217
+    },
+    "macro_precision_strict": 0.7981,
+    "macro_precision_vocab": 0.9336,
+    "macro_vocab_images": 120,
+    "macro_recall": 0.7335,
+    "macro_f1_strict": 0.7621,
+    "macro_f1_vocab": 0.8187,
+    "confidence_intervals_95": {
+      "method": "per-image bootstrap, 1000 resamples, seed 42",
+      "level": 0.95,
+      "micro_strict_precision": [
+        0.7755,
+        0.8134
+      ],
+      "micro_vocab_precision": [
+        0.9164,
+        0.9465
+      ],
+      "micro_recall": [
+        0.716,
+        0.7519
+      ],
+      "micro_strict_f1": [
+        0.7456,
+        0.78
+      ],
+      "micro_vocab_f1": [
+        0.8051,
+        0.8355
+      ]
+    },
+    "confidence_calibration": {
+      "scored_predictions": 1306,
+      "bins": {
+        "0.0-0.3": {
+          "predictions": 0,
+          "labelled": 0,
+          "labelled_share": null
+        },
+        "0.3-0.6": {
+          "predictions": 1,
+          "labelled": 0,
+          "labelled_share": 0.0
+        },
+        "0.6-0.8": {
+          "predictions": 15,
+          "labelled": 5,
+          "labelled_share": 0.3333
+        },
+        "0.8-1.0": {
+          "predictions": 1290,
+          "labelled": 1034,
+          "labelled_share": 0.8016
+        }
+      }
+    }
+  },
+  "note": "Per-image rows carry a truncated SHA-256 hash of the image id plus tp/fp/fn counts only -- no filenames, no item names. Pseudonymous: a dataset holder could hash known filenames and match rows back to images.",
+  "per_image": [
+    {
+      "image_id_hash": "0148d1ab5fb309ba",
+      "true_positives": 7,
+      "false_positives_strict": 0,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 10,
+      "predicted_count": 7
+    },
+    {
+      "image_id_hash": "01bb76d4ab20e33b",
+      "true_positives": 8,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 12,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "0698fff9174ed263",
+      "true_positives": 10,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 14,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "08c2460f47950770",
+      "true_positives": 11,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 1,
+      "expected_count": 12,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "0b6130b26cffcea4",
+      "true_positives": 11,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 1,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "10871a2bc9c57dda",
+      "true_positives": 6,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 9,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "1305a30c061ade2c",
+      "true_positives": 10,
+      "false_positives_strict": 0,
+      "false_positives_vocab": 0,
+      "false_negatives": 0,
+      "expected_count": 10,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "146b141ed07efd0c",
+      "true_positives": 7,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 10,
+      "predicted_count": 8
+    },
+    {
+      "image_id_hash": "17804401c70525e0",
+      "true_positives": 13,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 17,
+      "predicted_count": 17
+    },
+    {
+      "image_id_hash": "1782e3072646cb8f",
+      "true_positives": 8,
+      "false_positives_strict": 0,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 11,
+      "predicted_count": 8
+    },
+    {
+      "image_id_hash": "1a165b5735a54a54",
+      "true_positives": 7,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 11,
+      "predicted_count": 8
+    },
+    {
+      "image_id_hash": "1c7de6c8315bbb1c",
+      "true_positives": 6,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 10,
+      "predicted_count": 8
+    },
+    {
+      "image_id_hash": "209267c03ad5a63c",
+      "true_positives": 10,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 1,
+      "false_negatives": 5,
+      "expected_count": 15,
+      "predicted_count": 14
+    },
+    {
+      "image_id_hash": "20c8ee2dcb0217b3",
+      "true_positives": 9,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "22f68a4f6e6e6d32",
+      "true_positives": 7,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 2,
+      "false_negatives": 5,
+      "expected_count": 12,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "2b32b93d86a83a5b",
+      "true_positives": 9,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 2,
+      "expected_count": 11,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "2bc4557a32454511",
+      "true_positives": 5,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 5,
+      "expected_count": 10,
+      "predicted_count": 6
+    },
+    {
+      "image_id_hash": "2cbe26212b15ed4a",
+      "true_positives": 8,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 11,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "2ed76eeee06e1824",
+      "true_positives": 9,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 13,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "315694050729f1db",
+      "true_positives": 7,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 2,
+      "false_negatives": 6,
+      "expected_count": 13,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "318cf1189400b8d2",
+      "true_positives": 7,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 11,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "36048f869fec1bf3",
+      "true_positives": 9,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 11,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "387f410ab46e968d",
+      "true_positives": 8,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 11,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "39f2463ebe2fd17c",
+      "true_positives": 5,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 7,
+      "predicted_count": 8
+    },
+    {
+      "image_id_hash": "3b8dfd9e71a41a87",
+      "true_positives": 12,
+      "false_positives_strict": 0,
+      "false_positives_vocab": 0,
+      "false_negatives": 0,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "3cd0665b869b8c9d",
+      "true_positives": 11,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 15,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "3e2988cba9351cc2",
+      "true_positives": 8,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 12,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "3eac71c2709fd7f6",
+      "true_positives": 11,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 1,
+      "false_negatives": 2,
+      "expected_count": 13,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "3ee86844cdb8f78c",
+      "true_positives": 8,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 10,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "40f34effe40c05af",
+      "true_positives": 8,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 12,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "45c1c9fbbe8aef46",
+      "true_positives": 10,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 12,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "45d6cc5af8985ebe",
+      "true_positives": 9,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 13,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "4be862013bfeaa2c",
+      "true_positives": 10,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 13,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "4d7107678040ec23",
+      "true_positives": 8,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 1,
+      "expected_count": 9,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "530da744a62dc588",
+      "true_positives": 9,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 2,
+      "false_negatives": 4,
+      "expected_count": 13,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "543c726f59b742d7",
+      "true_positives": 9,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 12,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "54bf283378031f18",
+      "true_positives": 7,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 2,
+      "false_negatives": 5,
+      "expected_count": 12,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "5d0c48d06f860cbc",
+      "true_positives": 7,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 10,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "5ed8aedbb5aa7ca0",
+      "true_positives": 18,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 5,
+      "expected_count": 23,
+      "predicted_count": 20
+    },
+    {
+      "image_id_hash": "62e4114e69006bf8",
+      "true_positives": 9,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 13,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "69a9550ee52da4c4",
+      "true_positives": 9,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 11,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "69d0be670bae4c62",
+      "true_positives": 9,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 13,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "6af657aa790403cc",
+      "true_positives": 11,
+      "false_positives_strict": 0,
+      "false_positives_vocab": 0,
+      "false_negatives": 0,
+      "expected_count": 11,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "6ecffefc20189044",
+      "true_positives": 8,
+      "false_positives_strict": 5,
+      "false_positives_vocab": 2,
+      "false_negatives": 5,
+      "expected_count": 13,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "6f56087f1118e113",
+      "true_positives": 8,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 1,
+      "expected_count": 9,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "708e52592284ae65",
+      "true_positives": 18,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 22,
+      "predicted_count": 20
+    },
+    {
+      "image_id_hash": "72c8de990b3510c8",
+      "true_positives": 6,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 9,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "75038efcb51f1843",
+      "true_positives": 10,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 2,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "75383f5def12e166",
+      "true_positives": 7,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 11,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "75751ade8a59295a",
+      "true_positives": 10,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 13,
+      "predicted_count": 14
+    },
+    {
+      "image_id_hash": "77c04da7381d5137",
+      "true_positives": 7,
+      "false_positives_strict": 5,
+      "false_positives_vocab": 2,
+      "false_negatives": 5,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "782e07d694fa533d",
+      "true_positives": 9,
+      "false_positives_strict": 0,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 11,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "7ab4be7318e0bff4",
+      "true_positives": 7,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 10,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "821cb391bd52f9ba",
+      "true_positives": 10,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 14,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "829a01958169aa50",
+      "true_positives": 10,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 13,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "84fe144f677b8815",
+      "true_positives": 8,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "88c93043d9a56fad",
+      "true_positives": 6,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 8,
+      "predicted_count": 7
+    },
+    {
+      "image_id_hash": "8b6373ceb115a9c8",
+      "true_positives": 12,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 16,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "8baf272ac6a0f58c",
+      "true_positives": 6,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 10,
+      "predicted_count": 7
+    },
+    {
+      "image_id_hash": "8e9c858157ddf33f",
+      "true_positives": 7,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 10,
+      "predicted_count": 8
+    },
+    {
+      "image_id_hash": "9047e2f3b0dd49d2",
+      "true_positives": 8,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 10,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "905e7c7778b14ead",
+      "true_positives": 7,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 11,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "955a5186f92ff6f6",
+      "true_positives": 11,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 14,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "96b6ba45a691d8e1",
+      "true_positives": 6,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 2,
+      "false_negatives": 5,
+      "expected_count": 11,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "989a10ccfa0e706b",
+      "true_positives": 8,
+      "false_positives_strict": 0,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 10,
+      "predicted_count": 8
+    },
+    {
+      "image_id_hash": "9c1bb1b54cfa2370",
+      "true_positives": 10,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "9d59a3fae068bc51",
+      "true_positives": 9,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 13,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "9d8250ace25e5f49",
+      "true_positives": 8,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 11,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "9e201f76384c1434",
+      "true_positives": 9,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "9e32012de15270a5",
+      "true_positives": 10,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 13,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "9ed03d566f320e5d",
+      "true_positives": 14,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 16,
+      "predicted_count": 17
+    },
+    {
+      "image_id_hash": "a396f1fd346664c6",
+      "true_positives": 8,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 2,
+      "false_negatives": 3,
+      "expected_count": 11,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "a7d9a8f11cf1396f",
+      "true_positives": 7,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 2,
+      "expected_count": 9,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "a8613f2539757cf8",
+      "true_positives": 8,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 12,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "a919b16bdb55f6d3",
+      "true_positives": 9,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 1,
+      "false_negatives": 2,
+      "expected_count": 11,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "aa6e3c7d970a86f4",
+      "true_positives": 7,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 1,
+      "expected_count": 8,
+      "predicted_count": 8
+    },
+    {
+      "image_id_hash": "b389a811efc3bde6",
+      "true_positives": 8,
+      "false_positives_strict": 5,
+      "false_positives_vocab": 1,
+      "false_negatives": 5,
+      "expected_count": 13,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "b6cd711b29c11240",
+      "true_positives": 11,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 4,
+      "expected_count": 15,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "b9248340759f4fb7",
+      "true_positives": 10,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 2,
+      "false_negatives": 2,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "b94b2fa9defce46c",
+      "true_positives": 8,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 11,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "b9950bd9682f28ad",
+      "true_positives": 7,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 9,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "ba64ca169bb2b535",
+      "true_positives": 10,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 2,
+      "false_negatives": 4,
+      "expected_count": 14,
+      "predicted_count": 14
+    },
+    {
+      "image_id_hash": "bf3b45fb5a6177f2",
+      "true_positives": 8,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 12,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "bf916eaee30c1812",
+      "true_positives": 11,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 14,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "c02abc7ac1fd3148",
+      "true_positives": 10,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 13,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "c077e34441cf0d97",
+      "true_positives": 12,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 14,
+      "predicted_count": 14
+    },
+    {
+      "image_id_hash": "c80895feea18af2c",
+      "true_positives": 7,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 10,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "c892a99718dba8a2",
+      "true_positives": 9,
+      "false_positives_strict": 0,
+      "false_positives_vocab": 0,
+      "false_negatives": 1,
+      "expected_count": 10,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "cebed5da327ad8c6",
+      "true_positives": 7,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 2,
+      "false_negatives": 4,
+      "expected_count": 11,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "d1ee0829375942d8",
+      "true_positives": 9,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 12,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "d44dfd829c2db2aa",
+      "true_positives": 10,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 12,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "d5084f9589699c09",
+      "true_positives": 7,
+      "false_positives_strict": 0,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 9,
+      "predicted_count": 7
+    },
+    {
+      "image_id_hash": "d55aee08ba9bee2c",
+      "true_positives": 9,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 1,
+      "false_negatives": 2,
+      "expected_count": 11,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "d5d400b1714a0645",
+      "true_positives": 10,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 1,
+      "false_negatives": 1,
+      "expected_count": 11,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "d6cc10d948682924",
+      "true_positives": 7,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 10,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "d8cecaebc590b616",
+      "true_positives": 11,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 14,
+      "predicted_count": 14
+    },
+    {
+      "image_id_hash": "da4c234608d9a07f",
+      "true_positives": 10,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 13,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "db6f6186fde81adb",
+      "true_positives": 6,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 2,
+      "false_negatives": 4,
+      "expected_count": 10,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "db8abe1ef0bf2a72",
+      "true_positives": 9,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "dc64034fab30eb48",
+      "true_positives": 9,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 12,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "de879a63927442df",
+      "true_positives": 8,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 11,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "e029cb8f41d1108d",
+      "true_positives": 10,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 13,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "e19c1459b4b3ad7c",
+      "true_positives": 8,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 12,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "e1ae15f94730650c",
+      "true_positives": 9,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 3,
+      "false_negatives": 3,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "e3ad927693ff6ae6",
+      "true_positives": 8,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 10,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "e7a0b9bf68a954a8",
+      "true_positives": 8,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 12,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "ec506439eb74ecb9",
+      "true_positives": 7,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 5,
+      "expected_count": 12,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "ed008ef63124787d",
+      "true_positives": 7,
+      "false_positives_strict": 5,
+      "false_positives_vocab": 1,
+      "false_negatives": 5,
+      "expected_count": 12,
+      "predicted_count": 12
+    },
+    {
+      "image_id_hash": "f0585fad8c3769af",
+      "true_positives": 7,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 2,
+      "false_negatives": 5,
+      "expected_count": 12,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "f13617e782441930",
+      "true_positives": 5,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 3,
+      "false_negatives": 5,
+      "expected_count": 10,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "f6ba2989f3ad3b65",
+      "true_positives": 11,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 14,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "f6bfa6f7dd9efa4c",
+      "true_positives": 8,
+      "false_positives_strict": 1,
+      "false_positives_vocab": 0,
+      "false_negatives": 1,
+      "expected_count": 9,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "f7bcddb4244de2c4",
+      "true_positives": 10,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 2,
+      "false_negatives": 3,
+      "expected_count": 13,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "f7c70780897425c3",
+      "true_positives": 9,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 1,
+      "false_negatives": 5,
+      "expected_count": 14,
+      "predicted_count": 13
+    },
+    {
+      "image_id_hash": "f855b4dd4d310ac8",
+      "true_positives": 6,
+      "false_positives_strict": 4,
+      "false_positives_vocab": 1,
+      "false_negatives": 4,
+      "expected_count": 10,
+      "predicted_count": 10
+    },
+    {
+      "image_id_hash": "f8e94f65064f3780",
+      "true_positives": 7,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 10,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "f9053099e5007f77",
+      "true_positives": 6,
+      "false_positives_strict": 5,
+      "false_positives_vocab": 1,
+      "false_negatives": 6,
+      "expected_count": 12,
+      "predicted_count": 11
+    },
+    {
+      "image_id_hash": "f96647fc98ea5c02",
+      "true_positives": 6,
+      "false_positives_strict": 3,
+      "false_positives_vocab": 0,
+      "false_negatives": 2,
+      "expected_count": 8,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "fb5fa82a39000ca8",
+      "true_positives": 9,
+      "false_positives_strict": 0,
+      "false_positives_vocab": 0,
+      "false_negatives": 3,
+      "expected_count": 12,
+      "predicted_count": 9
+    },
+    {
+      "image_id_hash": "feaaab01b526ba98",
+      "true_positives": 7,
+      "false_positives_strict": 2,
+      "false_positives_vocab": 1,
+      "false_negatives": 3,
+      "expected_count": 10,
+      "predicted_count": 9
+    }
+  ]
+}

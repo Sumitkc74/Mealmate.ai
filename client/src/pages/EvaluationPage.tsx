@@ -92,7 +92,7 @@ const sections: Array<{
   },
   {
     title: `Repeated assistant runs (${variability.repeats} repeats, ${variability.casesPerRepeat} cases each)`,
-    line: `${variability.passedPerRepeat.join(' and ')} of ${variability.casesPerRepeat} passed per repeat (mean pass rate ${fmt(variability.meanPassRate)}, average share passing per repeat; spread ${fmt(variability.stdev, 2)}; flipping cases ${variability.flippingCases}, cases passing one repeat and failing another), ${variability.calls} calls, measured ${variability.runDate}. This repeated result, not the single 47 of 48 run above, is the latest comparable assistant evidence: five cases failed both repeats (${variability.unanimousFail.join(', ')}). Temperature 0 and author-labelled cases, so a stability signal only.`,
+    line: `${variability.passedPerRepeat.join(' and ')} of ${variability.casesPerRepeat} passed per repeat (mean pass rate ${fmt(variability.meanPassRate)}, average share passing per repeat; spread ${fmt(variability.stdev, 2)}; flipping cases ${variability.flippingCases}, cases passing one repeat and failing another), ${variability.calls} calls, measured ${variability.runDate}. This repeated result, not the single 47 of 48 run above, is the latest comparable assistant evidence: ${variability.unanimousFail.length} cases failed both repeats (${variability.unanimousFail.join(', ')}). Temperature 0 and author-labelled cases, so a stability signal only.`,
     links: reportLinks('variability_eval_report.md', 'variability_eval_results.json'),
   },
   {
