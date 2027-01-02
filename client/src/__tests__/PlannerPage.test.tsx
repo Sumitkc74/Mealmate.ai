@@ -86,6 +86,25 @@ describe('PlannerPage', () => {
     expect(screen.queryByRole('heading', { name: /no plan for this week yet/i })).not.toBeInTheDocument();
   });
 
+  it('shows a short first-time hint under the planner heading', async () => {
+    get.mockImplementation((url: string) => {
+      if (url === '/mealplans') return Promise.resolve({ data: { items: [] } });
+      return Promise.resolve({ data: { items: [], total: 0, pages: 1, page: 1, limit: 12 } });
+    });
+
+    renderPlanner();
+
+    expect(
+      await screen.findByText(/start with one meal/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/make your grocery list from the meals you picked/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /dismiss hint/i })
+    ).toBeInTheDocument();
+  });
+
   it('renders 7 days × 4 box grid when a plan exists', async () => {
     const weekIso = PINNED_WEEK_ISO;
     const plan = {

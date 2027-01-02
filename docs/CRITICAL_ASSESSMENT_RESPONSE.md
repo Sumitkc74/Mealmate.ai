@@ -220,7 +220,11 @@ precision [0.9164, 0.9465], recall [0.7160, 0.7519], strict F1
 [0.7456, 0.7800]. Dec 29 headline per-image rows remain
 owner-local.
 Partial: region/crop measurement (quota), Dec 29 per-image rows,
-limiter DB latency / live AI probe (Render Jan 1).
-Blocked: Gemini quota (region run), Render Jan 1, 2027 probe,
+limiter DB latency.
+Blocked: Gemini quota (region run),
 people (2nd evaluator, usability, audits, multi-kitchen
 provenance).
+Live AI probe done Jan 1, 2027 (~23:13 PST): one production
+Gemini call answered end-to-end in 25,895 ms, exit 0, no retries
+(see docs/PERFORMANCE_RELIABILITY.md). One call proves inference
+answered that night, not a reliability rate.

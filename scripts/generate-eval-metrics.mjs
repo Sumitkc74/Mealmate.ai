@@ -23,6 +23,7 @@
  * test suite) fails instead of shipping drifted numbers.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -92,6 +93,38 @@ function str(file, obj, path) {
     return null;
   }
   return value;
+}
+
+function bool(file, obj, path) {
+  const value = get(obj, path);
+  if (typeof value !== 'boolean') {
+    fail(file, path, 'is missing or not a boolean');
+    return null;
+  }
+  return value;
+}
+
+/**
+ * Version binding for one checked-in dataset/corpus file: its
+ * repo-relative path plus the sha256 of its current bytes.
+ * check-eval-gates.mjs recomputes the hash, so editing a dataset
+ * (or hand-editing the recorded hash) fails the gates until the
+ * affected evaluation is re-run and this file regenerated. The
+ * dataset each report was scored on is the DATASET/CORPUS constant
+ * in its eval script under ai-service/eval/ (run_ai_eval.py,
+ * baseline_compare.py, eval_expanded.py, eval_variability.py,
+ * eval_gemini_verifier.py, eval_gemini.py).
+ */
+function datasetBinding(repoRelativePath) {
+  const path = join(root, repoRelativePath);
+  if (!existsSync(path)) {
+    fail(repoRelativePath, '(file)', 'is missing — cannot bind the benchmark to it');
+    return { path: repoRelativePath, sha256: null };
+  }
+  return {
+    path: repoRelativePath,
+    sha256: createHash('sha256').update(readFileSync(path)).digest('hex'),
+  };
 }
 
 function taskMetrics(file, report, task) {
@@ -430,6 +463,86 @@ function build(reportsDir) {
     fail(variabilityFile, 'live_run', 'passed_per_repeat/unanimous_fail must be arrays');
   }
 
+  // --- Version bindings (model/config/dataset/scorer provenance) ---
+  // Copied from the source reports where they record it; dataset
+  // hashes are computed from the checked-in dataset files above.
+  // Fields a report does not record (e.g. the expanded run's model)
+  // are left out rather than invented — the gate pins what exists.
+  const aiDataset = datasetBinding('ai-service/eval/datasets/ai_eval_dataset.json');
+  const corpus = datasetBinding('ai-service/eval/datasets/corpus_expanded.json');
+  const expandedDataset = datasetBinding('ai-service/eval/datasets/expanded_eval_cases.json');
+  const verifierDataset = datasetBinding('ai-service/eval/datasets/verifier_cases.json');
+  const bindings = {
+    search: {
+      dataset: ai ? str(aiFile, ai, 'dataset') : null,
+      datasetFile: aiDataset,
+      corpusFile: corpus,
+    },
+    rankers: {
+      datasetFile: aiDataset,
+      corpusFile: corpus,
+      statistics: baseline
+        ? {
+            seed: count(baselineFile, baseline, 'statistics.seed'),
+            bootstrapResamples: count(baselineFile, baseline, 'statistics.bootstrap_resamples'),
+            permutations: count(baselineFile, baseline, 'statistics.permutations'),
+          }
+        : null,
+    },
+    expanded: expandedRaw
+      ? {
+          mode: str(expandedFile, expandedRaw, 'mode'),
+          status: str(expandedFile, expandedRaw, 'status'),
+          commit: str(expandedFile, expandedRaw, 'commit'),
+          datasetFile: expandedDataset,
+        }
+      : null,
+    vision: visionRaw
+      ? {
+          dataset: str(visionFile, visionRaw, 'dataset'),
+          fridgeMergedDataset: str(visionFile, visionRaw, 'fridge_detection_merged_run.dataset'),
+          fridgeObjectDataset: str(visionFile, visionRaw, 'fridge_object_run.dataset'),
+        }
+      : null,
+    independentHuman: independentHumanRaw
+      ? {
+          independentOfAuthor: bool(independentHumanFile, independentHumanRaw, 'independent_of_author'),
+          blind: bool(independentHumanFile, independentHumanRaw, 'blind'),
+          complete: bool(independentHumanFile, independentHumanRaw, 'complete'),
+          coverage: rate(independentHumanFile, independentHumanRaw, 'coverage'),
+          raters: count(independentHumanFile, independentHumanRaw, 'raters'),
+          ratedCsv: str(independentHumanFile, independentHumanRaw, 'rated_csv'),
+        }
+      : null,
+    gemini: geminiRaw
+      ? {
+          status: str(geminiFile, geminiRaw, 'status'),
+          temperature: num(geminiFile, geminiRaw, 'temperature', { min: 0 }),
+          maxCallsCap: count(geminiFile, geminiRaw, 'max_calls_cap'),
+          corpusFile: corpus,
+        }
+      : null,
+    verifier: verifierRaw?.live_run
+      ? {
+          mode: str(verifierFile, verifierRaw, 'live_run.mode'),
+          commit: str(verifierFile, verifierRaw, 'live_run.commit'),
+          command: str(verifierFile, verifierRaw, 'live_run.command'),
+          aiUnavailableCases: count(verifierFile, verifierRaw, 'live_run.ai_unavailable_cases'),
+          datasetFile: verifierDataset,
+        }
+      : null,
+    variability: variabilityRaw?.live_run
+      ? {
+          mode: str(variabilityFile, variabilityRaw, 'live_run.mode'),
+          status: str(variabilityFile, variabilityRaw, 'live_run.status'),
+          commit: str(variabilityFile, variabilityRaw, 'live_run.commit'),
+          command: str(variabilityFile, variabilityRaw, 'live_run.command'),
+          repeatsRequested: count(variabilityFile, variabilityRaw, 'live_run.repeats_requested'),
+          datasetFile: expandedDataset,
+        }
+      : null,
+  };
+
   return {
     generatedBy: 'scripts/generate-eval-metrics.mjs',
     sourceReports: [
@@ -454,6 +567,7 @@ function build(reportsDir) {
     gemini,
     verifier,
     variability,
+    bindings,
   };
 }
 

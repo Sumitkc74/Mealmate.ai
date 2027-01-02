@@ -20,6 +20,10 @@ describe('groceryAggregator', () => {
     // Expanded map, mirrored with the client: no protein/fridge
     // category exists, so tofu sits with dairy (refrigerated aisle).
     expect(categorize('Tofu')).toBe('dairy');
+    expect(categorize('Firm tofu')).toBe('dairy');
+    expect(categorize('Extra-firm tofu')).toBe('dairy');
+    expect(categorize('Silken tofu')).toBe('dairy');
+    expect(categorize('Ginger silken tofu')).toBe('dairy');
     expect(categorize('Quinoa')).toBe('pantry');
     expect(categorize('Frozen peas')).toBe('frozen');
     expect(categorize('Ice cream')).toBe('frozen');

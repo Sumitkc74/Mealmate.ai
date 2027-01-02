@@ -27,6 +27,7 @@ from ._text import allergen_term_matches
 from .dietary import dietary_conflict
 from .cache import get_cache
 from .knowledge_graph import get_knowledge_graph
+from .output_validation import allowed_ingredients_for, validate_output
 from .schemas import (
     GeneratedRecipe,
     ImageCredit,
@@ -762,7 +763,8 @@ def generate(req: GenerateRecipeRequest) -> GenerateRecipeResponse:
     Returns ``strategy='llm'`` with ``recipe=None`` + a message when the
     model fails or the result violates the user's allergies or hard
     dietary constraints (vegan/vegetarian/pescatarian/gluten-free/
-    dairy-free). A constraint violation gets one corrective retry —
+    dairy-free), or uses an ingredient outside an explicit "only ..."
+    list in the query. A constraint violation gets one corrective retry —
     the model is told exactly what to remove — before giving up.
     """
     if not gemini.is_available():
@@ -864,6 +866,27 @@ def _generate_once(
             f"breaks the user's {preference} diet. Generate the recipe again "
             "without it, substituting an ingredient that fits the diet."
         )
+
+    # Explicit closed list ("using only tomato, rice and garlic"): the
+    # prompt already says not to invent ingredients; this deterministically
+    # rejects one that slipped into the ingredient list or the prose
+    # (title/description/steps), with the same one-retry correction.
+    allowed = allowed_ingredients_for(req.query, pantry=None)
+    if allowed is not None:
+        violation = validate_output(
+            _recipe_screen_texts(recipe),
+            allowed=allowed,
+            ingredient_names=[i.name for i in recipe.ingredients],
+        )
+        if violation is not None:
+            return None, GenerateRecipeResponse(
+                success=False,
+                strategy="llm",
+                message=(
+                    f"The recipe the AI created used {violation.term}, which "
+                    "was not in the ingredients you listed, so it was not saved."
+                ),
+            ), "\n\nCORRECTION: " + violation.correction(allowed)
 
     return recipe, None, ""
 

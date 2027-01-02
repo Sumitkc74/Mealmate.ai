@@ -231,5 +231,85 @@
       "plan-09",
       "gen-01"
     ]
+  },
+  "bindings": {
+    "search": {
+      "dataset": "eval/datasets/ai_eval_dataset.json",
+      "datasetFile": {
+        "path": "ai-service/eval/datasets/ai_eval_dataset.json",
+        "sha256": "857a849398275d09eb86ce6bc93d384202e031e368a8f80b51aa20f3c9e6594b"
+      },
+      "corpusFile": {
+        "path": "ai-service/eval/datasets/corpus_expanded.json",
+        "sha256": "0d8369dbe01b1260ab16bc40ccb8fcb78b0c80a3db6f73c9d897af11ed59b250"
+      }
+    },
+    "rankers": {
+      "datasetFile": {
+        "path": "ai-service/eval/datasets/ai_eval_dataset.json",
+        "sha256": "857a849398275d09eb86ce6bc93d384202e031e368a8f80b51aa20f3c9e6594b"
+      },
+      "corpusFile": {
+        "path": "ai-service/eval/datasets/corpus_expanded.json",
+        "sha256": "0d8369dbe01b1260ab16bc40ccb8fcb78b0c80a3db6f73c9d897af11ed59b250"
+      },
+      "statistics": {
+        "seed": 20261227,
+        "bootstrapResamples": 10000,
+        "permutations": 10000
+      }
+    },
+    "expanded": {
+      "mode": "live",
+      "status": "measured_live_scorer_fixed_harness",
+      "commit": "9bcc139",
+      "datasetFile": {
+        "path": "ai-service/eval/datasets/expanded_eval_cases.json",
+        "sha256": "28bc41324259953a9d1cff15abe8253c6147591de212e6ae0f2326f919a2c9f4"
+      }
+    },
+    "vision": {
+      "dataset": "AICook v1 (MIT, Karel Cornelis, Roboflow Universe karel-cornelis-q2qqg/aicook-lcv4d)",
+      "fridgeMergedDataset": "Fridge detection merged v1 (CC BY 4.0 as stated; provenance/multi-kitchen unproven)",
+      "fridgeObjectDataset": "fridge-object v1 (CC BY 4.0; provenance/multi-kitchen unproven)"
+    },
+    "independentHuman": {
+      "independentOfAuthor": true,
+      "blind": true,
+      "complete": true,
+      "coverage": 1,
+      "raters": 1,
+      "ratedCsv": "independent_human_eval_rated.csv"
+    },
+    "gemini": {
+      "status": "measured",
+      "temperature": 0,
+      "maxCallsCap": 8,
+      "corpusFile": {
+        "path": "ai-service/eval/datasets/corpus_expanded.json",
+        "sha256": "0d8369dbe01b1260ab16bc40ccb8fcb78b0c80a3db6f73c9d897af11ed59b250"
+      }
+    },
+    "verifier": {
+      "mode": "live",
+      "commit": "0c08411",
+      "command": "eval_gemini_verifier.py --live --confirm-quota --max-calls 60",
+      "aiUnavailableCases": 0,
+      "datasetFile": {
+        "path": "ai-service/eval/datasets/verifier_cases.json",
+        "sha256": "50acc8cebd136b68fb668610b28ceae87be247852f2c4522f83ee10e79d17805"
+      }
+    },
+    "variability": {
+      "mode": "live",
+      "status": "measured_live",
+      "commit": "71407a7",
+      "command": "eval_variability.py --live --confirm-quota --repeats 2 --cases 48 --max-calls 96",
+      "repeatsRequested": 2,
+      "datasetFile": {
+        "path": "ai-service/eval/datasets/expanded_eval_cases.json",
+        "sha256": "28bc41324259953a9d1cff15abe8253c6147591de212e6ae0f2326f919a2c9f4"
+      }
+    }
   }
 }

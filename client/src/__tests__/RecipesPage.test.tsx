@@ -93,6 +93,36 @@ describe('RecipesPage', () => {
     expect(screen.getByText('2 recipes')).toBeInTheDocument();
   });
 
+  it('keeps secondary toggles behind a More options disclosure', async () => {
+    mockedGet.mockResolvedValue({
+      data: { success: true, page: 1, limit: 12, total: 0, pages: 1, items: [] },
+    });
+    renderPage();
+    const user = userEvent.setup();
+
+    const more = await screen.findByRole('button', { name: /^more options$/i });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    // Hidden on phones until opened; sm:contents keeps wider screens
+    // showing the toggles inline as before.
+    expect(document.getElementById('recipe-more-options')).toHaveClass(
+      'hidden',
+      'sm:contents'
+    );
+
+    await user.click(more);
+    expect(
+      screen.getByRole('button', { name: /^fewer options$/i })
+    ).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById('recipe-more-options')).toHaveClass(
+      'flex',
+      'flex-wrap',
+      'gap-2.5'
+    );
+    expect(
+      screen.getByRole('button', { name: /^cookable now$/i })
+    ).toBeInTheDocument();
+  });
+
   it('shows an empty state when no recipes', async () => {
     mockedGet.mockResolvedValueOnce({
       data: { success: true, page: 1, limit: 12, total: 0, pages: 1, items: [] },

@@ -15,6 +15,18 @@
  * cross-dataset strict/recall/vocab floors are gated too.
  * Version binding: model, prompt hash (recomputed from
  * vision.py), scorer version and dataset manifest must match.
+ * The same binding now covers every other gated result where the
+ * source report records provenance (bindings.* in the generated
+ * file): dataset/corpus file hashes are recomputed from the
+ * checked-in files, live runs must record mode/commit/command,
+ * the Gemini config (model, temperature, call cap) and the
+ * ranker statistics config (seed, resamples) are pinned, and
+ * human ratings must record blind/independent/complete coverage.
+ * Changing any of those — or the dataset bytes — fails here
+ * until the affected evaluation is re-run and re-recorded.
+ * Fields a report never recorded (e.g. the expanded run's model)
+ * are not invented; they stay unbound and are named as such in
+ * docs/EVALUATION_METHODOLOGY.md.
  *
  * Freshness: dated live-AI artifacts older than 90 days (human
  * rating 180) fail, so stale results cannot keep satisfying the
@@ -130,6 +142,139 @@ if (!manifest?.name || !manifest?.sample_images || !manifest?.classes || manifes
   failures.push('vision benchmark dataset manifest incomplete');
 }
 
+// --- Version binding for the remaining gated results ---
+// bindings.* is copied/computed by generate-eval-metrics.mjs from
+// the source reports and checked-in dataset files; --check there
+// proves the generated file matches the reports, and the checks
+// below prove the recorded provenance is the gated provenance.
+const b = m.bindings ?? {};
+let bindingChecks = 0;
+const bind = (ok, message) => {
+  bindingChecks += 1;
+  if (!ok) failures.push(message);
+};
+const fileHashMatches = (label, binding) => {
+  let current = null;
+  try {
+    current = createHash('sha256')
+      .update(readFileSync(join(root, binding?.path ?? '')))
+      .digest('hex');
+  } catch {
+    current = null;
+  }
+  bind(
+    Boolean(binding?.path) && /^[0-9a-f]{64}$/.test(binding?.sha256 ?? '') && current === binding.sha256,
+    `${label} dataset binding mismatch (${binding?.path} sha256 ${binding?.sha256}); ` +
+      'the dataset changed since the benchmark or the hash was edited — re-run the eval'
+  );
+};
+const commitOk = (value) => /^[0-9a-f]{7,40}$/.test(value ?? '');
+const near = (a, c, tol = 0.001) =>
+  typeof a === 'number' && typeof c === 'number' && Math.abs(a - c) <= tol;
+
+// Search / recommend / similar + safety (classical, no model):
+// bound to the exact labelled dataset and corpus bytes.
+bind(b.search?.dataset === 'eval/datasets/ai_eval_dataset.json',
+  `search benchmark dataset ${b.search?.dataset} is not the gated dataset`);
+fileHashMatches('search', b.search?.datasetFile);
+fileHashMatches('search corpus', b.search?.corpusFile);
+bind(m.corpusSize === m.rankers?.corpusRecipes,
+  `corpus size mismatch: search ${m.corpusSize} vs rankers ${m.rankers?.corpusRecipes}`);
+
+// Ranker comparison: same dataset/corpus, pinned statistics config.
+fileHashMatches('rankers', b.rankers?.datasetFile);
+fileHashMatches('rankers corpus', b.rankers?.corpusFile);
+bind(b.rankers?.statistics?.seed === 20261227,
+  `rankers statistics seed ${b.rankers?.statistics?.seed} is not the gated seed 20261227`);
+bind(b.rankers?.statistics?.bootstrapResamples === 10000 &&
+     b.rankers?.statistics?.permutations === 10000,
+  'rankers statistics resamples/permutations are not the gated 10000/10000');
+
+// Expanded live Gemini check: live mode, measured status, commit,
+// exact case-file bytes. (Its model was not recorded — unbound.)
+bind(b.expanded?.mode === 'live',
+  `expanded benchmark mode ${b.expanded?.mode} is not live`);
+bind(b.expanded?.status === 'measured_live_scorer_fixed_harness',
+  `expanded benchmark status ${b.expanded?.status} is not the gated measured status`);
+bind(commitOk(b.expanded?.commit),
+  `expanded benchmark commit ${b.expanded?.commit} is not a recorded commit`);
+fileHashMatches('expanded', b.expanded?.datasetFile);
+bind(
+  Object.values(m.expanded?.byKind ?? {}).reduce((sum, k) => sum + (k.cases ?? 0), 0) ===
+    m.expanded?.cases,
+  'expanded by-kind case counts do not sum to its case total'
+);
+
+// Vision cross-dataset runs: named datasets, no scorer-bug runs,
+// pinned model (the prompt/scorer/manifest binding is above).
+bind(Boolean(b.vision?.dataset) && Boolean(b.vision?.fridgeMergedDataset) &&
+     Boolean(b.vision?.fridgeObjectDataset),
+  'vision benchmark dataset names incomplete');
+bind(m.vision?.fridgeMerged?.scorerBug === false &&
+     m.vision?.fridgeObject?.scorerBug === false,
+  'vision cross-dataset run is flagged scorerBug — superseded figures must not gate');
+bind(m.vision?.model === 'gemini-3.5-flash-lite',
+  `vision model ${m.vision?.model} is not the gated model; re-run the vision eval`);
+
+// Human ratings: counts must reproduce the agreement rate, and the
+// independent rating must stay blind, independent and complete.
+bind(m.human?.raters >= 1 &&
+     near(m.human?.agreement, m.human?.agreementCount / m.human?.ratedRows),
+  'human agreement does not match its agreement/rated counts');
+bind(b.independentHuman?.independentOfAuthor === true &&
+     b.independentHuman?.blind === true &&
+     b.independentHuman?.complete === true &&
+     b.independentHuman?.coverage === 1 &&
+     b.independentHuman?.raters >= 1 &&
+     Boolean(b.independentHuman?.ratedCsv),
+  'independent human rating is not recorded blind/independent/complete');
+bind(m.independentHuman?.ratedRows === m.independentHuman?.totalRows &&
+     near(m.independentHuman?.agreement,
+       m.independentHuman?.agreementCount / m.independentHuman?.ratedRows),
+  'independent human agreement does not match its counts/coverage');
+
+// Small Gemini grounding check: pinned model/config, corpus bytes.
+bind(m.gemini?.model === 'gemini-3.5-flash-lite',
+  `gemini model ${m.gemini?.model} is not the gated model; re-run the gemini eval`);
+bind(b.gemini?.status === 'measured' && b.gemini?.temperature === 0,
+  `gemini benchmark status/temperature ${b.gemini?.status}/${b.gemini?.temperature} is not measured at temperature 0`);
+bind(m.gemini?.callsMade <= b.gemini?.maxCallsCap,
+  `gemini calls ${m.gemini?.callsMade} exceed the recorded cap ${b.gemini?.maxCallsCap}`);
+fileHashMatches('gemini corpus', b.gemini?.corpusFile);
+
+// Live verifier: live mode (never the mock harness summary),
+// commit/command recorded, no unavailable cases, full case set,
+// precision/recall reproducible from tp/fp/fn, exact case bytes.
+bind(b.verifier?.mode === 'live' && commitOk(b.verifier?.commit) &&
+     (b.verifier?.command ?? '').includes('--live'),
+  'verifier benchmark is not a recorded live run (mode/commit/command)');
+bind(b.verifier?.aiUnavailableCases === 0 &&
+     m.verifier?.cases === m.verifier?.casesTotal,
+  'verifier benchmark did not evaluate the full case set live');
+bind(near(m.verifier?.precision, m.verifier?.tp / (m.verifier?.tp + m.verifier?.fp)) &&
+     near(m.verifier?.recall, m.verifier?.tp / (m.verifier?.tp + m.verifier?.fn)),
+  'verifier precision/recall do not match its tp/fp/fn counts');
+fileHashMatches('verifier', b.verifier?.datasetFile);
+
+// Repeated-run variability: live measured run over the same
+// expanded case file, all requested repeats completed, mean
+// reproducible from the per-repeat passes.
+bind(b.variability?.mode === 'live' && b.variability?.status === 'measured_live' &&
+     commitOk(b.variability?.commit) &&
+     (b.variability?.command ?? '').includes('--live'),
+  'variability benchmark is not a recorded live run (mode/status/commit/command)');
+bind(m.variability?.repeats === b.variability?.repeatsRequested &&
+     Array.isArray(m.variability?.passedPerRepeat) &&
+     m.variability.passedPerRepeat.length === m.variability?.repeats &&
+     near(m.variability?.meanPassRate,
+       m.variability.passedPerRepeat.reduce((sum, n) => sum + n, 0) /
+         (m.variability.repeats * m.variability.casesPerRepeat)),
+  'variability repeats/mean do not match the recorded live run');
+bind(m.variability?.casesPerRepeat === m.expanded?.cases,
+  'variability and expanded case counts differ — not the same case set');
+fileHashMatches('variability', b.variability?.datasetFile);
+
+
 if (failures.length > 0) {
   console.error('Eval gates FAILED:');
   for (const failure of failures) console.error(`  - ${failure}`);
@@ -137,6 +282,6 @@ if (failures.length > 0) {
 }
 console.log(
   `Eval gates passed — ${gates.length} floors, ${ceilings.length} ceilings, ` +
-    `${freshness.length} freshness checks ` +
+    `${freshness.length} freshness checks, ${bindingChecks} version-binding checks ` +
     `checked against ${metricsPath}.`
 );

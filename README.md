@@ -388,7 +388,7 @@ Retrieval grounding is measured separately by `ai-service/eval/eval_rag.py` (8 h
 
 MealMate is a CS628 (Software Architecture) masters project (Team T03) at City University of Seattle, built by **Sumit K C**, **Thao Bui**, and **Vishal Krishna Kumar** (instructor: Prof. Sivakumar Visweswaran).
 
-Sumit's contribution: the RAG service, API connections, React pantry interface, and assistant integration. Apart from that, the work was built and reviewed as shared team work across four areas — the website and guest experience; the server, data, and realtime updates; the AI service (recommendations, assistant, planner, verification, vision, fallbacks); and testing, CI, hosting, and documentation. Those shared areas are not attributed to individual members. The same structure is shown on the live [About page](https://mealmate-ai.sumitkc74.com.np/about).
+Sumit's contribution: the RAG service, API connections, React pantry interface, and assistant integration. Apart from that, the work was built and reviewed as shared team work across four areas — the website and guest experience; the server, data, and realtime updates; the AI service (recommendations, assistant, planner, verification, vision, fallbacks); and testing, CI, hosting, and documentation. Those shared areas are not attributed to individual members. The same structure is shown on the live [About page](https://mealmate-ai.sumitkc74.com.np/about) and recorded in [`docs/CONTRIBUTIONS.md`](docs/CONTRIBUTIONS.md).
 
 ---
 

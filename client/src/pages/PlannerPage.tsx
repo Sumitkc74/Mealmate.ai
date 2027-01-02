@@ -12,6 +12,7 @@ import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
+import { DismissibleHint } from '@/components/ui/DismissibleHint';
 import { UndoToast, useUndoToast } from '@/components/ui/UndoToast';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { RecipeDrawer } from '@/components/planner/RecipeDrawer';
@@ -1130,11 +1131,15 @@ export function PlannerPage() {
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
             Tap <span className="font-semibold text-ink">+ Add</span> in any
-            box to add recipes (up to {MAX_ITEMS_PER_SLOT} per box, drinks
-            included), and use − and + on a meal to set servings to cook.
-            Servings change grocery amounts and nutrition totals.
+            box to add recipes. Servings you set change grocery amounts and
+            nutrition totals.
           </p>
         </header>
+
+        <DismissibleHint hintKey="planner-first-time">
+          Start with one meal — you do not need to fill every box. When you
+          are ready, make your grocery list from the meals you picked.
+        </DismissibleHint>
 
         {!isAuthed && (
           <div className="rounded-xl border border-line bg-card px-4 py-3.5 text-sm text-ink-soft">

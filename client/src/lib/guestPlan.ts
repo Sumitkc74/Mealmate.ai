@@ -85,6 +85,7 @@ const COUNT_UNIT_ALIASES: Record<string, string> = {
 const CATEGORY_KEYWORDS: Array<{ category: GroceryCategory; words: string[] }> = [
   { category: 'spices', words: ['black pepper', 'white pepper', 'peppercorn', 'chili flakes', 'chilli flakes', 'red pepper flakes', 'chili powder', 'chilli powder', 'curry powder', 'garam masala', 'garlic powder', 'onion powder', 'ginger powder', 'turmeric powder', 'mustard seed'] },
   { category: 'pantry', words: ['peanut butter', 'almond butter', 'cashew butter', 'coconut milk', 'coconut cream', 'tomato sauce', 'tomato paste', 'canned tomato', 'fish sauce', 'oyster sauce', 'chicken broth', 'chicken stock', 'beef broth', 'beef stock', 'vegetable broth', 'vegetable stock', 'egg noodle'] },
+  { category: 'dairy', words: ['firm tofu', 'extra firm tofu', 'silken tofu'] },
   { category: 'produce', words: ['bell pepper', 'chili pepper', 'chilli pepper', 'jalapeno', 'green onion', 'spring onion', 'sweet potato'] },
   { category: 'beverages', words: ['coconut water', 'lemon juice', 'lime juice', 'orange juice', 'apple juice', 'hot chocolate'] },
   { category: 'frozen', words: ['frozen', 'ice cream', 'sorbet', 'popsicle'] },

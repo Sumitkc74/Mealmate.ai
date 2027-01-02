@@ -54,10 +54,10 @@ export class PersistentRateLimitStore implements Store {
     }
   }
 
-  private fallbackIncrement(bucketKey: string, resetTime: Date) {
+  private addToFallback(bucketKey: string, resetTime: Date, amount: number) {
     this.pruneFallback();
     const current = this.fallback.get(bucketKey);
-    const count = (current?.count ?? 0) + 1;
+    const count = (current?.count ?? 0) + amount;
     // Re-insert so Map order tracks recency for eviction.
     this.fallback.delete(bucketKey);
     this.fallback.set(bucketKey, { count, resetTime });
@@ -65,17 +65,39 @@ export class PersistentRateLimitStore implements Store {
     return { totalHits: count, resetTime };
   }
 
+  private fallbackIncrement(bucketKey: string, resetTime: Date) {
+    return this.addToFallback(bucketKey, resetTime, 1);
+  }
+
+  /**
+   * Atomically claim the pending fallback hits for a bucket.
+   * Synchronous (no await between read and delete), so when several
+   * increments race to reconcile after an outage only the first one
+   * claims the pending hits; the rest see none and cannot fold the
+   * same hits into Mongo a second time. The caller must restore the
+   * claimed hits to the fallback if its Mongo write fails.
+   */
+  private claimPending(bucketKey: string): number {
+    const pending = this.fallback.get(bucketKey)?.count ?? 0;
+    if (pending > 0) this.fallback.delete(bucketKey);
+    return pending;
+  }
+
   async increment(key: string) {
     const { key: bucketKey, resetTime } = this.bucket(key);
     if (mongoose.connection.readyState !== 1) {
       return this.fallbackIncrement(bucketKey, resetTime);
     }
+    let pending = 0;
     try {
       // Reconcile: hits counted in memory while Mongo was down are
       // folded into the persistent count on the first successful
-      // write for this bucket, then cleared so they count once.
+      // write for this bucket. Claim them synchronously, before the
+      // await, so concurrent increments cannot fold them again; a
+      // fallback hit recorded while this write is in flight stays in
+      // the map and folds on a later write.
       this.pruneFallback();
-      const pending = this.fallback.get(bucketKey)?.count ?? 0;
+      pending = this.claimPending(bucketKey);
       const doc = await AiUsageCounter.findOneAndUpdate(
         { key: bucketKey },
         {
@@ -84,11 +106,14 @@ export class PersistentRateLimitStore implements Store {
         },
         { upsert: true, new: true }
       ).lean();
-      if (pending > 0) this.fallback.delete(bucketKey);
       return { totalHits: doc?.count ?? 1 + pending, resetTime };
     } catch (err) {
       logger.warn({ err }, 'Persistent rate-limit store unavailable; using memory fallback');
-      return this.fallbackIncrement(bucketKey, resetTime);
+      // The write failed, so the claimed pending hits were not folded
+      // into Mongo: restore them plus this hit, merging with any
+      // fallback hits recorded while the write was in flight, so a
+      // later successful write folds each hit exactly once.
+      return this.addToFallback(bucketKey, resetTime, pending + 1);
     }
   }
 

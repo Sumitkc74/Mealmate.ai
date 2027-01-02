@@ -414,6 +414,28 @@ does and does not mean. Per-harness detail lives in
   source hash recomputed from `ai-service/app/vision.py`, scorer
   version and dataset manifest must match the recorded benchmark,
   so a prompt edit fails the gates until the eval is re-run.
+  Extended Jan 1, 2027 to every other gated result where the
+  source report records provenance (`bindings.*` in the generated
+  file, copied/computed by the generator and covered by its
+  `--check`): search/rankers are bound to the sha256 of
+  `ai_eval_dataset.json` + `corpus_expanded.json` and the ranker
+  statistics config (seed 20261227, 10000 resamples/permutations);
+  expanded/variability to live mode, measured status, recorded
+  commit and the sha256 of `expanded_eval_cases.json`; the
+  verifier to live mode/commit/command, zero unavailable cases,
+  the full 60-case set and the sha256 of `verifier_cases.json`;
+  the Gemini check to its model, temperature 0, call cap and the
+  corpus hash; vision cross-dataset runs to their named datasets
+  with no scorer-bug figures; human ratings to counts that
+  reproduce the agreement rate, the independent rating to
+  blind/independent/complete coverage. Tamper tests for each
+  binding live in `client/src/__tests__/evalMetricsGenerated.test.ts`
+  (which also fails `--check` when a source report, not just the
+  generated file, is edited). Not bound, because the reports do
+  not record it and it is not invented here: the expanded and
+  variability runs' model, the verifier's model, and any scorer
+  version for the non-vision harnesses — a model change there
+  would not fail the gates until those runs record it.
 
 ## Corrected-vocabulary fresh runs (Dec 29, 2026) — current figures
 

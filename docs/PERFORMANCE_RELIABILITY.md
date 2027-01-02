@@ -168,4 +168,50 @@ the schedule is the owner's decision. Not run against production
 when added (daily quota exhausted that day). Dec 29, 2026 attempt
 failed HTTP 503 in 607 ms against a local server that was not
 running — that is not a live probe and proves nothing about
-production AI availability; a production run is still needed.
+production AI availability.
+
+Recorded production run, Jan 1, 2027 (~23:13 PST), after Render
+resumed: `node scripts/ai-probe.mjs --confirm-quota` against
+https://mealmate-ai.sumitkc74.com.np returned "AI answered
+end-to-end" in 25,895 ms, exit 0, exactly 1 Gemini call, no
+retries. This proves one real inference answered through the
+guest-demo endpoint that night; the ~26 s elapsed is consistent
+with a free-tier cold wake, and one call is not a reliability or
+latency rate.
+
+## Concurrent load/stress script (added Jan 1, 2027, mock run)
+
+`node scripts/load-test.mjs` ramps concurrency stages against the
+read-only routes `GET /api/health` and `GET /api/recipes?limit=20`
+(in rotation, no credentials, nothing written) and reports
+throughput [requests/second], errors, status counts, and
+median/p95/p99/max latency [typical / slow end / near-worst /
+worst]. The target host must be localhost/127.0.0.1/::1 — any
+other host, production included, is refused before any request
+(verified: the production URL exits 2 with no requests made).
+`--self-test` covers the percentile/error statistics and that
+guard. Against a real local server:
+`node scripts/load-test.mjs --base-url http://127.0.0.1:5000`
+(not run here — no local MealMate server/database was up).
+
+Recorded run, Jan 1, 2027, `--mock --stages 1,10,25,50
+--requests-per-stage 200` on the shared development VM. The mock
+is an in-process server with seeded artificial latency
+(health ~0.5–2.5 ms, recipes ~3–15 ms), so these numbers measure
+the load client + mock + noisy VM CPU, **not MealMate** — they
+prove the harness, stage ramp and statistics end to end, and
+nothing about production capacity:
+
+| Concurrency | Requests | Throughput | Median | p95 | p99 | Max | Errors |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 200 | 52.9 req/s | 9.9 ms | 65.3 ms | 71.0 ms | 78.4 ms | 0 |
+| 10 | 200 | 239.4 req/s | 19.4 ms | 112.0 ms | 167.8 ms | 169.7 ms | 0 |
+| 25 | 200 | 300.4 req/s | 71.3 ms | 287.7 ms | 395.8 ms | 471.4 ms | 0 |
+| 50 | 200 | 627.6 req/s | 69.4 ms | 294.7 ms | 308.7 ms | 309.3 ms | 0 |
+
+All 800 responses were HTTP 200. Latencies sit well above the
+mock's artificial delay, which is the shared VM's scheduling
+noise; compare shapes across stages, not absolutes. A real
+local-server run (with MongoDB) is still needed for any
+MealMate capacity claim, and production must never be the
+target.

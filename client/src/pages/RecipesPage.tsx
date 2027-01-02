@@ -277,6 +277,15 @@ export function RecipesPage() {
   );
 
   const [showFilters, setShowFilters] = useState(false);
+  // Progressive disclosure on phones: the four secondary toggles start
+  // behind "More options" so search stays first; wider screens always
+  // show them (sm:contents below). Start open when a toggle arrived
+  // active in the URL, so an active choice is never hidden.
+  const [showMoreOptions, setShowMoreOptions] = useState(
+    () => favoritesOnly || searchByMeaning || cookableOnly || allergenFreeOnly
+  );
+  const moreOptionsActive =
+    favoritesOnly || searchByMeaning || cookableOnly || allergenFreeOnly;
   const { favoriteIds } = useFavorites();
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -575,6 +584,25 @@ export function RecipesPage() {
           <div className="flex flex-wrap items-center gap-2.5 sm:contents">
           <Button
             type="button"
+            variant="secondary"
+            aria-expanded={showMoreOptions}
+            aria-controls="recipe-more-options"
+            onClick={() => setShowMoreOptions((open) => !open)}
+            className="sm:hidden"
+          >
+            {showMoreOptions ? 'Fewer options' : 'More options'}
+            {!showMoreOptions && moreOptionsActive ? ' · on' : ''}
+          </Button>
+          <div
+            id="recipe-more-options"
+            className={
+              showMoreOptions
+                ? 'flex w-full flex-wrap items-center gap-2.5 sm:contents'
+                : 'hidden sm:contents'
+            }
+          >
+          <Button
+            type="button"
             variant={searchByMeaning ? 'primary' : 'secondary'}
             aria-pressed={searchByMeaning}
             title="Match what your words mean, not just exact words"
@@ -635,6 +663,7 @@ export function RecipesPage() {
           >
             Hide my allergens
           </Button>
+          </div>
           <Button
             type="button"
             variant="secondary"

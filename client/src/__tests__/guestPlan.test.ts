@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   aggregateGuestGrocery,
   applyPortionsToItem,
+  categorizeIngredient,
   computeGuestWeeklyNutrition,
   collectPlanRecipes,
   filterAllergyConflictRecipes,
@@ -60,6 +61,17 @@ function makePlan(): MealPlan {
 }
 
 describe('guestPlan helpers', () => {
+  it('puts firm, extra-firm and silken tofu with dairy, not produce', () => {
+    // No protein/fridge category exists, so tofu sits with dairy
+    // (refrigerated aisle) — including the named firmness phrases,
+    // even alongside a produce word.
+    expect(categorizeIngredient('Firm tofu')).toBe('dairy');
+    expect(categorizeIngredient('Extra-firm tofu')).toBe('dairy');
+    expect(categorizeIngredient('Silken tofu')).toBe('dairy');
+    expect(categorizeIngredient('Ginger silken tofu')).toBe('dairy');
+    expect(categorizeIngredient('Tofu')).toBe('dairy');
+  });
+
   it('collects the recipes assigned across all slots', () => {
     const recipes = collectPlanRecipes(makePlan());
     expect(recipes.map((r) => r.title)).toEqual(['Tomato Soup', 'Pasta', 'Tomato Soup']);

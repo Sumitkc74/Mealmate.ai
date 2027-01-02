@@ -193,7 +193,10 @@ def _violates_allergy(recipe: Recipe, allergies: list[str]) -> bool:
     # LLM-path validation below.
     expanded = get_knowledge_graph().expand_allergens(allergies)
     norm = [a for a in (a.lower().strip() for a in expanded) if a]
-    for ing in recipe.ingredients:
+    # Title too, mirroring the dietary screen and recipe_gen: a dish
+    # named for an allergen ("Peanut Noodles") must not slip through
+    # just because its ingredient list omits the word.
+    for ing in (recipe.title, *recipe.ingredients):
         ing_l = ing.lower()
         if any(_term_matches_ingredient(a, ing_l) for a in norm):
             return True

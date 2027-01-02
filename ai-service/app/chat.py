@@ -19,6 +19,12 @@ from typing import Any, Iterator
 from pydantic import ValidationError
 
 from . import gemini
+from .dietary import hard_dietary_terms
+from .output_validation import (
+    OutputViolation,
+    allowed_ingredients_for,
+    validate_output,
+)
 from .schemas import (
     AddToPlanAction,
     ChatAction,
@@ -292,6 +298,57 @@ def _coerce_actions(raw: Any) -> list[ChatAction]:
     return out
 
 
+
+def _allowed_for(req: ChatRequest) -> list[str] | None:
+    """Closed ingredient list when the user explicitly restricted the
+    answer ("only tomato and rice", "only what's in my pantry")."""
+    last = req.messages[-1].content if req.messages else ""
+    return allowed_ingredients_for(last, req.pantry)
+
+
+def _needs_output_validation(req: ChatRequest) -> bool:
+    return bool(
+        req.allergies
+        or hard_dietary_terms(req.dietary_preferences)
+        or _allowed_for(req) is not None
+    )
+
+
+def _validate_reply(
+    req: ChatRequest, reply_text: str, actions: list[ChatAction]
+) -> OutputViolation | None:
+    """Deterministic allergy / hard-diet / invented-ingredient check of
+    the model's reply and any plan action it wants to take. The prompt
+    asks the model to honour these; this verifies it did."""
+    texts = [reply_text] + [a.recipe_query for a in actions]
+    return validate_output(
+        texts,
+        allergies=req.allergies,
+        preferences=req.dietary_preferences,
+        allowed=_allowed_for(req),
+    )
+
+
+def _rejected_reply(violation: OutputViolation) -> str:
+    if violation.kind == "allergy":
+        return (
+            "I could not come up with an answer that fits your allergy "
+            "list, so I have not suggested or planned anything. Please "
+            "try asking in a different way."
+        )
+    if violation.kind == "dietary":
+        return (
+            f"I could not come up with an answer that fits your "
+            f"{violation.preference} preference, so I have not suggested "
+            "or planned anything. Please try asking in a different way."
+        )
+    return (
+        "I could not come up with an answer using only the ingredients "
+        "you listed, so I have not suggested or planned anything. "
+        "Please try asking in a different way."
+    )
+
+
 def reply(req: ChatRequest) -> ChatResponse:
     if not req.messages:
         return ChatResponse(reply="Ask me anything!", strategy="fallback", suggestions=_DEFAULT_SUGGESTIONS)
@@ -308,57 +365,69 @@ def reply(req: ChatRequest) -> ChatResponse:
         {"role": m.role, "content": m.content} for m in req.messages[:-1]
     ]
     last_user = req.messages[-1].content
-    try:
-        text = gemini.generate_chat(
-            system=system,
-            history=history,
-            user_message=last_user,
-            json_mode=True,
-            max_output_tokens=1024,
-        )
-    except gemini.GeminiQuotaError as quota_exc:
-        # Free-tier daily quota burnt out (or rate-limit window hit). Show a
-        # honest, actionable message instead of the generic "try rephrasing"
-        # fallback, which would have the user blaming themselves for an
-        # upstream billing limit.
+    correction = ""
+    for _attempt in range(2):
+        try:
+            text = gemini.generate_chat(
+                system=system + correction,
+                history=history,
+                user_message=last_user,
+                json_mode=True,
+                max_output_tokens=1024,
+            )
+        except gemini.GeminiQuotaError as quota_exc:
+            return ChatResponse(
+                reply=_quota_error_reply(req, quota_exc),
+                strategy="fallback",
+                suggestions=_DEFAULT_SUGGESTIONS,
+            )
+        except gemini.GeminiModelError as model_exc:
+            return ChatResponse(
+                reply=_model_unavailable_reply(req, model_exc),
+                strategy="fallback",
+                suggestions=_DEFAULT_SUGGESTIONS,
+            )
+        if not text:
+            return ChatResponse(
+                reply=_model_error_reply(req),
+                strategy="fallback",
+                suggestions=_DEFAULT_SUGGESTIONS,
+            )
+
+        parsed = gemini.parse_json(text)
+        if isinstance(parsed, dict):
+            reply_text = str(parsed.get("reply") or "").strip()
+            actions = _coerce_actions(parsed.get("actions"))
+        else:
+            # Model ignored the JSON contract — fall back to raw text.
+            reply_text = text.strip()
+            actions = []
+
+        if not reply_text:
+            reply_text = "Done."
+
+        violation = _validate_reply(req, reply_text, actions)
+        if violation is None:
+            return ChatResponse(
+                reply=reply_text,
+                strategy="llm",
+                suggestions=_suggest_followups(reply_text),
+                actions=actions,
+            )
+        if _attempt == 0:
+            correction = "\n\nCORRECTION: " + violation.correction(
+                _allowed_for(req)
+            )
+            continue
+        # Still violating after the correction: reject rather than show
+        # or act on it (actions are dropped with the reply).
         return ChatResponse(
-            reply=_quota_error_reply(req, quota_exc),
+            reply=_rejected_reply(violation),
             strategy="fallback",
             suggestions=_DEFAULT_SUGGESTIONS,
+            actions=[],
         )
-    except gemini.GeminiModelError as model_exc:
-        # Configured model retired / unknown (API 404). Not a wording
-        # problem, so do not fall through to the "came back empty" message.
-        return ChatResponse(
-            reply=_model_unavailable_reply(req, model_exc),
-            strategy="fallback",
-            suggestions=_DEFAULT_SUGGESTIONS,
-        )
-    if not text:
-        return ChatResponse(
-            reply=_model_error_reply(req),
-            strategy="fallback",
-            suggestions=_DEFAULT_SUGGESTIONS,
-        )
-
-    parsed = gemini.parse_json(text)
-    if isinstance(parsed, dict):
-        reply_text = str(parsed.get("reply") or "").strip()
-        actions = _coerce_actions(parsed.get("actions"))
-    else:
-        # Model ignored the JSON contract — fall back to using the raw text.
-        reply_text = text.strip()
-        actions = []
-
-    if not reply_text:
-        reply_text = "Done."
-
-    return ChatResponse(
-        reply=reply_text,
-        strategy="llm",
-        suggestions=_suggest_followups(reply_text),
-        actions=actions,
-    )
+    raise AssertionError("unreachable")  # pragma: no cover
 
 
 def stream_reply(req: ChatRequest) -> Iterator[str]:
@@ -393,6 +462,12 @@ def stream_reply(req: ChatRequest) -> Iterator[str]:
         {"role": m.role, "content": m.content} for m in req.messages[:-1]
     ]
     last_user = req.messages[-1].content
+    # With an allergy / hard diet / closed ingredient list in play, the
+    # reply must pass deterministic validation before the user sees any
+    # of it, so tokens are buffered and sent once validated (or replaced
+    # by the corrected/rejected reply). Unconstrained chats stream as
+    # before.
+    buffer_only = _needs_output_validation(req)
 
     try:
         stream = gemini.generate_chat_stream(
@@ -469,7 +544,8 @@ def stream_reply(req: ChatRequest) -> Iterator[str]:
                 chunk_text = "".join(out_chars)
                 if chunk_text:
                     accumulated_reply.append(chunk_text)
-                    yield f"data: {json.dumps({'type': 'token', 'chunk': chunk_text})}\n\n"
+                    if not buffer_only:
+                        yield f"data: {json.dumps({'type': 'token', 'chunk': chunk_text})}\n\n"
                 if not finished_reply:
                     buffer = ""
 
@@ -522,13 +598,60 @@ def stream_reply(req: ChatRequest) -> Iterator[str]:
     if not reply_text:
         reply_text = "Done."
 
+    strategy = "llm"
+    violation = _validate_reply(req, reply_text, actions) if buffer_only else None
+    if violation is not None:
+        # One corrective retry (non-streamed; nothing unsafe was sent),
+        # then reject instead of showing/acting on a violating reply.
+        corrected: tuple[str, list[ChatAction]] | None = None
+        try:
+            retry_text = gemini.generate_chat(
+                system=system
+                + "\n\nCORRECTION: "
+                + violation.correction(_allowed_for(req)),
+                history=history,
+                user_message=last_user,
+                json_mode=True,
+                max_output_tokens=1024,
+            )
+        except Exception:
+            retry_text = None
+        if retry_text:
+            retry_parsed = gemini.parse_json(retry_text)
+            if isinstance(retry_parsed, dict):
+                corrected = (
+                    str(retry_parsed.get("reply") or "").strip(),
+                    _coerce_actions(retry_parsed.get("actions")),
+                )
+            else:
+                corrected = (retry_text.strip(), [])
+        if (
+            corrected
+            and corrected[0]
+            and _validate_reply(req, corrected[0], corrected[1]) is None
+        ):
+            reply_text, actions = corrected
+        else:
+            reply_text = _rejected_reply(violation)
+            actions = []
+            strategy = "fallback"
+
+    if buffer_only:
+        yield f"data: {json.dumps({'type': 'token', 'chunk': reply_text})}\n\n"
     action_dicts = [a.model_dump() for a in actions]
-    suggestions = [s.model_dump() for s in _suggest_followups(reply_text)]
+    suggestions = [
+        s.model_dump()
+        for s in (
+            _suggest_followups(reply_text)
+            if strategy == "llm"
+            else _DEFAULT_SUGGESTIONS
+        )
+    ]
 
     done_payload = {
         "type": "done",
         "reply": reply_text,
-        "strategy": "llm",
+        "strategy": strategy,
         "suggestions": suggestions,
         "actions": action_dicts,
     }

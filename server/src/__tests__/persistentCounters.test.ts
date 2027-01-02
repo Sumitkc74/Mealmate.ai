@@ -91,6 +91,54 @@ describe('persistent rate-limit fallback recovery', () => {
     await expect(store.increment('user:9')).resolves.toMatchObject({ totalHits: 4 });
   });
 
+  it('does not double-fold pending hits when increments race during recovery', async () => {
+    const store = new PersistentRateLimitStore('test-reconcile-race');
+    store.init({ windowMs: 15 * 60 * 1000 } as never);
+    // Simulate five hits counted in memory while Mongo was down.
+    const bucket = (store as never as { bucket(k: string): { key: string; resetTime: Date } })
+      .bucket('user:10');
+    const fallback = (store as never as { fallback: Map<string, unknown> }).fallback;
+    fallback.set(bucket.key, { count: 5, resetTime: bucket.resetTime });
+    // Ten increments race on the first writes after recovery: the five
+    // pending hits must fold exactly once, so the total is 5 + 10 = 15,
+    // not 10 x (1 + 5). Only the claimer sees a jump; the rest count 1.
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => store.increment('user:10'))
+    );
+    expect(Math.max(...results.map((r) => r.totalHits))).toBe(15);
+    expect(fallback.size).toBe(0);
+    await expect(store.increment('user:10')).resolves.toMatchObject({ totalHits: 16 });
+  });
+
+  it('restores claimed pending hits when the recovery write fails', async () => {
+    const store = new PersistentRateLimitStore('test-reconcile-failure');
+    store.init({ windowMs: 15 * 60 * 1000 } as never);
+    const bucket = (store as never as { bucket(k: string): { key: string; resetTime: Date } })
+      .bucket('user:11');
+    const fallback = (store as never as {
+      fallback: Map<string, { count: number; resetTime: Date }>;
+    }).fallback;
+    fallback.set(bucket.key, { count: 2, resetTime: bucket.resetTime });
+    // The recovery write fails: the two claimed hits plus this one go
+    // back to the fallback instead of being lost.
+    const spy = jest
+      .spyOn(AiUsageCounter, 'findOneAndUpdate')
+      .mockImplementationOnce((() => ({
+        lean: async () => {
+          throw new Error('mongo unavailable');
+        },
+      })) as never);
+    try {
+      await expect(store.increment('user:11')).resolves.toMatchObject({ totalHits: 3 });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(fallback.get(bucket.key)?.count).toBe(3);
+    // Next successful write folds the restored hits once: 3 + 1 = 4.
+    await expect(store.increment('user:11')).resolves.toMatchObject({ totalHits: 4 });
+    expect(fallback.size).toBe(0);
+  });
+
   it('prunes expired fallback buckets instead of growing forever', async () => {
     const store = new PersistentRateLimitStore('test-prune');
     store.init({ windowMs: 15 * 60 * 1000 } as never);
